@@ -2,7 +2,7 @@
 
 Greg demoed Spideryarn to Marc Zao-Sanders over a video call, with Marc driving on his own screen.
 These are the parts that bear on Spideryarn, taken from Greg's notes and an automatic transcript.
-The transcript calls him "Hank" throughout; that is the transcriber mishearing Marc. Business news
+Business news
 from the start of the call that has nothing to do with Spideryarn is left out, since this repo is
 public.
 
