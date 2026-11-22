@@ -83,3 +83,7 @@ evals/results/thinking-effort-*/**/*.png
 # Transcripts of Greg's conversations with readers: named people, in their own words, with stories
 # about others. Kept out of the public repo, like outreach-private above.
 /user-conversations-private/
+
+# Notes from Greg's conversations about Spideryarn (demos, advice): named people, kept on disk
+# but out of the public repo, like user-conversations-private above (Greg, 2026-11-22).
+/docs/conversations/
