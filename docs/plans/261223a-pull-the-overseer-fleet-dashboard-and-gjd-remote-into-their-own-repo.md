@@ -1,8 +1,9 @@
 # Pull the Overseer, the fleet dashboard and gjd-remote into their own repo
 
-**Status:** second draft, 2026-12-23, after [GPT Astra's review](261223a-plan-review-astra.md)
-([prompt](261223a-plan-review-astra-prompt.md); verdict: go with changes). Nothing is built, no repo is
-created, and this work has changed nothing on the box.
+**Status:** Stage 1 in progress since 2026-12-23, on branch `worktree-coordinator-stage1`; Greg: *"Yes, start
+stage one"*. The private repo exists and holds only a README. Reviewed as a plan by
+[GPT Astra](261223a-plan-review-astra.md) ([prompt](261223a-plan-review-astra-prompt.md)): go with changes.
+Nothing on the box has changed.
 
 ## Goal
 
@@ -159,7 +160,7 @@ Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 
    - The app-side commands for readiness and admission, and the suite split of D5.
    - Agent wrappers callable from any directory, with the old paths forwarding to them.
    - A test that fails if either side imports the other again, seen to fail.
-2. **Create the private repo, import and rehearse.**
+2. **Import into the private repo and rehearse.** The repo was created early, on 2026-12-23.
    - One mechanical import commit with the source SHA and a check that files match, then the
      extraction edits separately.
    - Tests green from a clean clone on both machines. Rehearse start, refusal and going back in an
@@ -205,10 +206,22 @@ Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 
 - **Move only gjd-remote.** Smaller, but the Overseer and dashboard import it, so it creates a
   cross-repo dependency that moving all three avoids.
 
+## Stage 1, in slices
+
+Each is committed on its own, with a test seen to fail first where behaviour changes.
+
+- **1a. The explicit Spideryarn target.** Dashboard and Overseer launches stop inferring where the work
+  goes from where the tool lives.
+- **1b. Agent wrappers and accounts callable from any directory**, old paths forwarding. `loadRepoEnv`
+  says so when it finds no environment loader.
+- **1c. App-side commands for readiness and admission**, used by the dashboard and the watchdog.
+- **1d. The suite split** of D5: fleet tests and `build:fleet` leave the app's gate in one change.
+- **1e. The import guard**, both directions, then Astra's review of the whole stage.
+
 ## Before Stage 2
 
-Greg adds `gregdetre/coordinator` to one of the box's GitHub tokens. Per `infra/hetzner/README.md` both
-list selected repos, so a new repo is not covered until he does.
+Greg adds `gregdetre/coordinator` to the box's personal GitHub token. Checked on 2026-12-23: the box
+reads `gjdutils` with that token and gets a 403 for `coordinator`.
 
 **Order, settled unless Greg says otherwise: extraction first, HealthySelf after it.** Greg, 2026-12-23,
 as relayed by the session planning HealthySelf: *"I'm not in a huge rush re HealthySelf on the server -
