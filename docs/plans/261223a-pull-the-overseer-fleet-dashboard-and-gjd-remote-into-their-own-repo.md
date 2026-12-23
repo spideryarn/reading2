@@ -150,6 +150,33 @@ get synced copies, not links, so existing links keep working and each repo stand
 marked as safe to publish, and unmarked means private. Merging the drifted copies is separate work,
 after cutover, with Greg approving the wording in batches.
 
+**D12. A new server from the scripts should come out much like this one.** Greg, 2026-12-23: *"whatever the
+provisioning setup instructions and scripts are, we want them to be idempotent, and we want to update
+them too, such that if we were to create a new server from scratch, it would sort of work more or less
+the same as this."* So:
+- **Nothing is changed on the box by hand.** Each cutover step is a change to the provisioning code or a
+  script in the repo, then that is run. Running it twice changes nothing the second time, and that is
+  tested.
+- **The app's setup stays the app's** (`.gjd-remote/config.toml`); machine and control plane are ours.
+- **What a person must do stays a short written list**: logins, tokens, Tailscale. `doctor` names any
+  step not done. Secrets are named, never stored in the repo.
+- **A read-only drift check** compares the box with what the repo would install.
+- **Where it stands, checked 2026-12-23:** 13 of the 14 installed units match the repo, and the other
+  (`fleet-dashboard.service`) differs only in a comment. But `provision.sh` last completed on the box on
+  2026-09-03 and has had 43 commits since, applied piecemeal or not at all. So the first full re-run is
+  a change in itself: read it against the box before Stage 3, never during it.
+- **The proof is a real new server.** Until one has been built from the scripts, this is a claim. It costs
+  money, so it is asked for separately.
+
+## Agreed with Greg, 2026-12-23
+
+He said yes to all of these, so they need no further question: switching the box over once checks pass and
+going back has been rehearsed, with short gaps in the Overseer and dashboard; copying the few existing keys
+the new setup needs, on the box only; deleting the old copy from `reading2` on Stage 4's evidence; updating
+the pointers, not the rules, in `CLAUDE.md`; emailing his usual address when something breaks (this settles
+D8's route). Still to ask: anything that risks readers' data, costs new money, makes something public or
+cannot be undone, and before starting Stages 5 and 6.
+
 ## Stages
 
 Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 2026-12-23.
@@ -215,16 +242,20 @@ Each is committed on its own, with a test seen to fail first where behaviour cha
   and [every place that works out a directory](../investigations/261223a-where-the-control-plane-takes-its-directory-from.md),
   sorted into tool, app and undecided. The app is the tool's own checkout only if its origin says so, or
   the one `SPIDERYARN_APP_DIR` names; otherwise launches are refused.
-- **1b. Agent wrappers and accounts callable from any directory**, old paths forwarding. `loadRepoEnv`
-  says so when it finds no environment loader.
+- **1b. Agent wrappers and accounts callable from any directory.** *Built 2026-12-23.* Most already
+  held. Changed: `loadRepoEnv` warns when it finds no environment loader; a Codex pool account trusts the
+  app, not the tool's checkout; the box path for account commands is one constant. The forwarders wait
+  for cutover, and
+  [the callers that need one](../investigations/261223a-where-the-control-plane-takes-its-directory-from.md#what-needs-a-forwarding-entry-point-at-cutover)
+  are listed.
 - **1c. App-side commands for readiness and admission**, used by the dashboard and the watchdog.
 - **1d. The suite split** of D5: fleet tests and `build:fleet` leave the app's gate in one change.
 - **1e. The import guard**, both directions, then Astra's review of the whole stage.
 
 ## Before Stage 2
 
-Greg adds `gregdetre/coordinator` to the box's personal GitHub token. Checked on 2026-12-23: the box
-reads `gjdutils` with that token and gets a 403 for `coordinator`.
+Nothing is outstanding. Greg added `gregdetre/coordinator` to the box's token on 2026-12-23; reading and a
+dry-run push from the box both work.
 
 **Order, settled unless Greg says otherwise: extraction first, HealthySelf after it.** Greg, 2026-12-23,
 as relayed by the session planning HealthySelf: *"I'm not in a huge rush re HealthySelf on the server -
