@@ -140,8 +140,14 @@ off."* So, agent's design, for Stage 6:
   unasked; and how to reply: work reports for routine news, `gjd-remote tell` when it needs an answer.
 - Anything the code does not recognise goes to the Coordinator or Greg. It is never skipped silently.
 
-**Out of scope: the shared `docs/reusable/` notes.** Proposed as separate work after this: `gjdutils`
-becomes their one home and is synced into each repo. Only the fleet's own docs move here.
+**D11. The shared `docs/reusable/` notes get their one home in the same private repo, as a later job.**
+Greg, 2026-12-23, is happy to open source this eventually "so long as there's nothing specific to my
+repos in it", but wants *"the new stuff, which could include the docs/reusable files as a private repo
+for now"*. This replaces an earlier idea of using `gjdutils`, which is public and is left alone. Repos
+get synced copies, not links, so existing links keep working and each repo stands on its own.
+**Syncing a doc into a public repo publishes it**, `reading2` included, so the sync copies only docs
+marked as safe to publish, and unmarked means private. Merging the drifted copies is separate work,
+after cutover, with Greg approving the wording in batches.
 
 ## Stages
 
