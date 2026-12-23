@@ -197,7 +197,9 @@ So there are exactly two honest routes, and they are not alternatives — do bot
    applied directly. **Read it before you re-run the whole thing**: it installs Claude Code
    *unpinned*, so a re-run moves the box to whatever version shipped this morning — there were ten
    live tmux sessions on 2026-08-31, and again on 2026-09-02. Applying just the steps you changed is
-   usually the right call.
+   usually the right call. **The packages move too**: Docker, Node, Chrome, Tailscale and `gh` come
+   from their own apt repositories, and a re-run installs whatever is newest there. Upgrading Docker restarts it, and every local Supabase stack with
+   it; upgrading Node can restart the box's own services.
 
    That is less violent than it was. It used to be `npm install -g @anthropic-ai/claude-code`, which
    overwrote the one binary every running session was executing. The native installer adds a new file
@@ -326,6 +328,11 @@ changes the live box — but a later provisioning run puts it back to `1`, and a
 running keeps the speed it started with, because the value is read at launch. To move the number for
 good, change it in [`provision.sh`](provision.sh).
 
+### Default model
+
+The same step sets `"model": "opus"`, so a session started without `--model` gets the latest Opus.
+It is the alias, not a pinned id, and a re-run puts it back. Only the default account is set.
+
 ### The status line
 
 It began as the status line Greg runs on the laptop, and now says, left to right:
@@ -441,6 +448,25 @@ npx tsx scripts/gjd-remote.ts doctor
 
 That is the machine. **It is not yet the box you had**, and the rest is below.
 
+### What only a person can do
+
+In order. A rebuild that keeps the `/home` volume needs the first five; a new volume needs all of
+them. The detail for each is in the sequence below, or behind the link.
+
+1. Decide that the local database may be lost, and copy the two GitHub token files off `/`.
+2. Read the `tofu plan`, then apply it, with the right project's token.
+3. Log Tailscale in, and remove the old machine from the tailnet's admin console.
+4. Put the two GitHub tokens back, or mint new ones ([the ceremony](#the-ceremony-greg-once-on-githubcom)).
+5. Say yes again to the feedback sweep's timer, because it spends money.
+6. *New volume:* `claude`, then `/login`; `claude mcp login` for Vercel and Sentry
+   ([MCP servers](#mcp-servers)).
+7. *New volume:* `codex login --device-auth` ([Codex](#codex-for-cross-family-review)).
+8. *New volume:* `gjd-remote push-env` from the laptop, copy `.env.prod` over by hand, `vercel login`.
+9. *New volume:* the Stripe CLI and its login, if anybody still needs it.
+
+The live box was last compared with this folder on 2026-12-23:
+[261223b](../../docs/investigations/261223b-hetzner-box-versus-provisioning-audit.md).
+
 ### The whole sequence, with the steps no script can do
 
 "Rebuild" here means **a new server on the same `/home` volume**. Everything under `/home` comes
@@ -479,9 +505,9 @@ value is written here or anywhere in the repo; each line names where one lives.
    no agent can push. Check: `git -C ~/code/spideryarn2 fetch origin`.
 6. **The app**: in `~/code/spideryarn2`, `npm ci && npm run setup`. Docker's images and the local
    database are being made from nothing, so this is the slow step.
-7. **The fleet dashboard**: `npm run build:fleet`, then `sudo systemctl enable --now fleet-dashboard`.
-   `provision.sh` installs the unit and leaves it disabled, on purpose, because it cannot know
-   whether the page is already up some other way. On a fresh server it is not. Check:
+7. **The fleet dashboard**: `sudo systemctl restart fleet-dashboard`, which builds the client itself.
+   `provision.sh` enables the unit for the next boot and does not start it, because it runs from the
+   checkout and provisioning does not make one. Check:
    `curl -s http://127.0.0.1:8787/api/state | head -c 200`.
 8. **The Overseer daemon, under `overseer.service`.** `provision.sh` enables the unit, and it will
    not start until it has its key file, so first copy the key out of `.env.local` into
@@ -506,13 +532,11 @@ value is written here or anywhere in the repo; each line names where one lives.
 9. **The Overseer session, its timers and its one loop.** Start the session and claim the role
    ([overseer.md](../../docs/project/overseer.md)), with `~/.overseer/scratch` as its working
    directory. Then start the timers provisioning enabled for the next boot:
-   `sudo systemctl start box-health.timer worktree-sweep.timer dashboard-refresh.timer`, and — once
-   Greg has said the feedback sweep may run unattended — `sudo systemctl enable --now feedback-sweep.timer`
+   `sudo systemctl start box-health.timer worktree-sweep.timer dashboard-refresh.timer`
    ([hetzner-remote-server-box.md § The repeating jobs, on timers](../../docs/project/hetzner-remote-server-box.md#the-repeating-jobs-on-timers)).
-   Until he has, the sweep is the tmux loop:
-   `npx tsx scripts/tmux-job.ts env OVERSEER_SCRATCH=$HOME/.overseer/scratch bash scripts/overseer-tools/feedback-sweep-loop.sh`
-   (**`OVERSEER_SCRATCH` has to be inside the job's command**: a tmux job gets the tmux server's
-   environment, not your shell's). The readiness loop is still tmux:
+   **The feedback sweep's timer is separate, because it spends money.** Greg enabled it on
+   2026-10-10, but that lives on `/`, so a new server comes up without it. Once he says yes for the
+   new one: `sudo systemctl enable --now feedback-sweep.timer`. The readiness loop is still tmux:
    `npx tsx scripts/readiness-loop.ts` under `scripts/tmux-job.ts`
    ([readiness.md](../../docs/project/readiness.md)). Check each loop's log under `logs/tmux-jobs/`
    a minute later; a loop that could not find its directory has already exited.
@@ -537,7 +561,11 @@ person, none of them scripted: `claude` `/login` and `claude mcp login` for Sent
 Overseer's deploys need ([overseer.md § Deploying](../../docs/project/overseer.md#deploying)); the
 Stripe CLI, a binary in `~/.local/bin` with its login in `~/.config/stripe`, which nothing
 installs; `~/gjd-remote/sessions.mjs`, which is not in this repo; and all of `~/.overseer`, the
-fleet's recorded history.
+fleet's recorded history. Also the settings nothing here writes: in `~/.claude/settings.json`, the
+theme, `tui`, `timeFormat` and other display choices, `worktree.baseRef`, and the `autoMode` rules
+that tell the permission classifier what this box is; and in `~/.codex/config.toml`, the entry that
+trusts the checkout, without which Codex ignores the repo's own config
+([`scripts/run-codex.ts`](../../scripts/run-codex.ts) prints the lines to add).
 
 The volume has two locks: `prevent_destroy` (Terraform refuses to replace or destroy it) and
 `delete_protection` (Hetzner refuses, so it also covers the console and the API). Retiring the data
@@ -661,8 +689,8 @@ sessions was the one tool a session could not run.
 
 `provision.sh` now mints a keypair that reaches only this same machine, adds it to
 `authorized_keys`, names it in `~/.ssh/config` (ssh will not offer a non-default key name
-otherwise, and `gjd-remote` passes no `-i`), and exports `GJD_REMOTE_HOST=127.0.0.1` from
-`/etc/profile.d/gjd-remote-loopback.sh`. All of it idempotent, and the config block appended behind
+otherwise, and `gjd-remote` passes no `-i`), and writes `127.0.0.1` to `/etc/gjd-remote-host`, which
+`gjd-remote` reads for the address. All of it idempotent, and the config block appended behind
 a marker rather than written whole, because `/home` is the persistent volume and a hand-written
 config outlives the server.
 
@@ -882,8 +910,8 @@ deploy gate's worktree, a new contributor. Worth fixing at the source.
 - **`claude mcp add` may want you logged in.** It is the one provisioning step plausibly needing
   auth. If the log's MCP checks fail, log in first and then re-run the two `claude mcp add`
   commands from `/usr/local/sbin/provision.sh`.
-- **Both MCP servers are pinned** to whatever version was current at provision time, not `@latest`
-  at each launch. Re-provision to move them.
+- **Both MCP servers are pinned** to versions written in `provision.sh`, not `@latest` at each
+  launch. Change the number there and re-provision to move them.
 - **Each MCP server's heap is capped** at 512MB via `NODE_OPTIONS`, because N sessions x M servers
   spawns node processes with no cap each and that is the documented way this box dies. Anthropic
   closed the issue "not planned", so the cap is ours to keep.

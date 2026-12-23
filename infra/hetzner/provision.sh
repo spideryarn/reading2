@@ -129,8 +129,14 @@ apt_get() {
   apt-get -o DPkg::Lock::Timeout=600 -y "$@" </dev/null
 }
 
-# The apt timers fire on first boot and fight us for the dpkg lock. Stop
-# them for the duration; they are re-enabled at the end.
+# The apt timers fire on first boot and fight us for the dpkg lock. Stop them until
+# the last apt step below, and put them back even if a step dies before that:
+# they used to come back only near the end, so a run that died left them off until
+# the next reboot. The trap is dropped after that step, before any other is set.
+restore_apt_timers() {
+  systemctl start apt-daily.timer apt-daily-upgrade.timer unattended-upgrades 2>/dev/null || true
+}
+trap restore_apt_timers EXIT
 systemctl stop apt-daily.timer apt-daily-upgrade.timer unattended-upgrades 2>/dev/null || true
 
 echo "=== swap ==="
@@ -386,8 +392,13 @@ echo "=== chrome ==="
 # amd64 only: this block is wrong on an ARM (CAX) server.
 run 60 "chrome signing key" bash -o pipefail -c 'curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /usr/share/keyrings/google-chrome.gpg'
 chmod 0644 /usr/share/keyrings/google-chrome.gpg
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" \
-  > /etc/apt/sources.list.d/google-chrome.list
+# The package replaces this line with a google-chrome.sources of its own, and a
+# daily cron job keeps that file. Write ours only when theirs is absent, or a
+# re-run leaves the box with two sources for one package.
+if [ ! -f /etc/apt/sources.list.d/google-chrome.sources ]; then
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+    > /etc/apt/sources.list.d/google-chrome.list
+fi
 run 180 "apt update" bash -c 'apt-get -o DPkg::Lock::Timeout=600 --error-on=any -y update'
 run 300 "install chrome" bash -c 'apt-get -o DPkg::Lock::Timeout=600 -y install google-chrome-stable'
 
@@ -418,14 +429,19 @@ echo "=== playwright ==="
 # whatever client you are about to run. A bare `npx playwright install` pulls
 # @latest and downloads the revision *that* wants, which is how the 1234/1237
 # mismatch above happened in the first place.
-run 420 "playwright system deps" npx --yes playwright@latest install-deps chromium
+#
+# One version for all three uses below, and it should match the playwright-core in
+# this repo's package.json. Pinned: @latest would let the package list move with
+# the date of the run.
+PLAYWRIGHT_VERSION=1.62.1
+run 420 "playwright system deps" npx --yes "playwright@$PLAYWRIGHT_VERSION" install-deps chromium
 # WebKit's system packages too, since 2026-09-24: Greg asked for a Playwright
 # WebKit screenshot in place of an iPad check (SPIDERYARN-READING2-3E), and
 # WebKit is the nearest this box gets to iOS Safari. Only the packages live
 # here; the browser itself is fetched on demand, version-matched, into
 # ~/.cache/ms-playwright on the /home volume --
 # `npx playwright@1.62.1 install webkit` -- for the reason given above.
-run 420 "playwright webkit deps" npx --yes playwright@latest install-deps webkit
+run 420 "playwright webkit deps" npx --yes "playwright@$PLAYWRIGHT_VERSION" install-deps webkit
 
 # A pinned playwright-core FOR THE AGENT USER, with no browsers attached.
 #
@@ -452,7 +468,7 @@ run 420 "playwright webkit deps" npx --yes playwright@latest install-deps webkit
 # they are separate copies for separate consumers (this one so the BOX can be
 # checked with no checkout; that one so REPO scripts resolve), and letting them
 # drift means the smoke test stops testing the version repo scripts get.
-run 300 "playwright-core (client only, no browsers)" npm install -g playwright-core@1.62.1
+run 300 "playwright-core (client only, no browsers)" npm install -g "playwright-core@$PLAYWRIGHT_VERSION"
 
 echo "=== docker ==="
 # Docker's OWN apt repo, deliberately:
@@ -671,6 +687,10 @@ echo "=== python ==="
 # Installed here rather than in cloud-init.yaml for the reason the emacs block
 # above spells out: this is the file that reaches boxes that already exist.
 run 300 "install python3-venv" bash -c 'apt-get -o DPkg::Lock::Timeout=600 -y install python3-venv python3-pip'
+
+# The last apt step, so the timers can have the lock back.
+restore_apt_timers
+trap - EXIT
 
 echo "=== git ==="
 # Identity, so commits from the box are attributed like commits from the laptop.
@@ -1096,17 +1116,21 @@ trap 'rm -f "$tmp"' EXIT
 #
 # `+` onto whatever is already there, like `statusLine` above: `permissions`
 # also carries allow/deny rules that are Greg's and not ours to drop.
+#
+# `model` is the moving alias `opus`, never a pinned id: a pinned one goes stale
+# on a machine nobody is watching. Like the scroll speed, a re-run puts it back.
 jq --arg sl "$sl" '
   .env.CLAUDE_CODE_SCROLL_SPEED = "1"
   | .statusLine = ((.statusLine // {}) + { type: "command", command: $sl })
   | .permissions = ((.permissions // {}) + { defaultMode: "auto" })
+  | .model = "opus"
 ' "$f" > "$tmp"
 mv "$tmp" "$f"
 
 # The second Claude config directory -- the gregmindstone account, launched with
 # CLAUDE_CONFIG_DIR -- reads its own settings.json, so without this its sessions
 # show no status line at all. Same script, same `+` merge, but ONLY the status
-# line: the scroll speed and permission mode above are decisions about the
+# line: the scroll speed, permission mode and model above are decisions about the
 # default account and this one has not been asked. Skipped when the directory is
 # absent, because creating it would conjure an account the box does not have.
 g="$HOME/.claude-gregmindstone"
@@ -1376,9 +1400,8 @@ gjd_host_tmp=$(mktemp /etc/.gjd-remote-host.tmp.XXXXXX)
 # inside it, which is the failure this whole form exists for. Measured against a
 # fake /etc on 2026-09-05: without it, one stray file per failed run, for ever.
 #
-# The trap is safe to set here. The one `provision.sh` sets earlier lives inside
-# a heredoc and belongs to a child bash, not to this process -- I had that wrong
-# in the first version and used it as the reason to avoid a trap entirely.
+# The trap is safe to set here: the apt one near the top is already dropped, and
+# the others `provision.sh` sets live inside heredocs and belong to a child bash.
 trap 'rm -f "$gjd_host_tmp"' EXIT
 printf '127.0.0.1\n' > "$gjd_host_tmp"
 chown root:root "$gjd_host_tmp"
@@ -2778,7 +2801,6 @@ systemctl enable box-health.timer worktree-sweep.timer dashboard-refresh.timer
 echo "box-health, worktree-sweep and dashboard-refresh timers enabled for the next boot (not started); feedback-sweep installed, enablement unchanged"
 
 echo "=== ssh ==="
-systemctl start apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 # `sshd -t` refuses to validate without its privilege separation directory,
 # which systemd creates as a RuntimeDirectory when ssh.service starts. This
 # early in boot it may not exist yet, and the failure -- "Missing privilege
@@ -2971,6 +2993,7 @@ check "claude scroll speed is 1" 'jq -er ".env.CLAUDE_CODE_SCROLL_SPEED" /home/'
 # parent looks identical to a working one under grep, and the symptom is a
 # session that stalls at 3am rather than an error anybody sees.
 check "claude default permission mode is auto" 'jq -er ".permissions.defaultMode" /home/'"$USER_NAME"'/.claude/settings.json | grep -qx "auto"'
+check "claude default model is opus" 'jq -er ".model" /home/'"$USER_NAME"'/.claude/settings.json | grep -qx "opus"'
 # Two facts, and they come apart: the key can name a path that is absent,
 # unreadable, or not executable. So one check reads the path back out of the
 # JSON and insists the file at it is runnable BY THE USER -- root's `test -x`

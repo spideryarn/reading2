@@ -192,8 +192,9 @@ erase the evidence the next one needed.) Still refused: cloud-init still running
 boot that left artefacts out. `cloudInitGate` in
 [`scripts/gjd-remote-provision.ts`](../../scripts/gjd-remote-provision.ts).
 
-**Steps that run as Greg run in a non-login shell** (`"${AS_USER[@]}"` in `provision.sh`), never
-`su - greg -c`. A login shell runs `~/.bash_logout` on the way out, whose `clear_console -q` fails
+**Installer steps that run as Greg use a non-login shell** (`"${AS_USER[@]}"` in `provision.sh`), not
+`su - greg -c`; use it for new steps too. (The git and loopback-key steps still use `su -`, and get
+away with it because they never call `exit`.) A login shell that exits explicitly runs `~/.bash_logout` on the way out, whose `clear_console -q` fails
 without a console, and under `set -e` that became the step's exit status after the installer had
 already succeeded —
 [260903a-a-logout-hook-decided-the-exit-status.md](../postmortems/260903a-a-logout-hook-decided-the-exit-status.md).
@@ -1331,7 +1332,7 @@ often?"* (the watchdog went from five minutes to ten, box-tidy from one hour to 
 | `box-health` | 20 min | the dashboard's own health verdict, and whether any of the box's units has `failed` | when its alarms change; daily while one lasts |
 | `worktree-sweep` | 06:30 every other day | `worktree:sweep --remove` | only trees that need judging |
 | `dashboard-refresh` | 2 h | merge `origin/dev` into the primary; restart the dashboard if its inputs changed | through box-health, when it fails |
-| `feedback-sweep` | 6 h after the last | one Claude feedback sweep | through box-health, when it fails. Installed; provisioning leaves enablement unchanged until Greg says |
+| `feedback-sweep` | 6 h after the last | one Claude feedback sweep | through box-health, when it fails. Greg enabled it on 2026-10-10; provisioning installs it and never enables it |
 
 Each exits nonzero when it could not do its work, so its unit shows `failed`; box-health reports
 those failures as a line from speaker `box`. The worktree sweep also sends its own successful

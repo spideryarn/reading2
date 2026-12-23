@@ -1,0 +1,53 @@
+# Would a new Hetzner box match the live one? Checked 2026-12-23
+
+Up: [investigations.md](../project/investigations.md). The instructions checked are
+[infra/hetzner/README.md](../../infra/hetzner/README.md) and
+[provision.sh](../../infra/hetzner/provision.sh).
+
+> whatever the provisioning setup instructions and scripts are, we want them to be idempotent, and
+> we want to update them too, such that if we were to create a new server from scratch, it would
+> sort of work more or less the same as this.
+>
+> — Greg, 2026-12-23
+
+**In short: yes, more or less, on the same `/home` volume.** Everything the script writes is on the
+box with the same content, bar one unit's comment and the default model. The script had last run to
+the end on 2026-09-03; later changes were put on the box by hand, and the two had stayed in step.
+On a **new** volume, several logins and personal settings are a person's job.
+
+**How.** Read-only over ssh: each file `provision.sh` writes was extracted, hashed and compared with
+the box's, then package versions, enabled units, settings keys and the files under `/etc` that no
+package owns. `provision.sh` was **not** run, and no server was built, so the first-boot path is
+still unproven ([Known holes](../project/hetzner-remote-server-box.md#known-holes)).
+
+## Same on both
+
+All 14 units but one, the `/tmp` ageing rule, `box-tidy.mjs`, the git credential helper, the status
+line, the tmux block, the sshd, fail2ban, AppArmor and VNC files, both MCP registrations, the pinned
+Supabase CLI and `playwright-core`, the test limits, git config and the editor.
+
+## Different, and fixed in the repo
+
+| What | Fix |
+|---|---|
+| The default Claude model was set by hand and by pinned id | `provision.sh` sets `opus`, the moving alias, and checks it |
+| The apt timers were stopped at the start and restarted only near the end, so a run that died left them off; `unattended-upgrades` was never restarted at all | all three come back after the last apt step, or by an `EXIT` trap if a step dies first. Shown with a stubbed `systemctl`: the old script leaves them off, the new one does not |
+| Chrome's package now keeps its own `.sources` file, so a re-run would have added a second source | ours is written only when theirs is absent |
+| `playwright@latest` chose the browser's system packages | pinned to the version used elsewhere in the script |
+| README: dashboard "left disabled", feedback sweep "until he has", the loopback address "exported", MCP versions "current at provision time" | corrected, and the steps only a person can do are now one list |
+
+## Different, and left alone
+
+- **Swap** is two 16 GB files on the box and one 32 GB file on a new one. Same total; the script
+  never resizes swap.
+- **`fleet-dashboard.service`** differs in a comment. The next run brings it into line.
+- **A second Claude config directory** is still on the box and `provision.sh` still wires the status
+  line into it, though that account was retired from the box on 2026-09-30. A new volume has neither.
+
+## What a re-run would change
+
+Versions, mostly: Claude Code, Codex, Docker, Node, Chrome and `gh` move to whatever is newest. A
+Docker upgrade restarts both local Supabase stacks, and a Node upgrade can restart the box's own
+services, so pick a quiet moment. It also reloads tmux's config, removes and re-adds the two browser
+MCP servers, restarts sshd (open sessions survive), and sets the model to `opus`. It leaves the
+Overseer's arming file and the feedback sweep's timer as they are.
