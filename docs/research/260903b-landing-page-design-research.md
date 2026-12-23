@@ -22,7 +22,7 @@ pages:
 | Mesh-gradient/noise library | Skip | No established maintained package; free generators (MagicPattern, CSSmatic) produce static CSS/SVG to paste in once |
 
 This is the "prefer boring" tiebreak in
-[vision.md § Prefer boring](../project/vision.md#prefer-boring) working as intended — no third
+[vision.md § Prefer boring](../project/principles.md#2-prefer-boring) working as intended — no third
 framework exception is warranted. Everything below is CSS/Tailwind utilities plus restructuring the
 existing JSX.
 

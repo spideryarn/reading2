@@ -9,7 +9,7 @@ Queue item `qi-8qvg5gwv`, the deferred half of `spya-n8cuqq`. Option B of
 
 > try hard to avoid ever losing/throwing away (especially important) user data/input
 
-— Greg, 2026-10-07, now principle 6 in [vision.md](../project/vision.md).
+— Greg, 2026-10-07, now principle 6 in [vision.md](../project/product-vision.md).
 
 ## Why
 

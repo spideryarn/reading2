@@ -36,7 +36,7 @@ The terms an article uses in a non-obvious way, defined **from the article itsel
 between the spine and the prose. Every one of them is underlined in the prose, in every mode, and
 pointing at one shows its entry without opening the band at all.
 
-[vision.md](vision.md#where-this-goes-after-granularity-zoom) has listed an *author's glossary* since
+[product-vision.md](product-vision.md#where-this-goes-after-granularity-zoom) has listed an *author's glossary* since
 the beginning:
 
 > **Author's glossary** — the terms this piece uses in a non-obvious way, defined from the piece
@@ -590,7 +590,7 @@ judgement that the entry is wrong.
 **Mark up the prose on the model's initiative.** Theirs put a dotted underline and a small book icon
 on every term, inline, in every article, always. That is the prose acquiring marks the author did not
 write, at the model's suggestion rather than the reader's — a small violation of
-[principle 5](vision.md#principles), and the thing our own review of their feature said to drop.
+[principle 5](product-vision.md#principles), and the thing our own review of their feature said to drop.
 
 How this came to be is in [261007g-glossary-history.md § What we deliberately do not do](../plans/261007g-glossary-history.md#what-we-deliberately-do-not-do).
 
@@ -1360,7 +1360,7 @@ from whether to proceed; the same argument, and the same mistake made first, is 
 Every entry may carry `difficulty` and `centrality`, 0–1, the model's own judgment. Our review of
 their version recommended **dropping both**, on the grounds that "here are the important terms,
 ranked by how important we think they are" is the model doing the reader's prioritising, which
-[vision.md](vision.md) is against.
+[product-vision.md](product-vision.md) is against.
 
 Greg overrode that on 2026-08-25, and the override came with its own condition: **keep both, and
 never sort by them silently.** So:

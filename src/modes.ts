@@ -92,7 +92,7 @@ export const MODES = [
      above), so the collision he feared never happened. The rename went ahead
      anyway on the weaker but real case: *Review* still reads ambiguously
      sitting beside a tool whose whole subject is peer review; *Remember*
-     named what the product was *for* — vision.md's "internalise and
+     named what the product was *for* — product-vision.md's "internalise and
      interrogate" — where *Review* named only the mechanism.
 
      Renamed for the reader to **Learn** on 2026-10-05, and the identifier

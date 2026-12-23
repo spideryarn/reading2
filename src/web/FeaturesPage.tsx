@@ -183,7 +183,7 @@ export function FeaturesPage({ signedIn }: { signedIn: boolean }) {
 
         {/* ------------------------------------ the text, with a friend's notes in it -- */}
         <H2 eyebrow="Annotate">The text, with a clever friend’s notes in it.</H2>
-        {/* Greg, 2026-09-03, follow-up to answer 4; docs/project/vision.md. */}
+        {/* Greg, 2026-09-03, follow-up to answer 4; docs/project/product-vision.md. */}
         <Showcase shot={SHOTS.glossary} title="Glossary." mode="glossary" under>
           Notes in the margin that explain and remind you about anything you might find tricky: the
           terms this piece uses in a non-obvious way, defined from the piece itself, underlined
@@ -200,7 +200,7 @@ export function FeaturesPage({ signedIn }: { signedIn: boolean }) {
           {/* Greg, 2026-08-26, the ideas request, and nothing else: question 7
               of the interview is unanswered, so the line that used to follow
               this ("a term is a word you look up; an idea is a claim you hold",
-              from vision.md, an agent's) is out until he says it or something
+              from product-vision.md, an agent's) is out until he says it or something
               like it. */}
           <Portrait shot={SHOTS.ideas} title="Ideas." mode="ideas">
             The new ideas the text introduces, and the key ideas it requires you to understand —

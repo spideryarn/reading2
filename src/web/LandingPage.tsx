@@ -171,7 +171,7 @@ export function LandingPage() {
         {/* --------------------------------------------------- the pictures --
             Greg, 2026-09-03, follow-up to answer 4: "notes in the margin that
             explain & remind you about anything you might find tricky". The rest
-            is docs/project/vision.md's line on the glossary. */}
+            is docs/project/product-vision.md's line on the glossary. */}
         <Showcase
           shot={SHOTS.glossary}
           eyebrow="Glossary"
@@ -320,12 +320,12 @@ export function LandingPage() {
         {/* [tissue] */}
         <H2 eyebrow="What it holds to">The promises underneath.</H2>
         <ul className="site-reveal tw:mt-4 tw:flex tw:max-w-[62ch] tw:flex-col tw:gap-4">
-          {/* Greg, 2026-09-03, answer 2; docs/project/vision.md § Principles 1 and 5. */}
+          {/* Greg, 2026-09-03, answer 2; docs/project/product-vision.md § Principles 1 and 5. */}
           <Feature name="It keeps bringing you back to the original text.">
             An improved interface on the text itself, not an LLM-rewritten version that may or may
             not capture the author’s full intent. It helps you fight cognitive surrender.
           </Feature>
-          {/* docs/project/vision.md § Principles 4, and the rule in
+          {/* docs/project/product-vision.md § Principles 4, and the rule in
               src/converse.ts: a statement about the article cites its block. */}
           <Feature name="When the AI says what the article says, it cites the passage.">
             One press and you are reading the author, not the model.
@@ -345,7 +345,7 @@ export function LandingPage() {
         {/* ------------------------------------------------ and deliberately not --
             Promoted out of the gap between the principles and the prices. It is
             the only paragraph here a stranger would screenshot.
-            docs/project/vision.md § Anti-goals. */}
+            docs/project/product-vision.md § Anti-goals. */}
         <section className="site-panel site-reveal tw:mt-20 tw:p-8 tw:sm:p-10">
           <h2 className="site-eyebrow tw:mb-3">And deliberately not</h2>
           <p className="tw:font-sans tw:text-lg tw:leading-relaxed tw:text-foreground tw:sm:text-xl">

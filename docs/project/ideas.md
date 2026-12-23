@@ -206,7 +206,7 @@ about.
 **An idea with no surviving occurrence is dropped, which is the opposite of the glossary's rule.** An
 unmatched glossary entry is still a definition you can read, and its emptiness is a signal worth
 seeing. An idea with no occurrence is a claim with no evidence and no way back to the page, which
-[principle 4](vision.md#principles) refuses. `unanchored` is **the number to watch**: a run that
+[principle 4](product-vision.md#principles) refuses. `unanchored` is **the number to watch**: a run that
 starts returning several is the model naming topics instead of finding load-bearing propositions, and
 nothing else would report it.
 

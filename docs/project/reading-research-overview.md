@@ -1,6 +1,6 @@
 # Reading research: the evidence on reading and learning deeply
 
-Up: [vision.md](vision.md)
+Up: [product-vision.md](product-vision.md)
 
 The peer-reviewed evidence on how people read and learn deeply and efficiently, and what it says about
 the way each Spideryarn mode is built. Greg asked for it on 2026-10-09:

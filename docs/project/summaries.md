@@ -302,7 +302,7 @@ files are `evals/results/simple/high-none-fbazc1|c2` and `high-none-nosimple1|3`
 >
 > — Greg, 2026-09-30
 
-It is the feature closest to [vision.md](vision.md)'s anti-goal, so it is kept an **orientation,
+It is the feature closest to [product-vision.md](product-vision.md)'s anti-goal, so it is kept an **orientation,
 not a digest**: a few paragraphs, capped by code; **every paragraph is a door** (below), and a
 paragraph that cites no passage is dropped when it is written. The words are plain text, never
 markdown; bold and bullets are [two fields beside them](#bold-and-bullets-since-2026-10-04). What it
@@ -584,7 +584,7 @@ than Markdown, and how it is measured:
 >
 > — Greg, 2026-08-26
 
-This mode sits one inch from the thing [vision.md](vision.md) forbids — *"trying to replace the
+This mode sits one inch from the thing [product-vision.md](product-vision.md) forbids — *"trying to replace the
 words with quick and easy summaries"* — and the difference between a summary that augments reading
 and one that replaces it is whether you can get from the summary back into the passage without
 effort. So each paragraph carries the passages it rests on as [`BlockRef`](../../src/web/BlockRef.tsx)

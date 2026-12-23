@@ -38,7 +38,7 @@ names, so the rule exempted exactly the jargon. The fix: **a name is a handhold,
 explanation**. Keep the author's term, because the reader will meet it again in the prose, but make
 the sentence understandable to someone who does not already know it. And, in the same breath,
 **plainer means equally specific**. The product augments reading
-([vision.md](vision.md)), so a plainer sentence that has lost a number, a direction or a hedge is
+([product-vision.md](product-vision.md)), so a plainer sentence that has lost a number, a direction or a hedge is
 worse, not plainer.
 
 ## The trade-off, by kind of text

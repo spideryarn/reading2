@@ -18,7 +18,7 @@ his; an agent prepares, and never contacts anybody.
 
 ## What it is testing
 
-The claim under test is the one in [vision.md](../project/vision.md):
+The claim under test is the one in [vision.md](../project/product-vision.md):
 
 > it augments human cognition, but it doesn't replace it … help the user get what they need from it,
 > help them read efficiently, but deeply, help them internalize and interrogate.
@@ -36,7 +36,7 @@ failure we are most looking for is the one vision.md names: *"a fluent impressio
 none of its texture"* — a reader who feels they understood and cannot show it.
 
 **Not measured, deliberately:** time in the app, clicks, articles finished, or anything a dashboard
-could count ([vision.md § Anti-goals](../project/vision.md#anti-goals)). No telemetry is added, no
+could count ([vision.md § Anti-goals](../project/product-vision.md#anti-goals)). No telemetry is added, no
 code changes, nothing is scored by a model, and no answer or grade is stored in the product.
 
 ## What it can and cannot tell you
@@ -114,7 +114,7 @@ Two study articles (A and B) and a short practice article (P). The study pair sh
   or publication on different topics.
 - **About 3,000–4,000 words**, a guess to be tested by the pilot: long enough that 15 minutes is not
   quite enough to read every line closely, so deciding where to spend effort matters
-  ([vision.md § Principles](../project/vision.md#principles), *effort in the right places*), but
+  ([vision.md § Principles](../project/product-vision.md#principles), *effort in the right places*), but
   not so long that every reconstruction is poor.
 - Using **a few terms in a non-obvious sense**, so the glossary has work to do; one relevant figure is
   a bonus, since poor figures are one of the obstacles we are looking for.
@@ -157,7 +157,7 @@ it understood it.
 
 **Two tags on each reconstruction, descriptive rather than scored.** *Whose voice*: the author's own
 terms and evidence, or the flattening "the author argues that…" voice
-[vision.md § Principles](../project/vision.md#principles) warns against. *The author's words*: does it
+[vision.md § Principles](../project/product-vision.md#principles) warns against. *The author's words*: does it
 contain at least one phrase or formulation specific to the article — Q6 asks *do they quote the
 piece?* For both, check afterwards whether a phrase came from the article or from Spideryarn's
 generated text, which stays visible in the study account until it is deleted.

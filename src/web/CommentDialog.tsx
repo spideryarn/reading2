@@ -1074,7 +1074,7 @@ function SearchBadge({ comment }: { comment: ClientComment }) {
  * Blank-line-separated paragraphs, rendered as text.
  *
  * Text, not HTML: this is model output landing next to the author's prose, and
- * the one thing vision.md § Principles will not have is generated content that
+ * the one thing product-vision.md § Principles will not have is generated content that
  * can dress itself up as the article. React escapes it for us; there is no
  * `dangerouslySetInnerHTML` on this path and there should never be one.
  */

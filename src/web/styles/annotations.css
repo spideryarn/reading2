@@ -35,7 +35,7 @@
    already mean, and three overlapping meanings of "orange background" is one
    too many. The words themselves must not change colour — this is the verbatim
    column, and recolouring the author's prose to advertise our annotation is the
-   small version of the thing vision.md § Principles refuses.
+   small version of the thing product-vision.md § Principles refuses.
 
    **A fill is used in one case: the reader chose a colour** (a highlight,
    2026-10-03, `mark.cmt[data-colour]` below). Then the wash is theirs, in one
@@ -340,7 +340,7 @@ mark.xref:focus-visible {
    set per run by annotate.ts from the model's confidence, so a passage the
    model was sure about is visibly heavier than one it was hedging on. A binary
    highlight would hide the model's uncertainty, which is the opposite of what
-   vision.md § Principles asks for.
+   product-vision.md § Principles asks for.
 
    An outline rather than an underline, and a *different hue* from everything
    else on this page. Both are deliberate: the closed shape carries the extent
@@ -350,7 +350,7 @@ mark.xref:focus-visible {
 
    The words themselves still do not change colour. Same rule as `mark.cmt` and
    `mark.term`: this is the verbatim column, and recolouring the author's prose
-   to advertise our annotation is the small version of the thing vision.md
+   to advertise our annotation is the small version of the thing product-vision.md
    refuses. */
 mark.hit {
   /* **`background: none`, and it is load-bearing rather than tidy.** The UA

@@ -264,13 +264,13 @@ as proof.
 
 **From Greg or another admin: build it.** No debate about whether it is worth doing — the person who
 decides that is the person who filed it. What survives is *how*:
-[simplest version first](vision.md#simpler-first), so if the full request is a week's work the agent
+[simplest version first](principles.md#3-simpler-first), so if the full request is a week's work the agent
 builds the afternoon-sized version and names the deferred rest in the plan doc. It does not stop to
 ask permission it already has.
 
 **From anyone else, and it's a problem: a bug comes first, so investigate all of them.** Reproduce
 it first — a symptom is a lead, not a diagnosis. Then fix it, if three things hold: you are confident
-it is genuinely a bug, the fix sits with [what this product is for](vision.md), and it doesn't drag
+it is genuinely a bug, the fix sits with [what this product is for](product-vision.md), and it doesn't drag
 much complexity in behind it. Even then, a fix that changes behaviour other readers would notice,
 beyond the bug going away, goes to Greg before it is built, as [overseer.md § gate 2](overseer.md#2-answer-facts-route-judgement-default-the-product-call)
 requires. If it fails one of those tests, it is a suggestion, so treat it as one.
@@ -308,7 +308,7 @@ legitimate:
 - **research it, plan it, and bring it to Greg** when it is nuanced: a trade-off, or real doubt that
   it makes the product better. His example is the AI doing the reader's work — *"you can get that
   just from straight ChatGPT, and what we're trying to encourage people to do is to internalize more
-  deeply"* ([vision.md](vision.md)). Do the research and the plan doc properly, stop before
+  deeply"* ([product-vision.md](product-vision.md)). Do the research and the plan doc properly, stop before
   implementing, and it ends *Awaiting Greg*. **In doubt between building and asking, ask.**
 
 ## Into the Overseer's queue
@@ -692,7 +692,7 @@ shipped-emails step reads the endings map from git, at the commit it just shippe
 
 It is not a ticket, and the reader is not a product manager. The judgment stays with us: a report
 that would cost a week gets the version that costs an afternoon, with the rest named and deferred —
-[vision.md § Simpler first](vision.md#simpler-first). And a report that describes a symptom
+[principles.md § Simpler first](principles.md#3-simpler-first). And a report that describes a symptom
 ("couldn't upload PDF") is a lead, not a diagnosis: reproduce it before you fix it.
 
 Questions, decisions and assumptions from an unattended run go in the plan doc, not in chat, because

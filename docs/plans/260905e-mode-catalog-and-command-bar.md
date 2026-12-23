@@ -54,7 +54,7 @@ inside a refactor.
 
 | Decision or claim | Provenance | Treatment here |
 |---|---|---|
-| Reading should augment understanding; generated text routes back to prose | Greg's quoted intent and principles in [vision](../project/vision.md) | Preserve as the product objective. A command answer should retain a route to its supporting text. |
+| Reading should augment understanding; generated text routes back to prose | Greg's quoted intent and principles in [vision](../project/product-vision.md) | Preserve as the product objective. A command answer should retain a route to its supporting text. |
 | The spine and prose remain the reader, with modes using the middle band | Greg's 2026-08-25 quote in [web-client](../project/web-client.md) | Preserve the shared reader. A phone presentation may change only as a visible product choice. |
 | Plain is the default/way out; Dock order is chosen by hand | Greg's quotes in [Plain mode](plain-mode-and-the-way-out.md), and `Dock.tsx`'s order comments | A catalog must preserve both; alphabetical registry iteration must not reorder the dock. |
 | Timeline follows the model's reading, not a date sort | Direct Greg quote in [timeline](../project/timeline.md) | A generic timeline renderer may not silently change this. |

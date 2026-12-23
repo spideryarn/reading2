@@ -5,7 +5,7 @@ Up: [261010p-more-logo-animations.md](261010p-more-logo-animations.md)
 One of four longlists written against
 [261010p-more-logo-animations-brief.md](261010p-more-logo-animations-brief.md). **This one's framing
 is the vision**: what a mind does when it reads well, acted out by a spider and ten letters.
-[vision.md](../project/vision.md) lists the things to act out. Greg's list of what "deeply" means is
+[vision.md](../project/product-vision.md) lists the things to act out. Greg's list of what "deeply" means is
 *"understanding it, learning, remembering, having ideas, noticing, highlighting, perhaps seeing
 problems, seeing connections"*. The principles add a few more: effort goes where it is needed, the
 author's text is not rewritten, and every claim can be traced to its source. Underneath all of it

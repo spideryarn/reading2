@@ -597,7 +597,7 @@ describe("the chat suggestions", () => {
   /**
    * **The rule, enforced.** Every suggestion has to send the reader back into
    * the article; the one that does the opposite is the app's named anti-goal
-   * (vision.md: "a chatbot with the article stuffed in the context window"), and
+   * (product-vision.md: "a chatbot with the article stuffed in the context window"), and
    * it is also the single most obvious thing for somebody to add here in good
    * faith. A comment saying "don't" is not much of a guard against that.
    */

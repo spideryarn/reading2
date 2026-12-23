@@ -642,7 +642,7 @@ interface Props {
  * refusal anywhere. Tweet threads were "simply not what this is", written a
  * few hours before Greg asked for them. Chat was the stronger objection — its
  * own docs single it out as the one to be most suspicious of, and it sits
- * closest to our anti-goals (vision.md). Neither objection was waved away;
+ * closest to our anti-goals (product-vision.md). Neither objection was waved away;
  * both are answered at length, in
  * docs/plans/260825g-tweet-thread-page.md#say-the-awkward-thing-first and in
  * docs/plans/260826a-chat-mode.md#say-the-awkward-thing-first. The chat that was built

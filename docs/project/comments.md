@@ -1085,14 +1085,14 @@ and `SPIDERYARN_EXPLAIN_MODEL` overrides it.
 ## What the prompt asks for
 
 The system prompt is in [`src/explain.ts`](../../src/explain.ts) and is written against
-[vision.md § Principles](vision.md#principles) rather than against "explain this":
+[product-vision.md § Principles](product-vision.md#principles) rather than against "explain this":
 
 - Supply what the passage **assumes you know** — the term of art, the named person, the debate being
   alluded to, the earlier passage it answers. The reader can already see the words.
 - Keep the author's own vocabulary, so the explanation and the prose are recognisably about the same
   thing (principle 2).
 - **Do not summarise the article.** The reader is reading it. That is the anti-goal in
-  [vision.md](vision.md#anti-goals), one sentence from the prose it would be replacing.
+  [product-vision.md](product-vision.md#anti-goals), one sentence from the prose it would be replacing.
 - Say when the article does not say, rather than picking a reading and sounding confident.
 
 The whole article goes in the prompt every time — Greg asked for the answer to be given "the whole
@@ -1420,7 +1420,7 @@ rather than blanked, and if none survives the key comes off entirely.
 - **A comment holds one question and one answer, with no transcript.** The reader can edit their own
   words, and a follow-up box hands the question to a chat rather than growing a thread in the dialog
   ([§ pushing back](#pushing-back)). Anything more is a chatbot with the article in the context
-  window, which is [an explicit anti-goal](vision.md#anti-goals).
+  window, which is [an explicit anti-goal](product-vision.md#anti-goals).
 - **Comments are per-article and per-reader.** Each row is stamped with its owner, and a reader
   sees only their own, bar what a [shared link](#a-shared-link-carries-them-since-2026-09-04) shows.
 
@@ -1521,7 +1521,7 @@ belongs:
 | Stored as | `comments`, one flat table | `chat_threads` / `chat_messages` |
 | Transport | a JSON POST to save; a separate POST streams an answer | a stream |
 
-**Comments are the narrower and safer feature**, and the one whose scoping vision.md's anti-goals
+**Comments are the narrower and safer feature**, and the one whose scoping product-vision.md's anti-goals
 actually argue for. Chat is the one that had to earn its place; the argument is in
 [260826a-chat-mode.md § Say the awkward thing first](../plans/260826a-chat-mode.md#say-the-awkward-thing-first).
 
@@ -1549,7 +1549,7 @@ that model's copy and later digs read it.
 
 ## See also
 
-- [vision.md](vision.md#where-this-goes-after-granularity-zoom) — where "ask in place" sits in the plan
+- [product-vision.md](product-vision.md#where-this-goes-after-granularity-zoom) — where "ask in place" sits in the plan
 - [chat-tools.md § where a passage stands](chat-tools.md#and-so-is-asking-where-a-passage-stands-and-every-claim-says-where-it-came-from) —
   why a question asked from a comment reaches for the web, and marks what is not from the article
 - [block-ids.md](block-ids.md) — the spine, and why losing an anchor beats moving it

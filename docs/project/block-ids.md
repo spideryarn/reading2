@@ -69,7 +69,7 @@ gain one paragraph near the top, and every id below that point shifts by one. No
 note, highlight, and cached gist now points confidently at the wrong paragraph — the failure is
 silent, and it corrupts exactly the reader state we most want to keep.
 
-[vision.md](vision.md#where-this-goes-after-granularity-zoom) asks for
+[product-vision.md](product-vision.md#where-this-goes-after-granularity-zoom) asks for
 **"notes and highlights anchored to block ids, surviving re-extraction"**. Sequential ids cannot
 deliver that sentence. Random ids, minted once and preserved on every subsequent run, can: a
 paragraph keeps its id for as long as it exists, regardless of what is inserted above it.

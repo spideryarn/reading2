@@ -31,7 +31,7 @@ whole is *"not definitely what we're going to do, but it's one direction of trav
 continues his layout from the day before (SPIDERYARN-READING2-7K): *"left-hand-column (if displayed)
 would be stuff that's unanchored to the text, middle column for the text itself, and
 right-hand-column (if displayed) for annotations anchored to the blocks"*. And it is a concrete form
-of [vision.md](vision.md)'s *"eventually, not six modes"*: the band the modes take turns in was
+of [product-vision.md](product-vision.md)'s *"eventually, not six modes"*: the band the modes take turns in was
 always the simpler-first version, not the end state.
 
 ## The picture
@@ -82,7 +82,7 @@ anchored, so placing it costs layout, not a model call.
 | FAQ answers | the passages that answer | right, or a mark | **in the margin** since 261002b, beside the earliest answering passage, shut; marked nowhere in the prose |
 | Timeline events | resolved passages | right, or a mark | data yes; marked in the prose only while Timeline's band is open |
 | Rebuttals, conclusions ("this answers §2", "so…") | blocks | right | **partly** — the relation words *so*, *but* and *vs* are in the margin since 2026-10-03 ([marginalia.md § Relation words](marginalia.md#relation-words)); fuller rebuttals and conclusions are not, and would be a new model pass |
-| Explaining a hard paragraph | blocks | right, collapsed | **no** — needs [vision.md](vision.md)'s difficulty map, which does not exist |
+| Explaining a hard paragraph | blocks | right, collapsed | **no** — needs [product-vision.md](product-vision.md)'s difficulty map, which does not exist |
 | Structure | the whole | left | yes, as a band |
 | Summary | the whole, linked to passages | left | yes, as a band |
 | Summary's Thread view | the whole, posts linked to passages | left | yes, as a wide band (Greg already called it *"its own left-hand column"*, 5A) |

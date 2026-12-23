@@ -641,7 +641,7 @@ as the field, because the matcher buttons sit just below and nothing clips it.
 
 ## Why this is on the augment side of the line
 
-[vision.md](vision.md) exists to refuse tools that read the article *instead of* you. A results list
+[product-vision.md](product-vision.md) exists to refuse tools that read the article *instead of* you. A results list
 is a place that could go wrong, so it is worth being exact about why it does not:
 
 **Every row is an index into the piece.** Press it and the page goes there. That is the same

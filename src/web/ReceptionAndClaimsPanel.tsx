@@ -160,7 +160,7 @@
  * glance where the critiques vs praise are"*. So: no percentage, no bar, no
  * number anywhere. A *"62% negative"* line hands the reader a verdict on a piece
  * they are in the middle of reading, which is the summary-shaped failure
- * docs/project/vision.md exists to refuse.
+ * docs/project/product-vision.md exists to refuse.
  *
  * And `neither` and `cannot-tell` are drawn **as calmly as the other two** — same
  * chip, same size, same words, a quiet colour rather than a warning one. A model

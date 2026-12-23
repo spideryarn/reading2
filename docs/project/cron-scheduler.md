@@ -103,7 +103,7 @@ that on-demand cannot reach, because there is no request they could hang off:
 
 **If it is built, the boring option is a Vercel cron** hitting an authenticated route — one entry in
 `vercel.json`, no new infrastructure, and it runs where the code already runs. That fits
-[vision.md § Principles](vision.md#principles) better than a worker or a queue, and it should be
+[product-vision.md § Principles](product-vision.md#principles) better than a worker or a queue, and it should be
 weighed before anything with more parts. The two things to decide with it are what stops two
 invocations doing the same work at once — [ingest-queue.md](ingest-queue.md)'s claim-and-lease
 pattern already answers that shape, so copy it rather than inventing a second one — and how a run

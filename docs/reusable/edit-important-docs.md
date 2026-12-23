@@ -15,7 +15,8 @@ Two aims at once: make the document as good as it can be, and keep it easy to im
 - **[AGENTS.md](../../AGENTS.md)**, above everything else — it is loaded into every agent's context
   on every turn, so a sentence added there is paid for thousands of times. `CLAUDE.md` is a symlink
   to it; there is only one file.
-- **The seven entry-point docs** listed in AGENTS.md, and
+- **The eight entry-point docs** listed in AGENTS.md, [principles.md](../project/principles.md)
+  among them, and
   [block-ids.md](../project/block-ids.md), the contract everything addresses text through.
 - **Anything in [`docs/reusable/`](README.md)**, including this file — these are instructions agents
   follow instead of inventing a process.

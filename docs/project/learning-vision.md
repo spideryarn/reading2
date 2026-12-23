@@ -13,7 +13,7 @@ reduce the number of sub-modes)?"*;
 
 ## The point
 
-Spideryarn augments reading rather than replacing it (vision.md), and remembering is where that
+Spideryarn augments reading rather than replacing it (product-vision.md), and remembering is where that
 matters most: **the act of recalling is what makes a piece stay with you**, and a model that hands
 the reader a summary takes that act away from them. So every part of Learn is built so that
 the reader does the remembering and the model makes it likely to succeed.
@@ -66,7 +66,7 @@ article."* And on 2026-10-05, widening it: *"it's also about exploring potential
 criticisms and concerns … deepening your thinking around the piece, whereas tutorial submode is more
 about understanding and internalizing what the piece says"* (learn-mode.md § Explore). He renamed the mode
 Learn in the same report. It sits under Learn because thinking with a piece is the other half of what
-vision.md calls internalising it, and because it grew out of Tutorial: when Tutorial was turned
+product-vision.md calls internalising it, and because it grew out of Tutorial: when Tutorial was turned
 towards the author, the own-view turns it gave up needed somewhere to go. Recall, which took
 Tutorial in, sends them there still. It is also the first
 sub-mode that knows what the reader did elsewhere on the article, which the last idea in § Not built

@@ -215,7 +215,7 @@ interface MarkBase {
    * beside it, and it is here because a search hit has a confidence and the
    * reader ought to be able to see which matches the model was sure about. A
    * binary highlight hides the model's uncertainty, which is the opposite of
-   * what docs/project/vision.md § Principles asks for.
+   * what docs/project/product-vision.md § Principles asks for.
    *
    * Where two hits cover the same words the **strongest wins**, rather than the
    * two adding up: opacity that accumulates would make an overlap of two

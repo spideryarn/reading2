@@ -38,7 +38,7 @@ level rather than the second.
 
 ## The tension, named
 
-This is the feature closest to [vision.md](../project/vision.md)'s anti-goal — *"trying to replace
+This is the feature closest to [vision.md](../project/product-vision.md)'s anti-goal — *"trying to replace
 the words with quick and easy summaries"*. Greg's own framing is the answer: **it helps the reader
 orient**, before reading, not instead of it. Three things keep it on the right side of the line:
 

@@ -407,7 +407,7 @@ interface Props {
  * **Every one of these sends you back into the article.** That is the filter,
  * and it is why the most obvious suggestion — "summarise this" — is not here
  * and must not be added: it is the anti-goal
- * ([vision.md](../../docs/project/vision.md)) in a single click, and a chat
+ * ([product-vision.md](../../docs/project/product-vision.md)) in a single click, and a chat
  * that opens by offering to replace the reading is not the feature that was
  * argued for in docs/plans/260826a-chat-mode.md.
  *
@@ -424,11 +424,11 @@ interface Props {
  *    was most useful for.
  *  - **What it assumes you know** — their glossary: *"the terms this piece uses
  *    in a non-obvious way, defined from the piece itself"*.
- *    original-version/glossary.md, and vision.md's own author's-glossary entry.
- *  - **What the author does not say** — vision.md's *argument view*: "claims,
+ *    original-version/glossary.md, and product-vision.md's own author's-glossary entry.
+ *  - **What the author does not say** — product-vision.md's *argument view*: "claims,
  *    the support offered for each, and **the moves the author doesn't make**".
  *    The one on this list nothing else in the app can do.
- *  - **Check my understanding** — vision.md's *recall*: "a few durable
+ *  - **Check my understanding** — product-vision.md's *recall*: "a few durable
  *    questions generated from what the reader actually dwelt on". A reader who
  *    can answer has read it; a reader who cannot has just found out cheaply.
  *
@@ -3055,7 +3055,7 @@ export function WebSources({
  * **What is copied is the model's own text, block ids and all.** They look like
  * noise outside the app and they are the opposite: they are the provenance, and
  * an answer pasted into a note without them is exactly the confident unsourced
- * claim vision.md names as an anti-goal. Stripping them would make the pasted
+ * claim product-vision.md names as an anti-goal. Stripping them would make the pasted
  * version *less* checkable than the one on screen.
  *
  * The tick is not decoration either. A clipboard write returns a promise that

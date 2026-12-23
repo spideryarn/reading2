@@ -330,7 +330,7 @@ with stored attempts, which is what would make it true.
 - [`src/web/useIdeas.ts`](../../src/web/useIdeas.ts) + [`useStepJob.ts`](../../src/web/useStepJob.ts)
   — the read half and the job half of "an artefact with a button".
 - [block-ids.md](../project/block-ids.md) — the contract every `blockIds` here is bound by.
-- [granularity-zoom.md](../project/granularity-zoom.md), [vision.md](../project/vision.md) — *recall*
+- [granularity-zoom.md](../project/granularity-zoom.md), [vision.md](../project/product-vision.md) — *recall*
   is named in vision.md as a thing worth building; this is the half of it that asks.
 - [prompt-caching.md](../project/prompt-caching.md) — the breakpoint the mark call must respect.
 - [silent-success.md](../reusable/silent-success.md) — a quiz that returns twelve plausible questions

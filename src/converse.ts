@@ -37,7 +37,7 @@
  *
  * Every claim must carry a block id — `[spya-k3m9qt]` — and the prompt below
  * spends real space on that because it is the whole difference between this
- * feature and the thing docs/project/vision.md names as an anti-goal:
+ * feature and the thing docs/project/product-vision.md names as an anti-goal:
  *
  * > A chatbot with the article stuffed in the context window.
  *
@@ -1702,7 +1702,7 @@ ${OFFER_TO_REMEMBER}`;
  *
  * **What it may not do is the vision's anti-goal**: replace the reading. So it
  * talks about the piece only enough to say how to approach it, and never
- * summarises it in place of reading (docs/project/vision.md § Anti-goals).
+ * summarises it in place of reading (docs/project/product-vision.md § Anti-goals).
  *
  * **Shared by interpolation**: the id rule and the quotation rule from
  * Recall and Explore; the tool-honesty and untrusted-content rules every
@@ -2117,7 +2117,7 @@ Their job or field is not by itself a reason to use one from it.`;
  * has to *bring* to a passage is usually the real question; do not describe the
  * page they are looking at; keep the author's distinctive words and use ordinary
  * ones for everything else; do not summarise the article. Greg's 1S adds the
- * plain opening and the one analogy. docs/project/vision.md constrains both: the
+ * plain opening and the one analogy. docs/project/product-vision.md constrains both: the
  * answer sends the reader back into the passage rather than standing in for it.
  *
  * ## What it deliberately does NOT say
@@ -4134,7 +4134,7 @@ export async function* converse({
            invented ids and looks perfect. `citations` above counts *web* pages,
            not blocks, which made the line read as though something had been
            cited when nothing had. A run of answers with `citedBlocks: 0` is
-           chat quietly becoming the uncited chatbot vision.md refuses.
+           chat quietly becoming the uncited chatbot product-vision.md refuses.
            Added after a GPT-5.6 review, 2026-08-26. */
         citedBlocks,
         /* **Only when the conversation has articles brought in.** How many of

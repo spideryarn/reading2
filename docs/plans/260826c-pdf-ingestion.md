@@ -1672,7 +1672,7 @@ survive it.
 
 Nothing in the reader is anchored to a block id yet except the ToC and the scroll position, both of
 which are rebuilt in the same run — so today this costs nothing. It costs something the moment
-[notes and highlights](../project/vision.md#where-this-goes-after-granularity-zoom) exist, which is
+[notes and highlights](../project/product-vision.md#where-this-goes-after-granularity-zoom) exist, which is
 the feature random ids were chosen for in the first place. Three ways out, none built:
 
 - **Don't re-extract.** The chunk cache already means a re-run is free and identical; only a

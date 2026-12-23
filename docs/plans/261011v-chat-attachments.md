@@ -31,7 +31,7 @@ plan already left attachments out for this reason: *"a panel that accepts arbitr
 general chatbot that happens to be next to an article"*, worth revisiting *"for a specific need"*.
 The specific need is real. Greg's own list of what reading deeply means includes *"seeing
 connections, perhaps to your own work, being a referee for a journal"*
-([vision.md § Deeply and efficiently](../project/vision.md#deeply-and-efficiently)). The good
+([vision.md § Deeply and efficiently](../project/product-vision.md#deeply-and-efficiently)). The good
 uses all bring **a second text to hold against this one**:
 
 - a related paper, a reply, or a replication

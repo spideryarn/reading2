@@ -722,7 +722,7 @@ Greg, 2026-09-05:
 > as background.
 
 **The framing is the whole feature and a generic gist is the failure.** Fable argued against a model
-call here at all, on [vision.md](vision.md)'s *augments rather than replaces*: once the page is
+call here at all, on [product-vision.md](product-vision.md)'s *augments rather than replaces*: once the page is
 fetched, its own opening paragraph is free, honest, and a door rather than a wall, where a gist lets
 a reader feel they have absorbed the link without following it. What answers that is not a better
 summary but a different question — *how does this stand to the paragraph you are standing in?* — which

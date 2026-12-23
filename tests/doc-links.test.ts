@@ -482,7 +482,7 @@ describe("documentation links", () => {
 /**
  * The second thing this file checks: that the docs tree has no orphans.
  *
- * `AGENTS.md` lists seven entry-point docs, and under each one ("↳ …") the docs
+ * `AGENTS.md` lists eight entry-point docs, and under each one ("↳ …") the docs
  * it owns. That list is the index, so it is also the thing that rots — a new doc
  * gets written, nothing points at it, and it is invisible to every agent that
  * arrives afterwards. Reading it from the working tree rather than from
@@ -494,7 +494,8 @@ describe("documentation links", () => {
  */
 
 const ENTRY_POINTS = [
-  "vision.md",
+  "product-vision.md",
+  "principles.md",
   "architecture.md",
   "reading-view-overview.md",
   "design-css-overview.md",

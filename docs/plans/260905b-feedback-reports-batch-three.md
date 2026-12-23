@@ -6,7 +6,7 @@ The process is [feedback-reports.md](../project/feedback-reports.md); this is th
 
 **Every one is from an admin, so § Who sent it says build it** — no debate about whether it is worth
 doing, because the person who decides that is the person who filed it. What is left to judge is
-*how much*: [simplest version first](../project/vision.md#simpler-first), with the deferred rest
+*how much*: [simplest version first](../project/principles.md#3-simpler-first), with the deferred rest
 named here rather than quietly dropped.
 
 This is an unattended run, so questions, decisions and assumptions land in this file, not in chat.

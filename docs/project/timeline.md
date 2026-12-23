@@ -22,7 +22,7 @@ happen*, but ***when does the piece say these things happened***. Every row is t
 about time, kept at the strength the article made it — which is what makes this an
 evidence-navigation tool rather than the article's plot with the prose removed.
 
-That distinction is not decoration. [vision.md § Anti-goals](vision.md#anti-goals) rules out handing
+That distinction is not decoration. [product-vision.md § Anti-goals](product-vision.md#anti-goals) rules out handing
 the reader a summary they can substitute for reading, and **a timeline is the most summary-shaped
 thing here yet**. Three things answer it, and all three are built in rather than asserted:
 

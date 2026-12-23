@@ -4,7 +4,7 @@ Writers who might take a Zoom call with Greg and use Spideryarn themselves. Greg
 this stage I'd probably rather do things that will help me get in contact with real individual
 users. So maybe actually bloggers would be a good start because they might be up for a Zoom chat."*
 
-Up: [marketing-overview.md](marketing-overview.md) · [vision.md](vision.md)
+Up: [marketing-overview.md](marketing-overview.md) · [product-vision.md](product-vision.md)
 
 **The names are not here.** The list of writers and communities, with notes on each and how to reach them, is in
 `outreach-private/bloggers.md`, which is gitignored because this repo is public

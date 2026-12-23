@@ -19,7 +19,7 @@ A `helpSection()` in [`converse.ts`](../../src/converse.ts), added to the final 
 help turn only. It asks for one or two plain sentences on what the passage is doing, then the thing
 the reader was missing, then **one** analogy or small worked example where it beats another
 restatement — and it says to send them back into the paragraph rather than stand in for it, which is
-[vision.md](../project/vision.md)'s whole point.
+[vision.md](../project/product-vision.md)'s whole point.
 
 Three things it deliberately is not:
 

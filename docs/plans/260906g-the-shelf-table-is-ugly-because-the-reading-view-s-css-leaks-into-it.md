@@ -87,7 +87,7 @@ came back with a clear answer to *"is there a library worth adding?"*: **no.**
 - **shadcn's "data-table" recipe** is not a component; it is a walkthrough, and most of its code is
   row-selection checkboxes, column-visibility dropdowns and faceted filters. Rejected: importing
   feature machinery for a 50-row shelf is exactly the premature complexity
-  [vision.md § Simpler first](../project/vision.md#simpler-first) warns about.
+  [vision.md § Simpler first](../project/principles.md#3-simpler-first) warns about.
 - **TanStack Table v8**, already here, already headless. Keep. If row counts ever reach the
   hundreds, the honest escalation is **TanStack Virtual** — same vendor, same philosophy — and only
   once something shows it is needed. Its own docs put the threshold well above where we are.

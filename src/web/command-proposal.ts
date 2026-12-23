@@ -478,7 +478,7 @@ export const NOT_HERE = "That can't be done from here any more.";
  * tooltip to mean anything and *"a tooltip is not read by anybody in a hurry"*
  * (this repo's own words, 260906b); a coin would make it about money, which
  * readers do not pay per call since they hold slots; a spark would read as "AI
- * magic", which is the flattening voice vision.md rejects. `generates` names
+ * magic", which is the flattening voice product-vision.md rejects. `generates` names
  * what happens.
  *
  * Which rows carry it is `commandGenerates` in CommandBar.tsx. For a mode that

@@ -61,7 +61,7 @@ The evidence, and it is unusually good:
 
 **The pattern across all three is the useful part**, and it is a warning about metrics generally:
 longer lines are faster and worse. Anything that optimises reading *speed* will push you towards a
-layout readers dislike and understand less well. That is [vision.md](../vision.md)'s own argument
+layout readers dislike and understand less well. That is [product-vision.md](../product-vision.md)'s own argument
 about compression, arriving independently from typography research — and it is why our anti-goals
 name "read this in 2 minutes" rather than celebrating it.
 

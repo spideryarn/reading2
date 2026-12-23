@@ -1903,7 +1903,7 @@ async function acquireUpload(
         ? decodeHtml(got, null)
         : await convertedText(format, got, upload.filename, () => refuse("not-a-pdf"));
 
-  /* **And the file itself, kept**, because it is the reader's (vision.md,
+  /* **And the file itself, kept**, because it is the reader's (product-vision.md,
      principle 6) and the page above is only what we made of it. Under the
      arrived bytes' own hash — the `sha256` this manifest records and
      `article_revisions.raw_sha256` stores — with the extension of the format,

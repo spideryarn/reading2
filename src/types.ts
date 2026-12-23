@@ -568,7 +568,7 @@ export interface GlossaryEntry {
    * the reader choose to sort. The middle option of three — our own review of
    * the original recommended dropping them outright, on the grounds that
    * ranking terms by importance is the model doing the reader's prioritising
-   * (vision.md § Principles). Keeping them but never sorting by them silently
+   * (product-vision.md § Principles). Keeping them but never sorting by them silently
    * is the answer to that: the ranking is available and it is asked for.
    */
   difficulty?: number;
@@ -991,7 +991,7 @@ export interface Idea {
    * That is the opposite of the glossary's rule, and deliberately: an unmatched
    * glossary entry is still a definition you can read, where an idea with no
    * occurrence is a claim with no evidence and no way back to the page, which
-   * vision.md § Principles 4 refuses.
+   * product-vision.md § Principles 4 refuses.
    */
   occurrences: IdeaOccurrence[];
 }
@@ -4178,7 +4178,7 @@ export interface ResetResponse {
    article in `data/<slug>/chat.json` exactly as comments.json does.
 
    See docs/plans/260826a-chat-mode.md, and note the one rule that separates this from
-   the chatbot vision.md names as an anti-goal: **an assistant message must
+   the chatbot product-vision.md names as an anti-goal: **an assistant message must
    carry block ids**, so every claim has a way back to the passage it came
    from. That contract is enforced in the prompt (src/converse.ts) and rendered
    as clickable chips (src/web/ChatPanel.tsx). */
@@ -7473,7 +7473,7 @@ export type ReceptionRelation =
  * 2026-09-05: *"we could just have valence be (+1, -1, neutral, unknown), and
  * include it?"* — and, on the thing we are not building: a *"62% negative"* line
  * hands the reader a verdict on a piece they are in the middle of reading, which
- * is the summary-shaped failure docs/project/vision.md exists to refuse. No
+ * is the summary-shaped failure docs/project/product-vision.md exists to refuse. No
  * numeric lean is computed or stored anywhere.
  *
  * **The words are agreement words, and that is the repair.** This was
