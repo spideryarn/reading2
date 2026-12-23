@@ -262,6 +262,17 @@ Each is committed on its own, with a test seen to fail first where behaviour cha
 Nothing is outstanding. Greg added `gregdetre/coordinator` to the box's token on 2026-12-23; reading and a
 dry-run push from the box both work.
 
+## Taken over from the session that was planning HealthySelf, 2026-12-23
+
+- **For `provision.sh`:** the box's default Claude model was set by hand and should be provisioned as
+  `opus`, which follows new releases, rather than a pinned version.
+- **Readiness has reached no verdict since 17 November**, as the Overseer reports it: full runs hit their
+  120-minute limit. Stage 3 needs a working "before" and Stage 4 needs a fresh passing run, so this has
+  to be fixed before cutover.
+- **The alarm of D8** comes early in Stage 3 rather than last, since its absence hid an outage for weeks.
+- **HealthySelf** has its own plan, in its repo: `docs/plans/261223b-feedback-loop-on-the-server.md`.
+  The watcher on Greg's Mac stops before the server takes over that queue. Hello Zenno comes after it.
+
 **Order, settled unless Greg says otherwise: extraction first, HealthySelf after it.** Greg, 2026-12-23,
 as relayed by the session planning HealthySelf: *"I'm not in a huge rush re HealthySelf on the server -
 so go with whatever's going to be easy/robust/long-term-good, even if it's slower & steadier"*. The
