@@ -198,7 +198,7 @@ That's fine. Every doc has exactly one owner, and `tests/doc-links.test.ts` enfo
   Mac only.
 - **[`docs/reusable/`](docs/reusable/README.md)** — notes that aren't about this project and are
   meant to be carried elsewhere, several copied in from Greg's
-  [gjdutils](https://github.com/gregdetre/gjdutils/tree/main/docs/instructions) library of "how to
+  [gjdutils](https://github.com/gregdetre/gjdutils/tree/main/docs/obsolete/instructions) library of "how to
   do this kind of task well" instructions. **When a task matches one, follow it rather than
   inventing a process.** The index is [docs/reusable/README.md](docs/reusable/README.md); the one
   worth knowing unprompted is [silent-success.md](docs/reusable/silent-success.md). One of them is a

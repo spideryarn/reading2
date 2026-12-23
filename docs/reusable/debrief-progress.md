@@ -1,7 +1,7 @@
 # Debrief progress
 
 > **Provenance.** Copied 2026-08-31 from
-> [`docs/instructions/DEBRIEF_PROGRESS.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/DEBRIEF_PROGRESS.md)
+> [`docs/obsolete/instructions/DEBRIEF_PROGRESS.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/DEBRIEF_PROGRESS.md)
 > in gregdetre/gjdutils — see [gjdutils-instructions.md](gjdutils-instructions.md). Verbatim apart
 > from the paths, and the lead-in below, which is this repo's.
 

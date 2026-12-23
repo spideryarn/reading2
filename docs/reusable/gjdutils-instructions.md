@@ -2,7 +2,10 @@
 
 Greg keeps a library of reusable agent instructions — "how to do a recurring kind of task well" — in
 his [gjdutils](https://github.com/gregdetre/gjdutils) repo, under
-[`docs/instructions/`](https://github.com/gregdetre/gjdutils/tree/main/docs/instructions).
+[`docs/obsolete/instructions/`](https://github.com/gregdetre/gjdutils/tree/main/docs/obsolete/instructions).
+
+**Upstream is now marked obsolete** (Greg, 2026-12-23) and no longer maintained. Prefer the copies here,
+which have moved on; go upstream only for something that was never copied.
 
 They're written to be dropped into any project. **When a task matches one of them, go and read it**
 rather than inventing a process. A handful have been copied into this repo already (see below); the
@@ -25,7 +28,7 @@ rest are one fetch away.
 ## Others worth knowing about
 
 Not copied here, but frequently the right thing to read — all under
-`https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/`:
+`https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/`:
 
 - `SOUNDING_BOARD_MODE.md` — think-with-the-user mode; several of the docs above assume it
 - `WRITE_EVERGREEN_DOC.md` — the other doc format the rest refer to (`WRITE_PLANNING_DOC.md` is copied)

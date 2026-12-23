@@ -1,12 +1,12 @@
 # Write a planning doc
 
 > **Provenance.** Copied 2026-08-31 from
-> [`docs/instructions/WRITE_PLANNING_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/WRITE_PLANNING_DOC.md)
+> [`docs/obsolete/instructions/WRITE_PLANNING_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/WRITE_PLANNING_DOC.md)
 > in gregdetre/gjdutils — see [gjdutils-instructions.md](gjdutils-instructions.md). Upstream's
 > `planning/` is `docs/plans/` here, and the naming convention has a script; the rest is close to
 > verbatim. Upstream also defers to
-> [`WRITE_EVERGREEN_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/WRITE_EVERGREEN_DOC.md)
-> and [`SOUNDING_BOARD_MODE.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/SOUNDING_BOARD_MODE.md),
+> [`WRITE_EVERGREEN_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/WRITE_EVERGREEN_DOC.md)
+> and [`SOUNDING_BOARD_MODE.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/SOUNDING_BOARD_MODE.md),
 > neither of which has been copied here.
 
 This is a guide for writing planning/project management `.md` files. These are for thinking through
