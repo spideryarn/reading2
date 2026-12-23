@@ -5,6 +5,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   unlinkSync,
   utimesSync,
   writeFileSync,
@@ -22,7 +23,7 @@ import {
   recordRefusal,
 } from "../admission-journal.js";
 import { ADMISSION_POLICY_VERSION } from "../vitest-admission.js";
-import { decideTick, type TickDecision, type TickInput } from "../tools/fleet/readiness-loop.js";
+import { decideTick, type TickDecision, type TickInput } from "../tools/readiness/readiness-loop.js";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dirs: string[] = [];
@@ -401,9 +402,38 @@ describe("the admission refusal journal", () => {
     utimesSync(stale, new Date(nowMs - 2 * 60 * 60 * 1_000), new Date(nowMs - 2 * 60 * 60 * 1_000));
     utimesSync(fresh, new Date(nowMs - 30 * 60 * 1_000), new Date(nowMs - 30 * 60 * 1_000));
 
-    expect(readRefusals({ dir, nowMs })).toEqual({ kind: "read", entries: [], unparseableLines: 0 });
+    expect(readRefusals({ dir })).toEqual({ kind: "read", entries: [], unparseableLines: 0 });
+    expect(existsSync(stale), "a read deletes nothing").toBe(true);
+    expect(pruneRefusals({ dir, nowMs })).toBe(true);
     expect(existsSync(stale)).toBe(false);
     expect(existsSync(fresh)).toBe(true);
+  });
+
+  it("leaves every file as it was when read, however far over the cap", () => {
+    const dir = mkdtempSync(join(tmpdir(), "admission-journal-read-only-"));
+    dirs.push(dir);
+    expect(recordRefusal(input, { dir, now: () => new Date("2026-09-10T00:00:00.000Z") })).toBe(true);
+    const [name] = finalNames(dir);
+    const record = readFileSync(join(dir, name as string));
+    for (let index = 1; index <= MAX_RETAINED_REFUSALS + 5; index += 1) {
+      const at = new Date(Date.parse("2026-09-10T00:00:00.000Z") + index).toISOString().replaceAll(":", "-");
+      writeFileSync(join(dir, (name as string).replace("2026-09-10T00-00-00.000Z", at)), record);
+    }
+    const stale = join(dir, ".tmp-101-stale");
+    writeFileSync(stale, "{partial");
+    utimesSync(stale, new Date(0), new Date(0));
+    const onDisk = () => readdirSync(dir).sort().map((file) => [file, statSync(join(dir, file)).mtimeMs, readFileSync(join(dir, file), "utf8")]);
+    const before = onDisk();
+    expect(before).toHaveLength(MAX_RETAINED_REFUSALS + 7);
+
+    const read = readRefusals({ dir });
+    expect(read.kind === "read" ? read.entries : []).toHaveLength(MAX_RETAINED_REFUSALS);
+    expect(onDisk()).toEqual(before);
+
+    // The writer is what brings it back to the cap, and what clears the stale temporary file.
+    expect(recordRefusal(input, { dir })).toBe(true);
+    expect(finalNames(dir)).toHaveLength(MAX_RETAINED_REFUSALS);
+    expect(existsSync(stale)).toBe(false);
   });
 
   it("counts unparseable record files while retaining the readable entries", () => {
@@ -479,11 +509,7 @@ describe("the admission refusal journal", () => {
     let writerB: ReturnType<typeof pausedCollisionWriter> | null = null;
     try {
       await waitForFile(a.ready);
-      expect(readRefusals({ dir, nowMs: Date.now() + 2 * 60 * 60 * 1_000 })).toEqual({
-        kind: "read",
-        entries: [],
-        unparseableLines: 0,
-      });
+      expect(pruneRefusals({ dir, nowMs: Date.now() + 2 * 60 * 60 * 1_000 })).toBe(true);
       writerB = pausedCollisionWriter(dir, 22, b.ready, b.release, b.result);
       await waitForFile(b.ready);
       writeFileSync(a.release, "release a");

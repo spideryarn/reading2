@@ -24,7 +24,7 @@ import { join } from "node:path";
 
 const DEFAULT_ADMISSION_JOURNAL_DIR = join(homedir(), ".fleet-admission");
 const MAX_REFUSAL_RECORD_BYTES = 1024;
-/** Reader-enforced: JSON parsing and retained storage stop at this count. */
+/** Writers delete down to this count, and a reader parses no more than it. */
 export const MAX_RETAINED_REFUSALS = 256;
 const STALE_TEMPORARY_FILE_MS = 60 * 60 * 1_000;
 const FINAL_REFUSAL_NAME =
@@ -86,7 +86,22 @@ function timestampForName(at: string): string {
   return at.replaceAll(":", "-");
 }
 
+/**
+ * Record one refusal, then prune. Pruning is the writers' job, so a reader can
+ * be read-only; a failed prune changes neither the answer nor the caller, and
+ * the next writer tries again.
+ */
 export function recordRefusal(input: RefusalInput, options: JournalOptions = {}): boolean {
+  const recorded = writeRefusal(input, options);
+  try {
+    pruneRefusals({ dir: options.dir });
+  } catch {
+    /* Best effort, as above. */
+  }
+  return recorded;
+}
+
+function writeRefusal(input: RefusalInput, options: JournalOptions): boolean {
   let temporaryPath: string | null = null;
   let temporaryCreated = false;
   let temporaryFd: number | null = null;
@@ -159,15 +174,15 @@ export function recordRefusal(input: RefusalInput, options: JournalOptions = {})
       try {
         unlinkSync(temporaryPath);
       } catch {
-        /* A crash can leave the same shape; the reader ignores it and later
-           removes it once stale. Cleanup must not escape this best-effort leaf. */
+        /* A crash can leave the same shape; readers ignore it and a later
+           writer removes it once stale. Cleanup must not escape this best-effort leaf. */
       }
     }
     return false;
   }
 }
 
-type RefusalRead =
+export type RefusalRead =
   | { kind: "read"; entries: RefusalEntry[]; unparseableLines: number }
   | { kind: "directory-absent" }
   | { kind: "unreadable"; why: string };
@@ -236,10 +251,14 @@ type PruneOptions = {
   unlinkFile?: ((path: string) => void) | undefined;
 };
 
-type JournalSnapshot = {
-  retainedNames: string[];
-  removed: boolean;
-};
+/** The last `maxRecords` record names, oldest first. The name starts with the time, so name order is time order. */
+function newestRefusals(names: string[], maxRecords: number): string[] {
+  if (!Number.isSafeInteger(maxRecords) || maxRecords < 0) {
+    throw new RangeError("maxRecords must be a non-negative safe integer");
+  }
+  const finalNames = names.filter((name) => FINAL_REFUSAL_NAME.test(name)).sort();
+  return finalNames.slice(Math.max(0, finalNames.length - maxRecords));
+}
 
 function removeIfPresent(path: string, unlinkFile: (path: string) => void): boolean {
   try {
@@ -251,11 +270,17 @@ function removeIfPresent(path: string, unlinkFile: (path: string) => void): bool
   }
 }
 
-function pruneSnapshot(dir: string, names: string[], options: Omit<PruneOptions, "dir">): JournalSnapshot {
-  const maxRecords = options.maxRecords ?? MAX_RETAINED_REFUSALS;
-  if (!Number.isSafeInteger(maxRecords) || maxRecords < 0) {
-    throw new RangeError("maxRecords must be a non-negative safe integer");
+/** Remove temporary files a crashed writer left, and every record past the newest `maxRecords`. */
+export function pruneRefusals(options: PruneOptions = {}): boolean {
+  const dir = options.dir ?? DEFAULT_ADMISSION_JOURNAL_DIR;
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw cause;
   }
+  const retained = new Set(newestRefusals(names, options.maxRecords ?? MAX_RETAINED_REFUSALS));
   const unlinkFile = options.unlinkFile ?? unlinkSync;
   const nowMs = options.nowMs ?? Date.now();
   let removed = false;
@@ -275,33 +300,22 @@ function pruneSnapshot(dir: string, names: string[], options: Omit<PruneOptions,
     }
   }
 
-  const finalNames = names.filter((name) => FINAL_REFUSAL_NAME.test(name)).sort();
-  const excess = Math.max(0, finalNames.length - maxRecords);
-  for (const name of finalNames.slice(0, excess)) {
+  for (const name of names) {
+    if (!FINAL_REFUSAL_NAME.test(name) || retained.has(name)) continue;
     removed = removeIfPresent(join(dir, name), unlinkFile) || removed;
   }
-  return { retainedNames: finalNames.slice(excess), removed };
-}
-
-export function pruneRefusals(options: PruneOptions = {}): boolean {
-  const dir = options.dir ?? DEFAULT_ADMISSION_JOURNAL_DIR;
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw cause;
-  }
-  return pruneSnapshot(dir, names, options).removed;
+  return removed;
 }
 
 type ReadRefusalOptions = Pick<JournalOptions, "dir"> & {
   readFile?: ((path: string) => string) | undefined;
   maxRecords?: number | undefined;
-  nowMs?: number | undefined;
-  unlinkFile?: ((path: string) => void) | undefined;
 };
 
+/**
+ * The newest records. **Deletes nothing**: until 2026-12-23 this also pruned, so
+ * loading a dashboard page changed the store. {@link recordRefusal} prunes now.
+ */
 export function readRefusals(options: ReadRefusalOptions = {}): RefusalRead {
   const dir = options.dir ?? DEFAULT_ADMISSION_JOURNAL_DIR;
   let names: string[];
@@ -311,26 +325,16 @@ export function readRefusals(options: ReadRefusalOptions = {}): RefusalRead {
     if ((cause as NodeJS.ErrnoException).code === "ENOENT") return { kind: "directory-absent" };
     return { kind: "unreadable", why: `${dir} could not be read: ${(cause as Error).message}` };
   }
-  let retainedNames: string[];
-  try {
-    retainedNames = pruneSnapshot(dir, names, {
-      maxRecords: options.maxRecords,
-      nowMs: options.nowMs,
-      unlinkFile: options.unlinkFile,
-    }).retainedNames;
-  } catch (cause) {
-    return { kind: "unreadable", why: `${dir} could not be pruned: ${(cause as Error).message}` };
-  }
   const readFile = options.readFile ?? ((path: string) => readFileSync(path, "utf8"));
   const entries: RefusalEntry[] = [];
   let unparseableLines = 0;
-  for (const name of retainedNames) {
+  for (const name of newestRefusals(names, options.maxRecords ?? MAX_RETAINED_REFUSALS)) {
     let encoded: string;
     try {
       encoded = readFile(join(dir, name));
     } catch (cause) {
-      /* Another reader may have taken an older snapshot and pruned this file.
-         That is retention, not a failure to read the directory. */
+      /* A writer may have pruned this file since the listing. That is
+         retention, not a failure to read the directory. */
       if ((cause as NodeJS.ErrnoException).code === "ENOENT") continue;
       return {
         kind: "unreadable",
