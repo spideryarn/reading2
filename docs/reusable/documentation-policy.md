@@ -102,6 +102,22 @@ will read is not doing its job, however true it is.
 - **File names are lower-case kebab-case**, everywhere, even when copied in from somewhere that
   shouted. Rename on sight and fix the links.
 
+## Not in Claude's memory
+
+**Anything worth remembering goes in a markdown doc in Git, never only in an agent's own memory.** Greg,
+2026-12-23: *"I don't really want important knowledge to be in the Claude memory. I want it to be in our
+markdown documents in either the project repo or the coordinator repo with appropriate links and
+signposts, e.g., from CLAUDE.md."* Memory lives on one machine and in one login, other agents cannot see
+it, and nobody reviews it or notices when it goes stale.
+
+- **Which repo?** A fact about one project goes in that project's docs. One about how agents, the box or
+  several projects work goes in the coordinator repo, once it holds the docs. A public repo gets nothing
+  private.
+- **Which doc?** The one that already owns the subject, with a signpost if an agent would not find it.
+- **Found something in memory?** Check it is still true, move it, make sure the doc has landed, and then
+  delete the memory file and its line in `MEMORY.md`. Look in every Claude login's folder, on both
+  machines: `<config dir>/projects/<project>/memory/`.
+
 ## Keeping it true
 
 - **Correct a stale or wrong comment wherever you find it**, without asking — the general rule is

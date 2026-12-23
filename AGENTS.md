@@ -245,7 +245,9 @@ Four things are ours:
   [open-questions.md](docs/project/open-questions.md) gets decided, write it into the doc that owns
   it and delete the question. That file should shrink. The same goes for anything you learn, and for
   any preference or permission Greg gives you: write it into the doc that owns it, in Git, not into
-  your own auto-memory, which lives on one machine and is lost with it. (Greg, 2026-10-05.)
+  your own auto-memory, which lives on one machine and is lost with it. (Greg, 2026-10-05.) How, and
+  what to do with a memory you find:
+  [documentation-policy.md § Not in Claude's memory](docs/reusable/documentation-policy.md#not-in-claudes-memory).
 - **Keep this file short.** Detail goes in the doc; this file gets a line.
 
 ## Working agreements for agents
