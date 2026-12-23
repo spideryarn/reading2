@@ -131,7 +131,7 @@ async function settle() {
 
 
 /** `refuse`: the box's done action turns down whatever lands, as a too-long answer is. */
-function harness({ refuse = false }: { refuse?: boolean } = {}) {
+function harness({ refuse = false, doubleStop }: { refuse?: boolean; doubleStop?: boolean } = {}) {
   let field: UseDictationField | null = null;
   let shown = "";
   const sent: Array<{ value: string; busy: boolean }> = [];
@@ -148,6 +148,7 @@ function harness({ refuse = false }: { refuse?: boolean } = {}) {
         sent.push({ value, busy: current.busy });
         return true;
       },
+      ...(doubleStop === undefined ? {} : { doubleStop }),
       box,
       context: { kind: "profile" },
       transcribe,
@@ -452,5 +453,41 @@ describe("submit: Send pressed, whatever the microphone is doing", () => {
     await settle();
     await h.answer(0, failed);
     expect(h.get().unsent).toBe(false);
+  });
+});
+
+/* **A done action without the double press** — the note under an Illustrated
+   picture, whose done action is a paid repaint (Greg's "A" to q-eqajp0, plan
+   261223b). Its own button still stops the microphone and runs it. */
+describe("doubleStop: false", () => {
+  it("does not offer the double press", () => {
+    expect(harness({ doubleStop: false }).get().doubleStop).toBe(false);
+  });
+
+  it("stops at the first press, with no hold, and a second press runs nothing", async () => {
+    const h = harness({ doubleStop: false });
+    await h.start();
+    clock += 3000;
+    act(() => h.recorder().emit(300));
+    act(() => h.get().toggle());
+    expect(holds.pending()).toBe(0);
+    expect(h.get().dictation.armed, "stopped at once").toBe(false);
+    await settle();
+    expect(h.get().sendingAfter).toBe(false);
+    await h.answer(0, ok("only words"));
+    expect(h.shown()).toBe("only words");
+    expect(h.sent).toEqual([]);
+  });
+
+  it("still runs the done action when its own button is pressed while listening", async () => {
+    const h = harness({ doubleStop: false });
+    await h.start();
+    clock += 3000;
+    act(() => h.recorder().emit(300));
+    act(() => h.get().submit());
+    await settle();
+    expect(h.sent).toEqual([]);
+    await h.answer(0, ok("asked for"));
+    expect(h.sent).toEqual([{ value: "asked for", busy: false }]);
   });
 });

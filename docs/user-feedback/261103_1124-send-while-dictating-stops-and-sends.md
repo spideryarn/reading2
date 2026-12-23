@@ -1,7 +1,7 @@
 ---
 reports: spya-gjcyq3
 ending: shipped
-comment: Send while dictating now stops the microphone and sends once your words are in, in every box with a Send. If the words don't come through, nothing is sent and the box says so. Illustrated's Paint again is asked about.
+comment: Send while dictating now stops the microphone and sends once your words are in, in every box with a Send. If the words don't come through, nothing is sent and the box says so. Illustrated's Paint again does the same, and repaints nothing if the words don't come.
 ---
 # Send while dictating stops the microphone and sends
 
@@ -41,10 +41,14 @@ no addenda), 2026-11-03 11:24 UTC, from the landing page, build `a6d2d90a`. Sess
 - **On the way**, an older bug Sol found: a Send pressed during a Try again that failed was never
   cleared, so a later Try again that worked would have sent unasked (Feedback's Send had it too).
 
+- **Paint again under an Illustrated picture**, added 2026-12-23 after Greg's "A" to
+  [`q-eqajp0`](questions/q-eqajp0.md) (`spya-yvysnu`): it stops the microphone, waits for the words,
+  then repaints. A double press on Stop still does nothing there. On `dev`, not deployed. Plan
+  [261223b](../plans/261223b-paint-again-while-dictating-stops-the-microphone-and-repaints.md),
+  queue item `qi-n3edc73j`.
+
 ## Not built
 
-- **Paint again under an Illustrated picture** — a paid repaint on words not yet read; the double
-  press there already waited on Greg. Asked as `q-eqajp0`; queue item `qi-n3edc73j`.
 - Left out on purpose: Annotate's Ask AI (not the box's done action, so it waits for the words), a
   command-bar row clicked mid-dictation (it names another action), and the boxes with no Send (the
   profile boxes, the add page's two, the comment's own note), which save themselves.
