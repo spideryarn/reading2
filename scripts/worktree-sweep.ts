@@ -115,7 +115,7 @@ import type { InUse } from "./worktree-inuse.js";
    file classifies; that one removes. `RemoveOutcome` is re-exported so the
    sweep's own tests and callers keep their import site. */
 import { classifyRegistration, inBulk, liveness, removeWorktree, type RemoveOptions, type RemoveOutcome } from "./worktree-remove.js";
-import { GIT_LOCATION_ENV } from "../tools/fleet/readiness-git.js";
+import { GIT_LOCATION_ENV } from "../tools/readiness/readiness-git.js";
 
 export type { RemoveOutcome };
 

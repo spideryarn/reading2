@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { makeFailedTestFilesCapture, parseFailedTestFiles } from "../tools/fleet/readiness-parse";
+import { makeFailedTestFilesCapture, parseFailedTestFiles } from "../tools/readiness/readiness-parse";
 
 const heading = "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n\n";
 const divider = "⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\n";

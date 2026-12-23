@@ -34,7 +34,8 @@ export type AdmissionRequestKind = "test" | "review" | "browser";
 
 export type AdmissionPolicyView =
   | { gateVersion: number; explanation: string; whyWithheld: null }
-  | { gateVersion: number; explanation: null; whyWithheld: string };
+  /** Null when the server could not ask the app which policy it runs. */
+  | { gateVersion: number | null; explanation: null; whyWithheld: string };
 
 type WorkerForecastView = {
   nominalWorkers: number;
@@ -177,11 +178,13 @@ function parseRequestKind(raw: unknown): AdmissionRequestKind | null {
 
 function parsePolicy(raw: unknown): AdmissionPolicyView | null {
   if (!isRecord(raw)) return null;
-  const gateVersion = nonNegativeInteger(raw["gateVersion"]);
-  if (gateVersion === null) return null;
-
   const explanation = raw["explanation"];
   const whyWithheld = raw["whyWithheld"];
+  if (raw["gateVersion"] === null && explanation === null && nonEmptyString(whyWithheld) !== null) {
+    return { gateVersion: null, explanation: null, whyWithheld: whyWithheld as string };
+  }
+  const gateVersion = nonNegativeInteger(raw["gateVersion"]);
+  if (gateVersion === null) return null;
   if (nonEmptyString(explanation) !== null && whyWithheld === null) {
     return { gateVersion, explanation: explanation as string, whyWithheld: null };
   }

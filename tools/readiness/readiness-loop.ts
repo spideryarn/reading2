@@ -5,11 +5,11 @@
  * expensive check would tell the Readiness tab anything new.
  */
 import { decideAdmission, type AdmissionDecision } from "../../vitest-admission.js";
-import { computeVerdict, type HealthReport } from "./health.js";
+import { computeVerdict, type HealthReport } from "../fleet/health.js";
 import type { DevSnapshot } from "./readiness-git.js";
 import type { StoreRead } from "./readiness-store.js";
 import { aboutDevTree, readinessVerdict } from "./readiness-verdict.js";
-import { WINDOW_HOURS } from "./readiness-wiring.js";
+import { WINDOW_HOURS } from "./readiness-collect.js";
 import type { Reading, TreeStamp } from "./readiness.js";
 
 /**

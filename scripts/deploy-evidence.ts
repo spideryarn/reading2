@@ -21,9 +21,9 @@
  * `readinessVerdict`, whose five clauses took five review rounds — and adds
  * only what the deploy needs on top: which checkout, and how recently.
  */
-import { aboutDevTree, readinessVerdict } from "../tools/fleet/readiness-verdict.js";
-import { PREPARATION_VERSION, type FinishedRecord, type Reading } from "../tools/fleet/readiness.js";
-import { asTestOutcome, RERUN_FILES_MAX, TEST_OUTCOME_VERSION, type TestOutcome } from "../tools/fleet/test-outcome.js";
+import { aboutDevTree, readinessVerdict } from "../tools/readiness/readiness-verdict.js";
+import { PREPARATION_VERSION, type FinishedRecord, type Reading } from "../tools/readiness/readiness.js";
+import { asTestOutcome, RERUN_FILES_MAX, TEST_OUTCOME_VERSION, type TestOutcome } from "../tools/readiness/test-outcome.js";
 import { SUITE_BUILDS } from "./deploy-checks.js";
 
 /**
@@ -66,7 +66,7 @@ export function testEvidenceFor(opts: {
   /** Records in the store that would not parse. Any at all forces `run`. */
   unreadable: number;
   nowMs: number;
-  /** `readinessRunnerPath(primary)`, from tools/fleet/readiness.ts. */
+  /** `readinessRunnerPath(primary)`, from tools/readiness/readiness.ts. */
   runnerCwd: string;
   /** sha256 of the primary's `.env.local` now, hex; null when there is none. */
   envLocalSha256: string | null;

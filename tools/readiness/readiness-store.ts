@@ -57,7 +57,7 @@
  * records past the retention age, a bounded number per run. `unlink` is
  * idempotent, so two writers racing on the same victim is not an event.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { isAbsolute, join } from "node:path";
 
@@ -248,16 +248,16 @@ export function processStillAlive(record: RunRecord): boolean {
   return record.procStartToken === now;
 }
 
+function notAbsolute(dir: string): string {
+  return (
+    `the readiness directory must be an absolute path, and this is ${JSON.stringify(dir)} — ` +
+    "a relative one resolves differently for a systemd unit and for an agent in a worktree, " +
+    "which is two plausible histories and no way to tell them apart"
+  );
+}
+
 export function openReadinessStore(dir: string = DEFAULT_READINESS_DIR): OpenedStore {
-  if (!isAbsolute(dir)) {
-    return {
-      kind: "refused",
-      why:
-        `the readiness directory must be an absolute path, and this is ${JSON.stringify(dir)} — ` +
-        "a relative one resolves differently for a systemd unit and for an agent in a worktree, " +
-        "which is two plausible histories and no way to tell them apart",
-    };
-  }
+  if (!isAbsolute(dir)) return { kind: "refused", why: notAbsolute(dir) };
   const runs = join(dir, RUNS_SUBDIR);
   try {
     mkdirSync(runs, { recursive: true });
@@ -289,69 +289,7 @@ export function openReadinessStore(dir: string = DEFAULT_READINESS_DIR): OpenedS
       writeAtomically(join(runs, name), runs, `${JSON.stringify(record, null, 2)}\n`);
     },
 
-    read(options) {
-      const isAlive = options.isAlive ?? processStillAlive;
-      const readings: Reading[] = [];
-      const unreadable: { file: string; why: string }[] = [];
-      let filesInWindow = 0;
-
-      let names: string[];
-      try {
-        names = readdirSync(runs);
-      } catch (err) {
-        /* An unreadable directory is reported as one unreadable entry rather
-           than as an empty history: "we could not look" and "there is nothing
-           there" must not draw the same. */
-        return {
-          readings: [],
-          unreadable: [{ file: runs, why: `could not list the directory: ${(err as Error).message}` }],
-          filesInWindow: 0,
-        };
-      }
-
-      const floor = options.sinceMs - WINDOW_LOOKBACK_MS;
-      for (const name of names) {
-        const startedMs = startedAtFromFileName(name);
-        /* Not one of ours: not an error, and not counted as a hole either. A
-           temp file mid-rename looks exactly like this for a few microseconds. */
-        if (startedMs === null) continue;
-        if (startedMs < floor) continue;
-        filesInWindow += 1;
-
-        const path = join(runs, name);
-        let text: string;
-        try {
-          const size = statSync(path).size;
-          if (size > MAX_RECORD_BYTES) {
-            unreadable.push({ file: name, why: `${size} bytes is far larger than any record we write` });
-            continue;
-          }
-          text = readFileSync(path, "utf8");
-        } catch (err) {
-          const code = (err as NodeJS.ErrnoException).code;
-          /* Swept out from under us between the listing and the read. That is
-             the retention sweep working, not a hole. */
-          if (code === "ENOENT") continue;
-          unreadable.push({ file: name, why: `could not read it: ${(err as Error).message}` });
-          continue;
-        }
-
-        const record = parseRunRecord(text);
-        if (record === null) {
-          unreadable.push({ file: name, why: "the file is not a readiness record this build understands" });
-          continue;
-        }
-        const reading = resolveRecord(record, options.nowMs, isAlive);
-        if (reading.atMs >= options.sinceMs) readings.push(reading);
-      }
-
-      /* **Sorted by semantic time, not by directory order.** Once a backfill
-         exists, "the last one listed" is not "the most recent" — a scan can
-         produce yesterday's runs after today's, and a reader modelled on the
-         health store's append order would call yesterday the latest. */
-      readings.sort((a, b) => a.atMs - b.atMs);
-      return { readings, unreadable, filesInWindow };
-    },
+    read: (options) => readRuns(runs, options),
 
     sweep(nowMs) {
       let removed = 0;
@@ -380,7 +318,98 @@ export function openReadinessStore(dir: string = DEFAULT_READINESS_DIR): OpenedS
   return { kind: "open", store, dir: runs };
 }
 
-/** Is there a store there at all? For the route's "nothing has ever been recorded" sentence. */
-export function readinessDirExists(dir: string = DEFAULT_READINESS_DIR): boolean {
-  return existsSync(join(dir, RUNS_SUBDIR));
+/** One read of the store at `runs`. Writes nothing. */
+function readRuns(runs: string, options: ReadOptions): StoreRead {
+  const isAlive = options.isAlive ?? processStillAlive;
+  const readings: Reading[] = [];
+  const unreadable: { file: string; why: string }[] = [];
+  let filesInWindow = 0;
+
+  let names: string[];
+  try {
+    names = readdirSync(runs);
+  } catch (err) {
+    /* An unreadable directory is reported as one unreadable entry rather
+       than as an empty history: "we could not look" and "there is nothing
+       there" must not draw the same. */
+    return {
+      readings: [],
+      unreadable: [{ file: runs, why: `could not list the directory: ${(err as Error).message}` }],
+      filesInWindow: 0,
+    };
+  }
+
+  const floor = options.sinceMs - WINDOW_LOOKBACK_MS;
+  for (const name of names) {
+    const startedMs = startedAtFromFileName(name);
+    /* Not one of ours: not an error, and not counted as a hole either. A
+       temp file mid-rename looks exactly like this for a few microseconds. */
+    if (startedMs === null) continue;
+    if (startedMs < floor) continue;
+    filesInWindow += 1;
+
+    const path = join(runs, name);
+    let text: string;
+    try {
+      const size = statSync(path).size;
+      if (size > MAX_RECORD_BYTES) {
+        unreadable.push({ file: name, why: `${size} bytes is far larger than any record we write` });
+        continue;
+      }
+      text = readFileSync(path, "utf8");
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      /* Swept out from under us between the listing and the read. That is
+         the retention sweep working, not a hole. */
+      if (code === "ENOENT") continue;
+      unreadable.push({ file: name, why: `could not read it: ${(err as Error).message}` });
+      continue;
+    }
+
+    const record = parseRunRecord(text);
+    if (record === null) {
+      unreadable.push({ file: name, why: "the file is not a readiness record this build understands" });
+      continue;
+    }
+    const reading = resolveRecord(record, options.nowMs, isAlive);
+    if (reading.atMs >= options.sinceMs) readings.push(reading);
+  }
+
+  /* **Sorted by semantic time, not by directory order.** Once a backfill
+     exists, "the last one listed" is not "the most recent" — a scan can
+     produce yesterday's runs after today's, and a reader modelled on the
+     health store's append order would call yesterday the latest. */
+  readings.sort((a, b) => a.atMs - b.atMs);
+  return { readings, unreadable, filesInWindow };
+}
+
+export type ReadOnlyStore =
+  | { kind: "open"; dir: string; read(options: ReadOptions): StoreRead }
+  /** No run has ever been recorded here. Not a fault, and not the same as `refused`. */
+  | { kind: "absent"; dir: string }
+  | { kind: "refused"; why: string };
+
+/**
+ * The store for a reader that must not write: `scripts/readiness-report.ts`.
+ * {@link openReadinessStore} creates the directory, which would turn "nothing has
+ * ever been recorded" into an empty history just by asking.
+ */
+export function openReadinessStoreForRead(dir: string = readinessDirFromEnv()): ReadOnlyStore {
+  if (!isAbsolute(dir)) return { kind: "refused", why: notAbsolute(dir) };
+  const runs = join(dir, RUNS_SUBDIR);
+  try {
+    if (!statSync(runs).isDirectory()) return { kind: "refused", why: `${runs} is not a directory` };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { kind: "absent", dir: runs };
+    return { kind: "refused", why: `could not look at ${runs}: ${(err as Error).message}` };
+  }
+  return { kind: "open", dir: runs, read: (options) => readRuns(runs, options) };
+}
+
+/** Whether anything has ever been recorded, for a report: "nothing yet" and "could not look" are different answers. */
+export type StoreState = { kind: "open" | "absent"; dir: string } | { kind: "refused"; why: string };
+
+export function readinessStoreState(): StoreState {
+  const store = openReadinessStoreForRead();
+  return store.kind === "refused" ? store : { kind: store.kind, dir: store.dir };
 }

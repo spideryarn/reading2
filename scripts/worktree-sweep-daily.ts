@@ -50,7 +50,7 @@ import {
   type NotifyOptions,
 } from "./box-notify.js";
 import { classifyAll, removeAll, renderRemoval, type SweepOutcome } from "./worktree-sweep.js";
-import { GIT_LOCATION_ENV } from "../tools/fleet/readiness-git.js";
+import { GIT_LOCATION_ENV } from "../tools/readiness/readiness-git.js";
 
 /** How many trees the message names before "and N more". The journal has them all. */
 export const NAMED_MAX = 8;

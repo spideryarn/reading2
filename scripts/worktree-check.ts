@@ -107,7 +107,7 @@ import { fileURLToPath } from "node:url";
 import { isMain } from "../src/is-main.js";
 import { CORPUS_HALVES, CORPUS_ROOT } from "./corpus-materialise.js";
 import { TRUNK_BRANCH } from "./deploy-checks.js";
-import { gitEnv } from "../tools/fleet/readiness-git.js";
+import { gitEnv } from "../tools/readiness/readiness-git.js";
 import { gitCommonDir, gitDir, inLinkedWorktree, worktreePointerProblem } from "./worktree-port.js";
 
 /* ---------------------------------------------------------------- facts -- */

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   ADMISSION_POLICY_VERSION,
@@ -18,9 +18,9 @@ import {
   admissionPayload,
   explainAdmission,
   parseAdmissionRequest,
-  type AdmissionRouteDeps,
 } from "../tools/fleet/routes-admission.js";
-import type { AdmissionCensusState, AdmissionPayload, AdmissionRequest } from "../tools/fleet/wire.js";
+import type { AdmissionPayload, AdmissionRequest } from "../tools/fleet/wire.js";
+import { admissionDeps } from "./helpers/admission-answer.js";
 
 const dirs: string[] = [];
 const previousOverride = process.env.VITEST_MAX_WORKERS;
@@ -47,34 +47,22 @@ function linux(availableBytes: number): MemorySnapshot {
   return { kind: "linux", availableBytes, swapTotalBytes: 0, swapFreeBytes: 0 };
 }
 
-function values(over: Partial<Parameters<typeof explainAdmission>[0]> = {}): Parameters<typeof explainAdmission>[0] {
+type ForecastInput = { snapshot: MemorySnapshot; reserveBytes: number; nominalWorkers: number; policyVersion: number };
+
+function values(over: Partial<ForecastInput> = {}): ForecastInput {
   return {
     snapshot: linux(FIXED_RUN_PEAK_BYTES + 10 * PER_WORKER_PEAK_BYTES),
     reserveBytes: 1,
     nominalWorkers: 2,
     policyVersion: ADMISSION_POLICY_VERSION,
-    request: request(),
     ...over,
   };
 }
 
-function routeDeps(over: Partial<AdmissionRouteDeps> = {}): AdmissionRouteDeps {
-  const census: AdmissionCensusState = {
-    kind: "not-yet-computed",
-    label: "observed",
-    startedAtMs: 1_789_000_000_000,
-  };
-  return {
-    nowMs: () => 1_789_000_000_000,
-    readMemorySnapshot: () => linux(FIXED_RUN_PEAK_BYTES + 10 * PER_WORKER_PEAK_BYTES),
-    readReserveBytes: () => 1,
-    resolveParallelWorkers: () => 2,
-    policyVersion: ADMISSION_POLICY_VERSION,
-    readRefusals: () => ({ kind: "read", entries: [], unparseableLines: 0 }),
-    readCensus: () => census,
-    censusCadenceMs: 30_000,
-    ...over,
-  };
+/** The gate's real decision, in the page's terms. */
+function explain(input: ForecastInput): ReturnType<typeof explainAdmission> {
+  const { policyVersion, nominalWorkers } = input;
+  return explainAdmission({ policyVersion, forecast: { kind: "decided", nominalWorkers, decision: decideAdmission(input) } });
 }
 
 function allStrings(value: unknown): string[] {
@@ -90,7 +78,7 @@ describe("the gate forecast", () => {
     const gate = decideAdmission(input);
     expect(gate.kind).toBe("refuse");
 
-    const answer = explainAdmission(input);
+    const answer = explain(input);
     expect(answer.outcome).toEqual({
       kind: "would-refuse",
       forecastCallMessage: gate.kind === "refuse" ? gate.message : "",
@@ -108,7 +96,7 @@ describe("the gate forecast", () => {
     expect(snapshot.kind).toBe("broken");
     expect(gate.kind).toBe("refuse");
 
-    const answer = explainAdmission(values({ snapshot, reserveBytes }));
+    const answer = explain(values({ snapshot, reserveBytes }));
     expect(answer.outcome).toEqual({
       kind: "would-refuse",
       forecastCallMessage: gate.kind === "refuse" ? gate.message : "",
@@ -119,7 +107,7 @@ describe("the gate forecast", () => {
 
   it("reports an absent reserve file as not-applicable", () => {
     const missing = tempFile("absent-reserve");
-    const answer = admissionPayload(routeDeps({ readReserveBytes: () => readReserveBytes(missing) }), request());
+    const answer = admissionPayload(admissionDeps({ readReserveBytes: () => readReserveBytes(missing) }), request());
     expect(answer.outcome.kind).toBe("not-applicable");
   });
 
@@ -131,7 +119,7 @@ describe("the gate forecast", () => {
     } catch (error) {
       thrown = error instanceof Error ? error.message : String(error);
     }
-    const answer = admissionPayload(routeDeps({ readReserveBytes: () => readReserveBytes(file) }), request());
+    const answer = admissionPayload(admissionDeps({ readReserveBytes: () => readReserveBytes(file) }), request());
     expect(answer.outcome).toEqual({ kind: "unknown", why: thrown });
     expect(thrown).toContain("exists but is empty");
   });
@@ -144,7 +132,7 @@ describe("the gate forecast", () => {
     } catch (error) {
       thrown = error instanceof Error ? error.message : String(error);
     }
-    const answer = admissionPayload(routeDeps({ readReserveBytes: () => readReserveBytes(file) }), request());
+    const answer = admissionPayload(admissionDeps({ readReserveBytes: () => readReserveBytes(file) }), request());
     expect(answer.outcome).toEqual({ kind: "unknown", why: thrown });
     expect(thrown).toContain("must be a positive number");
   });
@@ -158,7 +146,7 @@ describe("the gate forecast", () => {
       thrown = error instanceof Error ? error.message : String(error);
     }
     const answer = admissionPayload(
-      routeDeps({ resolveParallelWorkers: () => resolveParallelWorkers(file) }),
+      admissionDeps({ resolveParallelWorkers: () => resolveParallelWorkers(file) }),
       request(),
     );
     expect(answer.outcome).toEqual({ kind: "unknown", why: thrown });
@@ -168,7 +156,7 @@ describe("the gate forecast", () => {
   it("uses the config's worker-memory-reserve read order when more than one input is broken", () => {
     const order: string[] = [];
     const answer = admissionPayload(
-      routeDeps({
+      admissionDeps({
         resolveParallelWorkers: () => {
           order.push("workers");
           return 2;
@@ -194,7 +182,7 @@ describe("the gate forecast", () => {
     const gate = decideAdmission({ nominalWorkers: 3, snapshot, reserveBytes });
     expect(gate.kind).toBe("admit");
 
-    const answer = explainAdmission(values({ snapshot, reserveBytes, nominalWorkers: 3 }));
+    const answer = explain(values({ snapshot, reserveBytes, nominalWorkers: 3 }));
     expect(answer.outcome.kind).toBe("would-reduce");
     if (answer.outcome.kind === "would-reduce" && gate.kind === "admit") {
       expect(answer.outcome.workers).toBe(gate.workers);
@@ -206,7 +194,7 @@ describe("the gate forecast", () => {
     const reserveBytes = 1024;
     for (const capacity of [3, 4]) {
       const snapshot = linux(reserveBytes + FIXED_RUN_PEAK_BYTES + capacity * PER_WORKER_PEAK_BYTES);
-      const answer = explainAdmission(values({ snapshot, reserveBytes, nominalWorkers: 3 }));
+      const answer = explain(values({ snapshot, reserveBytes, nominalWorkers: 3 }));
       expect(answer.outcome.kind).toBe("would-admit");
     }
   });
@@ -215,7 +203,7 @@ describe("the gate forecast", () => {
     const gate = decideAdmission(values());
     expect(gate.kind).toBe("admit");
 
-    const answer = explainAdmission(values({ policyVersion: 999 }));
+    const answer = explain(values({ policyVersion: 999 }));
     expect(answer.label).toBe("forecast");
     if (answer.label !== "forecast") throw new Error("a test request did not produce a forecast");
     expect(answer.policy).toEqual({
@@ -232,7 +220,7 @@ describe("the gate forecast", () => {
 
   it("does not claim there are live numbers when an unfamiliar policy could not be asked", () => {
     const answer = admissionPayload(
-      routeDeps({
+      admissionDeps({
         policyVersion: 999,
         resolveParallelWorkers: () => {
           throw new Error("workers unavailable");
@@ -250,7 +238,7 @@ describe("the gate forecast", () => {
   });
 
   it("describes the gate without copying its arithmetic or calling its fixed allowance measured", () => {
-    const answer = explainAdmission(values());
+    const answer = explain(values());
     expect(answer.label).toBe("forecast");
     if (answer.label !== "forecast") throw new Error("a test request did not produce a forecast");
     expect(answer.policy.explanation).toContain("its calibrated test-run cost model");
@@ -258,75 +246,19 @@ describe("the gate forecast", () => {
     expect(answer.policy.explanation).not.toContain("remaining memory into worker capacity");
   });
 
-  it.each(["review", "browser"] as const)("answers %s with not-modelled without calling the gate", (kind) => {
-    const gate = vi.fn(() => {
-      throw new Error("the vitest cost model was called");
-    });
-    const read = vi.fn(() => {
-      throw new Error("a vitest-only machine input was read");
-    });
-    const answer = admissionPayload(
-      routeDeps({
-        readMemorySnapshot: read,
-        readReserveBytes: read,
-        resolveParallelWorkers: read,
-        decideAdmission: gate,
-      }),
-      request(kind),
-    );
+  it.each(["review", "browser"] as const)("answers %s with not-modelled, whatever the gate said about tests", (kind) => {
+    const answer = admissionPayload(admissionDeps(), request(kind));
     expect(answer.label).toBe("not-modelled");
     expect(answer.outcome).toEqual({
       kind: "not-modelled",
       why: `no measured cost model or launch gate exists for ${kind} work`,
     });
-    expect(gate).not.toHaveBeenCalled();
-    expect(read).not.toHaveBeenCalled();
   });
-
-  /**
-   * **The SECOND guard, pinned separately, because the first one hides it.**
-   *
-   * `admissionPayload` short-circuits a non-test kind before it ever calls
-   * `explainAdmission`, and `explainAdmission` refuses one again on its own.
-   * That is defence in depth and it is worth having — but it means the test
-   * above cannot see the inner guard at all: deleting it leaves the whole
-   * admission suite green, which I confirmed by mutation on 2026-09-10 rather
-   * than by reading, after a review had read both guards and called the
-   * property true.
-   *
-   * It is true. It is just not *checked* by anything above, and
-   * `explainAdmission` is exported — so the day something calls it directly
-   * (a cached projection, a batch of hypotheticals, the admission owner the
-   * next roadmap stage builds) a browser job would be scored with the vitest
-   * cost model and no test would object. This one drives the inner function
-   * with the outer one out of the way.
-   */
-  it.each(["review", "browser"] as const)(
-    "refuses %s inside explainAdmission too, not only in the caller that short-circuits first",
-    (kind) => {
-      const gate = vi.fn(() => {
-        throw new Error("the vitest cost model was called");
-      });
-
-      const answer = explainAdmission({
-        snapshot: linux(FIXED_RUN_PEAK_BYTES + 10 * PER_WORKER_PEAK_BYTES),
-        reserveBytes: 1,
-        nominalWorkers: 2,
-        policyVersion: ADMISSION_POLICY_VERSION,
-        request: request(kind),
-        decideAdmission: gate,
-      });
-
-      expect(answer.label).toBe("not-modelled");
-      expect(answer.outcome).toMatchObject({ kind: "not-modelled" });
-      expect(gate).not.toHaveBeenCalled();
-    },
-  );
 
   it("preserves VITEST_MAX_WORKERS while forecasting the machine default", () => {
     const file = tempFile("workers", "3");
     process.env.VITEST_MAX_WORKERS = "7";
-    const deps = routeDeps({ resolveParallelWorkers: () => resolveParallelWorkers(file) });
+    const deps = admissionDeps({ resolveParallelWorkers: () => resolveParallelWorkers(file) });
 
     const answer = admissionPayload(deps, request());
 
@@ -337,7 +269,7 @@ describe("the gate forecast", () => {
   it("gives two successive forecasts the same machine-default worker ask", () => {
     const file = tempFile("workers", "3");
     process.env.VITEST_MAX_WORKERS = "7";
-    const deps = routeDeps({ resolveParallelWorkers: () => resolveParallelWorkers(file) });
+    const deps = admissionDeps({ resolveParallelWorkers: () => resolveParallelWorkers(file) });
 
     const first = admissionPayload(deps, request());
     const second = admissionPayload(deps, request());
@@ -354,7 +286,7 @@ describe("the gate forecast", () => {
     else process.env.VITEST_MAX_WORKERS = before;
 
     const answer = admissionPayload(
-      routeDeps({
+      admissionDeps({
         resolveParallelWorkers: () => {
           process.env.VITEST_MAX_WORKERS = "reader mutation";
           throw new Error("workers broke");
@@ -369,7 +301,7 @@ describe("the gate forecast", () => {
 
   it("turns an unexpectedly thrown memory reader into unknown instead of escaping the payload", () => {
     const answer = admissionPayload(
-      routeDeps({
+      admissionDeps({
         readMemorySnapshot: () => {
           throw new Error("memory reader exploded");
         },
@@ -387,7 +319,7 @@ describe("the gate forecast", () => {
         throw new Error("");
       };
       const answer = admissionPayload(
-        routeDeps({
+        admissionDeps({
           ...(reader === "workers" ? { resolveParallelWorkers: throwing } : {}),
           ...(reader === "memory" ? { readMemorySnapshot: throwing } : {}),
           ...(reader === "reserve" ? { readReserveBytes: throwing } : {}),
@@ -401,7 +333,7 @@ describe("the gate forecast", () => {
 
   it.each([0, "0"])("gives an unknown outcome a reason when a reader throws %j instead of an Error", (cause) => {
     const answer = admissionPayload(
-      routeDeps({
+      admissionDeps({
         resolveParallelWorkers: () => {
           throw cause;
         },
@@ -414,7 +346,7 @@ describe("the gate forecast", () => {
 
   it("gives an unknown outcome a reason when a blank Error also has a blank name", () => {
     const answer = admissionPayload(
-      routeDeps({
+      admissionDeps({
         readMemorySnapshot: () => {
           const error = new Error("");
           error.name = "   ";
@@ -428,18 +360,18 @@ describe("the gate forecast", () => {
   });
 
   it("puts the command-line override caveat only on outcomes that report a worker forecast", () => {
-    const numeric = admissionPayload(routeDeps(), request());
-    const refused = admissionPayload(routeDeps({ readMemorySnapshot: () => linux(0) }), request());
-    const notApplicable = admissionPayload(routeDeps({ readReserveBytes: () => undefined }), request());
+    const numeric = admissionPayload(admissionDeps(), request());
+    const refused = admissionPayload(admissionDeps({ readMemorySnapshot: () => linux(0) }), request());
+    const notApplicable = admissionPayload(admissionDeps({ readReserveBytes: () => undefined }), request());
     const unknown = admissionPayload(
-      routeDeps({
+      admissionDeps({
         readReserveBytes: () => {
           throw new Error("reserve broke");
         },
       }),
       request(),
     );
-    const notModelled = admissionPayload(routeDeps(), request("browser"));
+    const notModelled = admissionPayload(admissionDeps(), request("browser"));
 
     for (const answer of [numeric, refused, notApplicable, unknown, notModelled]) {
       expect(answer).not.toHaveProperty("caveat");
@@ -453,7 +385,7 @@ describe("the gate forecast", () => {
   });
 
   it("names a would-refuse message as output from the dashboard's forecast call", () => {
-    const answer = explainAdmission(values({ snapshot: linux(0) }));
+    const answer = explain(values({ snapshot: linux(0) }));
     expect(answer.outcome).toHaveProperty("kind", "would-refuse");
     expect(answer.outcome).toMatchObject({ messageContext: "dashboard-forecast-call" });
     expect(answer.outcome).toHaveProperty("forecastCallMessage");
@@ -462,7 +394,7 @@ describe("the gate forecast", () => {
 
   it("does not attach the test gate's policy to work the gate does not model", () => {
     for (const kind of ["review", "browser"] as const) {
-      const answer = admissionPayload(routeDeps(), request(kind));
+      const answer = admissionPayload(admissionDeps(), request(kind));
       expect(answer).not.toHaveProperty("policy");
     }
   });
@@ -470,7 +402,7 @@ describe("the gate forecast", () => {
   it("uses only honest labels and carries the command-line override caveat", () => {
     const clientTimedRequest = { ...request(), requestedAtClientMs: 123 };
     const observationOrder: string[] = [];
-    const timedDeps = routeDeps({
+    const timedDeps = admissionDeps({
       resolveParallelWorkers: () => {
         observationOrder.push("workers");
         return 2;
@@ -483,15 +415,11 @@ describe("the gate forecast", () => {
         observationOrder.push("reserve");
         return 1;
       },
-      nowMs: () => {
-        observationOrder.push("clock");
-        return 1_789_000_000_000;
-      },
     });
     const forecasts: AdmissionPayload[] = [
       admissionPayload(timedDeps, clientTimedRequest),
-      admissionPayload(routeDeps(), request("review")),
-      admissionPayload(routeDeps({ readReserveBytes: () => undefined }), request()),
+      admissionPayload(admissionDeps(), request("review")),
+      admissionPayload(admissionDeps({ readReserveBytes: () => undefined }), request()),
     ];
     expect(forecasts.flatMap(allStrings)).not.toContain("enforced");
     expect(forecasts[0]?.label).toBe("forecast");
@@ -501,7 +429,7 @@ describe("the gate forecast", () => {
     });
     expect(forecasts[0]).toMatchObject({ computedAtMs: 1_789_000_000_000 });
     expect(forecasts[0]?.request.requestedAtClientMs).toBe(123);
-    expect(observationOrder).toEqual(["workers", "memory", "reserve", "clock"]);
+    expect(observationOrder).toEqual(["workers", "memory", "reserve"]);
   });
 });
 

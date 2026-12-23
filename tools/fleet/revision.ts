@@ -49,7 +49,7 @@
  *
  * **Mostly, not always.** A commit can import a file its author forgot to
  * add. The checkout that still holds that file untracked runs fine, and it
- * stamps clean here. That gap is the reason `readiness-git.ts`'s `stampTree`
+ * stamps clean here. That gap is the reason the app's `stampTree` (tools/readiness/readiness-git.ts)
  * counts untracked files: its stamp *votes* on whether a commit is green. This
  * one only *names* what a process started from, for a person reading a
  * diagnostics page, so it gives up that rare case to avoid a flag that is
@@ -61,7 +61,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { GIT_TIMEOUT_MS, gitEnv } from "./readiness-git.js";
+import { GIT_TIMEOUT_MS, gitEnv } from "./git-env.js";
 import type { StartRevision } from "./wire.js";
 
 export type { StartRevision } from "./wire.js";

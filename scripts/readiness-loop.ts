@@ -74,7 +74,7 @@ import {
   waitAfterTickMs,
   type PreparationState,
   type TickDecision,
-} from "../tools/fleet/readiness-loop.js";
+} from "../tools/readiness/readiness-loop.js";
 import { BUILD_ENTRY_FILE, BUILD_FILES_FILE, fleetBundleProblem } from "../tools/fleet/build-files.js";
 import { BUILD_STAMP_FILE } from "../tools/fleet/build-stamp.js";
 import {
@@ -84,9 +84,9 @@ import {
   snapshotDev,
   stampTree,
   type DevSnapshot,
-} from "../tools/fleet/readiness-git.js";
-import { openReadinessStore, readinessDirFromEnv, type ReadinessStore } from "../tools/fleet/readiness-store.js";
-import { WINDOW_HOURS } from "../tools/fleet/readiness-wiring.js";
+} from "../tools/readiness/readiness-git.js";
+import { openReadinessStore, readinessDirFromEnv, type ReadinessStore } from "../tools/readiness/readiness-store.js";
+import { WINDOW_HOURS } from "../tools/readiness/readiness-collect.js";
 import {
   describeReadingOutcome,
   PREPARATION_VERSION,
@@ -94,7 +94,7 @@ import {
   readinessRunnerPath,
   type Preparation,
   type TreeStamp,
-} from "../tools/fleet/readiness.js";
+} from "../tools/readiness/readiness.js";
 import { CORPUS_HALVES, describeMaterialise, materialiseCorpus } from "./corpus-materialise.js";
 import { collectHealth } from "../tools/fleet/health.js";
 import { describeLockRefusal, releaseLock, stillOurs, takeLock, type HeldLock } from "../tools/overseer/lock.js";

@@ -8,12 +8,10 @@
  *
  * ## It serves a snapshot. It computes nothing.
  *
- * Everything expensive — git, the directory scan, `tmux ls` — happens on the
- * refresh loop (`readiness-wiring.ts`), and this hands over whatever that last
- * produced. A handler that computed its own answer would `spawnSync` git inside
- * the request path of a single-threaded server, which on a box that has reached
- * load average 391 means the diagnostic page stops responding exactly when
- * somebody is trying to find out why.
+ * The answer comes from a command run in the app's checkout on the refresh loop
+ * (`readiness-wiring.ts`), and this hands over whatever that last said. A handler
+ * that ran it would hold a phone's request for the length of a git walk on a box
+ * that has reached load average 391.
  *
  * The consequence is that the answer is **up to one refresh old**, and
  * `collectedAt` says so rather than leaving the page to assume. Same contract as
@@ -22,14 +20,17 @@
  * ## Two arms, because "nothing recorded" is not "we could not look"
  *
  * `{ kind: "readiness", … }` carries an answer, possibly an `unknown` one with
- * its reason. `{ kind: "unavailable", why }` says the snapshot itself does not
- * exist yet — the server has not completed a refresh. Drawn as the same empty
+ * its reason. `{ kind: "unavailable", why }` says there is no current snapshot:
+ * the first refresh has not finished, or the last one could not read the app's
+ * answer. **A failed refresh replaces the snapshot before it**, which until
+ * 2026-12-23 stayed up looking current but for its age. Drawn as the same empty
  * page those become one claim, and it would be the wrong one.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { gzipSync } from "node:zlib";
 
-import type { ReadinessSnapshot } from "./readiness-wiring.js";
+import type { LatestAnswer } from "./app-command.js";
+import type { ReadinessSnapshot, SnapshotReport } from "./readiness-wire.js";
 
 export const READINESS_PATH = "/api/readiness";
 
@@ -65,15 +66,14 @@ export function acceptsGzip(header: string): boolean {
 }
 
 export type ReadinessRouteDeps = {
-  /** The last snapshot the refresh loop produced, or null before the first one. */
-  snapshot(): ReadinessSnapshot | null;
-  windowHours: number;
+  /** The outcome of the last refresh, failures included. */
+  latest(): LatestAnswer<SnapshotReport>;
   refreshMs: number;
 };
 
 export function readinessPayload(deps: ReadinessRouteDeps): ReadinessPayload {
-  const snapshot = deps.snapshot();
-  if (snapshot === null) {
+  const latest = deps.latest();
+  if (latest.kind === "none-yet") {
     return {
       schema: 1,
       kind: "unavailable",
@@ -82,13 +82,9 @@ export function readinessPayload(deps: ReadinessRouteDeps): ReadinessPayload {
         "which is not the same as nothing having been recorded",
     };
   }
-  return {
-    schema: 1,
-    kind: "readiness",
-    windowHours: deps.windowHours,
-    refreshMs: deps.refreshMs,
-    ...snapshot,
-  };
+  if (!latest.answer.ok) return { schema: 1, kind: "unavailable", why: latest.answer.why };
+  const { windowHours, snapshot } = latest.answer.value;
+  return { schema: 1, kind: "readiness", windowHours, refreshMs: deps.refreshMs, ...snapshot };
 }
 
 /**

@@ -43,7 +43,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DESCRIPTIONS_FILE, DESCRIPTIONS_SCHEMA } from "../fleet/describe-store.js";
-import { GIT_TIMEOUT_MS, gitEnv } from "../fleet/readiness-git.js";
+import { GIT_TIMEOUT_MS, gitEnv } from "../fleet/git-env.js";
 import { SCHEDULE_PREVIEW_FILE, SCHEDULE_PREVIEW_SCHEMA } from "../fleet/schedule-parse.js";
 import { parseDiagnosticsSummary } from "../fleet/diagnostics-parse.js";
 import { probeStoreFiles, type ProbeTarget, type StoreFileProbe } from "../fleet/store-probe.js";

@@ -1,25 +1,20 @@
 /**
- * **The readiness timer's children, off the dashboard's only thread.**
- *
- * The timer runs on the same event loop as every request, so a synchronous
- * `tmux` or `git` there froze the whole dashboard for as long as the child
- * took to die — a `timeout` on `execFileSync` is when the signal is sent, not a
- * bound (`docs/postmortems/260910a-a-timeout-that-signals-and-then-waits-is-not-a-bound.md`).
- * These drive real children: one that ignores TERM, and a real scratch
- * repository whose refs move between two of the snapshot's git calls.
+ * **What the readiness command asks of tmux and git**, with real children: a
+ * `tmux` that ignores TERM, and a scratch repository. (The dashboard stopped
+ * running these itself on 2026-12-23; how it runs the command, and that a slow
+ * one cannot hold it up, is tests/app-commands.test.ts.)
  */
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { probeOwner, type ProbeOwner, type ProbeSpec } from "../tools/fleet/child.js";
-import { gitEnv, snapshotDev, snapshotDevAsync } from "../tools/fleet/readiness-git.js";
-import { latchedReadinessRefresh, liveSessionNames, type ReadinessSnapshot } from "../tools/fleet/readiness-wiring.js";
+import { liveSessionNames } from "../tools/readiness/readiness-collect.js";
+import { gitEnv, snapshotDev } from "../tools/readiness/readiness-git.js";
 
-describe("which tmux sessions exist, asked without blocking", () => {
+describe("which tmux sessions exist", () => {
   let bin: string;
   let path: string | undefined;
 
@@ -39,38 +34,24 @@ describe("which tmux sessions exist, asked without blocking", () => {
     rmSync(bin, { recursive: true, force: true });
   });
 
-  it("stops waiting for a tmux that ignores TERM, and says it did not look", async () => {
-    // Ignores TERM and outlives every bound below; only SIGKILL ends it early.
-    fakeTmux("trap '' TERM\nsleep 3");
-    const real = probeOwner();
-    /* The production deadline is three seconds; the test shrinks only the
-       clock, so the command, the key and the mapping are the real ones. */
-    const owner: ProbeOwner = {
-      run: (spec: ProbeSpec) => real.run({ ...spec, timeoutMs: 200, graceMs: 150 }),
-      live: () => real.live(),
-    };
-
+  it("stops waiting for a tmux that ignores TERM, and says it did not look", () => {
+    fakeTmux("trap '' TERM\nexec sleep 6");
     const started = performance.now();
-    const answer = await liveSessionNames(owner);
-    const elapsed = performance.now() - started;
-
-    // Generous about box scheduling, and still far short of the child's 3 s.
-    expect(elapsed).toBeLessThan(1_500);
+    const answer = liveSessionNames(200);
+    expect(performance.now() - started).toBeLessThan(3_000);
     /* "We did not look" — never an empty set, which would call every session
        gone and void the whole board. */
     expect(answer).not.toHaveProperty("names");
-    expect("why" in answer && answer.why).toMatch(/tmux would not list its sessions.*deadline/);
-
-    await vi.waitFor(() => expect(real.live()).toEqual([]), { timeout: 4_000 });
+    expect("why" in answer && answer.why).toMatch(/tmux would not list its sessions/);
   });
 
-  it("returns the names a tmux that answers printed", async () => {
+  it("returns the names a tmux that answers printed", () => {
     fakeTmux('printf "alpha\\n beta \\n\\n"');
-    expect(await liveSessionNames(probeOwner())).toEqual({ names: new Set(["alpha", "beta"]) });
+    expect(liveSessionNames()).toEqual({ names: new Set(["alpha", "beta"]) });
   });
 });
 
-describe("the dev snapshot, asked without blocking", () => {
+describe("the dev snapshot", () => {
   let repo: string;
   const git = (...args: string[]): string =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], {
@@ -91,124 +72,20 @@ describe("the dev snapshot, asked without blocking", () => {
     rmSync(repo, { recursive: true, force: true });
   });
 
-  it("counts from the shas it names, even when every ref moves between its git calls", async () => {
-    const a = commit("A");
-    const b = commit("B");
-    const c = commit("C");
-    const d = commit("D");
-    git("update-ref", "refs/heads/work", b);
-    git("update-ref", "refs/remotes/origin/dev", c);
-    git("update-ref", "refs/remotes/origin/main", a);
-
-    /* What a peer's push, fetch or commit does between two awaited calls: by
-       the time the first count is asked, none of the three names means what it
-       did when it was read. */
-    const real = probeOwner();
-    let moved = false;
-    const owner: ProbeOwner = {
-      run: (spec: ProbeSpec) => {
-        if (!moved && spec.args[0] === "rev-list") {
-          moved = true;
-          git("update-ref", "refs/heads/work", a);
-          git("update-ref", "refs/remotes/origin/dev", d);
-          git("update-ref", "refs/remotes/origin/main", c);
-        }
-        return real.run(spec);
-      },
-      live: () => real.live(),
-    };
-
-    const snapshot = await snapshotDevAsync(owner, repo, "2026-10-04T12:00:00.000Z");
-
-    expect(moved).toBe(true);
-    expect(snapshot).toMatchObject({
-      kind: "known",
-      devSha: c,
-      primarySha: b,
-      primaryBehind: 1, // b..c — not a..c (2), which is what the moved HEAD would count
-      trunkGap: 2, // a..c — not c..d (1), which is what the moved names would count
-    });
-  });
-
-  it("agrees with the synchronous snapshot on a repository that is standing still", async () => {
+  it("counts dev against the primary and against production", () => {
     const a = commit("A");
     commit("B");
     const c = commit("C");
     git("update-ref", "refs/remotes/origin/dev", c);
     git("update-ref", "refs/remotes/origin/main", a);
     git("update-ref", "refs/heads/work", a);
-
-    const nowIso = "2026-10-04T12:00:00.000Z";
-    const sync = snapshotDev(repo, nowIso);
-    expect(sync).toMatchObject({ kind: "known", devSha: c, primarySha: a, primaryBehind: 2, trunkGap: 2 });
-    expect(await snapshotDevAsync(probeOwner(), repo, nowIso)).toEqual(sync);
+    expect(snapshotDev(repo, "2026-10-04T12:00:00.000Z")).toMatchObject({ kind: "known", devSha: c, primarySha: a, primaryBehind: 2, trunkGap: 2 });
   });
 
-  it("says unknown, with the reason, where there is no origin/dev", async () => {
+  it("says unknown, with the reason, where there is no origin/dev", () => {
     commit("A");
-    const snapshot = await snapshotDevAsync(probeOwner(), repo, "2026-10-04T12:00:00.000Z");
+    const snapshot = snapshotDev(repo, "2026-10-04T12:00:00.000Z");
     expect(snapshot.kind).toBe("unknown");
     expect(snapshot.kind === "unknown" && snapshot.why).toMatch(/without origin\/dev/);
-  });
-});
-
-describe("the readiness refresh latch", () => {
-  const snapshot = { collectedAt: "2026-10-04T12:00:00.000Z" } as ReadinessSnapshot;
-
-  it("does not start a second collection while one is in flight", async () => {
-    let collections = 0;
-    let finish: (s: ReadinessSnapshot) => void = () => {};
-    const published: ReadinessSnapshot[] = [];
-    const refresh = latchedReadinessRefresh({
-      collect: () => {
-        collections += 1;
-        return new Promise<ReadinessSnapshot>((resolve) => {
-          finish = resolve;
-        });
-      },
-      publish: (s) => published.push(s),
-      onError: (why) => {
-        throw new Error(why);
-      },
-    });
-
-    const first = refresh();
-    const second = refresh();
-    await second;
-    expect(collections).toBe(1);
-    expect(published).toEqual([]);
-
-    finish(snapshot);
-    await first;
-    expect(published).toEqual([snapshot]);
-
-    // PAIRED: the latch is a latch and not a wall — the next turn collects again.
-    const third = refresh();
-    expect(collections).toBe(2);
-    finish(snapshot);
-    await third;
-    expect(published).toHaveLength(2);
-  });
-
-  it("publishes nothing from a failed collection, says why, and lets the next one run", async () => {
-    const published: ReadinessSnapshot[] = [];
-    const errors: string[] = [];
-    let fail = true;
-    const refresh = latchedReadinessRefresh({
-      collect: async () => {
-        if (fail) throw new Error("the scan fell over");
-        return snapshot;
-      },
-      publish: (s) => published.push(s),
-      onError: (why) => errors.push(why),
-    });
-
-    await refresh();
-    expect(published).toEqual([]);
-    expect(errors).toEqual(["the scan fell over"]);
-
-    fail = false;
-    await refresh();
-    expect(published).toEqual([snapshot]);
   });
 });

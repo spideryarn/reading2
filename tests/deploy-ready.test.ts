@@ -14,7 +14,7 @@ import {
   type TestEvidence,
 } from "../scripts/deploy-evidence.js";
 import { parseDeployArgs } from "../scripts/deploy-checks.js";
-import { TEST_OUTCOME_VERSION } from "../tools/fleet/test-outcome.js";
+import { TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
 import {
   PREPARATION_VERSION,
   readinessRunnerPath,
@@ -25,7 +25,7 @@ import {
   type Reading,
   type StartedRecord,
   type TreeStamp,
-} from "../tools/fleet/readiness.js";
+} from "../tools/readiness/readiness.js";
 
 const SHA = "1111111111111111111111111111111111111111";
 const OTHER = "2222222222222222222222222222222222222222";

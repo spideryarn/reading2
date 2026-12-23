@@ -4083,7 +4083,8 @@ export type AdmissionSignalLabel = "forecast" | "observed" | "not-modelled";
 /** The gate's revision paired with the only prose this dashboard knows for that revision. */
 export type AdmissionPolicy =
   | { gateVersion: number; explanation: string; whyWithheld: null }
-  | { gateVersion: number; explanation: null; whyWithheld: string };
+  /** Null when the app could not be asked: there is no version to name, and inventing one would name a policy. */
+  | { gateVersion: number | null; explanation: null; whyWithheld: string };
 
 export type AdmissionOutcome =
   | {
@@ -4100,7 +4101,7 @@ export type AdmissionOutcome =
     }
   | {
       kind: "would-refuse";
-      /** Verbatim output from the dashboard's call; it uses real-run grammar and names the dashboard pid. */
+      /** Verbatim from the gate, asked by a command the dashboard ran: real-run grammar, and that command's pid. */
       forecastCallMessage: string;
       messageContext: "dashboard-forecast-call";
     }
@@ -4126,11 +4127,11 @@ export type AdmissionRefusalJournal =
   | { kind: "directory-absent" }
   | { kind: "unreadable"; why: string };
 
-/** `GET /api/admission`: a fresh forecast. It changes and reserves nothing. */
+/** `GET /api/admission`: a forecast at most one refresh old. It changes and reserves nothing. */
 type AdmissionPayloadBase = {
   schema: 1;
   request: AdmissionRequest;
-  /** When the server completed building this answer, by the SERVER's clock. */
+  /** When the forecast and journal were read, or the attempt failed, by the SERVER's clock. */
   computedAtMs: number;
   journal: AdmissionRefusalJournal;
   census: AdmissionCensusState;

@@ -1,17 +1,16 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ADMISSION_POLICY_VERSION, FIXED_RUN_PEAK_BYTES, PER_WORKER_PEAK_BYTES } from "../vitest-admission.js";
 import { makeAdmission, type Admission } from "../tools/fleet/admission-wiring.js";
 import { ADMISSION_PATH, admissionRoute, type AdmissionRouteDeps } from "../tools/fleet/routes-admission.js";
 import type { AdmissionCensusState, AdmissionRefusalJournal } from "../tools/fleet/wire.js";
+import { parseAdmission } from "../tools/fleet/web/src/admission-client.js";
+import { admissionDeps } from "./helpers/admission-answer.js";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-const dirs: string[] = [];
 const admissions: Admission[] = [];
 
 const censusValue: AdmissionCensusState = {
@@ -35,7 +34,6 @@ const censusValue: AdmissionCensusState = {
 
 afterEach(() => {
   for (const admission of admissions.splice(0)) admission.stop();
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 function trackedAdmission(options?: Parameters<typeof makeAdmission>[0]): Admission {
@@ -44,24 +42,7 @@ function trackedAdmission(options?: Parameters<typeof makeAdmission>[0]): Admiss
   return admission;
 }
 
-function deps(over: Partial<AdmissionRouteDeps> = {}): AdmissionRouteDeps {
-  return {
-    nowMs: () => 1_789_000_000_000,
-    readMemorySnapshot: () => ({
-      kind: "linux",
-      availableBytes: FIXED_RUN_PEAK_BYTES + 10 * PER_WORKER_PEAK_BYTES,
-      swapTotalBytes: 0,
-      swapFreeBytes: 0,
-    }),
-    readReserveBytes: () => 1,
-    resolveParallelWorkers: () => 2,
-    policyVersion: ADMISSION_POLICY_VERSION,
-    readRefusals: () => ({ kind: "read", entries: [], unparseableLines: 0 }),
-    readCensus: () => censusValue,
-    censusCadenceMs: 30_000,
-    ...over,
-  };
-}
+const deps = (over: Parameters<typeof admissionDeps>[0] = {}): AdmissionRouteDeps => admissionDeps({ readCensus: () => censusValue, ...over });
 
 function get(
   route: ReturnType<typeof admissionRoute>,
@@ -87,6 +68,15 @@ function get(
     res as unknown as import("node:http").ServerResponse,
   );
   return { handled, status, headers, body: raw === "" ? null : (JSON.parse(raw) as Record<string, unknown>) };
+}
+
+function withBrokenAnswer(): AdmissionRouteDeps {
+  return {
+    ...deps(),
+    latest: () => {
+      throw new Error("answer exploded");
+    },
+  };
 }
 
 describe("GET /api/admission", () => {
@@ -156,21 +146,11 @@ describe("GET /api/admission", () => {
     expect(answer.body).not.toHaveProperty("kind");
   });
 
-  it("refuses a write method before asking any admission reader", () => {
-    const read = () => {
+  it("refuses a write method before looking at the answer", () => {
+    const latest = () => {
       throw new Error("a read-only route tried to read for POST");
     };
-    const answer = get(
-      admissionRoute(
-        deps({
-          readMemorySnapshot: read,
-          readReserveBytes: read,
-          resolveParallelWorkers: read,
-        }),
-      ),
-      ADMISSION_PATH,
-      "POST",
-    );
+    const answer = get(admissionRoute({ ...deps(), latest }), ADMISSION_PATH, "POST");
 
     expect(answer.status).toBe(405);
     expect(answer.headers.allow).toBe("GET, HEAD");
@@ -190,11 +170,7 @@ describe("GET /api/admission", () => {
     const notFound = get(admissionRoute(deps()), `${ADMISSION_PATH}/x`, "HEAD");
     const internalError = get(
       admissionRoute(
-        deps({
-          nowMs: () => {
-            throw new Error("clock exploded");
-          },
-        }),
+        withBrokenAnswer(),
       ),
       ADMISSION_PATH,
       "HEAD",
@@ -216,11 +192,7 @@ describe("GET /api/admission", () => {
   it("turns an unexpected payload failure into a stated 500 answer", () => {
     const answer = get(
       admissionRoute(
-        deps({
-          nowMs: () => {
-            throw new Error("clock exploded");
-          },
-        }),
+        withBrokenAnswer(),
       ),
       ADMISSION_PATH,
     );
@@ -228,7 +200,7 @@ describe("GET /api/admission", () => {
     expect(answer.status).toBe(500);
     expect(answer.body).toEqual({
       error: "internal-error",
-      why: "building the admission answer threw: clock exploded",
+      why: "building the admission answer threw: answer exploded",
     });
   });
 });
@@ -244,41 +216,29 @@ describe("the production composition", () => {
     expect(composedNow).toBeLessThanOrEqual(after);
   });
 
-  it("drives injected readers through the same makeAdmission function server.ts calls", () => {
-    const composed = trackedAdmission({
-      nowMs: () => 1_789_000_000_000,
-      meminfoPath: "/definitely/not/proc/meminfo",
-      reserveFile: "/definitely/no/reserve/file",
-      workersFile: "/definitely/no/workers/file",
-    });
-    const answer = get(composed.route, ADMISSION_PATH);
+  it("says it has not asked yet, rather than showing an empty forecast", () => {
+    const answer = get(trackedAdmission({ nowMs: () => 1_789_000_000_000 }).route, ADMISSION_PATH);
+    const why = "this dashboard has not finished asking the app about test admission yet";
     expect(answer.status).toBe(200);
-    expect(answer.body?.outcome).toMatchObject({ kind: "not-applicable" });
-    expect(composed.deps.readMemorySnapshot().kind).toBe("broken");
+    expect(answer.body).toMatchObject({
+      outcome: { kind: "unknown", why },
+      journal: { kind: "unreadable", why },
+      policy: { gateVersion: null, explanation: null },
+      computedAtMs: 1_789_000_000_000,
+    });
   });
 
-  it("carries the composed worker-file reader all the way into the route answer", () => {
-    const dir = mkdtempSync(join(tmpdir(), "fleet-admission-wiring-"));
-    dirs.push(dir);
-    const meminfoPath = join(dir, "meminfo");
-    const reserveFile = join(dir, "reserve");
-    const workersFile = join(dir, "workers");
-    writeFileSync(meminfoPath, "MemAvailable: 20000000 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n");
-    writeFileSync(reserveFile, "1\n");
-    writeFileSync(workersFile, "3\n");
-
-    const computedAtMs = 1_789_123_456_789;
-    const composed = trackedAdmission({ nowMs: () => computedAtMs, meminfoPath, reserveFile, workersFile });
+  it("says why the app could not be asked, on the forecast and the journal alike", async () => {
+    const composed = trackedAdmission({ app: { ok: false, why: "no checkout of the app here" } });
+    await composed.refresh();
     const answer = get(composed.route, ADMISSION_PATH);
-
     expect(answer.status).toBe(200);
-    expect(answer.body?.outcome).toMatchObject({
-      kind: "would-admit",
-      nominalWorkers: 3,
-      nominalWorkersSource: "machine-default",
-    });
-    expect(answer.body?.computedAtMs).toBe(computedAtMs);
-    expect(answer.body?.policy).toMatchObject({ gateVersion: ADMISSION_POLICY_VERSION });
+    expect(answer.body?.outcome).toMatchObject({ kind: "unknown", why: expect.stringContaining("no checkout of the app here") });
+    expect(answer.body?.journal).toMatchObject({ kind: "unreadable", why: expect.stringContaining("no checkout of the app here") });
+    // What the browser makes of it: the reason, not "no answer".
+    const view = parseAdmission(answer.body);
+    expect(view.kind).toBe("answer");
+    expect(JSON.stringify(view)).toContain("no checkout of the app here");
   });
 
   it("serves an injected census through the real composition and delegates stop", () => {

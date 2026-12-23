@@ -12,7 +12,7 @@
  * field this build does not understand must not silently become a green tick.
  */
 
-import { asFailedTestFiles, type FailedTestFiles } from "../../readiness";
+import { asFailedTestFiles, type FailedTestFiles } from "../../readiness-wire";
 
 export type ReadinessStateView = "pass" | "fail" | "void" | "running";
 
@@ -52,7 +52,7 @@ export type ReadingView = {
    * The test files this run named as failing, or null when that is **not
    * known** — never an empty list, which would read as "none failed". Only a
    * `fail` carries one. `total` exceeds `files.length` when the server's cap
-   * cut the list. The server's type is `FailedTestFiles` in `readiness.ts`.
+   * cut the list. The server's type is `FailedTestFiles` in `readiness-wire.ts`.
    */
   failedTestFiles: FailedTestFilesView | null;
 };

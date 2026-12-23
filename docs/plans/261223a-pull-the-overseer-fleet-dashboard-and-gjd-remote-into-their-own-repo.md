@@ -254,6 +254,14 @@ Each is committed on its own, with a test seen to fail first where behaviour cha
   [the callers that need one](../investigations/261223a-where-the-control-plane-takes-its-directory-from.md#what-needs-a-forwarding-entry-point-at-cutover)
   are listed.
 - **1c. App-side commands for readiness and admission**, used by the dashboard and the watchdog.
+  *Built 2026-12-23*: `scripts/readiness-report.ts` and `scripts/admission-report.ts`, each printing one
+  document at schema 1; the app's readiness code is in `tools/readiness/`
+  ([readiness.md](../project/readiness.md#the-dashboard-asks-by-running-a-command)). The dashboard and
+  watchdog import none of it, and show a command that fails as "could not read". Two changes a reader can
+  see: a failed refresh now replaces the last snapshot, and the admission forecast is up to 30 seconds old
+  rather than made per request. Refusals are pruned by whoever records one, not by whoever reads.
+  [What the app still imports from the tool](../investigations/261223a-where-the-control-plane-takes-its-directory-from.md#what-the-app-still-imports-from-the-tool)
+  is for 1d and 1e.
 - **1d. The suite split** of D5: fleet tests and `build:fleet` leave the app's gate in one change.
 - **1e. The import guard**, both directions, then Astra's review of the whole stage.
 

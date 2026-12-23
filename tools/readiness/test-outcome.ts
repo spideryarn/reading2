@@ -1,7 +1,7 @@
 /**
  * **What one run of the suite showed, as far as rerunning part of it goes** —
  * the judgement on what `scripts/vitest-outcome-reporter.ts` wrote. A leaf, so
- * the readiness record (tools/fleet/readiness.ts) and the deploy
+ * the readiness record (tools/readiness/readiness.ts) and the deploy
  * (scripts/deploy-evidence.ts) read one definition. docs/plans/261008h.
  */
 

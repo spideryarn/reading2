@@ -28,14 +28,23 @@ The app is named in [`tools/fleet/app-target.ts`](../../tools/fleet/app-target.t
 | `tools/fleet/deploys-wiring.ts`, the deploy record and its git | the tool's checkout |
 | `scripts/overseer.ts` § `makeReportDrain`, commits and paths a report points at | the tool's checkout |
 | `scripts/claude-accounts.ts` § `trustedRepo`, the repo a Codex pool account trusts (slice 1b) | the tool's checkout. Now the app's primary, asked only by `add`; an unknown app refuses the seed |
+| `tools/fleet/readiness-wiring.ts` and `admission-wiring.ts` (slice 1c) | the cwd, and imports. Now the app's own commands, run in its checkout with its own tsx; an unknown app is shown as "could not read" |
+| `scripts/overseer-watchdog-checks.ts` § `checkDeployLag`: the fetch, the lag and the readiness streak (slice 1c) | the cwd. An unknown app is an alarm |
 
-## App, left for later
+## What the app still imports from the tool
 
-| Place | Why it is the app | Slice |
-|---|---|---|
-| `tools/fleet/server.ts:286` readiness `primary` | the app's test runs, from the cwd | 1c |
-| `scripts/overseer-watchdog-checks.ts:453` readiness streak | the app's readiness runner, from the cwd | 1c |
-| `scripts/overseer-watchdog-checks.ts:272` `readTrunk` | fetches and compares the app's `dev` and `main`, from the cwd. In the tool's repo it would report that repo's lag | 1c |
+Slice 1c took the other direction to zero for readiness, admission and the changelog's file list. These
+remain, for 1d and 1e:
+
+| App file | Takes |
+|---|---|
+| `scripts/readiness-loop.ts` | `tools/fleet/` `build-files`, `build-stamp`, `health`; `tools/overseer/lock` |
+| `tools/readiness/readiness-loop.ts` | `computeVerdict` from `tools/fleet/health.ts` |
+| `tools/readiness/readiness-store.ts` | `writeAtomically` from `tools/overseer/jsonl.ts` |
+
+`scripts/attention-eval.ts` and `scripts/feedback-unswept.ts` import `tools/overseer/` too, and need an
+owner. `scripts/claude-accounts.ts` and `tools/fleet/git-env.ts` hold small copies of
+`tools/readiness/readiness-git.ts`, on purpose.
 
 ## Tool
 

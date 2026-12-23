@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CORPUS_ROOT } from "../scripts/corpus-materialise.js";
 import { ensureRunnerWorktree, linkRunnerEnvLocal, preparationEnv, readinessCheckEnv, refreshRunnerCorpus } from "../scripts/readiness-loop.js";
 import { checkChildEnv, preparationFromEnv } from "../scripts/readiness-run.js";
-import { TEST_OUTCOME_VERSION } from "../tools/fleet/test-outcome.js";
+import { TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
 import {
   PREPARATION_VERSION,
   READINESS_PREPARATION_ENV,
@@ -23,7 +23,7 @@ import {
   type Preparation,
   type StartedRecord,
   type TreeStamp,
-} from "../tools/fleet/readiness.js";
+} from "../tools/readiness/readiness.js";
 
 const SHA = "1111111111111111111111111111111111111111";
 const OTHER = "2222222222222222222222222222222222222222";
@@ -217,18 +217,18 @@ describe("the wrapper writes preparation into the actual started and finished re
     const runner = scratch();
     mkdirSync(path.join(runner, "scripts"));
     mkdirSync(path.join(runner, "bin"));
-    mkdirSync(path.join(runner, "tools", "fleet"), { recursive: true });
+    mkdirSync(path.join(runner, "tools", "readiness"), { recursive: true });
     writeFileSync(path.join(runner, "scripts", "readiness-run.ts"), readFileSync(path.join(root, "scripts", "readiness-run.ts")));
     for (const name of ["node_modules", "vitest-admission.ts"]) {
       symlinkSync(path.join(root, name), path.join(runner, name));
     }
     for (const name of ["readiness.ts", "readiness-parse.ts", "readiness-store.ts", "test-outcome.ts"]) {
-      symlinkSync(path.join(root, "tools", "fleet", name), path.join(runner, "tools", "fleet", name));
+      symlinkSync(path.join(root, "tools", "readiness", name), path.join(runner, "tools", "readiness", name));
     }
     symlinkSync(path.join(root, "scripts", "vitest-outcome-reporter.ts"), path.join(runner, "scripts", "vitest-outcome-reporter.ts"));
     // The wrapper runs for real; only the Git leaf is fixed to a clean SHA.
     // Git's synchronous child probe is blocked by this review's sandbox.
-    writeFileSync(path.join(runner, "tools", "fleet", "readiness-git.ts"), [
+    writeFileSync(path.join(runner, "tools", "readiness", "readiness-git.ts"), [
       `export const stampTree = () => (${JSON.stringify(clean(SHA))});`,
       "export const runnerChildEnv = (env) => ({ ...env });",
     ].join("\n"));

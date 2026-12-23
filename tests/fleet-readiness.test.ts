@@ -28,7 +28,7 @@ import {
   scriptBodiesFor,
   NO_SHA_IN_LOGS,
   QUIET_BEFORE_VOID_MS,
-} from "../tools/fleet/readiness-backfill.js";
+} from "../tools/readiness/readiness-backfill.js";
 import {
   joinEnds,
   makeFailedTestFilesCapture,
@@ -40,7 +40,7 @@ import {
   parseVitest,
   scopeOf,
   stripAnsi,
-} from "../tools/fleet/readiness-parse.js";
+} from "../tools/readiness/readiness-parse.js";
 import {
   MAX_RECORD_BYTES,
   openReadinessStore,
@@ -49,8 +49,8 @@ import {
   recordFileName,
   startedAtFromFileName,
   type ReadinessStore,
-} from "../tools/fleet/readiness-store.js";
-import { canVote, readinessVerdict } from "../tools/fleet/readiness-verdict.js";
+} from "../tools/readiness/readiness-store.js";
+import { canVote, readinessVerdict } from "../tools/readiness/readiness-verdict.js";
 import {
   describeFailedTestFiles,
   describeReadingOutcome,
@@ -66,7 +66,7 @@ import {
   type Reading,
   type StartedRecord,
   type TreeStamp,
-} from "../tools/fleet/readiness.js";
+} from "../tools/readiness/readiness.js";
 
 const FIXTURES = join(__dirname, "fixtures", "readiness", "tmux-jobs");
 const fixture = (name: string): string => readFileSync(join(FIXTURES, name), "utf8");

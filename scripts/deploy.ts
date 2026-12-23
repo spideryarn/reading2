@@ -99,7 +99,7 @@ import {
   type VercelDeployment,
 } from "./deploy-checks.js";
 import { storageBucketProblems } from "./storage-buckets.js";
-import { agreeingWithExit, rerunVerdict, testOutcomeFrom, TEST_OUTCOME_VERSION } from "../tools/fleet/test-outcome.js";
+import { agreeingWithExit, rerunVerdict, testOutcomeFrom, TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
 import { TEST_OUTCOME_FILE_ENV } from "./vitest-outcome-reporter.js";
 import { deployTestWorkers } from "../vitest-admission.js";
 import {
@@ -117,8 +117,8 @@ import {
   type PartialEvidence,
   type TestEvidence,
 } from "./deploy-evidence.js";
-import { openReadinessStore, readinessDirFromEnv } from "../tools/fleet/readiness-store.js";
-import { readinessRunnerPath, type Reading } from "../tools/fleet/readiness.js";
+import { openReadinessStore, readinessDirFromEnv } from "../tools/readiness/readiness-store.js";
+import { readinessRunnerPath, type Reading } from "../tools/readiness/readiness.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCOPE = "greg-detre";

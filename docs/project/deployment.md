@@ -318,7 +318,7 @@ them again from the same run. So a red gate costs one fix and a few minutes, not
 Everything else runs the whole suite and the line before it says why. The clauses are
 `partialEvidenceFor` and `readinessFullRuns` in
 [`scripts/deploy-evidence.ts`](../../scripts/deploy-evidence.ts), and the judgement on vitest's own
-report is [`tools/fleet/test-outcome.ts`](../../tools/fleet/test-outcome.ts); the ones worth knowing:
+report is [`tools/readiness/test-outcome.ts`](../../tools/readiness/test-outcome.ts); the ones worth knowing:
 the run must be at most **2 hours old** when it answers for a different commit (24 for its own); the
 nearest run decides, and a nearer one that cannot be used never falls back to an older one that can;
 a red that belongs to no file — an unhandled error, a failing teardown, a run that did not cover the

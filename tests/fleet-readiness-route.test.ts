@@ -7,25 +7,21 @@
  * when the sibling feature shipped a dead route past three green unit tests
  * (see the header of `health-wiring.ts`).
  *
- * So these drive `makeReadinessRetention()` itself, the same function
- * `server.ts` calls, rather than assembling the pieces a second way.
+ * So these drive `collectReadiness()` itself, the function the app's
+ * `scripts/readiness-report.ts` calls, and the route the dashboard serves. The
+ * command between the two is tests/app-commands.test.ts.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { readinessPayload, readinessRoute, READINESS_PATH } from "../tools/fleet/routes-readiness.js";
-import {
-  makeReadinessRetention,
-  sessionNameForLog,
-  WINDOW_HOURS,
-  type ReadinessSnapshot,
-} from "../tools/fleet/readiness-wiring.js";
-import { openReadinessStore } from "../tools/fleet/readiness-store.js";
+import { collectReadiness, sessionNameForLog, type ReadinessSnapshot } from "../tools/readiness/readiness-collect.js";
+import { openReadinessStore } from "../tools/readiness/readiness-store.js";
 import { MODES, MODE_LABELS } from "../tools/fleet/web/src/mode.js";
-import type { FinishedRecord } from "../tools/fleet/readiness.js";
+import type { FinishedRecord } from "../tools/readiness/readiness.js";
 
 const SHA = "1111111111111111111111111111111111111111";
 
@@ -71,8 +67,8 @@ describe("the readiness composition", () => {
     rmSync(primary, { recursive: true, force: true });
   });
 
-  const retention = (over: { liveSessions?: () => { names: Set<string> } | { why: string } } = {}) =>
-    makeReadinessRetention({
+  const collect = (over: { liveSessions?: () => { names: Set<string> } | { why: string } } = {}) =>
+    collectReadiness({
       primary,
       // Not the box's own: these are about the store, and a real tree's logs are not theirs to read.
       externalRoot: null,
@@ -80,7 +76,7 @@ describe("the readiness composition", () => {
       liveSessions: over.liveSessions ?? (() => ({ names: new Set<string>() })),
     });
 
-  it("reads back a record written through the very store it opened", async () => {
+  it("reads back a record written through the very store it opened", () => {
     /* The join `health-wiring.ts` exists for: a route mounted against a
        different store instance, or a different directory, would pass every unit
        test and show nothing. */
@@ -88,31 +84,39 @@ describe("the readiness composition", () => {
     if (opened.kind !== "open") throw new Error(opened.why);
     opened.store.put(record());
 
-    const snapshot = await retention().collect();
+    const snapshot = collect();
     expect(snapshot.readings).toHaveLength(1);
     expect(snapshot.readings[0]?.state).toBe("pass");
     expect(snapshot.diagnostics.storeRefused).toBeNull();
   });
 
-  it("counts a store that would not open as unreadable, not as a quiet day", async () => {
+  it("counts a store that would not open as unreadable, not as a quiet day", () => {
     /* The one state where NOTHING is being recorded must not render like a day
        on which nothing happened. */
-    const broken = makeReadinessRetention({ primary, externalRoot: null, dir: "relative/nope" });
-    const snapshot = await broken.collect();
+    const snapshot = collectReadiness({ primary, externalRoot: null, dir: "relative/nope" });
     expect(snapshot.diagnostics.storeRefused).not.toBeNull();
     expect(snapshot.verdict.kind).toBe("unknown");
     expect(snapshot.verdict.kind === "unknown" && snapshot.verdict.why).toContain("could not be read");
   });
 
-  it("says why liveness is unknown rather than calling every scanned run void", async () => {
+  it("creates no store by looking for one, and does not call an absent one refused", () => {
+    const absent = join(dir, "never-written");
+    const snapshot = collectReadiness({ primary, externalRoot: null, dir: absent, liveSessions: () => ({ names: new Set() }) });
+    expect(existsSync(absent)).toBe(false);
+    expect(snapshot.readings).toEqual([]);
+    expect(snapshot.diagnostics.storeRefused).toBeNull();
+    expect(snapshot.verdict.kind).toBe("unknown");
+  });
+
+  it("says why liveness is unknown rather than calling every scanned run void", () => {
     /* An empty session set would say every session is gone, which turns the
        whole board void in one stroke on a box where tmux happened to be busy. */
-    const snapshot = await retention({ liveSessions: () => ({ why: "tmux said no" }) }).collect();
+    const snapshot = collect({ liveSessions: () => ({ why: "tmux said no" }) });
     expect(snapshot.diagnostics.tmuxWhy).toBe("tmux said no");
   });
 
-  it("carries its diagnostics whether or not anything went wrong", async () => {
-    const snapshot = await retention().collect();
+  it("carries its diagnostics whether or not anything went wrong", () => {
+    const snapshot = collect();
     expect(snapshot.diagnostics.checkoutsScanned).toBeGreaterThanOrEqual(1);
     expect(snapshot.diagnostics.scanTruncated).toBe(false);
     expect(snapshot.diagnostics.unreadableLogs).toEqual([]);
@@ -123,7 +127,7 @@ describe("the readiness composition", () => {
     expect(sessionNameForLog("bare")).toBe("bare");
   });
 
-  it("merges store records and scanned logs into one list, oldest first", async () => {
+  it("merges store records and scanned logs into one list, oldest first", () => {
     const opened = openReadinessStore(dir);
     if (opened.kind !== "open") throw new Error(opened.why);
     opened.store.put(record());
@@ -134,7 +138,7 @@ describe("the readiness composition", () => {
     utimesSync(log, when, when);
     writeFileSync(join(primary, "package.json"), JSON.stringify({ scripts: { typecheck: "tsx scripts/typecheck.ts" } }));
 
-    const snapshot = await retention().collect();
+    const snapshot = collect();
     const kinds = snapshot.readings.map((r) => `${r.record.check}/${r.record.source}`);
     expect(kinds).toContain("test/wrapper");
     expect(kinds).toContain("typecheck/tmux-log");
@@ -163,16 +167,28 @@ describe("the readiness route", () => {
     },
   };
 
+  const answered = () => ({
+    kind: "answered" as const,
+    atMs: 1,
+    answer: { ok: true as const, tookMs: 1, value: { store: { kind: "open" as const, dir: "/s" }, windowHours: 24, snapshot } },
+  });
+
+  it("serves the reason when the app could not be asked", () => {
+    const why = "could not read the app's readiness, because it timed out";
+    const payload = readinessPayload({ latest: () => ({ kind: "answered", atMs: 1, answer: { ok: false, why } }), refreshMs: 60_000 });
+    expect(payload).toEqual({ schema: 1, kind: "unavailable", why });
+  });
+
   it("says the snapshot does not exist yet, rather than serving an empty one", () => {
     /* "We have not looked" and "there is nothing there" draw the same blank page
        unless the payload keeps them apart. */
-    const payload = readinessPayload({ snapshot: () => null, windowHours: WINDOW_HOURS, refreshMs: 60_000 });
+    const payload = readinessPayload({ latest: () => ({ kind: "none-yet" }), refreshMs: 60_000 });
     expect(payload.kind).toBe("unavailable");
     expect(payload.kind === "unavailable" && payload.why).toContain("has not finished");
   });
 
   it("serves the snapshot it is given, with the window and the refresh interval", () => {
-    const payload = readinessPayload({ snapshot: () => snapshot, windowHours: 24, refreshMs: 60_000 });
+    const payload = readinessPayload({ latest: answered, refreshMs: 60_000 });
     expect(payload.kind).toBe("readiness");
     expect(payload.kind === "readiness" && payload.collectedAt).toBe(snapshot.collectedAt);
     /* The page needs the refresh interval to say whether the RIGHT-HAND EDGE is
@@ -198,7 +214,7 @@ describe("the readiness route", () => {
   };
 
   it("answers its own exact path and declines everything else", () => {
-    const route = readinessRoute({ snapshot: () => snapshot, windowHours: 24, refreshMs: 60_000 });
+    const route = readinessRoute({ latest: answered, refreshMs: 60_000 });
 
     const mine = fakeRes();
     expect(route.handle({ url: READINESS_PATH, headers: {} } as never, mine.res)).toBe(true);
@@ -209,14 +225,14 @@ describe("the readiness route", () => {
   });
 
   it("refuses a path that merely starts with its own, rather than widening", () => {
-    const route = readinessRoute({ snapshot: () => snapshot, windowHours: 24, refreshMs: 60_000 });
+    const route = readinessRoute({ latest: answered, refreshMs: 60_000 });
     const sub = fakeRes();
     expect(route.handle({ url: `${READINESS_PATH}/../secrets`, headers: {} } as never, sub.res)).toBe(true);
     expect(sub.status()).toBe(404);
   });
 
   it("keeps the query string out of the path match", () => {
-    const route = readinessRoute({ snapshot: () => snapshot, windowHours: 24, refreshMs: 60_000 });
+    const route = readinessRoute({ latest: answered, refreshMs: 60_000 });
     const q = fakeRes();
     expect(route.handle({ url: `${READINESS_PATH}?hours=6`, headers: {} } as never, q.res)).toBe(true);
     expect(q.status()).toBe(200);

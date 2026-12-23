@@ -23,14 +23,14 @@ import {
   formatCheck,
   findOverseerSession,
   readPacerHeartbeat,
-  readReadinessStreak,
-  readTrunk,
-  readinessStreak,
-  type ReadinessStreak,
+  measureTrunk,
+  readTrunk as readTrunkLog,
   type SessionCheck,
   type TrunkRead,
 } from "../scripts/overseer-watchdog-checks.js";
-import { READINESS_RUNNER_WORKTREE, type FinishedRecord, type Reading, type TreeStamp } from "../tools/fleet/readiness.js";
+import { NOT_RELEASE_PATHS } from "../scripts/changelog/release-paths.js";
+import { readReadinessStreak, readinessStreak, type ReadinessStreak } from "../tools/readiness/readiness-streak.js";
+import { READINESS_RUNNER_WORKTREE, type FinishedRecord, type Reading, type TreeStamp } from "../tools/readiness/readiness.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -45,6 +45,9 @@ function tempRoot(): string {
 
 const NOW = Date.parse("2026-10-08T12:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
+const WINDOW = 72 * HOUR;
+/** Git's answer, judged with the app's own list, which production gets from the readiness command. */
+const readTrunk = (cwd: string): TrunkRead => measureTrunk(readTrunkLog(cwd), NOT_RELEASE_PATHS);
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 describe("assessPacer", () => {
@@ -165,7 +168,7 @@ describe("readReadinessStreak", () => {
   it("does not create an absent readiness store", () => {
     const dir = join(tempRoot(), "missing-store");
     vi.stubEnv("FLEET_READINESS_DIR", dir);
-    expect(readReadinessStreak("a".repeat(40), NOW).kind).toBe("unknown");
+    expect(readReadinessStreak(process.cwd(), "a".repeat(40), NOW).kind).toBe("unknown");
     expect(existsSync(dir)).toBe(false);
   });
 });
@@ -210,7 +213,6 @@ function loopReading(sha: string, check: "test" | "typecheck", outcome: "pass" |
 const green = (sha: string, atMs: number): Reading[] => [loopReading(sha, "test", "pass", atMs), loopReading(sha, "typecheck", "pass", atMs)];
 
 describe("readinessStreak", () => {
-  const WINDOW = 72 * HOUR;
   const streakOf = (readings: Reading[], sha: string, unreadable = 0): ReadinessStreak =>
     readinessStreak({ readings, unreadable }, sha, NOW, WINDOW, LOOP_CWD);
 
@@ -308,19 +310,19 @@ const ready: ReadinessStreak = { kind: "known", head: { kind: "ready" }, lastRea
 
 describe("assessDeployLag", () => {
   it("is ok when production has everything on dev", () => {
-    expect(assessDeployLag(knownTrunk(null), ready, NOW).state).toBe("ok");
+    expect(assessDeployLag(knownTrunk(null), ready, NOW, WINDOW).state).toBe("ok");
   });
 
   it("is ok when the oldest undeployed commit is younger than 24 hours", () => {
     expect(MAX_DEPLOY_LAG_MS).toBe(24 * HOUR);
-    expect(assessDeployLag(knownTrunk(23 * HOUR), ready, NOW).state).toBe("ok");
+    expect(assessDeployLag(knownTrunk(23 * HOUR), ready, NOW, WINDOW).state).toBe("ok");
   });
 
   it("stays ok within the threshold while the loop has not reached dev's new head", () => {
     // After every push, for as long as the loop takes to get there. Calling that
     // unknown would fail the watchdog for half an hour after each push.
     const unsettled: ReadinessStreak = { kind: "known", head: { kind: "unsettled", why: "nobody has run them here" }, lastReady: null };
-    expect(assessDeployLag(knownTrunk(HOUR), unsettled, NOW).state).toBe("ok");
+    expect(assessDeployLag(knownTrunk(HOUR), unsettled, NOW, WINDOW).state).toBe("ok");
   });
 
   it("is unhealthy past 24 hours, and says how long dev has been undeployable", () => {
@@ -329,7 +331,7 @@ describe("assessDeployLag", () => {
       head: { kind: "red", why: "test failed on this commit", sinceMs: NOW - 3 * HOUR },
       lastReady: { sha: SHA_A, untilMs: NOW - 27 * HOUR, how: "moved" },
     };
-    const check = assessDeployLag(knownTrunk(27 * HOUR), streak, NOW);
+    const check = assessDeployLag(knownTrunk(27 * HOUR), streak, NOW, WINDOW);
     expect(check.state).toBe("unhealthy");
     expect(check.detail).toContain("27 hours behind");
     expect(check.detail).toContain("dev has been undeployable for about 27 hours");
@@ -339,14 +341,14 @@ describe("assessDeployLag", () => {
   it("does not report ok with unreadable readiness, even when production caught up", () => {
     for (const lag of [null, HOUR]) {
       for (const bookkeeping of [0, 1]) {
-        expect(assessDeployLag(knownTrunk(lag, 3, bookkeeping), { kind: "unknown", why: "corrupt store" }, NOW).state).toBe("unknown");
+        expect(assessDeployLag(knownTrunk(lag, 3, bookkeeping), { kind: "unknown", why: "corrupt store" }, NOW, WINDOW).state).toBe("unknown");
       }
     }
   });
 
   it("does not infer 72 hours of red from one failure an hour ago", () => {
     const streak = readinessStreak({ readings: [loopReading(SHA_C, "test", "fail", NOW - HOUR)], unreadable: 0 }, SHA_C, NOW, 72 * HOUR, LOOP_CWD);
-    const detail = assessDeployLag(knownTrunk(30 * HOUR), streak, NOW).detail;
+    const detail = assessDeployLag(knownTrunk(30 * HOUR), streak, NOW, WINDOW).detail;
     expect(detail).not.toMatch(/undeployable for (about|at least) 72/);
     expect(detail).toContain("passed no dev commit in the last 72 hours");
     expect(detail).toContain("red for at least 1.0 hours");
@@ -354,13 +356,13 @@ describe("assessDeployLag", () => {
 
   it("rounds a red lower bound down so it does not overstate the evidence", () => {
     const streak: ReadinessStreak = { kind: "known", head: { kind: "red", why: "failed", sinceMs: NOW - 14.9 * HOUR }, lastReady: null };
-    expect(assessDeployLag(knownTrunk(30 * HOUR), streak, NOW).detail).toContain("at least 14 hours");
+    expect(assessDeployLag(knownTrunk(30 * HOUR), streak, NOW, WINDOW).detail).toContain("at least 14 hours");
   });
 
   it("is ok when the only undeployed commits are changelog bookkeeping, and says so", () => {
     // 2026-10-12: `changelog:promote` commits the deploy record after every
     // deploy, and that commit is not deployed until the next release.
-    const check = assessDeployLag(knownTrunk(null, 0, 1), ready, NOW);
+    const check = assessDeployLag(knownTrunk(null, 0, 1), ready, NOW, WINDOW);
     expect(check.state).toBe("ok");
     expect(check.detail).toContain("1 changelog bookkeeping commit(s)");
     expect(check.detail).toContain("not counted");
@@ -368,20 +370,20 @@ describe("assessDeployLag", () => {
   });
 
   it("names the bookkeeping it left out when there is real lag too", () => {
-    const check = assessDeployLag(knownTrunk(30 * HOUR, 2, 1), ready, NOW);
+    const check = assessDeployLag(knownTrunk(30 * HOUR, 2, 1), ready, NOW, WINDOW);
     expect(check.state).toBe("unhealthy");
     expect(check.detail).toContain("3 commit(s) on origin/dev are not on origin/main");
     expect(check.detail).toContain("1 of them changelog bookkeeping, not counted");
   });
 
   it("is unknown, never ok, when git could not say", () => {
-    const check = assessDeployLag({ kind: "unknown", why: "git fetch failed: no network" }, ready, NOW);
+    const check = assessDeployLag({ kind: "unknown", why: "git fetch failed: no network" }, ready, NOW, WINDOW);
     expect(check.state).toBe("unknown");
     expect(check.detail).toContain("no network");
   });
 
   it("keeps the readiness reading in the line even when it is unknown, and does not call it ok", () => {
-    const check = assessDeployLag(knownTrunk(30 * HOUR), { kind: "unknown", why: "1 record unreadable" }, NOW);
+    const check = assessDeployLag(knownTrunk(30 * HOUR), { kind: "unknown", why: "1 record unreadable" }, NOW, WINDOW);
     expect(check.state).toBe("unhealthy");
     expect(check.detail).toContain("1 record unreadable");
   });

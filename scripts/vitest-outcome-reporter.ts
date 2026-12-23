@@ -7,7 +7,7 @@
  * place for an unhandled error (measured with vitest 4.1.11: a stray throw in a
  * timer is in the text and nowhere in the JSON), and a run red only from one of
  * those has no file to rerun. It decides nothing: `testOutcomeFrom` in
- * tools/fleet/test-outcome.ts reads what it wrote.
+ * tools/readiness/test-outcome.ts reads what it wrote.
  *
  * Four things it has to get right, each a way a short list could claim more
  * than it knows (GPT Sol on the plan, P1-5 to P1-7):
@@ -33,7 +33,7 @@
  */
 import { writeFileSync } from "node:fs";
 import type { Reporter, SerializedError, TestModule, TestRunEndReason, Vitest } from "vitest/node";
-import { TEST_OUTCOME_VERSION } from "../tools/fleet/test-outcome.js";
+import { TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
 
 export const TEST_OUTCOME_FILE_ENV = "SPIDERYARN_TEST_OUTCOME_FILE";
 

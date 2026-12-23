@@ -42,12 +42,7 @@ import { collectHealthAsync, type HealthReport } from "./health.js";
 import type { HealthTurn } from "./health-history.js";
 import { makeDeploys } from "./deploys-wiring.js";
 import { makeHealthRetention } from "./health-wiring.js";
-import {
-  latchedReadinessRefresh,
-  makeReadinessRetention,
-  WINDOW_HOURS as READINESS_WINDOW_HOURS,
-} from "./readiness-wiring.js";
-import { readinessRoute } from "./routes-readiness.js";
+import { makeReadiness } from "./readiness-wiring.js";
 import { usageHistoryRoute } from "./routes-usage-history.js";
 import { defaultUsageHistoryDir, openUsageHistoryForRead } from "./usage-history.js";
 import { applySecurityHeaders } from "./headers.js";
@@ -274,54 +269,27 @@ for (const line of actionStores.lines.error) console.error(line);
 /**
  * Readiness: whether dev is green, and the day behind that answer.
  *
- * **The snapshot is computed on the refresh loop and served from memory.** Its
- * inputs are git, a scan of every checkout's `logs/tmux-jobs/`, and `tmux ls` —
- * none of which may happen inside a request on a single-threaded server that has
- * to stay up when the box is at load 391. `readiness-wiring.ts` § the timer.
+ * **The app's answer, fetched on the refresh loop and served from memory.** It
+ * takes git, a scan of every checkout's logs and `tmux ls`, none of which may
+ * happen inside a request on a single-threaded server that has to stay up when
+ * the box is at load 391. `readiness-wiring.ts` runs the app's own command for it.
  *
- * Like health retention, a store that will not open does not stop the
- * dashboard: the payload then reports that nothing is being recorded, which the
- * verdict turns into `unknown` rather than into a quiet green.
+ * An app that cannot be asked does not stop the dashboard: the payload says
+ * "unavailable", with the reason. A refresh never rejects, shares a run already
+ * going, and is not awaited, so a slow git cannot delay a fleet refresh.
  */
-const readiness = makeReadinessRetention({ primary: process.cwd() });
-for (const line of readiness.lines.log) console.log(line);
-for (const line of readiness.lines.error) console.error(line);
-
-let readinessSnapshot: import("./readiness-wiring.js").ReadinessSnapshot | null = null;
-
-/**
- * Recompute it, never throwing into the loop.
- *
- * A readiness collection that failed must leave the PREVIOUS snapshot in place
- * — the page shows how old it is, so a stale answer is legible, where a blank
- * one is a lie that looks like an empty box. Same rule as `health` above.
- *
- * The collection awaits its tmux and git children, so this is latched: a turn
- * that arrives while one is still out starts nothing, and only a finished
- * snapshot is published. It never rejects and is NOT awaited by its callers —
- * a slow git must not delay a fleet refresh. `latchedReadinessRefresh`.
- */
-const refreshReadiness = latchedReadinessRefresh({
-  collect: () => readiness.collect(),
-  publish: (collected) => {
-    readinessSnapshot = collected;
-  },
-  onError: (why) => console.error(`readiness collection failed: ${why}`),
-});
-void refreshReadiness();
-
 /** How often readiness is recomputed. See the loop for why it is not REFRESH_MS. */
 const READINESS_REFRESH_MS = Number(process.env["FLEET_READINESS_REFRESH_MS"] ?? 120_000);
 let lastReadinessMs = Date.now();
 
-const readinessApi = readinessRoute({
-  snapshot: () => readinessSnapshot,
-  windowHours: READINESS_WINDOW_HOURS,
-  /* **READINESS_REFRESH_MS, not REFRESH_MS.** The page polls at whatever this
-     says, so advertising the fleet's 60s cadence for a snapshot recomputed every
-     two minutes had it fetching the same answer twice for every new one. */
-  refreshMs: READINESS_REFRESH_MS,
-});
+/* **READINESS_REFRESH_MS, not REFRESH_MS.** The page polls at whatever this says,
+   so advertising the fleet's 60s cadence for an answer refreshed every two minutes
+   had it fetching the same one twice for every new one. */
+const readiness = makeReadiness({ refreshMs: READINESS_REFRESH_MS });
+const { route: readinessApi, refresh: refreshReadiness } = readiness;
+for (const line of readiness.lines.log) console.log(line);
+for (const line of readiness.lines.error) console.error(line);
+void refreshReadiness();
 
 /**
  * The cross-agent feed. **The snapshot is passed as a function, not a value** —

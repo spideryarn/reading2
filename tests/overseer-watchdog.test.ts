@@ -353,68 +353,68 @@ describe("main()", () => {
   // The session checks (pacer, deploy lag) read tmux and fetch from GitHub;
   // these tests are about the daemon, so they are handed checks that pass.
   // Their own tests are in tests/overseer-watchdog-checks.test.ts.
-  const allOk = (): SessionCheck[] => [
+  const allOk = async (): Promise<SessionCheck[]> => [
     { name: "pacer", state: "ok", detail: "stub" },
     { name: "deploy-lag", state: "ok", detail: "stub" },
   ];
 
-  it("a healthy daemon still exits 1 when a session check is unhealthy or unknown", () => {
+  it("a healthy daemon still exits 1 when a session check is unhealthy or unknown", async () => {
     const root = tempRoot();
     process.env["OVERSEER_STORE_DIR"] = root;
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(0, 0)));
-    expect(main([], allOk)).toBe(0);
-    expect(main([], () => [{ name: "pacer", state: "unhealthy", detail: "stale" }])).toBe(1);
+    expect(await main([], allOk)).toBe(0);
+    expect(await main([], async () => [{ name: "pacer", state: "unhealthy", detail: "stale" }])).toBe(1);
     // Unknown is not ok: a check that could not read its input has not found things healthy.
-    expect(main([], () => [{ name: "deploy-lag", state: "unknown", detail: "fetch failed" }])).toBe(1);
+    expect(await main([], async () => [{ name: "deploy-lag", state: "unknown", detail: "fetch failed" }])).toBe(1);
   });
 
-  it("exits 0 for a healthy store and 1 for every unhealthy state", () => {
+  it("exits 0 for a healthy store and 1 for every unhealthy state", async () => {
     const root = tempRoot();
     process.env["OVERSEER_STORE_DIR"] = root;
-    expect(main([], allOk)).toBe(1); // (a) no checkpoint yet
+    expect(await main([], allOk)).toBe(1); // (a) no checkpoint yet
 
     writeCheckpointFile(root, "not json");
-    expect(main([], allOk)).toBe(1); // (c) unreadable
+    expect(await main([], allOk)).toBe(1); // (c) unreadable
 
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(DEFAULT_MAX_TICK_AGE_MS + 60_000, 0)));
-    expect(main([], allOk)).toBe(1); // (b) stale
+    expect(await main([], allOk)).toBe(1); // (b) stale
 
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(0, DEFAULT_MAX_SNAPSHOT_AGE_MS + 60_000)));
-    expect(main([], allOk)).toBe(1); // (d) deaf
+    expect(await main([], allOk)).toBe(1); // (d) deaf
 
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(0, 0)));
-    expect(main([], allOk)).toBe(0); // healthy
+    expect(await main([], allOk)).toBe(0); // healthy
   });
 
-  it("rejects a non-numeric --max-tick-age-ms rather than silently using the default", () => {
+  it("rejects a non-numeric --max-tick-age-ms rather than silently using the default", async () => {
     const root = tempRoot();
     process.env["OVERSEER_STORE_DIR"] = root;
-    expect(main(["--max-tick-age-ms", "not-a-number"], allOk)).toBe(2);
+    expect(await main(["--max-tick-age-ms", "not-a-number"], allOk)).toBe(2);
   });
 
-  it("rejects a non-numeric --max-snapshot-age-ms rather than silently using the default", () => {
+  it("rejects a non-numeric --max-snapshot-age-ms rather than silently using the default", async () => {
     const root = tempRoot();
     process.env["OVERSEER_STORE_DIR"] = root;
-    expect(main(["--max-snapshot-age-ms", "not-a-number"], allOk)).toBe(2);
+    expect(await main(["--max-snapshot-age-ms", "not-a-number"], allOk)).toBe(2);
   });
 
-  it("--max-tick-age-ms lets a caller tighten or loosen the heartbeat threshold", () => {
+  it("--max-tick-age-ms lets a caller tighten or loosen the heartbeat threshold", async () => {
     const root = tempRoot();
     process.env["OVERSEER_STORE_DIR"] = root;
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(2 * TICK_MS, 0)));
     // Healthy against the generous default...
-    expect(main([], allOk)).toBe(0);
+    expect(await main([], allOk)).toBe(0);
     // ...and stale against a threshold tighter than the age itself.
-    expect(main(["--max-tick-age-ms", String(TICK_MS)], allOk)).toBe(1);
+    expect(await main(["--max-tick-age-ms", String(TICK_MS)], allOk)).toBe(1);
   });
 
-  it("--max-snapshot-age-ms lets a caller tighten or loosen the deaf threshold", () => {
+  it("--max-snapshot-age-ms lets a caller tighten or loosen the deaf threshold", async () => {
     const root = tempRoot();
     process.env["OVERSEER_STORE_DIR"] = root;
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(0, 90_000)));
     // Healthy against the generous default...
-    expect(main([], allOk)).toBe(0);
+    expect(await main([], allOk)).toBe(0);
     // ...and deaf against a threshold tighter than the snapshot's age.
-    expect(main(["--max-snapshot-age-ms", "60000"], allOk)).toBe(1);
+    expect(await main(["--max-snapshot-age-ms", "60000"], allOk)).toBe(1);
   });
 });

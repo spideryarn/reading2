@@ -306,7 +306,7 @@ function parsePositiveMs(raw: string | undefined, flagName: string): { ok: true;
  * (scripts/overseer-watchdog-checks.ts). Injected so a test of the daemon
  * verdict does not read tmux or fetch from GitHub.
  */
-export function main(argv: readonly string[], sessionChecks: () => SessionCheck[] = () => runSessionChecks()): number {
+export async function main(argv: readonly string[], sessionChecks: () => Promise<SessionCheck[]> = () => runSessionChecks()): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
     allowPositionals: false,
@@ -340,7 +340,7 @@ export function main(argv: readonly string[], sessionChecks: () => SessionCheck[
   console.log(describeUnit(showUnit()));
   // Every check runs and prints whatever the others found; any state but ok,
   // `unknown` included, fails the run.
-  const checks = sessionChecks();
+  const checks = await sessionChecks();
   for (const check of checks) console.log(formatCheck(check));
   return verdict.healthy && checks.every((check) => check.state === "ok") ? 0 : 1;
 }
@@ -353,7 +353,7 @@ function isMain(): boolean {
 
 if (isMain()) {
   try {
-    process.exitCode = main(process.argv.slice(2));
+    process.exitCode = await main(process.argv.slice(2));
   } catch (cause) {
     console.error(`✗ ${cause instanceof Error ? cause.message : String(cause)}`);
     process.exitCode = 1;

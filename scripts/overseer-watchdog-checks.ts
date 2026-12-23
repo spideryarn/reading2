@@ -15,7 +15,9 @@
  * **Three states, and `unknown` is never `ok`** (docs/reusable/silent-success.md).
  * A heartbeat that will not parse, a tmux that cannot be asked, a fetch that
  * failed: each says so, and the watchdog exits non-zero for it, because a check
- * that cannot read its input has not found things healthy.
+ * that cannot read its input has not found things healthy. So does an app that
+ * cannot be found, or whose readiness command will not answer: this side imports
+ * none of the app's code and asks it by running `scripts/readiness-report.ts`.
  *
  * The judging functions are pure and take what was read; the readers beside
  * them do the IO. Same split as `assessWatchdog` / `main` next door.
@@ -25,12 +27,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { OVERSEER_ROLE } from "../tools/fleet/overseer-claim.js";
-import { GIT_TIMEOUT_MS, gitEnv, primaryCheckout } from "../tools/fleet/readiness-git.js";
-import { openReadinessStore, readinessDirExists, readinessDirFromEnv } from "../tools/fleet/readiness-store.js";
-import { readinessVerdict } from "../tools/fleet/readiness-verdict.js";
-import { readinessRunnerPath, type Reading } from "../tools/fleet/readiness.js";
+import { runAppCommand, type AppAnswer } from "../tools/fleet/app-command.js";
+import { readinessStreakCommand } from "../tools/fleet/app-reports.js";
+import { appTarget, type AppTargetReading } from "../tools/fleet/app-target.js";
+import { GIT_TIMEOUT_MS, gitEnv } from "../tools/fleet/git-env.js";
+import type { ReadinessStreak, StreakReport } from "../tools/fleet/readiness-wire.js";
 import { storeRoot } from "../tools/overseer/store.js";
-import { NOT_RELEASE_PATHS } from "./changelog/release-paths.js";
 import { SESSION_ROLE_ENV } from "./gjd-remote-tmux.js";
 
 export type CheckState = "ok" | "unhealthy" | "unknown";
@@ -207,12 +209,15 @@ export function findOverseerSession(ask: typeof tmux = tmux): OverseerSession {
  */
 export const MAX_DEPLOY_LAG_MS = 24 * HOUR;
 
-/** How far back to look for observed failures. The store's retention is 7 days. */
-export const READINESS_WINDOW_MS = 72 * HOUR;
-
 /** A fetch goes to GitHub, so it gets longer than the local questions. */
 const FETCH_TIMEOUT_MS = 60_000;
 
+type TrunkCommit = { sha: string; committedAtMs: number; paths: readonly string[] };
+
+/** What git said: the commits on dev that production lacks. */
+export type TrunkLog = { kind: "unknown"; why: string } | { kind: "known"; mainSha: string; devSha: string; commits: readonly TrunkCommit[] };
+
+/** The same, with the changelog's own commits told apart. */
 export type TrunkRead =
   | { kind: "unknown"; why: string }
   | {
@@ -221,8 +226,11 @@ export type TrunkRead =
       devSha: string;
       /** How many commits `origin/main..origin/dev` holds, bookkeeping included. */
       undeployed: number;
-      /** How many of those are changelog bookkeeping only — see {@link isChangelogBookkeeping}. */
-      bookkeeping: number;
+      /**
+       * How many of those are changelog bookkeeping only — see {@link isChangelogBookkeeping}.
+       * Null when the app could not say which files those are, and then every commit is counted.
+       */
+      bookkeeping: number | null;
       /**
        * The non-bookkeeping one with the oldest committer time, or null when
        * there are none.
@@ -237,11 +245,30 @@ export type TrunkRead =
  * counting it made every quiet 12 hours an alarm (2026-10-12, when the alarm was
  * at 12 hours). The files are
  * the changelog's own two, the same list the deploy gate already says is not a
- * release (`NOT_RELEASE_PATHS`). A commit with no path list — a merge, an empty
+ * release. The app owns it (`NOT_RELEASE_PATHS`) and its readiness command
+ * supplies it as `notReleasePaths`. A commit with no path list — a merge, an empty
  * commit — is counted: this only ever drops a commit it can show is bookkeeping.
  */
-export function isChangelogBookkeeping(paths: readonly string[]): boolean {
-  return paths.length > 0 && paths.every((p) => NOT_RELEASE_PATHS.includes(p));
+export function isChangelogBookkeeping(paths: readonly string[], notReleasePaths: readonly string[]): boolean {
+  return paths.length > 0 && paths.every((p) => notReleasePaths.includes(p));
+}
+
+/** `notReleasePaths` is null when the app could not supply it. */
+export function measureTrunk(log: TrunkLog, notReleasePaths: readonly string[] | null): TrunkRead {
+  if (log.kind === "unknown") return log;
+  const counted = notReleasePaths === null ? log.commits : log.commits.filter((c) => !isChangelogBookkeeping(c.paths, notReleasePaths));
+  let oldest: { sha: string; committedAtMs: number } | null = null;
+  for (const { sha, committedAtMs } of counted) {
+    if (oldest === null || committedAtMs < oldest.committedAtMs) oldest = { sha, committedAtMs };
+  }
+  return {
+    kind: "known",
+    mainSha: log.mainSha,
+    devSha: log.devSha,
+    undeployed: log.commits.length,
+    bookkeeping: notReleasePaths === null ? null : log.commits.length - counted.length,
+    oldestUndeployed: oldest,
+  };
 }
 
 function git(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): { ok: true; out: string } | { ok: false; why: string } {
@@ -269,7 +296,7 @@ function git(cwd: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): { ok: tru
  * local `origin/dev` freezes and the lag would read as nothing. One retry,
  * because the loop's own fetch can hold the ref lock for a moment.
  */
-export function readTrunk(cwd: string = process.cwd()): TrunkRead {
+export function readTrunk(cwd: string): TrunkLog {
   // Explicit destinations do not depend on remote.origin.fetch mapping both
   // branches. Leave FETCH_HEAD alone; this check only consumes tracking refs.
   const fetchArgs = ["fetch", "--quiet", "--atomic", "--no-write-fetch-head", "origin",
@@ -290,9 +317,7 @@ export function readTrunk(cwd: string = process.cwd()): TrunkRead {
   const log = git(cwd, ["log", "--format=%x00%H %ct", "--name-only", "--no-renames", `${mainSha}..${devSha}`]);
   if (!log.ok) return { kind: "unknown", why: log.why };
 
-  let oldest: { sha: string; committedAtMs: number } | null = null;
-  let undeployed = 0;
-  let bookkeeping = 0;
+  const commits: TrunkCommit[] = [];
   for (const chunk of log.out.split("\0")) {
     // Only empty lines are framing. Whitespace-only filenames are real paths.
     const lines = chunk.split("\n").filter((l) => l !== "");
@@ -300,159 +325,9 @@ export function readTrunk(cwd: string = process.cwd()): TrunkRead {
     if (header === undefined) continue;
     const match = /^([0-9a-f]{40}) (\d+)$/.exec(header);
     if (match === null) return { kind: "unknown", why: `git log printed a line this does not understand: ${JSON.stringify(header.slice(0, 80))}` };
-    undeployed += 1;
-    if (isChangelogBookkeeping(lines)) {
-      bookkeeping += 1;
-      continue;
-    }
-    const committedAtMs = Number(match[2]) * 1000;
-    if (oldest === null || committedAtMs < oldest.committedAtMs) oldest = { sha: match[1] ?? "", committedAtMs };
+    commits.push({ sha: match[1] ?? "", committedAtMs: Number(match[2]) * 1000, paths: lines });
   }
-  return { kind: "known", mainSha, devSha, undeployed, bookkeeping, oldestUndeployed: oldest };
-}
-
-/** What the readiness loop's records say about dev, or why they could not be read. */
-export type ReadinessStreak =
-  /** The store could not be read, or holds nothing from the loop: an input failure. */
-  | { kind: "unknown"; why: string }
-  | {
-      kind: "known";
-      head: HeadReadiness;
-      /**
-       * When dev last stopped having a commit the loop had shown ready, and
-       * why it stopped; null when the head is ready, or when no commit in the
-       * window was ever ready. See {@link lastReadyInterval}.
-       */
-      lastReady: ReadyInterval | null;
-    };
-
-export type ReadyInterval = { sha: string; untilMs: number; how: "failed" | "moved" | "last-seen" };
-
-export type HeadReadiness =
-  | { kind: "ready" }
-  /**
-   * `sinceMs` is the first observation in the head's ongoing red interval: a
-   * lower bound, since the store has no record of when origin/dev moved.
-   */
-  | { kind: "red"; why: string; sinceMs: number }
-  /**
-   * Not shown either way yet — usually a head the loop has not reached. That
-   * is the ordinary state for half an hour after every push, so it is not an
-   * input failure and does not make the check unknown.
-   */
-  | { kind: "unsettled"; why: string };
-
-/**
- * Replay the shared verdict over chronological prefixes, grouping equal times
- * so input order never decides anything, and call `visit` with each prefix's
- * verdict. Sticky failures, whole-check decomposition and unfinished runs keep
- * exactly readinessVerdict's semantics.
- */
-function replay(ordered: readonly Reading[], sha: string, visit: (verdict: ReturnType<typeof readinessVerdict>, atMs: number) => void): void {
-  for (let end = 0; end < ordered.length; ) {
-    const atMs = ordered[end]?.atMs ?? 0;
-    do end += 1;
-    while (end < ordered.length && ordered[end]?.atMs === atMs);
-    visit(readinessVerdict({ readings: ordered.slice(0, end), devSha: sha, caveat: "", unreadable: 0 }), atMs);
-  }
-}
-
-/**
- * Two facts from the loop's records: where dev's head stands now (and, when
- * red, since when at least), and the last time any dev commit was shown ready.
- * Only runs in the loop's own checkout count — the exact path, which is also
- * the deploy evidence reader's boundary; a pass in some agent's worktree is
- * about a commit that may never have been dev's head.
- */
-export function readinessStreak(
-  read: { readings: readonly Reading[]; unreadable: number },
-  devSha: string,
-  nowMs: number,
-  windowMs: number,
-  runnerCwd: string,
-): ReadinessStreak {
-  if (read.unreadable > 0) {
-    return { kind: "unknown", why: `${read.unreadable} readiness record(s) could not be read, and the newest may be the one that matters` };
-  }
-  const readings = read.readings.filter((r) => r.record.cwd === runnerCwd);
-  if (readings.length === 0) {
-    return { kind: "unknown", why: `the readiness loop recorded nothing in the last ${Math.round(windowMs / HOUR)} hours` };
-  }
-  // A read can race a finishing run; the pacer's clock slack covers that.
-  if (readings.some((r) => !Number.isFinite(r.atMs) || r.atMs > nowMs + FUTURE_SLACK_MS)) {
-    return { kind: "unknown", why: "the readiness loop has a record with an invalid or future observation time" };
-  }
-  const ordered = readings.filter((r) => r.atMs >= nowMs - windowMs).sort((a, b) => a.atMs - b.atMs);
-
-  let head: HeadReadiness;
-  const now = readinessVerdict({ readings: ordered, devSha, caveat: "", unreadable: 0 });
-  if (now.kind === "ready") head = { kind: "ready" };
-  else if (now.kind === "unknown") head = { kind: "unsettled", why: now.why };
-  else {
-    let sinceMs: number | null = null;
-    replay(ordered, devSha, (verdict, atMs) => {
-      sinceMs = verdict.kind === "not-ready" ? (sinceMs ?? Math.min(atMs, nowMs)) : null;
-    });
-    head = { kind: "red", why: now.failing.map((e) => `${e.check}: ${e.why}`).join("; "), sinceMs: sinceMs ?? nowMs };
-  }
-
-  return { kind: "known", head, lastReady: head.kind === "ready" ? null : lastReadyInterval(ordered) };
-}
-
-const shaOf = (r: Reading): string | null => (r.record.treeAtStart.kind === "known" ? r.record.treeAtStart.sha : null);
-
-/**
- * The ready interval that ended most recently, over all commits the loop ran.
- *
- * Each commit's verdict is replayed over its own readings, so a later failure
- * cannot erase the time it was ready. An interval ends when the commit fails
- * again, or when dev moves on — seen as the loop's first run on another commit
- * after it became ready, since the loop only ever tests dev's head. One with
- * no later evidence either way ends at the newest reading: it was still ready
- * then, and nothing says for how much longer.
- */
-function lastReadyInterval(ordered: readonly Reading[]): ReadyInterval | null {
-  const bySha = new Map<string, Reading[]>();
-  for (const r of ordered) {
-    const sha = shaOf(r);
-    if (sha === null) continue;
-    bySha.set(sha, [...(bySha.get(sha) ?? []), r]);
-  }
-  const newestMs = ordered.at(-1)?.atMs ?? 0;
-  let best: ReadyInterval | null = null;
-  for (const [sha, list] of bySha) {
-    let fromMs: number | null = null;
-    let end: { untilMs: number; how: "failed" | "moved" | "last-seen" } | null = null;
-    replay(list, sha, (verdict, atMs) => {
-      if (verdict.kind === "ready") {
-        if (fromMs === null) fromMs = atMs;
-        end = null;
-      } else if (fromMs !== null) {
-        end = { untilMs: atMs, how: "failed" };
-        fromMs = null;
-      }
-    });
-    if (fromMs !== null) {
-      const readyFrom: number = fromMs;
-      const next = ordered.find((r) => shaOf(r) !== null && shaOf(r) !== sha && Date.parse(r.record.startedAt) >= readyFrom);
-      end = next !== undefined ? { untilMs: Date.parse(next.record.startedAt), how: "moved" } : { untilMs: newestMs, how: "last-seen" };
-    }
-    const ended: { untilMs: number; how: "failed" | "moved" | "last-seen" } | null = end;
-    if (ended !== null && (best === null || ended.untilMs > best.untilMs)) best = { sha, ...ended };
-  }
-  return best;
-}
-
-/** The store's own reader over the window. Never creates the directory. */
-export function readReadinessStreak(devSha: string, nowMs: number, windowMs: number = READINESS_WINDOW_MS): ReadinessStreak {
-  const dir = readinessDirFromEnv();
-  if (!readinessDirExists(dir)) return { kind: "unknown", why: `there is no readiness store at ${dir}` };
-  const opened = openReadinessStore(dir);
-  if (opened.kind === "refused") return { kind: "unknown", why: opened.why };
-  const read = opened.store.read({ sinceMs: nowMs - windowMs, nowMs });
-  const primary = primaryCheckout(process.cwd());
-  if ("why" in primary) return { kind: "unknown", why: primary.why };
-  return readinessStreak({ readings: read.readings, unreadable: read.unreadable.length }, devSha, nowMs, windowMs, readinessRunnerPath(primary.path));
+  return { kind: "known", mainSha, devSha, commits };
 }
 
 /** Hours to print; a lower bound rounds down so it never overstates the evidence. */
@@ -483,8 +358,9 @@ export function assessDeployLag(
   trunk: TrunkRead,
   streak: ReadinessStreak,
   nowMs: number,
+  /** How far back the app's readiness answer looks: it says, and nothing here assumes. */
+  windowMs: number,
   maxLagMs: number = MAX_DEPLOY_LAG_MS,
-  windowMs: number = READINESS_WINDOW_MS,
 ): SessionCheck {
   const check = (state: CheckState, detail: string): SessionCheck => ({ name: "deploy-lag", state, detail });
   if (trunk.kind === "unknown") {
@@ -493,16 +369,21 @@ export function assessDeployLag(
   const readiness = describeStreak(streak, nowMs, windowMs);
   // Within the threshold, an unreadable readiness store still stops this
   // reading as ok; a head the loop has not reached yet does not.
-  const quiet: CheckState = streak.kind === "unknown" ? "unknown" : "ok";
+  const quiet: CheckState = streak.kind === "unknown" || trunk.bookkeeping === null ? "unknown" : "ok";
   if (trunk.oldestUndeployed === null) {
     const except =
-      trunk.bookkeeping === 0
+      trunk.bookkeeping === 0 || trunk.bookkeeping === null
         ? ""
         : ` but ${trunk.bookkeeping} changelog bookkeeping commit(s), which touch only changelog files and are not counted`;
     return check(quiet, `production (origin/main ${trunk.mainSha.slice(0, 9)}) has everything on dev${except}. ${readiness}`);
   }
   const lagMs = nowMs - trunk.oldestUndeployed.committedAtMs;
-  const leftOut = trunk.bookkeeping === 0 ? "" : ` (${trunk.bookkeeping} of them changelog bookkeeping, not counted)`;
+  const leftOut =
+    trunk.bookkeeping === null
+      ? " (any that only record a deploy in the changelog are counted, because the app could not say which files those are)"
+      : trunk.bookkeeping === 0
+        ? ""
+        : ` (${trunk.bookkeeping} of them changelog bookkeeping, not counted)`;
   const behind =
     `production is ${hours(lagMs)} hours behind dev: ${trunk.undeployed} commit(s) on origin/dev are not on origin/main${leftOut}, ` +
     `the oldest counted ${trunk.oldestUndeployed.sha.slice(0, 9)} committed ${new Date(trunk.oldestUndeployed.committedAtMs).toISOString()}`;
@@ -517,11 +398,29 @@ export function assessDeployLag(
 
 /* ------------------------------------------------------------------ */
 
+export type SessionCheckDeps = {
+  app?: AppTargetReading | undefined;
+  askStreak?: ((devSha: string) => Promise<AppAnswer<StreakReport>>) | undefined;
+};
+
+/**
+ * Production's lag behind dev, read from the app's checkout. **An app that will
+ * not answer is never `ok`**, and it does not hide a lag git can still see.
+ */
+export async function checkDeployLag(nowMs: number, deps: SessionCheckDeps = {}): Promise<SessionCheck> {
+  const app = deps.app ?? appTarget();
+  const unread = (why: string): SessionCheck => assessDeployLag({ kind: "unknown", why }, { kind: "unknown", why }, nowMs, 0);
+  if (!app.ok) return unread(app.why);
+  const log = readTrunk(app.target.dir);
+  if (log.kind === "unknown") return unread(log.why);
+  const answer = await (deps.askStreak ?? ((devSha: string) => runAppCommand(readinessStreakCommand(devSha), { app })))(log.devSha);
+  if (!answer.ok) return assessDeployLag(measureTrunk(log, null), { kind: "unknown", why: answer.why }, nowMs, 0);
+  const { streak, notReleasePaths, windowMs } = answer.value;
+  return assessDeployLag(measureTrunk(log, notReleasePaths), streak, nowMs, windowMs);
+}
+
 /** Both checks, read from the box. What `main()` in the watchdog calls. */
-export function runSessionChecks(nowMs: number = Date.now()): SessionCheck[] {
+export async function runSessionChecks(nowMs: number = Date.now(), deps: SessionCheckDeps = {}): Promise<SessionCheck[]> {
   const pacer = assessPacer(readPacerHeartbeat(), findOverseerSession(), nowMs);
-  const trunk = readTrunk();
-  const streak: ReadinessStreak =
-    trunk.kind === "known" ? readReadinessStreak(trunk.devSha, nowMs) : { kind: "unknown", why: "origin/dev could not be read" };
-  return [pacer, assessDeployLag(trunk, streak, nowMs)];
+  return [pacer, await checkDeployLag(nowMs, deps)];
 }

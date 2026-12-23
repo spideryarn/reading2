@@ -27,7 +27,7 @@ the run survives a disconnect and its output is kept.
 
 **How long a run took is already recorded and already drawn.** Every record carries `durationMs`
 ([`scripts/readiness-run.ts`](../../scripts/readiness-run.ts) writes it; parsed in
-[`readiness.ts`](../../tools/fleet/readiness.ts) and
+[`readiness.ts`](../../tools/readiness/readiness.ts) and
 [`readiness-client.ts`](../../tools/fleet/web/src/readiness-client.ts)), and
 [`ReadinessPanel.tsx`](../../tools/fleet/web/src/ReadinessPanel.tsx) shows it on each check's row
 beside its latest reading (` · 6.2m`, from `describeDuration`) and in each mark's hover title — so a change to *how* it is shown is a panel edit, not a new datum.
@@ -77,7 +77,7 @@ is a stricter reader than the tab, and it changed three things here:
   finished record `envLocalVerified`; it never passes the variable on to its own children. A
   hand-run wrapper has none, and neither does any record from before the change; the deploy reuses
   only stamped runs, at the current `PREPARATION_VERSION` in
-  [`tools/fleet/readiness.ts`](../../tools/fleet/readiness.ts). **Bump that number** whenever what
+  [`tools/readiness/readiness.ts`](../../tools/readiness/readiness.ts). **Bump that number** whenever what
   the loop does before a run changes in a way a reader of the result would care about. The tab
   ignores the stamp.
 
@@ -85,7 +85,7 @@ is a stricter reader than the tab, and it changed three things here:
 checkout. Restart it between checks, when the runner's log says it is idle.
 
 **Since 2026-10-12 the loop rests after every run for as long as that run took** before it decides
-again (`waitAfterTickMs` in [`tools/fleet/readiness-loop.ts`](../../tools/fleet/readiness-loop.ts)),
+again (`waitAfterTickMs` in [`tools/readiness/readiness-loop.ts`](../../tools/readiness/readiness-loop.ts)),
 so a dev head that keeps moving gets a full suite at most every other suite-length rather than back
 to back. Greg asked for everything on the box to run half as often: *"I'm going to be working to be
 working on Spideryarn less for a while, so can you make all the ticks/daemons/services/etc run half
@@ -134,28 +134,51 @@ run would paint hours nobody observed. Full-height ringed marks are runs that co
 are history. Marks closer together than their own width merge, and the **worst** state in the group
 is the one drawn — a failure is never hidden behind a pass.
 
+## The dashboard asks by running a command
+
+Since 2026-12-23 the dashboard and the Overseer's watchdog import none of this. They run
+`scripts/readiness-report.ts` in the app's checkout and read the document it prints, because they are
+to move to their own repo and readiness stays here
+([the plan](../plans/261223a-pull-the-overseer-fleet-dashboard-and-gjd-remote-into-their-own-repo.md), D5).
+`scripts/admission-report.ts` answers the same way for the Admission view.
+
+- **No answer is shown as no answer.** A timeout, a non-zero exit, bad JSON, an unknown schema number or
+  an app that cannot be found each make the tab say "could not read …, because …". The last good
+  snapshot is dropped, not left up looking current. The watchdog reports `unknown` and exits 1.
+- **Changing the document?** If an older reader could misread it, bump `READINESS_REPORT_SCHEMA` in the
+  command and in `readiness-wire.ts`. [`tests/app-commands.test.ts`](../../tests/app-commands.test.ts)
+  runs the real commands through the dashboard's readers.
+- `store` says whether anything has ever been recorded (`absent`) or the store could not be read
+  (`refused`).
+
 ## Where it lives
 
 | | |
 |---|---|
 | `scripts/readiness-run.ts` | the wrapper: records before it spawns, so its own death is visible |
-| `tools/fleet/readiness.ts` | the record's shape and its parser |
-| `tools/fleet/readiness-store.ts` | one atomic file per run; no lock, no rotation |
-| `tools/fleet/readiness-git.ts` | the tree stamps and the dev snapshot, bounded and off the request path |
-| `tools/fleet/readiness-parse.ts` | reading a check's own output back, and the two things caught as it streams past: an admission refusal and the failing test files |
-| `tools/fleet/readiness-backfill.ts` | the tmux-log scan, recomputed per collection and never stored |
+| `tools/readiness/readiness.ts` | the record's shape and its parser |
+| `tools/readiness/readiness-store.ts` | one atomic file per run; no lock, no rotation |
+| `tools/readiness/readiness-git.ts` | the tree stamps and the dev snapshot, each git call bounded |
+| `tools/readiness/readiness-parse.ts` | reading a check's own output back, and the two things caught as it streams past: an admission refusal and the failing test files |
+| `tools/readiness/readiness-backfill.ts` | the tmux-log scan, recomputed per collection and never stored |
 | `tools/fleet/build-files.ts` | the fleet bundle's manifest, and the check that the bundle on disk is the one a build wrote |
-| `tools/fleet/readiness-verdict.ts` | the conjunction above, as one pure function |
-| `tools/fleet/readiness-wiring.ts` | the composition, and the timer that does the expensive work |
+| `tools/readiness/readiness-verdict.ts` | the conjunction above, as one pure function |
+| `tools/readiness/readiness-collect.ts` | one collection: the store, the log scan, tmux and git, made into the snapshot |
+| `tools/readiness/readiness-streak.ts` | how long dev has been undeployable, for the watchdog |
+| `scripts/readiness-report.ts` | **the command**: `snapshot`, or `streak --dev-sha <sha>`. One JSON document on stdout, no writes |
+| `tools/fleet/app-command.ts`, `app-reports.ts` | the dashboard's side: runs the command in the app's checkout, with a timeout and an output cap |
+| `tools/fleet/readiness-wire.ts` | the shapes the dashboard reads, and the reader that refuses anything else |
+| `tools/fleet/readiness-wiring.ts` | the composition: one run at a time, its outcome kept, failures included |
 | `tools/fleet/routes-readiness.ts` | `GET /api/readiness`, which serves a snapshot and computes nothing |
 | `tools/fleet/web/src/readiness-client.ts` | the browser's parser of `/api/readiness`, and its types (the `durationMs` the panel draws) |
 | `scripts/deploy-evidence.ts` | the deploy's reader: whether a run proves a commit's `test` gate, which files a later commit must rerun, and which green commit `--ready` picks |
-| `tools/fleet/test-outcome.ts` | the judgement on what the outcome reporter wrote, shared by the record and the deploy |
+| `tools/readiness/test-outcome.ts` | the judgement on what the outcome reporter wrote, shared by the record and the deploy |
 | `tools/fleet/web/src/ReadinessPanel.tsx` | the dashboard tab: `useReadinessView` fetches on mount and on Refresh, then polls in a second effect at the server's own `refreshMs` (clamped 15s–10min) |
 
 Tests, in `tests/`: [`fleet-readiness.test.ts`](../../tests/fleet-readiness.test.ts) (records, verdict,
 parsing), [`fleet-readiness-route.test.ts`](../../tests/fleet-readiness-route.test.ts),
 [`fleet-readiness-async.test.ts`](../../tests/fleet-readiness-async.test.ts),
+[`app-commands.test.ts`](../../tests/app-commands.test.ts) (the command, from the dashboard and the watchdog),
 [`fleet-readiness-panel.test.ts`](../../tests/fleet-readiness-panel.test.ts),
 [`fleet-readiness-poll.test.tsx`](../../tests/fleet-readiness-poll.test.tsx),
 [`fleet-readiness-failing-files.test.tsx`](../../tests/fleet-readiness-failing-files.test.tsx),

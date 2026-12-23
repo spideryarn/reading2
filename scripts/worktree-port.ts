@@ -40,7 +40,7 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-import { gitEnv } from "../tools/fleet/readiness-git.js";
+import { gitEnv } from "../tools/readiness/readiness-git.js";
 
 /**
  * Every port the Supabase redirect allow-list must name, low to high.

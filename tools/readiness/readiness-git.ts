@@ -6,19 +6,12 @@
  *  - `scripts/readiness-run.ts` stamps the tree it is about to test, twice —
  *    once before the child and once after. That is a short-lived process and
  *    two `spawnSync`s are nothing to it.
- *  - the dashboard needs "is this sha `origin/dev`?" on every poll, and it is a
- *    **single-threaded server**. So the snapshot is computed on a timer and
- *    cached, never inside a request. Under the load this box actually reaches —
- *    load average 391, measured 2026-09-08 — a `git rev-list` blocked on object
- *    IO inside a handler makes the whole diagnostic dashboard unresponsive at
- *    exactly the moment somebody needs it. GPT Sol's P1.8.
- *
- *    **The timer is not another thread**, so that was half the fix: a
- *    `spawnSync` on the timer froze every request just the same, and its
- *    `timeout` is when the signal is sent, not a bound (postmortem 260910a).
- *    The dashboard therefore calls {@link snapshotDevAsync}, which asks the
- *    same questions through an owned asynchronous child. The synchronous
- *    functions here are for the scripts.
+ *  - `scripts/readiness-report.ts` asks "where is `origin/dev`?" once, prints
+ *    the answer and exits. The dashboard runs that command; it does not call
+ *    this file. Until 2026-12-23 it did, through an asynchronous copy of
+ *    {@link snapshotDev}, because a git child that will not die would otherwise
+ *    have frozen its only thread (postmortem 260910a). The caller's timeout on
+ *    the whole command is that bound now.
  *
  * ## What "on dev" is allowed to claim, which is less than it looks
  *
@@ -41,7 +34,6 @@
 import { spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 
-import type { ProbeOwner } from "./child.js";
 import type { TreeStamp } from "./readiness.js";
 
 /** No git call may hold anything up for longer than this. */
@@ -128,8 +120,7 @@ export function gitEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessE
  * configuration, and each `npm run` below replaces them.
  *
  * A separate function, not a change to `gitEnv`, because `gitEnv` is also what
- * `scripts/worktree-check.ts`, `scripts/worktree-port.ts` and the dashboard run
- * git with, and none of those is an unattended runner.
+ * `scripts/worktree-check.ts` and `scripts/worktree-port.ts` run git with, and none of those is an unattended runner.
  */
 export function runnerChildEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env = gitEnv(source);
@@ -225,12 +216,7 @@ export function stampTree(cwd: string): TreeStamp {
  * wherever you ask from. GPT Sol's P1.8.
  */
 export function primaryCheckout(cwd: string): { path: string } | { why: string } {
-  return primaryFromCommonDir(git(cwd, COMMON_DIR_ARGS));
-}
-
-const COMMON_DIR_ARGS = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
-
-function primaryFromCommonDir(common: GitRun): { path: string } | { why: string } {
+  const common = git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   if (!common.ok) return { why: common.why };
   if (common.out === "") return { why: "git printed no common directory" };
   return { path: dirname(common.out) };
@@ -257,15 +243,11 @@ export type DevSnapshot =
   | { kind: "unknown"; why: string; observedAt: string };
 
 /*
- * The snapshot's questions and its assembly, shared by the synchronous and the
- * asynchronous asker below so that only the spawn differs between them.
- *
  * **Every count is asked of SHAS, never of names.** The three refs are resolved
  * first and the two `rev-list`s are built from what they resolved to. With
  * names, a push or a fetch landing between two calls gave a snapshot whose
- * `devSha` and `primarySha` were one moment's and whose counts were another's
- * — always possible from outside, and since the dashboard's calls are awaited,
- * possible from this server's own requests too. GPT Sol's F9, 2026-10-04.
+ * `devSha` and `primarySha` were one moment's and whose counts were another's.
+ * GPT Sol's F9, 2026-10-04.
  */
 const REV_DEV = ["rev-parse", "origin/dev"];
 const REV_HEAD = ["rev-parse", "HEAD"];
@@ -316,52 +298,6 @@ export function snapshotDev(cwd: string, nowIso: string): DevSnapshot {
   const gapArgs = countArgs(main, dev.out);
   const behind = behindArgs === null ? NOT_ASKED : git(primary.path, behindArgs);
   const gap = gapArgs === null ? NOT_ASKED : git(primary.path, gapArgs);
-  return devKnown(dev.out, head, behind, gap, nowIso);
-}
-
-/**
- * One key for every git question the dashboard asks, awaited one at a time.
- *
- * The owner refuses a second child under a key whose first is unaccounted for,
- * so a git that will not die costs this server ONE stuck child, and every later
- * question — in this snapshot and the next — is refused and reported as unknown
- * until it is gone. A key per question would allow six.
- */
-const GIT_PROBE_KEY = "readiness:git";
-
-async function gitAsync(owner: ProbeOwner, cwd: string, args: string[]): Promise<GitRun> {
-  const outcome = await owner.run({
-    key: GIT_PROBE_KEY,
-    cmd: "git",
-    args,
-    cwd,
-    env: gitEnv(),
-    timeoutMs: GIT_TIMEOUT_MS,
-    maxBytes: GIT_MAX_BYTES,
-  });
-  /* Refused, timed out, overflowed and failed are all "git did not answer":
-     the owner's own sentence says which, and the caller reports unknown. */
-  return outcome.kind === "ok" ? { ok: true, out: outcome.stdout.trim() } : { ok: false, why: `git ${args[0]}: ${outcome.why}` };
-}
-
-/**
- * {@link snapshotDev} for the dashboard, which has one thread: the same
- * questions in the same order, through an owned asynchronous child, so the
- * caller stops waiting at the timeout plus one grace whatever git does.
- */
-export async function snapshotDevAsync(owner: ProbeOwner, cwd: string, nowIso: string): Promise<DevSnapshot> {
-  const primary = primaryFromCommonDir(await gitAsync(owner, cwd, COMMON_DIR_ARGS));
-  if ("why" in primary) return devUnknown(primary.why, nowIso);
-
-  const dev = await gitAsync(owner, primary.path, REV_DEV);
-  if (!dev.ok) return devMissing(dev.why, nowIso);
-  const head = await gitAsync(owner, primary.path, REV_HEAD);
-  const main = await gitAsync(owner, primary.path, REV_MAIN);
-
-  const behindArgs = countArgs(head, dev.out);
-  const gapArgs = countArgs(main, dev.out);
-  const behind = behindArgs === null ? NOT_ASKED : await gitAsync(owner, primary.path, behindArgs);
-  const gap = gapArgs === null ? NOT_ASKED : await gitAsync(owner, primary.path, gapArgs);
   return devKnown(dev.out, head, behind, gap, nowIso);
 }
 

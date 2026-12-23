@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { rerunVerdict, testOutcomeFrom } from "../tools/fleet/test-outcome.js";
+import { rerunVerdict, testOutcomeFrom } from "../tools/readiness/test-outcome.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VITEST = path.join(REPO, "node_modules", ".bin", "vitest");

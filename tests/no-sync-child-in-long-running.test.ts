@@ -13,8 +13,10 @@
  *
  * ## A flat scan, not a reachability walk
  *
- * Every file under `tools/`, plus `scripts/overseer.ts` (which composes the
- * daemon and injects callbacks into it). "This file is only reached from a
+ * Every file under `tools/` but `tools/readiness/`, plus `scripts/overseer.ts`
+ * (which composes the daemon and injects callbacks into it). `tools/readiness/`
+ * is the app's and neither process loads it: they run its commands as children,
+ * and tests/app-commands.test.ts § "what the tool imports" holds them to that. "This file is only reached from a
  * CLI" is exactly the claim that goes stale, so the scan does not try to prove
  * it: a file that imports one is on {@link MAY_STILL_BLOCK} with its reason, or
  * the test fails.
@@ -51,7 +53,6 @@ const MAY_STILL_BLOCK: Record<string, string> = {
   "tools/fleet/steer.ts": "the send transport; its synchrony is also its exclusion — umbrella 261003f cluster 23",
   "tools/fleet/pane.ts": "the sync capturePane the send transport uses — cluster 23",
   "tools/fleet/health.ts": "the sync collectHealth, kept for the CLI tick and two scripts; the server uses collectHealthAsync",
-  "tools/fleet/readiness-git.ts": "the sync snapshotDev and relate, kept for scripts/readiness-{run,loop}.ts; the dashboard uses snapshotDevAsync",
   "tools/fleet/revision.ts": "runs once at startup, before the server listens",
   "tools/overseer/diagnose.ts": "a CLI",
   "tools/overseer/launchers.ts": "one tmux call per launch; its header argues the window",
@@ -166,7 +167,7 @@ describe("no synchronous child process in a long-running process", () => {
   });
 
   it("is imported only by the files on the list, and every file on the list still imports one", () => {
-    const files = [...filesUnder(path.join(ROOT, "tools")), path.join(ROOT, "scripts", "overseer.ts")];
+    const files = [...["fleet", "overseer"].flatMap((dir) => filesUnder(path.join(ROOT, "tools", dir))), path.join(ROOT, "scripts", "overseer.ts")];
     // The control: a scan that walked an empty or wrong directory finds nothing.
     expect(files.length).toBeGreaterThan(100);
     const importing: string[] = [];

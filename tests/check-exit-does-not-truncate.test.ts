@@ -3,7 +3,7 @@
  * VOID — "it exited 0, but its own summary is not in the output" — although
  * `npm run check`'s own last lines are exactly that summary
  * (`scripts/check.ts`'s `All gates green.` / `A gate failed.`, which
- * `tools/fleet/readiness-parse.ts`'s `parseCheckTable` reads for
+ * `tools/readiness/readiness-parse.ts`'s `parseCheckTable` reads for
  * `footerRequired`). Both void logs' tails stopped mid-advisory, right where
  * the summary should have started.
  *
@@ -134,7 +134,7 @@ describe("process.exit() can drop a check script's own footer from a pipe", () =
 });
 
 /**
- * `footerRequired()` (tools/fleet/readiness-parse.ts) trusts `check` and
+ * `footerRequired()` (tools/readiness/readiness-parse.ts) trusts `check` and
  * `typecheck` runs only because their last act is printing a footer line —
  * so their actual last statement must not be the one Node's docs warn
  * truncates a pipe. Guards against either script growing a trailing

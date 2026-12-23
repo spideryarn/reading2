@@ -81,7 +81,7 @@ import path from "node:path";
 
 import { TRUNK_BRANCH } from "./deploy-checks.js";
 import { listWorktrees, type WorktreeEntry } from "./worktree-admin.js";
-import { GIT_LOCATION_ENV } from "../tools/fleet/readiness-git.js";
+import { GIT_LOCATION_ENV } from "../tools/readiness/readiness-git.js";
 import { blockers, type DockerInventory, fetchTrunkSha, gather as checkGather, primaryRoot } from "./worktree-check.js";
 import {
   ancestry,

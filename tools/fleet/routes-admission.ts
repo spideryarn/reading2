@@ -2,12 +2,18 @@
  * `GET /api/admission` — what the existing Vitest gate would say right now.
  *
  * This route forecasts; it reserves nothing and changes no launch. The gate is
- * still the sole owner of its arithmetic, so this module carries its result and
- * message instead of restating thresholds.
+ * the app's and the sole owner of its arithmetic, so this module carries its
+ * result and message instead of restating thresholds.
+ *
+ * **It runs nothing in a request.** The app is asked on a timer
+ * (`admission-wiring.ts`) and this serves the last answer, at most one cadence
+ * old and stamped with when the app computed it. An app that could not be asked
+ * is an `unknown` forecast and an `unreadable` journal, each with the reason.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { decideAdmission as gateDecideAdmission, type AdmissionDecision, type MemorySnapshot } from "../../vitest-admission.js";
+import type { AdmissionReport } from "./admission-wire.js";
+import type { LatestAnswer } from "./app-command.js";
 import type {
   AdmissionCensusState,
   AdmissionOutcome,
@@ -21,18 +27,10 @@ export const ADMISSION_PATH = "/api/admission";
 
 export type AdmissionRouteDeps = {
   nowMs(): number;
-  readMemorySnapshot(): MemorySnapshot;
-  readReserveBytes(): number | undefined;
-  resolveParallelWorkers(): number;
-  policyVersion: number;
-  readRefusals(): AdmissionRefusalJournal;
+  /** The outcome of the last ask, failures included. */
+  latest(): LatestAnswer<AdmissionReport>;
   readCensus(): AdmissionCensusState;
   censusCadenceMs: number;
-  decideAdmission?: ((args: {
-    nominalWorkers: number;
-    snapshot: MemorySnapshot;
-    reserveBytes: number | undefined;
-  }) => AdmissionDecision) | undefined;
 };
 
 type AdmissionExplanation =
@@ -78,14 +76,6 @@ function policyFor(version: number): AdmissionPolicy {
   };
 }
 
-function unknownExplanation(policyVersion: number, why: string): AdmissionExplanation {
-  return {
-    label: "forecast",
-    policy: policyFor(policyVersion),
-    outcome: { kind: "unknown", why },
-  };
-}
-
 function notModelledExplanation(request: AdmissionRequest): AdmissionExplanation {
   return {
     label: "not-modelled",
@@ -96,18 +86,31 @@ function notModelledExplanation(request: AdmissionRequest): AdmissionExplanation
   };
 }
 
-/** Stamp only after the answer has reached an outcome. */
+/** What the last ask established. Without a report there is no policy version, no forecast and no journal, and each says why. */
+type Known = { computedAtMs: number; journal: AdmissionRefusalJournal } & (
+  | { report: AdmissionReport }
+  | { report: null; why: string }
+);
+
+function known(deps: AdmissionRouteDeps): Known {
+  const latest = deps.latest();
+  if (latest.kind === "answered" && latest.answer.ok) {
+    const report = latest.answer.value;
+    return { report, computedAtMs: report.computedAtMs, journal: report.journal };
+  }
+  const [why, computedAtMs] =
+    latest.kind === "none-yet" || latest.answer.ok
+      ? ["this dashboard has not finished asking the app about test admission yet", deps.nowMs()] as const
+      : [latest.answer.why, latest.atMs] as const;
+  return { report: null, why, computedAtMs, journal: { kind: "unreadable", why } };
+}
+
 function payload(
   deps: AdmissionRouteDeps,
   request: AdmissionRequest,
+  answer: Known,
   explanation: AdmissionExplanation,
 ): AdmissionPayload {
-  let journal: AdmissionRefusalJournal;
-  try {
-    journal = deps.readRefusals();
-  } catch (cause) {
-    journal = { kind: "unreadable", why: `reading the refusal journal threw: ${message(cause)}` };
-  }
   let census: AdmissionCensusState;
   try {
     census = deps.readCensus();
@@ -121,7 +124,7 @@ function payload(
       lastGood: null,
     };
   }
-  const base = { schema: 1 as const, request, computedAtMs: deps.nowMs(), journal, census };
+  const base = { schema: 1 as const, request, computedAtMs: answer.computedAtMs, journal: answer.journal, census };
   if (explanation.label === "forecast") {
     return {
       ...base,
@@ -163,25 +166,14 @@ export function parseAdmissionRequest(url: string): AdmissionRequest {
   return { kind, cost: null, owner: null, requestedAtClientMs: null };
 }
 
-/** The entire forecast over values a caller can supply without touching the machine. */
-export function explainAdmission(deps: {
-  snapshot: MemorySnapshot;
-  reserveBytes: number | undefined;
-  nominalWorkers: number;
-  policyVersion: number;
-  request: AdmissionRequest;
-  decideAdmission?: AdmissionRouteDeps["decideAdmission"];
-}): AdmissionExplanation {
-  const policy = policyFor(deps.policyVersion);
-  if (deps.request.kind !== "test") return notModelledExplanation(deps.request);
-
-  const decision = (deps.decideAdmission ?? gateDecideAdmission)({
-    nominalWorkers: deps.nominalWorkers,
-    snapshot: deps.snapshot,
-    reserveBytes: deps.reserveBytes,
-  });
+/** The app's answer in the page's terms. */
+export function explainAdmission(report: Pick<AdmissionReport, "policyVersion" | "forecast">): AdmissionExplanation {
+  const policy = policyFor(report.policyVersion);
+  const { forecast } = report;
+  if (forecast.kind === "unknown") return { label: "forecast", policy, outcome: { kind: "unknown", why: forecast.why } };
+  const { decision, nominalWorkers } = forecast;
   if (decision.kind === "not-applicable") {
-    return { label: "forecast", policy, outcome: decision };
+    return { label: "forecast", policy, outcome: { kind: "not-applicable", why: decision.why } };
   }
   if (decision.kind === "refuse") {
     return {
@@ -198,8 +190,8 @@ export function explainAdmission(deps: {
     label: "forecast",
     policy,
     outcome: {
-      kind: decision.workers < deps.nominalWorkers ? "would-reduce" : "would-admit",
-      nominalWorkers: deps.nominalWorkers,
+      kind: decision.workers < nominalWorkers ? "would-reduce" : "would-admit",
+      nominalWorkers,
       nominalWorkersSource: "machine-default",
       workers: decision.workers,
       capacity: decision.capacity,
@@ -210,57 +202,15 @@ export function explainAdmission(deps: {
   };
 }
 
-/**
- * Take the fresh machine readings and build the wire answer. Reader failures
- * become the explicit unknown arm here; unexpected failures remain visible to
- * the route's 500 boundary.
- */
 export function admissionPayload(deps: AdmissionRouteDeps, request: AdmissionRequest): AdmissionPayload {
-  if (request.kind !== "test") {
-    return payload(deps, request, notModelledExplanation(request));
-  }
-
-  let nominalWorkers: number;
-  const override = process.env.VITEST_MAX_WORKERS;
-  /* scripts/readiness-loop.ts's nominalWorkers() is the precedent for saving
-     and restoring this consumed variable. A forecast differs in one respect:
-     it reports the MACHINE default, so hide the dashboard's own override before
-     asking, then restore the process environment exactly as it was. */
-  delete process.env.VITEST_MAX_WORKERS;
-  try {
-    nominalWorkers = deps.resolveParallelWorkers();
-  } catch (cause) {
-    return payload(deps, request, unknownExplanation(deps.policyVersion, message(cause)));
-  } finally {
-    if (override === undefined) delete process.env.VITEST_MAX_WORKERS;
-    else process.env.VITEST_MAX_WORKERS = override;
-  }
-
-  let snapshot: MemorySnapshot;
-  try {
-    snapshot = deps.readMemorySnapshot();
-  } catch (cause) {
-    return payload(deps, request, unknownExplanation(deps.policyVersion, message(cause)));
-  }
-  let reserveBytes: number | undefined;
-  try {
-    reserveBytes = deps.readReserveBytes();
-  } catch (cause) {
-    return payload(deps, request, unknownExplanation(deps.policyVersion, message(cause)));
-  }
-
-  return payload(
-    deps,
-    request,
-    explainAdmission({
-      snapshot,
-      reserveBytes,
-      nominalWorkers,
-      policyVersion: deps.policyVersion,
-      request,
-      decideAdmission: deps.decideAdmission,
-    }),
-  );
+  const answer = known(deps);
+  if (request.kind !== "test") return payload(deps, request, answer, notModelledExplanation(request));
+  if (answer.report !== null) return payload(deps, request, answer, explainAdmission(answer.report));
+  return payload(deps, request, answer, {
+    label: "forecast",
+    policy: { gateVersion: null, explanation: null, whyWithheld: "the app did not answer, so which admission policy it runs is not known" },
+    outcome: { kind: "unknown", why: answer.why },
+  });
 }
 
 /** Mount the forecast without widening its path prefix into extra routes. */

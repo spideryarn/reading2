@@ -62,9 +62,9 @@ import {
   parseOutput,
   scopeOf,
   type Banner,
-} from "../tools/fleet/readiness-parse.js";
-import { openReadinessStore, procStartToken, readinessDirFromEnv } from "../tools/fleet/readiness-store.js";
-import { runnerChildEnv, stampTree } from "../tools/fleet/readiness-git.js";
+} from "../tools/readiness/readiness-parse.js";
+import { openReadinessStore, procStartToken, readinessDirFromEnv } from "../tools/readiness/readiness-store.js";
+import { runnerChildEnv, stampTree } from "../tools/readiness/readiness-git.js";
 import {
   CHECK_KINDS,
   READINESS_PREPARATION_ENV,
@@ -78,8 +78,8 @@ import {
   type Preparation,
   type StartedRecord,
   type TreeStamp,
-} from "../tools/fleet/readiness.js";
-import { testOutcomeFrom, TEST_OUTCOME_VERSION } from "../tools/fleet/test-outcome.js";
+} from "../tools/readiness/readiness.js";
+import { testOutcomeFrom, TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
 import { READINESS_ADMISSION_TOKEN_ENV } from "../vitest-admission.js";
 import { TEST_OUTCOME_FILE_ENV } from "./vitest-outcome-reporter.js";
 
