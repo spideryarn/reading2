@@ -14,7 +14,7 @@ created, and this work has changed nothing on the box.
 
 One Overseer on the Hetzner box is to serve several apps, HealthySelf next after Spideryarn. Today the
 Overseer lives inside one of the apps it would oversee. Afterwards there is a **control-plane repo**
-(working name `overseer`) that knows about apps, and app repos that do not contain it.
+(`gregdetre/coordinator`) that knows about apps, and app repos that do not contain it.
 
 Extraction was already the stated end state:
 [260902h](260902h-gjd-remote-works-from-whichever-repo-you-are-in.md) deferred it "until the repo
@@ -66,7 +66,7 @@ in no commit, so a clone will not bring it. Neither are the `*.tfvars`.
 | Owner | Owns |
 |---|---|
 | **Spideryarn** | vitest admission policy, readiness (producing and judging it), deploy and its lock, worktree setup and removal, changelog, feedback database, its own runbook |
-| **Overseer repo** | session launch and recovery, accounts and agent wrappers, scheduling, the dashboard, box health, notifications, provisioning, the list of trusted apps |
+| **Coordinator repo** | session launch and recovery, accounts and agent wrappers, scheduling, the dashboard, box health, notifications, provisioning, the list of trusted apps |
 | **Between them** | a few app commands that return structured results, tested against old and new versions |
 
 An app never imports the control plane, and the control plane runs an app's commands instead of
@@ -74,10 +74,10 @@ copying its formats. **The first version knows one app.** It has one explicit Sp
 (checkout, expected git origin, branch) and refuses if that is missing or does not match. Generalising
 waits for HealthySelf to show what it needs.
 
-Which apps exist, which jobs are armed and who may deploy live in the Overseer repo, so an agent
+Which apps exist, which jobs are armed and who may deploy live in the Coordinator repo, so an agent
 editing an app cannot give itself a standing job.
 
-Fields the session planning HealthySelf asked for, for Stage 5: a cheap poll command that needs no model
+Fields the session planning HealthySelf asked for, for Stage 6: a cheap poll command that needs no model
 ("work waiting", "nothing", "could not read"); the names of the secrets an app needs, never values;
 limits, and the process names admission should count; release as two commands, start and "did it
 succeed"; and who owns the app's queue now.
@@ -119,6 +119,30 @@ Never restore an old snapshot of state: it could lose queued work or repeat it.
 Overseer that is down is also the reason nobody hears about it. This is the one exception to D7: the
 new repo needs a route that depends on neither the Overseer nor a Claude login. Which route is open.
 
+**D9. The name is Coordinator, for the role and the repo.** Greg dislikes `overseer` as a name and left
+the choice to the agent (2026-12-23: *"Use your judgment"*). `Operator` usually means the human;
+`Factory` is a company that makes coding agents; `shared` invites anything two projects have in common.
+**The repo has the name from the start; the role is renamed in its own step after cutover**, because the
+old name is in about 930 files outside the plans and in live state (`~/.overseer`, unit names, the
+claim). Until then this plan says Overseer for what is running now.
+
+**D10. Code routes; a model judges.** Greg, 2026-12-23: *"it feels like a bit of a waste to use an LLM
+for that because most of that seems like it could be done algorithmically, but I don't have a strong
+view. Maybe there's a benefit to the LLM Coordinator having awareness that things are being kicked
+off."* So, agent's design, for Stage 6:
+- **Code** polls each app, prevents double claims, applies the limits, starts the session in the app's
+  own checkout, and alerts Greg directly (D8). It works with the model session down or logged out.
+- **The app's session** reads the feedback. It has that app's rules, and a stranger's words never reach
+  the Coordinator, which holds the widest powers.
+- **The model Coordinator** takes what rules cannot: competing priorities, stuck or clashing sessions,
+  talking to Greg. It learns of launches from the log and is woken only for exceptions.
+- **Each session is told** that the scheduler started it, not Greg; which item it is for; what it may do
+  unasked; and how to reply: work reports for routine news, `gjd-remote tell` when it needs an answer.
+- Anything the code does not recognise goes to the Coordinator or Greg. It is never skipped silently.
+
+**Out of scope: the shared `docs/reusable/` notes.** Proposed as separate work after this: `gjdutils`
+becomes their one home and is synced into each repo. Only the fleet's own docs move here.
+
 ## Stages
 
 Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 2026-12-23.
@@ -149,7 +173,9 @@ Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 
    refresh, a worktree sweep, a feedback sweep, a renewal of the scheduled prompts and an ordinary
    deploy, all from the new setup. Then delete it from `reading2`, leaving a signpost. The `CLAUDE.md`
    wording needs Greg's approval.
-5. **HealthySelf, as the second app.** `repo` on queue items and passed to dispatch; links, deploys and
+5. **Rename the role to Coordinator**, code, docs and live state together, with the old state directory
+   and claim still readable until nothing uses them.
+6. **HealthySelf, as the second app.** `repo` on queue items and passed to dispatch; links, deploys and
    worktree removal per app. Planned separately.
 
 ### Risks that would be silent
@@ -173,11 +199,10 @@ Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 
 - **Move only gjd-remote.** Smaller, but the Overseer and dashboard import it, so it creates a
   cross-repo dependency that moving all three avoids.
 
-## Questions for Greg
+## Before Stage 2
 
-1. The repo's name and owner: `gregdetre/overseer` is recommended, since it serves apps that are not
-   Spideryarn. Per `infra/hetzner/README.md` both of the box's GitHub tokens list selected repos, so
-   either owner means adding the new repo to a token.
+Greg adds `gregdetre/coordinator` to one of the box's GitHub tokens. Per `infra/hetzner/README.md` both
+list selected repos, so a new repo is not covered until he does.
 
 **Order, settled unless Greg says otherwise: extraction first, HealthySelf after it.** Greg, 2026-12-23,
 as relayed by the session planning HealthySelf: *"I'm not in a huge rush re HealthySelf on the server -
