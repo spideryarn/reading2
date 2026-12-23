@@ -32,6 +32,7 @@ export type WholeColumn =
   | "quiz"
   | "faq"
   | "relations"
+  | "explanations"
   | "sourcesClaims"
   | "skim"
   | "sketch"
@@ -40,6 +41,7 @@ export type WholeColumn =
   | "bibliography"
   | "citationBlurbs"
   | "situate"
+  | "sourcesDigest"
   | "crossrefs"
   | "matter"
   | "simpleSummary";
@@ -143,6 +145,7 @@ export const STORAGE: {
   quiz: { quiz: { at: "column", column: "quiz" } },
   faq: { faq: { at: "column", column: "faq" } },
   relations: { relations: { at: "column", column: "relations" } },
+  explanations: { explanations: { at: "column", column: "explanations" } },
   skim: { skim: { at: "column", column: "skim" } },
   sketch: { sketch: { at: "column", column: "sketch" } },
   illustrated: { illustrated: { at: "column", column: "illustrated" } },
@@ -151,6 +154,7 @@ export const STORAGE: {
   bibliography: { bibliography: { at: "column", column: "bibliography" } },
   "citation-blurbs": { "citation-blurbs": { at: "column", column: "citationBlurbs" } },
   situate: { situate: { at: "column", column: "situate" } },
+  "sources-digest": { "sources-digest": { at: "column", column: "sourcesDigest" } },
   crossrefs: { crossrefs: { at: "column", column: "crossrefs" } },
   matter: { matter: { at: "column", column: "matter" } },
   /* The kind is the step's name, as every other kind here is — it is also the

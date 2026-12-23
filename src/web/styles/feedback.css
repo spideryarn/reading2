@@ -365,6 +365,65 @@ a.fb-earlier-page:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* **An ASCII mockup or diagram in a question** (plan 261028b, Stage 2): the
+   lines between two ``` lines, in the one monospace, never wrapped, scrolling
+   sideways when wider than the dialog, so its columns line up. Boxed as a code
+   block in a chat answer is (mode-band.css § `.fmt-pre`), the same job. On a
+   touch screen `--text-min` holds it at 13px, so a 70-column drawing scrolls
+   rather than shrinking past reading. */
+.fb-mono {
+  align-self: stretch;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  font-family: var(--font-mono);
+  font-size: max(var(--text-min), 0.72rem);
+  line-height: 1.35;
+  color: var(--ink);
+  white-space: pre;
+  overflow-x: auto;
+}
+.fb-question-more > pre.fb-mono { margin-top: 0.35rem; }
+/* **A mockup's id in a question, and the mockup it opens in place** (plan
+   261029g): the id reads as a link would, in the monospace an id has, with a
+   ▸/▾ saying it opens here rather than going anywhere; the mockup is boxed
+   after its surrounding text like the ASCII is, so it reads as part of the question. */
+.fb-mockup-toggle {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--highlight-text);
+  font-family: var(--font-mono);
+  font-size: inherit;
+  cursor: pointer;
+}
+.fb-mockup-id {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fb-mockup-toggle::after { content: " ▸"; }
+.fb-mockup-toggle[aria-expanded="true"]::after { content: " ▾"; }
+.fb-mockup {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+.fb-mockup > * { max-width: 100%; }
+.fb-mockup-title {
+  margin: 0;
+  font-size: max(var(--text-min), 0.78rem);
+  font-weight: 700;
+  color: var(--ink);
+}
+.fb-mockup img { display: block; }
 /* What the admin replied, set apart the way a note's comment is. */
 .fb-question-answer {
   align-self: stretch;
@@ -493,6 +552,42 @@ details.fb-threads-group > summary { cursor: pointer; }
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* An admin's glance at how old this release is, and the changelog
+   (FeedbackDialog.tsx § ReleaseLine). At the far end of the tab row
+   (spya-j8xe8w), beside the tablist rather than in it, so the row and its rule
+   move from `.fb-tabs` to `.fb-tabrow` here; `.fb-tabs` keeps its own rule
+   where it stands alone (AdminVouchersPage). The tabs keep their words on one
+   line; the release line is what gives way. It stays short at the panel's
+   34rem-or-narrower base width, then becomes long at the existing 1024px
+   widening step. */
+.fb-tabrow {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 1rem;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.fb-tabrow > .fb-tabs { flex: 1 1 auto; border-bottom: 0; }
+.fb-panel .fb-tab { flex-shrink: 0; }
+.fb-release {
+  flex: 0 1 auto;
+  min-width: 0;
+  align-self: center;
+  padding-bottom: 0.2rem;
+  color: var(--ink-faint);
+  font-size: max(var(--text-min), 0.72rem);
+  line-height: 1.25;
+  text-align: right;
+}
+.fb-release-age { display: none; }
+.fb-release-age-short { display: inline; }
+@media (min-width: 1024px) {
+  .fb-release-age { display: inline; }
+  .fb-release-age-short { display: none; }
+}
+.fb-release a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.fb-release a:hover { color: var(--highlight-text); }
+.fb-release a:focus-visible { outline: 1px solid var(--highlight-text); outline-offset: 2px; border-radius: 2px; }
+
 /* The size is styles/close.css § .close-x. */
 .fb-close {
   align-self: flex-start;

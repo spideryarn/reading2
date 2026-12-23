@@ -1590,6 +1590,48 @@
       "when": 1793106494715,
       "tag": "20261027130814_jobs_skim_brief",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1793192159751,
+      "tag": "20261028125559_feedback_kind_discussion",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1793205336313,
+      "tag": "20261028163536_explanations",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1793266680123,
+      "tag": "20261029093800_reading_place",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1793370590936,
+      "tag": "20261030142950_quiz_attempts_verdict",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1793397399446,
+      "tag": "20261030215639_sources_digest",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1793397890262,
+      "tag": "20261030220450_chat_thread_origin_sources_digest_and_summary",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 # Third-party library selection
 
 > **Provenance.** Copied verbatim 2026-08-24 from
-> [gjdutils `docs/instructions/THIRD_PARTY_LIBRARY_SELECTION.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/THIRD_PARTY_LIBRARY_SELECTION.md),
+> [gjdutils `docs/obsolete/instructions/THIRD_PARTY_LIBRARY_SELECTION.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/THIRD_PARTY_LIBRARY_SELECTION.md),
 > renamed to this repo's lower-case kebab-case convention (AGENTS.md § How we write docs here). It
 > references `SOUNDING_BOARD_MODE.md` and `WRITE_DEEP_DIVE_DOC.md`, which live in gjdutils and not
 > here; treat those two steps as "talk it over with Greg, then write the decision down under

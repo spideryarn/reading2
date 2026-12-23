@@ -46,6 +46,11 @@ const SHARED = new Set([
      two cannot disagree. Imports only types. See src/next-steps.ts and plan
      261009u. */
   "next-steps.js",
+  /* When a Quiz question comes back: the server works the schedule out from
+     the question's history, and the client reads its wire value with the
+     same bounds (`parseRecallAfterDays`) and falls back to the same three
+     days. Imports only types. See src/quiz-spacing.ts and plan 261030c. */
+  "quiz-spacing.js",
   /* The fixed list of modes the guide may get ready, with their display
      names: next-steps.js checks a prepare step against it, and the page draws
      the button from it. Imports only types. See src/preparable-modes.ts and
@@ -301,7 +306,9 @@ const SHARED = new Set([
      docs/plans/260831aj-feedback-button-and-bug-reports-to-sentry.md. */
   "feedback-payload.js",
   "feedback-ending-values.js", // a note's three endings and its comment bound, for the Earlier tab; imports nothing
-  "feedback-question-values.js", // a question's statuses, bounds and id rule, for the Earlier tab; imports only ids.js
+  "feedback-question-values.js", // a question's statuses, bounds and id rule, for the Earlier tab; imports ids.js and plain-text-blocks.js
+  "plain-text-blocks.js", // the ``` fence reading a question's and a mockup's body share (plan 261028b); imports nothing
+  "mockups.js", // a mockup's id rule and shapes, for the router and /admin/mockups (plan 261028b); imports the three above and ids.js
   /* What may be said about a failure when it leaves the machine. On the list
      for the same reason `messages.js` is: it imports nothing but that file and
      types, and both halves of monitoring have to agree on the rules exactly —

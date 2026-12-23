@@ -201,5 +201,5 @@ article revision, definition version, prompt version, model and profile; and gal
 - [experimental-features.md](../project/experimental-features.md) — where any of this would live
   first.
 - [ai-gateway.md](../project/ai-gateway.md) — the spend accounting, and the limit that does not exist.
-- [vision.md § Simpler first](../project/principles.md#3-simpler-first) — the rule this status is an
+- [vision.md § Simpler first](../project/principles.md#5-simpler-first) — the rule this status is an
   application of.

@@ -241,6 +241,8 @@ import {
   RotateCcw,
   Route,
   ScanLine,
+  ScrollText,
+  Signpost,
   Tag,
   Target,
   Trash2,
@@ -394,6 +396,9 @@ const STAGE_ICONS: Record<StepName, ComponentType<{ size?: number }>> = {
   /* Two arrows, one each way: how a paragraph bears on the one before it.
      docs/plans/261003f-marginalia-relation-words-and-timeline-events.md. */
   relations: ArrowRightLeft,
+  /* A signpost: where a reader would get stuck, and the way on. Plan 261028c;
+     stage 2's mode may choose its own glyph. */
+  explanations: Signpost,
   sketch: PenLine,
   /* A paintbrush beside the sketch's pen: the same argument, painted rather
      than drawn. docs/project/diagram.md § Illustrated. */
@@ -424,6 +429,9 @@ const STAGE_ICONS: Record<StepName, ComponentType<{ size?: number }>> = {
      file plan 261024o's server stage touches, because this record is total
      over `StepName`. Stage 2 draws the dossier and may choose its own. */
   situate: MessagesSquare,
+  /* A scroll of prose: the digest is one text to read, not a list of other
+     people's words (plan 261030b, Stage 2; the chip in Sources › Digest). */
+  "sources-digest": ScrollText,
   /* The arrow the block-link card already draws for a jump (ProseHoverCard.tsx):
      what a cross-reference does is take you to another block of the piece.
      docs/plans/260930f-cross-reference-links-between-blocks-with-a-rich-hover-preview.md. */

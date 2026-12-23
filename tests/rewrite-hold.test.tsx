@@ -262,6 +262,7 @@ const { useQuiz, useQuizRead } = await import("../src/web/useQuiz.js");
 const { QuizPanel } = await import("../src/web/QuizPanel.js");
 const { SummaryBand } = await import("../src/web/modes/summary/SummaryMode.js");
 const { IdeasBand } = await import("../src/web/modes/ideas/IdeasMode.js");
+const { ExplanationsBand } = await import("../src/web/modes/explanations/ExplanationsMode.js");
 const { GlossaryBand } = await import("../src/web/modes/glossary/GlossaryMode.js");
 const { useGlossaryRead } = await import("../src/web/useGlossary.js");
 const { SketchView } = await import("../src/web/SketchView.js");
@@ -476,6 +477,42 @@ const ROWS: Row[] = [
     forced: ["Find them again"],
     direct: [{ label: "Find them again", stale: true }],
     waiting: "The new ideas haven't loaded yet.",
+    readAgain: "Try again",
+  },
+  /* Glossary's shape since plan 261029e: the badge's Regenerate, and one run
+     row at the top — *Find more* on a current list, *Write a new list* on a
+     stale one, each in the list's own profile setting. */
+  {
+    name: "Explanations",
+    hook: "useExplanations.ts",
+    step: "explanations",
+    path: "/api/explanations/",
+    body: (which, { stale, profiled }) => ({
+      explanations: {
+        ...stamp(which, profiled),
+        explanations: [
+          {
+            id: "expl-1",
+            blockId: "spya-bbbbbb",
+            quote: "The instrument was built",
+            text: `${SAYS[which]}: the missing piece.`,
+            sure: true,
+            outside: false,
+          },
+        ],
+        dropped: { malformed: 0, unknownIds: 0, unquoted: 0, tooLong: 0, ambiguous: 0, badText: 0, repeated: 0, overCap: 0 },
+      },
+      stale,
+      outdated: false,
+      profileChanged: profiled,
+    }),
+    mount: (show) => (show ? createElement(ExplanationsBand, { slug: SLUG, onJump: noop, onAsk: noop }) : null),
+    forced: ["Find more", "Write a new list"],
+    direct: [
+      { label: "Write a new list", stale: true, posts: { useProfile: false } },
+      { label: "Find more", stale: false, posts: { useProfile: false } },
+    ],
+    waiting: "The new explanations haven't loaded yet.",
     readAgain: "Try again",
   },
   {
@@ -729,6 +766,47 @@ const ROWS: Row[] = [
     forced: ["Search again"],
     direct: [{ label: "Search again", stale: true }],
     waiting: "The new search hasn't loaded yet.",
+    readAgain: "Try again",
+  },
+  /* Sources > Digest (plan 261030b): *Write it again*, on the stale banner
+     or at the digest's foot; `generatedAt` is its identity. A pasted
+     `?sources=digest` draws it whatever the experimental switch says. */
+  {
+    name: "Digest",
+    hook: "useSourcesDigest.ts",
+    step: "sources-digest",
+    path: "/api/sources-digest/",
+    search: "?sources=digest",
+    body: (which, { stale }) => ({
+      sourcesDigest: {
+        ...stamp(which, false),
+        version: "sources-digest/1",
+        phases: { plan: "test", read: "test", write: "test" },
+        year: 2020,
+        outcome: "written",
+        overview: [{ text: `${SAYS[which]}: the rig is still cited, and argued with.`, id: "spya-bbbbbb" }],
+        sections: { cites: [], citedBy: [], missed: [], check: [] },
+        leads: [],
+        pieceSearch: null,
+        citers: 0,
+        reports: [],
+        evidence: [],
+        counts: {
+          leadsWritten: 0, leadsDropped: 0, queriesRefused: 0, searches: 0, readers: 0, readersFailed: 0,
+          offVerdict: 0, quotesWritten: 0, quotesUnknownSource: 0, quotesUnchecked: 0, unknownIds: 0,
+          sentenceIds: 0, unanchored: 0, emptyParagraphs: 0, unknownSources: 0, unknownLeads: 0, overCap: 0,
+        },
+      },
+      stale,
+      outdated: false,
+      profileChanged: false,
+    }),
+    mount: (show) => createElement(SourcesOuter, { show }),
+    verb: "Write it again",
+    shape: ON_THE_BANNER,
+    forced: ["Write it again"],
+    direct: [{ label: "Write it again", stale: true }],
+    waiting: "The new digest hasn't loaded yet.",
     readAgain: "Try again",
   },
   /* Claims' list (plan 261008i stage 2): the same band on
@@ -1799,6 +1877,7 @@ it("the command bar's Run again refuses while the mode's rewrite is held (C4)", 
     openFeedback: null,
     queue: useJobs("quiet"),
     extensionStore: null,
+    experimentalOn: false,
   }).find((command) => command.kind === "action" && command.id === "rerun-faq");
   expect(again?.kind).toBe("action");
   if (again?.kind !== "action") return;

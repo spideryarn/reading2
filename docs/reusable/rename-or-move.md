@@ -1,7 +1,7 @@
 # Rename or move files
 
 > **Provenance.** Copied 2026-08-24 from
-> [`docs/instructions/RENAME_OR_MOVE.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/RENAME_OR_MOVE.md)
+> [`docs/obsolete/instructions/RENAME_OR_MOVE.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/RENAME_OR_MOVE.md)
 > in gregdetre/gjdutils — see [gjdutils-instructions.md](gjdutils-instructions.md).
 
 - Rename or move a file or files as per the user's explicit instructions.

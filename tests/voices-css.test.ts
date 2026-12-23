@@ -195,6 +195,8 @@ const VOICES_BY_MODE: Record<Mode, readonly string[] | { noModelText: string }> 
   /* Citations' and Debate's classes until 2026-10-09: Bibliography's, then
      Reception's and Claims'. */
   sources: [
+    /* Digest's overview, paragraphs and expanded detail. */
+    ".simple-text",
     ".cite-why",
     ".cite-does",
     /* A cited work's note from its abstract (plan 261017h stage 3c), in the
@@ -210,6 +212,9 @@ const VOICES_BY_MODE: Record<Mode, readonly string[] | { noModelText: string }> 
   /* `.voice-ai`: a title or navLabel the model wrote (tree.ts § nodeLabel). */
   structure: [".struct-gist", ".voice-ai", ".tip-gist"],
   faq: [".faq-question"],
+  /* The explanation itself; the quoted passage is the author's (`.expl-quote`,
+     left out of the shared part-text rule) and the labels are ours. */
+  explanations: [".expl-text"],
   skim: [".skim-cue", ".skim-intro", ".skim-door-cue-next", ".skim-sense-text", ".skim-chip-name"],
   marginalia: [
     ".marg-question",

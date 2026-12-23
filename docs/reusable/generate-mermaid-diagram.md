@@ -3,7 +3,7 @@
 Quick instructions for creating and updating Mermaid diagrams in a project.
 
 > **Provenance.** Copied 2026-08-24 from
-> [`docs/instructions/GENERATE_MERMAID_DIAGRAM.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/GENERATE_MERMAID_DIAGRAM.md)
+> [`docs/obsolete/instructions/GENERATE_MERMAID_DIAGRAM.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/GENERATE_MERMAID_DIAGRAM.md)
 > in gregdetre/gjdutils, with the `sequential-datetime-prefix.ts` references dropped (no such script
 > here) — see [gjdutils-instructions.md](gjdutils-instructions.md).
 

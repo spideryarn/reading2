@@ -68,7 +68,9 @@ import {
   loadFaq,
   loadSourcesClaims,
   loadSituate,
+  loadSourcesDigest,
   loadRelations,
+  loadExplanations,
   loadCrossrefs,
   loadSimpleSummary,
   loadSkim,
@@ -197,6 +199,15 @@ import { ArtefactNotMadeYet } from "./store/artefact-not-made-yet.js";
    length and the body — and none of their policies. GET only: this file never
    imports the HEAD writer, because this dispatcher answers no HEAD. */
 import { sendBinary } from "./binary-response.js";
+import {
+  isMockupId,
+  type MockupDetail,
+  type MockupFile,
+  type MockupImageType,
+  type MockupSummary,
+  mockupImageType,
+} from "./mockups.js";
+import { mockupsDir, readMockupDirectory, readMockupImage, readOneMockup } from "./mockups-dir.js";
 import {
   adminStore,
   commentStore,
@@ -467,6 +478,7 @@ import { currentStepName, previousClientStepName } from "./step-order.js";
 import { hashProfile, normaliseProfileText, profileIsStale, renderProfile } from "./profile.js";
 import { type GuideExperience, experienceOf } from "./guide.js";
 import { panelRunKind } from "./glossary.js";
+import { panelRunKind as explanationsPanelRun } from "./explanations.js";
 import { profileNoticeKey, routeProfileIsStale, skimResponseFor } from "./skim.js";
 import { prepareMode } from "./prepare-mode.js";
 import { MODE_PREPARATION_ALREADY_CLAIMED, preparable } from "./preparable-modes.js";
@@ -523,7 +535,9 @@ import type {
   LibrarySearchResponse,
   ShelfState,
   IdeasResponse,
+  ExplanationsResponse,
   SituateResponse,
+  SourcesDigestResponse,
   QuizFound,
   QuizResponse,
   QuotesResponse,
@@ -574,6 +588,8 @@ import {
   ORIGIN_MODES,
   SITUATE_FINDING_ID,
   SITUATE_OVERVIEW_ID,
+  SOURCES_DIGEST_ITEM_ID,
+  SUMMARY_ITEM_ID,
   currentOriginMode,
   sameAnchor,
   sameOrigin,
@@ -1339,12 +1355,22 @@ function objectBody(body: unknown): Record<string, unknown> {
  * or not at all. An id that is well-formed but not this article's is **not**
  * refused here — the store drops it, so one stale id cannot fail the rest.
  */
-function readingTimeBatch(body: unknown): Record<string, number> {
+/**
+ * The body of `POST /api/reading-time/:slug`: `seconds`, always (empty when
+ * only the place moved), and `place`, the paragraph the owner is on, or `null`
+ * for the top — absent when it has not changed since the last send. Plan
+ * 261029f § As built.
+ */
+function readingTimeBatch(body: unknown): { seconds: Record<string, number>; place: string | null | undefined } {
   const sent = objectBody(body);
   for (const key of Object.keys(sent)) {
-    if (key !== "seconds") {
+    if (key !== "seconds" && key !== "place") {
       throw httpError(400, "That request has a field this endpoint does not take");
     }
+  }
+  const { place } = sent;
+  if (place !== undefined && place !== null && !(typeof place === "string" && isSpideryarnId(place))) {
+    throw httpError(400, "The place must be a block id, or null for the top");
   }
   const { seconds } = sent;
   if (typeof seconds !== "object" || seconds === null || Array.isArray(seconds)) {
@@ -1362,7 +1388,7 @@ function readingTimeBatch(body: unknown): Record<string, number> {
     }
     out[id] = value;
   }
-  return out;
+  return { seconds: out, place };
 }
 
 /**
@@ -2680,8 +2706,11 @@ function refuseAMovedQuiz(found: QuizFound, batchId: string): void {
  * - **A save that fails does not fail the mark.** The reader has watched it
  *   arrive. It is reported, and `done` goes with `kept: false` and no
  *   `answeredAt`, so the panel can say the answer will not be there later.
- * - **The verdict is not stored**, and neither the answer nor the mark is
- *   logged — from here or from the store.
+ * - **The verdict is stored with the row since 2026-10-30** (Greg's option B
+ *   on q-m9zkx3, plan 261030c): `NULL` when the check failed or declined,
+ *   never "wrong". With it the store works out when the question is due
+ *   again, which `done` carries as `recallAfterDays`. Neither the verdict,
+ *   the answer nor the mark is logged — from here or from the store.
  */
 async function markOneAnswer(slug: string, body: unknown, res: ServerResponse): Promise<void> {
   const { batchId, questionId, answer } = (body ?? {}) as Record<string, unknown>;
@@ -2798,16 +2827,16 @@ async function markOneAnswer(slug: string, body: unknown, res: ServerResponse): 
 
          `verdict` rides here and only here — never on a `delta` — so the word
          that decides how hard the next question is cannot reach the reader's
-         screen even by accident, because nothing renders this frame's fields
-         except the tick. It is often absent, which is normal: the ladder reads
-         absence as *hold the band*. docs/plans/260907d-make-the-quiz-adaptive.md. */
+         screen even by accident: the client draws it only as the deeper green
+         of plan 261029m. It is often absent, which is normal: the walk reads
+         absence as *show the premise*. docs/plans/260907d-make-the-quiz-adaptive.md. */
       /* **Kept first, then told.** In this order so that `answeredAt` is the
          row's own time, and so that a `done` the reader receives without
          `kept: false` is a mark that really is in the table. Not gated on
          `alive()`: a mark that finished is kept whether or not anybody is
          still there to hear so. The catch reports the failure and nothing
          else — `captureFailure` gets the slug and the phase, never the words. */
-      let kept: { id: string; answeredAt: string } | null = null;
+      let kept: { id: string; answeredAt: string; recallAfterDays: number } | null = null;
       try {
         kept = await quizAttemptStore.record(slug, {
           batchId: found.quiz.batchId,
@@ -2815,6 +2844,7 @@ async function markOneAnswer(slug: string, body: unknown, res: ServerResponse): 
           question: question.question,
           answer: written,
           reply: event.reply,
+          ...(event.verdict ? { verdict: event.verdict } : {}),
         });
       } catch (keepErr) {
         captureFailure(keepErr, { route: "quiz-mark", slug, phase: "keep-answer" });
@@ -2825,7 +2855,9 @@ async function markOneAnswer(slug: string, body: unknown, res: ServerResponse): 
         ...(event.verdict ? { verdict: event.verdict } : {}),
         /* The row's id beside its time: what *Discuss this in chat* names
            the mark by (`QuizOrigin`, plan 261024i stage 2). */
-        ...(kept ? { answeredAt: kept.answeredAt, attemptId: kept.id } : { kept: false }),
+        ...(kept
+          ? { answeredAt: kept.answeredAt, attemptId: kept.id, recallAfterDays: kept.recallAfterDays }
+          : { kept: false }),
       });
     }
   } catch (err) {
@@ -5617,7 +5649,26 @@ function parseOrigin(origin: unknown): ThreadOrigin | undefined {
     case "quiz":
       return parseQuizOrigin(origin as Record<string, unknown>);
     case "situate":
-      return parseSituateOrigin(origin as Record<string, unknown>);
+      return parseShapedItemOrigin(
+        built,
+        (id) => SITUATE_FINDING_ID.test(id) || SITUATE_OVERVIEW_ID.test(id),
+        "a finding id or an overview id",
+        origin as Record<string, unknown>,
+      );
+    case "sources-digest":
+      return parseShapedItemOrigin(
+        built,
+        (id) => SOURCES_DIGEST_ITEM_ID.test(id),
+        "a digest id",
+        origin as Record<string, unknown>,
+      );
+    case "summary":
+      return parseShapedItemOrigin(
+        built,
+        (id) => SUMMARY_ITEM_ID.test(id),
+        "a summary level id",
+        origin as Record<string, unknown>,
+      );
     /* A mode added to `ORIGIN_MODES` has to say here what it is made of. */
     default:
       return built satisfies never;
@@ -5651,21 +5702,27 @@ function parseItemOrigin(mode: "glossary" | "bibliography" | "ideas", body: Reco
 }
 
 /**
- * **A literature-search item's origin**: a finding's id, shaped as
- * src/situate.ts § `findingId` mints it (`SITUATE_FINDING_ID`), or an
- * overview's dossier-time id (`SITUATE_OVERVIEW_ID`), plus its snapshot.
- * Shape only: the id is not looked up, so an item a newer search dropped
- * never refuses its own chat. No part of the snapshot reaches a thrown
- * message. Plans 261025h (qi-mmtsxdhg) and 261026g.
+ * **An item origin whose id has a shape of its own**, not a block-shaped one:
+ * a literature-search finding (`SITUATE_FINDING_ID`, minted by src/situate.ts
+ * § `findingId`) or its overview (`SITUATE_OVERVIEW_ID`), plans 261025h
+ * (qi-mmtsxdhg) and 261026g; the sources digest or one of its paragraphs
+ * (`SOURCES_DIGEST_ITEM_ID`) and a summary level (`SUMMARY_ITEM_ID`), plan
+ * 261030b. Each with its snapshot. Shape only: the id is not looked up, so an
+ * item a newer run dropped never refuses its own chat. No part of the
+ * snapshot reaches a thrown message.
  */
-function parseSituateOrigin(body: Record<string, unknown>): ThreadOrigin {
+function parseShapedItemOrigin(
+  mode: "situate" | "sources-digest" | "summary",
+  isId: (id: string) => boolean,
+  idWords: string,
+  body: Record<string, unknown>,
+): ThreadOrigin {
   const { itemId, quote, blockId, lens } = body;
   if (blockId !== undefined || lens !== undefined) {
     throw httpError(400, "origin of this mode is an itemId and a quote, with no blockId and no lens");
   }
-  /* A finding's id, or its dossier's overview's (plan 261026g § Stage 2). */
-  if (typeof itemId !== "string" || !(SITUATE_FINDING_ID.test(itemId) || SITUATE_OVERVIEW_ID.test(itemId))) {
-    throw httpError(400, "origin.itemId must be a finding id or an overview id");
+  if (typeof itemId !== "string" || !isId(itemId)) {
+    throw httpError(400, `origin.itemId must be ${idWords}`);
   }
   if (typeof quote !== "string" || quote.trim() === "") {
     throw httpError(400, "origin.quote must be a non-empty string");
@@ -5673,7 +5730,7 @@ function parseSituateOrigin(body: Record<string, unknown>): ThreadOrigin {
   if (quote.length > MAX_ORIGIN_NAME_CHARS) {
     throw httpError(413, `An origin's name may be at most ${MAX_ORIGIN_NAME_CHARS} characters`);
   }
-  return { mode: "situate", itemId, quote };
+  return { mode, itemId, quote };
 }
 
 /**
@@ -7208,8 +7265,9 @@ async function searchTheLibrary(params: URLSearchParams): Promise<LibrarySearchR
  */
 /**
  * **Answer, then bring the public shelf's topic pills up to date**, before the
- * handler returns: the three routes that can move an article on or off
- * `/read/public` — share and un-share, archive and restore, delete.
+ * handler returns: the two routes that can move an article on or off
+ * `/read/public` — share and un-share, and delete. Archive, Put back and an
+ * open do not, since a shared article is listed archived or not (plan 261031c).
  *
  * Awaited after the answer is sent, as `/api/library/terms` does, so the spend
  * lands in this request's collector — booked to the site account with no
@@ -8293,20 +8351,22 @@ async function withProfileChanged<R extends { profileChanged: boolean }>(
  * GPT Sol's review of the built code, 2026-08-26.
  *
  */
-function publicJob(job: Job): Omit<Job, "profile" | "ownerId" | "illustrationNote" | "skimBrief"> {
+function publicJob(job: Job): Omit<Job, "profile" | "ownerId" | "illustrationNote"> {
   /* `ownerId` goes too. The client never needs it — it can only ever be looking
      at its own jobs now — and an `auth.users` uuid on the wire is one more
      thing that has to not end up in a log, a bug report or a screenshot. */
   /* The Illustrated note too, for the profile's reason: the reader's own
      words, polled every eight seconds, and nothing on the client reads it off
      a job — the panel reads it off the picture. */
+  /* **The Skim brief's id stays** (plan 261027d, GPT Sol's C4 on stage 2).
+     It is a minted id, not the reader's sentence, and the client needs it:
+     without it a brief's `skim` job looks like the default's, so the default
+     band would show its progress and Metadata's Skim row would offer to retry
+     it (useStepJob.ts § `writesStep`). */
   const {
     profile: _hidden,
     ownerId: _whose,
     illustrationNote: _note,
-    /* The Skim brief's id too (plan 261027d): the client knows which brief it
-       pressed for, and keeps its own pending state by it. */
-    skimBrief: _brief,
     reset,
     ...rest
   } = job;
@@ -9055,8 +9115,8 @@ function feedbackBody(sent: Record<string, unknown>): string {
 }
 
 /**
- * *A problem*, *a suggestion*, or **nothing**, which is a third answer rather
- * than a missing one.
+ * *A problem*, *a suggestion*, *a discussion* (an admin only), or **nothing**,
+ * which is an answer rather than a missing one.
  *
  * Greg asked for the toggle to start unset — *"don't default to Problem. Default
  * to null/unknown"* — so an absent field is valid and an unrecognised one is
@@ -9064,11 +9124,20 @@ function feedbackBody(sent: Record<string, unknown>): string {
  * and the cheap failure is now; the CHECK in src/db/schema.ts is the same
  * refusal for every other writer.
  */
-function feedbackKind(value: unknown): FeedbackKind | null {
+function feedbackKind(value: unknown, user: VerifiedUser): FeedbackKind | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string" || !(FEEDBACK_KINDS as readonly string[]).includes(value)) {
     /* The list is ours and the value is not the reader's prose — but it is still
        a string off the wire, so it does not go in the message. `[fb-kind]`. */
+    throw httpError(400, "kind is not one of ours [fb-kind]");
+  }
+  /* **A discussion is an admin's alone.** Only an admin can read a reply, so a
+     kind that promises a conversation is accepted only from somebody one can be
+     held with. The dialog offers the button only to an admin, so anybody else
+     sending it is a client that is not ours, and gets the same plain 400 as any
+     other value we do not take — no new error shape. Greg, 2026-10-28,
+     docs/plans/261028b-feedback-discussions-monospace-mockups-and-admin-mockups-page.md. */
+  if (value === "discussion" && !isAdmin(user.id)) {
     throw httpError(400, "kind is not one of ours [fb-kind]");
   }
   return value as FeedbackKind;
@@ -9283,7 +9352,7 @@ function parseFeedback(
   const where = feedbackWhere(sent);
 
   const body = feedbackBody(sent);
-  const kind = feedbackKind(sent.kind);
+  const kind = feedbackKind(sent.kind, user);
 
   if (
     sent.diagnostics !== undefined &&
@@ -10322,6 +10391,28 @@ export type AuthRoute = ExactAuthRoute | PatternAuthRoute;
 const JOBS_PATH = "/api/jobs";
 /* An article's private link: GET reads it, POST makes one, DELETE turns it off. */
 const SHARE_LINK_PATTERN = /^\/api\/article\/([\w.%-]+)\/share-link$/;
+/**
+ * **One mockup for `/api/admin/mockups/:id` and its images**: the id checked
+ * before it is joined onto the directory, a missing file and a failing one the
+ * same 404 (the failing one logged). Plan 261028b, Stage 3.
+ */
+async function adminMockup(id: string): Promise<MockupFile> {
+  if (!isMockupId(id)) throw httpError(400, "That is not a mockup id (m-xxxxxx).");
+  const mockup = await readOneMockup(mockupsDir(), id);
+  if (typeof mockup === "string") {
+    log("http").warn({ mockup: id, problem: mockup }, "admin mockups: a file was refused");
+  }
+  if (mockup === null || typeof mockup === "string") throw httpError(404, "There is no such mockup.");
+  return mockup;
+}
+
+/** A checked mockup's image always has an allowed type; this says so to the compiler. */
+function mockupImageTypeOf(file: string): MockupImageType {
+  const type = mockupImageType(file);
+  if (type === null) throw new Error(`mockup image without an allowed type: ${file}`);
+  return type;
+}
+
 /* Gift vouchers: GET lists, POST creates (261001m). */
 const ADMIN_VOUCHERS_PATH = "/api/admin/vouchers";
 /* Author gifts: GET lists, POST ensures one for an article (261010c). */
@@ -11553,6 +11644,83 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     },
   },
 
+  /* **The mockups, for `/admin/mockups`** — Greg, 2026-10-28 (`spya-zytb0g`):
+     *"a /admin/mockups page with a table that can link out to particular
+     mockups"*. Three reads of `docs/mockups/` from disk, which vercel.json's
+     `includeFiles` ships with the function (src/mockups-dir.ts says why from
+     `process.cwd()`, and why only here, never at import). Under `/api/admin/`,
+     so the namespace gate has refused everybody else before any of them runs
+     (tests/admin-mockups-route.test.ts asks all three). The URL names only a
+     validated mockup id and an image's index; file names come from a mockup
+     that passed `parseMockupFile` (GPT Sol's plan review, F2). Plan 261028b,
+     Stage 3; docs/project/admin.md § `/admin/mockups`.
+
+     **A file that fails is left out, with a log line, not a 500**: one bad
+     mockup should not hide the rest. The test suite runs the same check over
+     the real directory, so one should not reach a deploy. */
+  {
+    kind: "exact",
+    method: "GET",
+    path: "/api/admin/mockups",
+    article: "none",
+    handler: async ({ request: { res } }) => {
+      /* Validate the signatures here too. Otherwise a file named `.png` whose
+         bytes are HTML appears as a good row and fails only after it is opened;
+         the list's promise is that a bad mockup is left out, not deferred. */
+      const { mockups, problems } = await readMockupDirectory(mockupsDir(), { checkContent: true });
+      for (const { file, problem } of problems) {
+        log("http").warn({ file, problem }, "admin mockups: a file was left out of the list");
+      }
+      res.setHeader("Cache-Control", "private, no-store");
+      send(res, 200, {
+        mockups: mockups.map(({ body: _body, images, ...header }): MockupSummary => ({
+          ...header,
+          images: images.length,
+        })),
+      });
+    },
+  },
+  {
+    kind: "pattern",
+    method: "GET",
+    pattern: /^\/api\/admin\/mockups\/([^/]+)$/,
+    article: "none",
+    handler: async ({ request: { res } }, captures) => {
+      const mockup = await adminMockup(captures[1] ?? "");
+      res.setHeader("Cache-Control", "private, no-store");
+      const { images, ...rest } = mockup;
+      const detail: MockupDetail = {
+        ...rest,
+        images: images.map((file, index) => ({ index, contentType: mockupImageTypeOf(file) })),
+      };
+      send(res, 200, { mockup: detail });
+    },
+  },
+  {
+    kind: "pattern",
+    method: "GET",
+    pattern: /^\/api\/admin\/mockups\/([^/]+)\/images\/([^/]+)$/,
+    article: "none",
+    handler: async ({ request: { res } }, captures) => {
+      const [, id = "", n = ""] = captures;
+      /* An index written one way only: `0`, `1`, … — not `01`, `1.0` or `-1`. */
+      if (!/^(?:0|[1-9]\d{0,3})$/.test(n)) throw httpError(400, "The image index must be a whole number.");
+      const mockup = await adminMockup(id);
+      const image = await readMockupImage(mockupsDir(), mockup, Number(n));
+      if (image === null) throw httpError(404, "That mockup has no such image.");
+      if (typeof image === "string") {
+        log("http").warn({ mockup: mockup.id, problem: image }, "admin mockups: an image was refused");
+        throw httpError(404, "That mockup has no such image.");
+      }
+      /* The repo's own file, but read on an administrator's page: no cache
+         anywhere, as the feedback screenshot. The type is the allowlist's, by
+         extension, checked against the first bytes; `sendBinary` adds
+         `nosniff`. No disposition: shown on the page, not downloaded. */
+      res.setHeader("Cache-Control", "private, no-store");
+      sendBinary(res, image);
+    },
+  },
+
   /* **The cost cube**, for `/admin/costs` — Greg, 2026-10-04 (report
      spya-mykvhz). The ledger over `?since=&until=`, grouped by user, article,
      task, model and day; the page filters, groups and pivots it in the browser
@@ -11771,10 +11939,10 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
       const slug = slugPart(captures, 1);
       const body = await readBody(req);
       const answer = await patchShelf(slug, body);
-      /* Archiving or restoring moves a shared article off or onto the public
-         shelf; a rename or a purpose does not touch it. */
-      const listing = typeof body === "object" && body !== null && "archived" in body;
-      await sendThenRefreshPublicTopics(res, answer, listing);
+      /* Nothing here moves an article on or off `/read/public`: a rename or a
+         purpose never did, and since plan 261031c archiving does not either —
+         a shared article is listed archived or not. */
+      send(res, 200, answer);
     },
   },
 
@@ -12111,7 +12279,12 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     article: "first-capture",
     viewAs: "read",
     handler: async ({ request: { res } }, captures) => {
-      send(res, 200, await loadArticle(slugPart(captures, 1)));
+      const slug = slugPart(captures, 1);
+      /* **And where the owner last was in it, on any device** (plan 261029f):
+         here rather than on reading time's GET, which runs only once the
+         reading view has mounted, too late to choose where it opens. */
+      const [article, readingPlace] = await Promise.all([loadArticle(slug), readingTimeStore.readPlace(slug)]);
+      send(res, 200, { ...article, readingPlace });
     },
   },
 
@@ -12798,6 +12971,29 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     },
   },
 
+  /* The sources digest — plan 261030b, src/sources-digest.ts. Situate's
+     route exactly: **owner only** (every store read is owner-scoped, so
+     somebody else's article is a 404, and there is no public twin); GET only,
+     because asking again is POST /api/jobs { slug, steps: ["sources-digest"],
+     force: ["sources-digest"] }, whose step takes the allowance itself, so
+     this route never spends. The three staleness facts of a profile carrier;
+     none yet is `200 null` — `orNullWhenNotMadeYet`. */
+  {
+    kind: "pattern",
+    method: "GET",
+    pattern: /^\/api\/sources-digest\/([\w.%-]+)$/,
+    article: "first-capture",
+    viewAs: "read",
+    handler: async ({ request: { req, res } }, captures) => {
+      const at = slugPart(captures, 1);
+      const found = await orNullWhenNotMadeYet({ req, res }, () =>
+        withProfileChanged<SourcesDigestResponse>(at, () => loadSourcesDigest(at), (found) => found.sourcesDigest),
+      );
+      if (!found) return;
+      send(res, 200, found);
+    },
+  },
+
   /* **The old path, for one deploy** — removed by the contract, plan 261009w.
      The list's route was `/api/debate-claims/:slug` until 2026-10-09, and a
      tab loaded before the rename still asks for it; a 404 there would tell
@@ -12891,6 +13087,40 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     viewAs: "read",
     handler: async ({ request: { req, res } }, captures) => {
       const found = await orNullWhenNotMadeYet({ req, res }, () => loadRelations(slugPart(captures, 1)));
+      if (!found) return;
+      send(res, 200, found);
+    },
+  },
+
+  /* Explanations —
+     docs/plans/261028c-explanations-of-confusing-passages-and-sources-feeding-the-margin.md.
+     GET only, and no DELETE: asking again is a forced
+     POST /api/jobs { slug, steps: ["explanations"] }, which appends (*Find
+     more*) or rewrites as `existingFor` decides. This route never spends.
+     **Owner-authenticated, with no anonymous twin and nothing in the public
+     article payload**, as `relations` above (plan § The step: owner only).
+     `withProfileChanged` for the third staleness fact, as `ideas`: the
+     profile is in this step's stamp — and for `panelRun`, the run button's
+     label, from the same `existingFor` the step asks (plan 261029e, Sol F1).
+     None yet is `200 null` to a client that asks — `orNullWhenNotMadeYet`,
+     around the read and only the read. */
+  {
+    kind: "pattern",
+    method: "GET",
+    pattern: /^\/api\/explanations\/([\w.%-]+)$/,
+    article: "first-capture",
+    viewAs: "read",
+    handler: async ({ request: { req, res } }, captures) => {
+      const at = slugPart(captures, 1);
+      const found = await orNullWhenNotMadeYet({ req, res }, () =>
+        withProfileChanged<ExplanationsResponse>(
+          at,
+          () => loadExplanations(at),
+          (found) => found.explanations,
+          false,
+          (found, nowHash) => ({ panelRun: explanationsPanelRun(found, nowHash) }),
+        ),
+      );
       if (!found) return;
       send(res, 200, found);
     },
@@ -13470,7 +13700,10 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     handler: async ({ request: { req, res } }, captures) => {
       const slug = slugPart(captures, 1);
       const batch = readingTimeBatch(await readBody(req, MAX_READING_TIME_BODY_BYTES));
-      await readingTimeStore.add(slug, batch);
+      /* Two statements, not one transaction: a place is replaced, so the
+         client resending it after a half-success costs nothing (plan 261029f). */
+      if (batch.place !== undefined) await readingTimeStore.setPlace(slug, batch.place);
+      await readingTimeStore.add(slug, batch.seconds);
       /* The shelf's pie reads a cached denominator, kept true here, the one
          place the owner's reading moves (plan 261025l). Not the shelf's GET,
          which the unauthenticated health check also calls. A failure costs
@@ -14860,7 +15093,10 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     handler: async ({ request: { res } }, captures) => {
       const advanced = await advanceJob(part(captures, 1));
       if (!advanced) throw httpError(404, "No such job");
-      send(res, 200, advanced);
+      /* The poll and create routes project jobs through `publicJob`; an
+         advance response is the same browser wire, not a trusted back door
+         for the rendered profile or other owner-only job fields. */
+      send(res, 200, { ...advanced, job: publicJob(advanced.job) });
     },
   },
 

@@ -1,10 +1,10 @@
 # Write a deep dive as documentation
 
 > **Provenance.** Copied 2026-08-24 from
-> [`docs/instructions/WRITE_DEEP_DIVE_AS_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/WRITE_DEEP_DIVE_AS_DOC.md)
+> [`docs/obsolete/instructions/WRITE_DEEP_DIVE_AS_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/WRITE_DEEP_DIVE_AS_DOC.md)
 > in gregdetre/gjdutils — see [gjdutils-instructions.md](gjdutils-instructions.md). Upstream defers
 > the doc format to
-> [`WRITE_EVERGREEN_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/WRITE_EVERGREEN_DOC.md),
+> [`WRITE_EVERGREEN_DOC.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/WRITE_EVERGREEN_DOC.md),
 > which hasn't been copied here.
 
 Do a deep dive on the web about the topic that the user has asked about. If you need more

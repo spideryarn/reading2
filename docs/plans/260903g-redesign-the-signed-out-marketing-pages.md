@@ -45,7 +45,7 @@ Both consultations had recommended the middle one, and on brand grounds:
 
 The option Greg picked was labelled with that cost when he picked it. **It is recorded here rather
 than quietly absorbed**, in the same spirit as
-[vision.md § Prefer boring](../project/principles.md#2-prefer-boring)'s two exceptions: a principle
+[vision.md § Prefer boring](../project/principles.md#4-prefer-boring)'s two exceptions: a principle
 overridden without anybody noticing stops governing anything. The anti-goals themselves are
 untouched — nothing on the page promises less effort, no engagement mechanic appears, and every
 claim still links back.
@@ -70,7 +70,7 @@ packages (none maintained). **Nothing is worth adding.** Scroll-reveal is native
 `animation-timeline: view()` at 86% support, authored visible-by-default so Firefox — which has not
 shipped it — simply sees static content.
 
-That keeps [vision.md § Prefer boring](../project/principles.md#2-prefer-boring) intact on the tooling
+That keeps [vision.md § Prefer boring](../project/principles.md#4-prefer-boring) intact on the tooling
 axis even though the visual posture went the other way. No third framework exception.
 
 ## Where the new styles live

@@ -870,9 +870,10 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      `deadlineFor` turns into **587 s**; transport waits add up to ~2.5 s,
      excluding failed-request time. **600 s**, 13 s over that, 140 s under the claim's 740 s.
 
-     **This one decides something today**: Skim's job is
-     `["quotes", "ideas", "skim"]` (src/auto-mode-steps.ts), so `ideas` follows
-     `quotes` in one claim. The count is `suggestedIdeas` of the body word
+     **This one decides something today**: the Skim band's press posts
+     `["quotes", "ideas", "skim"]` when both are missing (src/web/useSkim.ts §
+     `precededBy`; the import's Skim job has carried no `ideas` since plan
+     261029c), so `ideas` follows `quotes` in one claim. The count is `suggestedIdeas` of the body word
      count, capped at `MAX_IDEAS` (10), not a count supplied by the model or
      reader. Measured the same day, production `revision_step_runs`, rows this
      step ran: 37 runs, median 95.7 s, p90 159.0 s, max **357.8 s** — almost
@@ -925,6 +926,12 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      inside it. Replace with a measurement once it has run on real articles.
      docs/plans/261003f-marginalia-relation-words-and-timeline-events.md. */
   relations: 150_000,
+  /* **NOT MEASURED** — `faq`'s figure, taken because it is the same single
+     Messages call over the same bytes at the same effort, with an answer of
+     at most fifteen short items. Model calls could not be made the night it
+     was built; replace with a measurement from the 1 November comparison.
+     docs/plans/261028c-explanations-of-confusing-passages-and-sources-feeding-the-margin.md. */
+  explanations: 150_000,
   /* **NOT MEASURED** — `faq`'s figure, taken because it is the same single
      Messages call over the same bytes at the same effort, with a shorter
      answer (at most eight claims, each a quote and a line). Replace with a
@@ -1072,8 +1079,14 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      19,421 output tokens — about 126 tokens a second. The answer budget allows
      ~28,400 for 80 works, which at that rate is ~225 s before the prompt, so
      240 s was a timeout waiting for the first full-cap article. 360 s leaves
-     the headroom. docs/plans/260911g-citations-mode.md § Progress. */
-  bibliography: 360_000,
+     the headroom. docs/plans/260911g-citations-mode.md § Progress.
+
+     **Re-measured for `citations/8`** (Haiku 5.5 at high effort, every work
+     up to 300; investigation 261101a, arm H2, cold): 70–115 s for the short
+     articles, 100–234 s for the long ones, the longest writing 67K output
+     tokens, about 290 a second. The call's ceiling is the model's 128K, about
+     450 s at that rate. 480 s, rounded up. Plan 261101c. */
+  bibliography: 480_000,
   /* **NOT MEASURED** — the design's budget (plan 261017h stage 3, § 3): at most
      120 s of registry lookups (`LOOKUP_BUDGET_MS`, src/citation-evidence.ts),
      then batches of twenty works two at a time, each aborted at 120 s, and a
@@ -1090,6 +1103,26 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      half minutes. 360 s holds all of it; the allowance's lease is sized from
      this number. Replace with a measurement once it has run on real articles. */
   situate: 360_000,
+  /* **NOT MEASURED — derived pessimistically from the step's own clocks**
+     (src/sources-digest.ts, plan 261030b F5), each phase at its ceiling and
+     the phases in sequence:
+
+       plan      one call, aborted at PLAN_TIMEOUT_MS                   90 s
+       search    up to 33 queries, 8 in flight = 5 waves, each search
+                 aborted at SEARCH_TIMEOUT_MS (40 s); OpenAlex's citers
+                 run beside them under their own 40 s clock             200 s
+       read      up to 16 readers, 6 in flight = 3 waves, each aborted
+                 at READ_TIMEOUT_MS (75 s)                              225 s
+       write     one Opus call, aborted at WRITE_TIMEOUT_MS             180 s
+                                                                       ------
+                                                                        695 s
+
+     700 s, under the claim's 740 s (`LEASE_MS - DEADLINE_MARGIN_MS`), so a
+     run that hits every ceiling still finishes inside one claim; the
+     allowance's `leaseMs` covers it (tests/sources-digest.test.ts holds both).
+     `DIGEST_STEP_BUDGET_MS` in src/sources-digest.ts is the same sum, computed;
+     replace with a measurement once it has run on real articles. */
+  "sources-digest": 700_000,
 };
 
 /**
@@ -1142,7 +1175,7 @@ export function orderSteps(names: StepName[]): StepName[] {
  * src/pipeline.ts holds the steps position cannot speak for, and that note is
  * the one to read: taking a step out of the cascade is only safe when the step
  * can tell for itself whether it is current, which is why `tweets` is in there
- * and `arc` is not.
+ * and `arc` joined it when the arc gained its own freshness stamp.
  */
 export function cascadeForce(steps: StepName[], forced: Set<StepName>): Set<StepName> {
   // Only ever names from `steps`. A force naming a step this job is not running

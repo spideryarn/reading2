@@ -85,7 +85,7 @@ import {
   underCacheFloor,
 } from "./article-prompt.js";
 import type { Block, Meta, QuizEvidence, QuizVerdict } from "./types.js";
-import { classifyVerdict } from "./quiz-verdict.js";
+import { classifyVerdict, type VerdictDiagnostic } from "./quiz-verdict.js";
 import { plainWords } from "./plain-words.js";
 import { widerWorld } from "./wider-world.js";
 
@@ -353,6 +353,8 @@ export interface QuizMarkRequest {
    */
   power: ModelPower;
   model?: string;
+  /** Eval-only: distinguish an explicit `unclear` from a failed hidden call. */
+  onVerdictDiagnostic?: ((outcome: VerdictDiagnostic) => void) | undefined;
   signal?: AbortSignal;
   /** Overridable so a test can use a deadline it can actually wait for. */
   timeoutMs?: number;
@@ -383,8 +385,9 @@ export interface QuizMarkResult {
    * **Whether the reader got it right — never shown to them.**
    *
    * The walk reads this to decide whether the next step carries its premise
-   * (src/web/quiz-ladder.ts § `showPremise`); the panel renders
-   * it nowhere, and nothing writes it down. It is judged by a separate call
+   * (src/web/quiz-ladder.ts § `showPremise`); it is drawn only as the deeper
+   * green of plan 261029m, never as a word, and since plan 261030c the route
+   * stores it on the answer's row. It is judged by a separate call
    * (src/quiz-verdict.ts) that reads the finished `reply` above rather than by
    * this prompt, so that `QUIZ_MARK_SYSTEM` — which spends two pages refusing to
    * grade — is not asked to grade after all. That reasoning is the spine of
@@ -392,7 +395,8 @@ export interface QuizMarkResult {
    *
    * **Optional, and absent often.** The classifier failing, timing out, or
    * declining an ill-posed question all arrive here as `undefined`, which means
-   * *hold the band*. A mark is complete and correct without it.
+   * *show the premise*, and is stored as `NULL`, never as wrong. A mark is
+   * complete and correct without it.
    */
   verdict?: QuizVerdict;
 }
@@ -563,6 +567,7 @@ export async function* markAnswerStream({
   answer,
   power,
   model = defaultModel(power),
+  onVerdictDiagnostic,
   signal,
   timeoutMs = MARK_TIMEOUT_MS,
   stallMs = MARK_STALL_MS,
@@ -859,7 +864,13 @@ export async function* markAnswerStream({
 
      `req.signal` goes with it, so a reader who navigates away stops paying for
      this too. */
-  const verdict = await classifyVerdict({ question, answer, mark: reply, signal });
+  const verdict = await classifyVerdict({
+    question,
+    answer,
+    mark: reply,
+    signal,
+    ...(onVerdictDiagnostic ? { onDiagnostic: onVerdictDiagnostic } : {}),
+  });
 
   /* Spread rather than `verdict: undefined`, so that an absent verdict is a
      field that is genuinely not there — over SSE the two are different bytes,

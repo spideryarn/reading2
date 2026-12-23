@@ -15,7 +15,7 @@ Asked for by an admin through the Feedback button, 2026-09-11 21:12 UTC
 
 An admin's request is built without debating whether; simplest-first decides how
 ([feedback-reports.md § Who sent it](../project/feedback-reports.md),
-[vision.md § Simpler first](../project/principles.md#3-simpler-first)). This run is unattended, so the
+[vision.md § Simpler first](../project/principles.md#5-simpler-first)). This run is unattended, so the
 decisions and assumptions are written here rather than asked in chat.
 
 **Revised after GPT Sol's plan review** ([review](260911g-citations-mode-review-sol.md), ledger at

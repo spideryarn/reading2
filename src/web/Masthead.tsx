@@ -56,8 +56,6 @@ import {
   SHARING_MARK_HOW_PUBLIC,
   SHARING_MARK_NAME_PRIVATE,
   SHARING_MARK_NAME_PUBLIC,
-  SHARING_MARK_ON_ARCHIVE_UNKNOWN,
-  SHARING_MARK_ON_ARCHIVED,
   SHARING_MARK_PRESS_PRIVATE,
   SHARING_MARK_PRESS_PUBLIC,
   SHARING_OFF,
@@ -83,7 +81,7 @@ import { ReadTimeCard } from "./ReadTimeCard.js";
 import { ReadSoFarMark } from "./ReadSoFarMark.js";
 import type { ReadBand } from "./read-filter.js";
 import { articleStats } from "./stats.js";
-import { AuthorNames } from "./AuthorNames.js";
+import { AuthorNames, collapsedAuthorNamesText } from "./AuthorNames.js";
 import { ControlTip, Tooltip } from "./Tooltip.js";
 import { FoldAllButton } from "./FoldToggle.js";
 import type { ArchiveControl } from "./useArchive.js";
@@ -131,6 +129,36 @@ interface Props {
    * until the owner's reading time has answered.
    */
   readBand?: ReadBand | undefined;
+}
+
+/**
+ * **The masthead's facts as plain words, in their displayed order.** The
+ * masthead replaces the author string and read-time string with interactive
+ * renderers, but their visible words come from this same list. ReminderBar
+ * draws it directly, so changing a fact or its order cannot leave the reminder
+ * saying something else (plan 261029d).
+ */
+export function mastheadFactsAsWords(meta: Article["meta"], minutes: number): {
+  byline: string | undefined;
+  journal: string | undefined;
+  site: string | undefined;
+  published: string | undefined;
+  readTime: string;
+  ordered: readonly string[];
+} {
+  const byline = meta.authors ? collapsedAuthorNamesText(meta.authors) : meta.byline;
+  const journal = journalBesideSite(meta.journal, meta.siteName);
+  const site = meta.siteName;
+  const published = publishedLabel(meta);
+  const readTime = `~${minutes} min`;
+  return {
+    byline,
+    journal,
+    site,
+    published,
+    readTime,
+    ordered: [byline, journal, site, published, readTime].filter(Boolean) as string[],
+  };
 }
 
 export function Masthead({ article, slug, onRenamed, archive, readBand }: Props) {
@@ -211,11 +239,10 @@ export function Masthead({ article, slug, onRenamed, archive, readBand }: Props)
         slug={slug}
         visibility={onRenamed === undefined ? undefined : article.visibility}
         privateLinkOn={article.privateLinkOn}
-        archived={archive?.at === undefined ? undefined : archive.at !== null}
       />
       {/* Owner-only: the controller is mounted by OwnedArticle and is absent
-          from the visitor arm altogether. `shared` because archiving a shared
-          article also takes it off the public list — and optional because an
+          from the visitor arm altogether. `shared` so the card can say the
+          public list is untouched (plan 261031c) — and optional because an
           uncertain sharing write must not be collapsed into private. */}
       {onRenamed !== undefined && archive !== undefined ? (
         <ArchiveMark
@@ -230,10 +257,11 @@ export function Masthead({ article, slug, onRenamed, archive, readBand }: Props)
   // filtered list beats a chain of `&&`s that can leave a stranded separator.
   /* **The authors one at a time when we know who they are**, and the byline
      string exactly as before when we do not — AuthorNames.tsx. Plan 260929d § 4. */
+  const factWords = mastheadFactsAsWords(meta, stats.minutes);
   const byline: ReactNode = meta.authors ? (
     <AuthorNames authors={meta.authors} linkToShelf={onRenamed !== undefined} />
   ) : (
-    meta.byline
+    factWords.byline
   );
   /* **Where and when it was published**, in the order both Metadata pages
      print the facts — Greg, 2026-10-15 (`spya-u7yfns`): *"Please
@@ -243,9 +271,9 @@ export function Masthead({ article, slug, onRenamed, archive, readBand }: Props)
      face: a fact about the piece is nobody's sentence (fonts.md). Plan 261015c. */
   const facts = [
     byline,
-    journalBesideSite(meta.journal, meta.siteName),
-    meta.siteName,
-    publishedLabel(meta),
+    factWords.journal,
+    factWords.site,
+    factWords.published,
     /* **The one fact here with a card**, because it is the one that is an
        estimate — ReadTimeCard.tsx. Focusable so a keyboard and a finger reach
        what a pointer does; it is not a button because pressing it does
@@ -266,7 +294,7 @@ export function Masthead({ article, slug, onRenamed, archive, readBand }: Props)
       >
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the card is the only way to the explanation, and focus is how a keyboard opens it */}
         <span className="read-time-trigger" tabIndex={0}>
-          {`~${stats.minutes} min`}
+          {factWords.readTime}
         </span>
       </Tooltip>
       <ReadSoFarMark band={readBand} />
@@ -951,24 +979,15 @@ function SharingMark({
   slug,
   visibility,
   privateLinkOn,
-  archived,
 }: {
   slug: string;
   /** `undefined` means the store could not say — see the header. */
   visibility: Visibility | undefined;
   privateLinkOn: boolean | undefined;
-  /**
-   * Whether the article is archived, `undefined` when we do not know. **Archived
-   * means off the public list too** (public-library.ts § the `archivedAt`
-   * clause), while the public link keeps working — so a shared, archived
-   * article must not be told *"it's listed publicly"*. GPT Sol, plan review of
-   * docs/plans/261002e-sharing-mark-tooltip-separates-state-from-action.md.
-   * Unknown keeps only the fact visibility can establish: the public link
-   * works. It cannot promise the listing, whose query also requires a known
-   * unarchived state.
-   */
-  archived: boolean | undefined;
 }) {
+  /* No archive state here, deliberately: a shared article is listed publicly
+     whether or not it is archived (Greg, 2026-10-31; plan 261031c). From
+     261002e until then this took `archived` and said otherwise. */
   if (visibility === undefined) return null;
 
   const shared = visibility === "public";
@@ -997,9 +1016,7 @@ function SharingMark({
      icon together so they describe the same access state. */
   const { tip, name, head, how, press, icon } = shared
     ? {
-        tip: archived === true
-          ? SHARING_MARK_ON_ARCHIVED
-          : archived === false ? SHARING_ON : SHARING_MARK_ON_ARCHIVE_UNKNOWN,
+        tip: SHARING_ON,
         name: SHARING_MARK_NAME_PUBLIC,
         head: SHARING_BADGE,
         how: SHARING_MARK_HOW_PUBLIC,
@@ -1096,19 +1113,13 @@ function ArchiveMark({ archive, shared }: { archive: ArchiveControl; shared: boo
     : archived
       ? "Off your shelf, and still readable here."
       : "Archiving takes it off your shelf, and can be undone.";
-  /* On a shared article archiving is also the public listing — public-library.ts
-     § the `archivedAt` clause — so *"Nothing else changes"* was false there.
-     Unknown is its own branch too: a failed sharing write is not proof of the
-     private state. GPT Sol, plan review of 261002e. The link itself keeps
-     working either way only when sharing is known on. */
-  const how =
-    shared === undefined
-      ? "You stay here and can carry on reading. Whether this also changes a public listing couldn't be confirmed."
-      : !shared
-        ? "Nothing else changes — you stay here and can carry on reading."
-        : archived
-          ? "Putting it back lists it publicly again. Its public link works either way, and you stay here."
-          : "It comes off the public list too, though its public link keeps working. You stay here and can carry on reading.";
+  /* Archiving is your shelf and nothing else (Greg, 2026-10-31; plan 261031c),
+     so on a shared article the card says the public list is untouched — the
+     one thing a sharer would wonder. Unknown sharing gets the plain line,
+     which is true either way. */
+  const how = shared
+    ? "Nothing else changes: it stays on the public list while it's shared, and you stay here."
+    : "Nothing else changes — you stay here and can carry on reading.";
   const press = error ? undefined : archived ? "Press to put it back on your shelf." : "Press to archive it.";
   return (
     /* `tip-soon`, which `SharingMark` beside it has always carried and this

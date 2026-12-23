@@ -269,9 +269,12 @@ const MODE_TARGET: Record<Mode, ModeActivation> = {
   sources: {
     kind: "delegated",
     target: (ctx) => activationForSources(ctx.sources),
-    why: "the sub-mode a press lands on is whatever `?sources=` says: Where it sits arms its composite, Bibliography its own list, and the rest nothing (plans 261025h and 261026g)",
+    why: "the sub-mode a press lands on is whatever `?sources=` says: Where it sits arms its composite, Digest its own step, Bibliography its own list, and the rest nothing (plans 261025h, 261026g and 261030b)",
   },
   faq: { kind: "fixed", target: "faq" },
+  /* Owner only, and behind the experimental switch: a press is the only thing
+     that makes them, never arrival and never import (plan 261028c). */
+  explanations: { kind: "fixed", target: "explanations" },
   /* The target is the route even when the job it starts writes the Quotes
      first (`precededBy`, src/web/useSkim.ts): the press is for this
      mode's artefact, and the token is keyed on it. */
@@ -312,21 +315,28 @@ const MODE_TARGET: Record<Mode, ModeActivation> = {
      already there by the time the article is on screen. */
   plain: { kind: "none", reason: "the article and nothing else — there is nothing to generate" },
   structure: { kind: "none", reason: "reads the tree the pipeline already built; no model call" },
-  /* Everything else the column shows is read and never made; the relation
-     words are its own, and **the column asks for them when it is shown**, not
-     when it is pressed (src/web/useRelations.ts § `useAutoRunOnArrival`). Greg,
-     2026-10-05: *"generate linking words when Marginalia mode is opened"*. A
-     press could not carry it: a pasted link, a reload or a restored view turns
-     the column on with nobody pressing anything. So the press arms nothing, as a Summary press
-     that lands on the thread arms nothing, and the row is `delegated` rather
-     than `none` so the command bar still says the row may start work. Not
-     `fixed`: that would mint a `relations` token no hook is mounted to claim,
-     and put the step back on the import's list (auto-modes.ts).
-     docs/plans/261005d-marginalia-out-of-the-experimental-switch.md. */
+  /* The relation words are the column's own, and **the column asks for them
+     when it is shown**, not when it is pressed (src/web/useRelations.ts §
+     `useAutoRunOnArrival`). Greg, 2026-10-05: *"generate linking words when
+     Marginalia mode is opened"*. A press could not carry it: a pasted link, a
+     reload or a restored view turns the column on with nobody pressing
+     anything.
+
+     **The press arms the literature search** (since 2026-10-29; Greg's answer
+     to q-sxfwqq, *"Let's go for A"*): the dearest thing the margin draws, so
+     it is the press that buys it and never the arrival. Dock.tsx §
+     `useActivateMode` arms this row only on the press that turns the column
+     on; `SituateMarginFeed` (MarginaliaColumn.tsx) is the one mount that
+     claims it, and spends it only where no dossier is stored and the notes
+     are on screen. **`delegated`, not `fixed`**: a fixed row's target is a
+     step `modeStep` would put on the import's list, and the search is not to
+     run on import (option C, not chosen). Everything else the column shows is
+     read and never made.
+     docs/plans/261029h-the-margin-button-starts-the-literature-search.md. */
   marginalia: {
     kind: "delegated",
-    target: () => null,
-    why: "the column writes its relation words when it is shown, whatever showed it; a press has nothing left to arm",
+    target: () => "margin-literature",
+    why: "the press that turns the column on asks for the literature search where none has run; the relation words are made when the column is shown, whatever showed it",
   },
   /* Nothing exists to fill until the reader has typed. */
   search: { kind: "none", reason: "stores nothing until the reader types a query" },
@@ -413,8 +423,8 @@ export function modeGenerates(mode: Mode): boolean {
  *
  * `delegated` is `null` because the step is the press's, not the mode's
  * (Diagram's picture comes from `?diagram=`, Summary's view from `?summary=`);
- * the two stream targets and the composite `sources-where` are `null` because
- * they have no one job row of their own. **So a
+ * the two stream targets, the composite `sources-where` and the margin's
+ * `margin-literature` are `null` because they have no one job row of their own. **So a
  * delegated mode drops out of the add page's list unless that file names its
  * steps itself**, which it does for Summary (auto-modes.ts §
  * `DELEGATED_MODE_STEPS`; GPT Sol, F2 of the 261003l review).
@@ -423,7 +433,12 @@ export function modeGenerates(mode: Mode): boolean {
 export function modeStep(mode: Mode): StepName | null {
   const row = MODE_TARGET[mode];
   if (row.kind !== "fixed") return null;
-  return row.target === "promises" || row.target === "candidates" || row.target === "sources-where" ? null : row.target;
+  return row.target === "promises" ||
+    row.target === "candidates" ||
+    row.target === "sources-where" ||
+    row.target === "margin-literature"
+    ? null
+    : row.target;
 }
 
 /**
@@ -591,8 +606,8 @@ export function activationForSummary(view: SummaryView): AutoRunTarget | null {
 
 /**
  * **What a press that lands on one of Sources' sub-modes arms**:
- * `sources-where` for *Where it sits*, `bibliography` for Bibliography, and
- * nothing for any other.
+ * `sources-where` for *Where it sits*, `sources-digest` for the Digest (plan
+ * 261030b), `bibliography` for Bibliography, and nothing for any other.
  *
  * One answer for the three places that must agree, as `activationForSummary`
  * is: the bar's delegated row, the command bar's sub-mode rows
@@ -633,6 +648,14 @@ export function activationForSources(view: SourcesView): AutoRunTarget | null {
        when he opens the sub-mode. A link, a reload or Back arms nothing. */
     case "where":
       return "sources-where";
+    /* The sources digest (plan 261030b): its own step, armed by the press on
+       its chip or its command-bar row, as *Where it sits*' search is — the
+       press is the request, and a link, a reload or Back arms nothing
+       (docs/project/sources.md § Opening it is the request). A stored
+       digest, stale or outdated included, consumes the token without a run;
+       *Write it again* is the panel's button. */
+    case "digest":
+      return "sources-digest";
     /* Citations' fixed target until 2026-10-09: the list of works cited. */
     case "bibliography":
       return "bibliography";

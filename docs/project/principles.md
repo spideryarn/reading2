@@ -10,8 +10,8 @@ after shown, as [edit-important-docs.md](../reusable/edit-important-docs.md) say
 > permission for writing down a principle, and then you would write it in the right place as usual
 
 The principles about *reading* are in [product-vision.md § Principles](product-vision.md#principles).
-The two tiebreaks for building, [Prefer boring](#2-prefer-boring) and
-[Simpler first](#3-simpler-first), are here; they moved from that doc on 2026-10-27.
+The two tiebreaks for building, [Prefer boring](#4-prefer-boring) and
+[Simpler first](#5-simpler-first), are here; they moved from that doc on 2026-10-27.
 
 ## 1. Improve forwards; backfill only when it is cheap or simpler
 
@@ -49,7 +49,26 @@ default to this."* And 2026-10-18 (`spya-r8arjm`): *"assume that we're not going
 of the existing articles unless I explicitly ask you to, because that would be somewhat expensive
 and probably a bit disruptive. So assume that we're just going to fix or improve things for new."*
 
-## 2. Prefer boring
+## 2. Progressive disclosure: start clean, and always a way further
+
+The first thing a reader meets is short and uncluttered; everything has more one press away: an
+(i) saying what it is and how it was made, a More that opens the detail, the sources, and finally a
+chat.
+
+Greg asked for it in `spya-vqmfrs` (2026-10-30), and said yes to this wording on 2026-10-31
+(`spya-dvq5b4`, answering [q-v03wmh](../user-feedback/questions/q-v03wmh.md)). The Sources digest
+is built this way ([sources.md § Digest](sources.md#digest)).
+
+## 3. Build a version, then ask in small pieces
+
+When the right design is unclear, build the simplest good version for Greg to play with, and
+alongside it show the alternatives as ASCII sketches, broken into several small questions he can
+mix and match rather than one big A/B/C.
+
+Greg asked for it in `spya-vqmfrs` (2026-10-30), and said yes to this wording on 2026-10-31
+(`spya-dvq5b4`). How to ask is [ask-me-questions.md](../reusable/ask-me-questions.md).
+
+## 4. Prefer boring
 
 The principles in [product-vision.md § Principles](product-vision.md#principles) are about reading.
 This one is about building, and it is the tiebreak whenever a tool or a layer is up for discussion.
@@ -91,7 +110,7 @@ That is framework churn, and it was weighed against this principle rather than s
 cost in full and recommends only the cheap half of it. The principle was not forgotten; its owner
 overrode it.
 
-## 3. Simpler first
+## 5. Simpler first
 
 The same tiebreak applies to product decisions, not only to tools. When two versions of a feature
 would both work, build the simpler one first and let use, not foresight, decide whether the fuller
@@ -108,6 +127,7 @@ It still governs how far shadcn is allowed to spread.
 [web-client.md § Tailwind and shadcn](web-client.md#tailwind-and-shadcn-components) says what is
 deliberately staying hand-written, and
 [design-css-overview.md](design-css-overview.md) is the map for anything visual.
+
 
 ---
 

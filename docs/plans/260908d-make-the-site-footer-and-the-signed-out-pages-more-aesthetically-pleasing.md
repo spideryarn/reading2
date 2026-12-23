@@ -110,7 +110,7 @@ What is left, and what the decision now rests on:
    `/privacy` from a search result is not stranded.
 3. **It is a change of page family, not a change of appearance**, and nobody asked for it. Greg
    asked for the footer and for the pages' appeal; moving four pages into the marketing shell is the
-   kind of decision [vision.md § Simpler first](../project/principles.md#3-simpler-first) says to hand back
+   kind of decision [vision.md § Simpler first](../project/principles.md#5-simpler-first) says to hand back
    rather than inherit.
 
 So it stays open, on better evidence than it was closed with. If Greg wants it, the honest cost is

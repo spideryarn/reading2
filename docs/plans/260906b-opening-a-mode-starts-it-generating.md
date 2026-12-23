@@ -46,7 +46,7 @@ are recorded so nobody re-derives the old answer from the old comment.
    the sentence stays true — it is now the intended behaviour rather than the thing being avoided.
    Diagram came out from behind the experimental switch on 2026-09-04, so this is in front of
    everybody. Named at the point of choosing, per
-   [vision.md § Simpler first](../project/principles.md#3-simpler-first); Greg named Diagram explicitly.
+   [vision.md § Simpler first](../project/principles.md#5-simpler-first); Greg named Diagram explicitly.
 
 2. **Tweets' generate-fail-generate loop.** [`Tweets.tsx`](../../src/web/Tweets.tsx) § `Empty`:
    *"Theirs generated automatically when the page became visible, and the effect that did it

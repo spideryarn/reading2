@@ -78,6 +78,14 @@
  * button that opened it, top-layer painting that joins no z-index budget, and
  * Escape.
  *
+ * **The inert background is not free, and on a long article it is the whole
+ * cost.** Both engines compute inertness as style, so `showModal()` and
+ * `close()` each restyle every element in the page: 13–19 s and 13–15 s on an
+ * 87k-node book at 6× CPU throttle, against 0.8 s and 0 ms for a non-modal
+ * `show()` (spya-bewb4q, spya-k3g78t; docs/investigations/261029a-…). Whether
+ * Feedback should be modal at all — Greg: "it's not really a proper dialogue.
+ * It's like a panel" — is question q-f7xm4h; postmortem 261029d names the class.
+ *
  * **AnnotateDialog would have been the wrong precedent for a second reason**, and
  * it is the one that would have hurt: its first Escape *clears the box*. Here
  * there is a populated box to lose, and a reader who has just typed out what
@@ -96,6 +104,7 @@
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -103,7 +112,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Bug, Copy, Lightbulb, LoaderCircle, Mail, X } from "lucide-react";
+import { Bug, Copy, Lightbulb, LoaderCircle, Mail, MessagesSquare, X } from "lucide-react";
 
 import { mintId } from "../ids.js";
 import { FEEDBACK_NOT_AVAILABLE, FEEDBACK_SEND_FAILED } from "../messages.js";
@@ -114,7 +123,7 @@ import {
 } from "../types.js";
 import type { FeedbackDiagnosticsV1 } from "../feedback-payload.js";
 /** The stamp the release and the source maps went up under, if this is a build. */
-import { buildCommit } from "./build-stamp.js";
+import { buildCommit, buildTime } from "./build-stamp.js";
 import { DictationButton, DictationStrip } from "./DictationStrip.js";
 import {
   EarlierFilter,
@@ -136,10 +145,13 @@ import {
   readFeedbackDraft,
   saveFeedbackDraft,
 } from "./feedback-draft.js";
+import { exactly, relativeAgo, timeAgo } from "./relative-time.js";
 import { noteFeedbackDraft } from "./safe-to-reload.js";
+import { differentBuildLive, onDeployNoticed } from "./stale-shell.js";
 import { Toast, type ToastMessage } from "./Toast.js";
 import { useCopy } from "./useCopy.js";
 import { useDictationField } from "./useDictationField.js";
+import { useNow } from "./useNow.js";
 import { useSlow } from "./useSlow.js";
 import { useVisualViewport } from "./useVisualViewport.js";
 import { dictationReporter } from "./dictation-report.js";
@@ -273,9 +285,10 @@ type View = "write" | "earlier";
  * So these are shown in a `Toast` (Toast.tsx), outside the dialog, rather than
  * in a panel inside it — see `send`.
  */
-const THANKS: Record<"problem" | "suggestion" | "none", string> = {
+const THANKS: Record<FeedbackKind | "none", string> = {
   problem: "Sorry to hear you have been having a problem — thank you for telling us. We will look into it.",
   suggestion: "Thank you for the suggestion — we really appreciate it.",
+  discussion: "Thank you — we will come back with thoughts and proposals to discuss.",
   none: "Thank you for the feedback — we really appreciate it.",
 };
 
@@ -316,7 +329,98 @@ const SEND_TIMEOUT_MS = 60_000;
 const KIND_LABEL: Record<FeedbackKind, string> = {
   problem: "A problem",
   suggestion: "A suggestion",
+  discussion: "A discussion",
 };
+
+/**
+ * **How old this release is, and the way to what was in it — for an admin.**
+ *
+ * Greg, 2026-10-30 (spya-hgpctx): *"for admins: at the top, can we include a
+ * link to the changelog and some kind of indication of when the most recent
+ * release came out? You know, three hours ago, six hours ago, whatever."*
+ *
+ * **A release's time is its build time**, and that is not a stand-in: it is
+ * what `changelog.ts promote` writes as a release's `version`, and what
+ * `/changelog` dates the release this bundle carries by (ChangelogPage.tsx §
+ * `withPending`), so this line and the page its link opens agree. (Vercel
+ * promotes a minute or two after compiling — noise at "3 hours ago".)
+ *
+ * **The live release, not merely this tab's.** A tab left open across a deploy
+ * can differ from the build live now. The page's one deploy watcher
+ * (stale-shell.ts § `watchForDeploy`) already asks `/build.json` on wake and
+ * every fifteen minutes, and the build it reports carries its own build time —
+ * so when it has seen a different one live, that is the one dated. Build times
+ * distinguish the usual newer deploy from an older build restored in a
+ * rollback; the line does not call the tab older in both cases. No request of
+ * its own. Off a build there is no stamp and no watcher, and only the link is
+ * drawn.
+ *
+ * A new tab, so following it leaves the article the report is about, and the
+ * draft, where they were. Mounted only while the dialog is open, so its clock
+ * does not tick behind a closed one.
+ */
+function ReleaseLine() {
+  const now = useNow();
+  const [live, setLive] = useState(differentBuildLive);
+  useEffect(() => onDeployNoticed(setLive), []);
+  /* `buildIdentity` is `<40-character sha> <builtAt>`. Do not split on every
+     space: it deliberately accepts any timestamp `Date.parse` accepts, and a
+     valid one such as `30 Oct 2026 12:00 GMT` contains spaces of its own. Keep
+     the validation here too: this exported watcher value is a plain string,
+     not a branded identity, and a malformed one must not hide the tab's good
+     stamp or make a claim about which build is newer. */
+  const match = /^([0-9a-f]{40}) (.+)$/.exec(live ?? "");
+  const liveMs = match?.[2] === undefined ? Number.NaN : Date.parse(match[2]);
+  const liveAt = Number.isNaN(liveMs) ? undefined : match?.[2];
+  const mineAt = buildTime() ?? undefined;
+  const mineMs = mineAt === undefined ? Number.NaN : Date.parse(mineAt);
+  const builtAt = liveAt ?? mineAt;
+  const commit = liveAt ? match?.[1] : buildCommit() ?? undefined;
+  const ago = timeAgo(builtAt, now);
+  /* **The base-width panel gets the short form** (`2h ago · Changelog`),
+     because there the row has little room left for it, and the long form can
+     grow the row it was moved into to save space (spya-j8xe8w; measured at
+     375px). The panel widens at 1024px, and CSS picks which form is drawn. */
+  const shortAgo = relativeAgo(builtAt, now, "narrow") ?? ago;
+  let liveNote = "";
+  let shortNote = "";
+  if (liveAt) {
+    if (Number.isNaN(mineMs) || liveMs === mineMs) {
+      liveNote = " (a different release is live — reload for it)";
+      shortNote = " (reload)";
+    } else if (liveMs < mineMs) {
+      liveNote = " (an older release is live — rollback)";
+      shortNote = " (rollback)";
+    } else {
+      liveNote = " (this tab is older — reload for it)";
+      shortNote = " (reload)";
+    }
+  }
+  const exact = builtAt ? exactly(builtAt) : undefined;
+  const detail = ago
+    ? [`Released ${exact}`, commit ? `commit ${commit}` : null].filter(Boolean).join(" · ")
+    : undefined;
+  return (
+    <span className="fb-release" data-tip={detail}>
+      {ago ? (
+        <>
+          <span className="fb-release-age">
+            Released {ago}
+            {liveNote} ·{" "}
+          </span>
+          <span className="fb-release-age-short">
+            {shortAgo}
+            {shortNote} ·{" "}
+          </span>
+        </>
+      ) : null}
+      <a href="/changelog" target="_blank" rel="noopener noreferrer">
+        Changelog
+      </a>
+      {detail ? <span className="sr-only"> · {detail}</span> : null}
+    </span>
+  );
+}
 
 /**
  * **The guidance under the label, and it follows the toggle.**
@@ -368,6 +472,16 @@ function KindHint({ kind }: { kind: FeedbackKind | null }) {
     return (
       <span className="fb-hint">
         What you'd like, and what it would let you do. A rough sketch is plenty.
+      </span>
+    );
+  }
+  /* An admin's only (Greg, 2026-10-28, plan 261028b): a report that asks for a
+     conversation, not a build. */
+  if (kind === "discussion") {
+    return (
+      <span className="fb-hint">
+        Think out loud. The reply comes back under Needs a decision as thoughts and
+        proposals to discuss, and nothing is built until you say so.
       </span>
     );
   }
@@ -425,6 +539,24 @@ function useDraftHeld(...held: boolean[]): void {
   }, [any]);
 }
 
+/**
+ * **The Earlier tab is not drawn again while nobody can see it.** It is hidden,
+ * not unmounted, on Write (so a half-written reply survives), and every render
+ * of this dialog used to render it too: for an admin, every question thread and
+ * waiting report, on every keystroke in the Write box and on the press of Send —
+ * about 126ms a key at 6× throttle (spya-bewb4q, plan 261029k). Its props are
+ * rebuilt each render, so a plain `memo` would never hold; this skips a render
+ * only when it was hidden and still is. The render that hides it, and the one
+ * that shows it, both go through with the current props. State inside it, and
+ * the hooks that feed it, update as before.
+ */
+const StillWhileHidden = memo(
+  function StillWhileHidden({ children }: { hidden: boolean; children: ReactNode }) {
+    return <>{children}</>;
+  },
+  (before, after) => before.hidden && after.hidden,
+);
+
 export function FeedbackDialog({ open, onClose, where, prefill = null, admin = false, readerId, onWaitingCount }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   /** The one box. `useDictationField` needs it to find the caret. */
@@ -441,7 +573,14 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
      below, which then adds to it as it would to any draft. Plan 261010f. */
   const [restored] = useState(() => (readerId === undefined ? null : readFeedbackDraft(readerId)));
   const [body, setBody] = useState(restored?.body ?? "");
-  const [kind, setKind] = useState<FeedbackKind | null>(restored?.kind ?? null);
+  /* A discussion is an admin's alone, and the server refuses it from anyone
+     else — so a draft saved under that kind (an admin's, on a shared browser,
+     or from before a role changed) comes back unset rather than as a kind this
+     reader has no button for. `admin` is a function of `readerId`, which keys
+     this dialog, so it cannot change after this runs. */
+  const [kind, setKind] = useState<FeedbackKind | null>(
+    restored?.kind === "discussion" && !admin ? null : (restored?.kind ?? null),
+  );
   const [consented, setConsented] = useState(false);
   const [shot, setShot] = useState<Shot | null>(null);
   const [shotProblem, setShotProblem] = useState<string | null>(null);
@@ -860,7 +999,11 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
 
   /* Both stable (`useCallback` in the hook), so `send` is not remade every render. */
   const { artifact: dictationArtifact, dismiss: dismissDictation } = dictate.dictation;
-  const finishDictationThenSend = dictate.finishThenDone;
+  /* The field's `submit`, reached only while busy (`send` below), where it is
+     `finishThenDone` plus clearing an earlier "Nothing was sent". `send` keeps
+     its own refusals ahead of it, which is why this box calls it from there
+     rather than wiring its button to `submit` directly. spya-gjcyq3. */
+  const finishDictationThenSend = dictate.submit;
 
   /**
    * **What the reader can see of the screen, while this is on it.**
@@ -1271,62 +1414,72 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
             in reach. Roving `tabIndex`: only the selected tab is in the Tab
             order, and the arrows move between them — `onTabKey`. Both are
             `type="button"`, inside a form whose submit must not fire. */}
-        <div className="fb-tabs" role="tablist" aria-label="Feedback">
-          <button
-            ref={writeTab}
-            type="button"
-            role="tab"
-            id={tabId("write")}
-            className="fb-tab"
-            aria-selected={view === "write"}
-            aria-controls={panelId("write")}
-            tabIndex={view === "write" ? 0 : -1}
-            onClick={() => choose("write")}
-            onKeyDown={onTabKey}
-          >
-            Write
-          </button>
-          <button
-            ref={earlierTab}
-            type="button"
-            role="tab"
-            id={tabId("earlier")}
-            className="fb-tab"
-            aria-selected={view === "earlier"}
-            aria-controls={panelId("earlier")}
-            tabIndex={view === "earlier" ? 0 : -1}
-            onClick={() => choose("earlier")}
-            onKeyDown={onTabKey}
-          >
-            Earlier
-          </button>
-          {/* **The way straight to Needs a decision, for an admin** (Greg,
-              `spya-t6nmxt`). A button, not a third tab (GPT Sol's plan review,
-              F7): it opens the Earlier tab on that filter, which is what the
-              pill inside does too, so there are still two tabs and two panels.
-              Its count is the threads waiting on a decision, once the
-              opening's read has said; until then it is drawn with no number,
-              and a spinner after 600ms (Greg, spya-yf6vmy). */}
-          {choice.detail === "admin" && (liveQuestions !== null || questionsLoading) ? (
+        {/* **The release line rides in this row** (Greg, 2026-10-31,
+            spya-j8xe8w: *"Can we move that onto the same row as right earlier
+            and needs a decision so that it doesn't use up vertical space?"*),
+            at its far end. Beside the tablist, not in it: a tablist's children
+            are tabs, and a link is not one (GPT Sol's review). After the head
+            in the DOM, so the close button stays the first thing `showModal()`
+            focuses and the link is not. */}
+        <div className="fb-tabrow">
+          <div className="fb-tabs" role="tablist" aria-label="Feedback">
             <button
+              ref={writeTab}
               type="button"
-              className="fb-tab fb-tab-shortcut"
-              aria-pressed={view === "earlier" && choice.show === "waiting"}
-              data-tip={liveQuestions === null ? "Looking for questions waiting on you…" : shortcutTitle(liveQuestions)}
-              onClick={() => {
-                setShow("waiting");
-                replies.close();
-                choose("earlier");
-              }}
+              role="tab"
+              id={tabId("write")}
+              className="fb-tab"
+              aria-selected={view === "write"}
+              aria-controls={panelId("write")}
+              tabIndex={view === "write" ? 0 : -1}
+              onClick={() => choose("write")}
+              onKeyDown={onTabKey}
             >
-              Needs a decision{" "}
-              {liveQuestions !== null ? (
-                <span className="fb-show-count">{waitingQuestionCount}</span>
-              ) : questionsSlow ? (
-                <LoaderCircle className="cmt-spinner fb-tab-spinner" size={13} aria-hidden="true" />
-              ) : null}
+              Write
             </button>
-          ) : null}
+            <button
+              ref={earlierTab}
+              type="button"
+              role="tab"
+              id={tabId("earlier")}
+              className="fb-tab"
+              aria-selected={view === "earlier"}
+              aria-controls={panelId("earlier")}
+              tabIndex={view === "earlier" ? 0 : -1}
+              onClick={() => choose("earlier")}
+              onKeyDown={onTabKey}
+            >
+              Earlier
+            </button>
+            {/* **The way straight to Needs a decision, for an admin** (Greg,
+                `spya-t6nmxt`). A button, not a third tab (GPT Sol's plan review,
+                F7): it opens the Earlier tab on that filter, which is what the
+                pill inside does too, so there are still two tabs and two panels.
+                Its count is the threads waiting on a decision, once the
+                opening's read has said; until then it is drawn with no number,
+                and a spinner after 600ms (Greg, spya-yf6vmy). */}
+            {choice.detail === "admin" && (liveQuestions !== null || questionsLoading) ? (
+              <button
+                type="button"
+                className="fb-tab fb-tab-shortcut"
+                aria-pressed={view === "earlier" && choice.show === "waiting"}
+                data-tip={liveQuestions === null ? "Looking for questions waiting on you…" : shortcutTitle(liveQuestions)}
+                onClick={() => {
+                  setShow("waiting");
+                  replies.close();
+                  choose("earlier");
+                }}
+              >
+                Needs a decision{" "}
+                {liveQuestions !== null ? (
+                  <span className="fb-show-count">{waitingQuestionCount}</span>
+                ) : questionsSlow ? (
+                  <LoaderCircle className="cmt-spinner fb-tab-spinner" size={13} aria-hidden="true" />
+                ) : null}
+              </button>
+            ) : null}
+          </div>
+          {admin && open ? <ReleaseLine /> : null}
         </div>
 
         {/* **Only this scrolls**, so the buttons at the foot cannot be
@@ -1376,6 +1529,18 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
               onChoose={setKind}
               icon={<Lightbulb size={14} aria-hidden="true" />}
             />
+            {/* **A third, for an admin only** (Greg, 2026-10-28, spya-zytb0g):
+                somewhere to think out loud and get proposals back. Only an
+                admin can read a reply, so only an admin is offered it; the
+                server refuses it from anyone else. Plan 261028b. */}
+            {admin ? (
+              <KindButton
+                kind="discussion"
+                chosen={kind}
+                onChoose={setKind}
+                icon={<MessagesSquare size={14} aria-hidden="true" />}
+              />
+            ) : null}
           </fieldset>
 
           <label className="fb-field">
@@ -1420,7 +1585,7 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
                 the next person to want help text here will reach for a tooltip
                 too. */}
           </div>
-          <DictationStrip dictation={dictate.dictation} sendingAfter={dictate.sendingAfter} />
+          <DictationStrip dictation={dictate.dictation} sendingAfter={dictate.sendingAfter} unsent={dictate.unsent} />
 
           {over ? (
             <span className="fb-over">
@@ -1542,6 +1707,7 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
           tabIndex={0}
           hidden={view !== "earlier"}
         >
+          <StillWhileHidden hidden={view !== "earlier"}>
           {/* The pills go while one thread shows: on a phone with the keyboard
               up they cost three lines (plan 261008i, decision 4). */}
           {threadOpen ? null : (
@@ -1568,6 +1734,7 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
             addenda={addenda}
             active={open && view === "earlier"}
           />
+          </StillWhileHidden>
         </div>
 
         <div className="fb-actions" hidden={view !== "earlier"}>

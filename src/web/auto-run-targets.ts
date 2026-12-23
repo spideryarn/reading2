@@ -60,9 +60,16 @@ type StepAutoRunTarget = StepTarget<
   | "sources-claims"
   /* Every work the piece cites — docs/plans/260911g-citations-mode.md. */
   | "bibliography"
+  /* Sources › Digest: the prose digest of what the piece cites and who cites
+     it, armed by the press on its chip or command-bar row —
+     docs/plans/261030b-sources-digest-a-prose-digest-of-what-it-cites-and-who-cites-it.md. */
+  | "sources-digest"
   /* The questions a careful reader would put to the piece —
      docs/plans/260916d-faq-mode.md. */
   | "faq"
+  /* The places a reader is likely to get stuck, each explained —
+     docs/plans/261028c-explanations-of-confusing-passages-and-sources-feeding-the-margin.md. */
+  | "explanations"
   /* The route through the Quotes, which asks for the Quotes first when there
      are none — docs/plans/260928a-trajectory-mode-skim-a-paper-at-increasing-depth.md. */
   | "skim"
@@ -100,5 +107,16 @@ type StreamAutoRunTarget = "promises" | "candidates";
  */
 type CompositeAutoRunTarget = "sources-where";
 
+/**
+ * **The press that turns the margin on: the same search, from the margin.**
+ * The literature search (`situate`), with the works cited listed first in the
+ * same job when they are missing too, as *Where it sits*' press does — but a
+ * token of its own, because a token has one owner: `WhereBand` owns
+ * `sources-where`, and the margin's feed (`SituateMarginFeed`) owns this.
+ * Greg, 2026-10-28, answering q-sxfwqq: *"Let's go for A"*.
+ * docs/plans/261029h-the-margin-button-starts-the-literature-search.md.
+ */
+type MarginAutoRunTarget = "margin-literature";
+
 /** Every target that may receive one automatic attempt in this tab session. */
-export type AutoRunTarget = StepAutoRunTarget | StreamAutoRunTarget | CompositeAutoRunTarget;
+export type AutoRunTarget = StepAutoRunTarget | StreamAutoRunTarget | CompositeAutoRunTarget | MarginAutoRunTarget;

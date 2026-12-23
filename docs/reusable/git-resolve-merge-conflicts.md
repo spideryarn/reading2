@@ -1,7 +1,7 @@
 # Resolve merge conflicts
 
 > **Provenance.** Copied 2026-08-31 from
-> [`docs/instructions/RESOLVE_MERGE_CONFLICTS.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/RESOLVE_MERGE_CONFLICTS.md)
+> [`docs/obsolete/instructions/RESOLVE_MERGE_CONFLICTS.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/RESOLVE_MERGE_CONFLICTS.md)
 > in gregdetre/gjdutils — see [gjdutils-instructions.md](gjdutils-instructions.md). Upstream says
 > "Ultrathink" at this point; here, get a second opinion from another model instead when the
 > conflict is complex or risky.

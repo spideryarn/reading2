@@ -24,6 +24,9 @@ import {
   diagramAxisParam,
   diagramHueParam,
   diagramParam,
+  EXPLANATION_ORDERS,
+  explanationBarParam,
+  explanationOrderParam,
   FAQ_ORDERS,
   faqOrderParam,
   modeParam,
@@ -159,7 +162,12 @@ describe("buildSections", () => {
   const sections = buildSections(geometry, blocks);
 
   it("uses the deepest level that still has titles, not the leaves", () => {
+    /* A three-level tree, where that is one above the leaves. On a deeper tree
+       it stops at 2, so a sub-section is never a section of its own — plan
+       261029a, tests/structure-ragged-tree.test.ts. */
+    expect(geometry.leafDepth).toBe(3);
     expect(sectionDepth(geometry)).toBe(geometry.leafDepth - 1);
+    expect(sectionDepth({ ...geometry, leafDepth: 4 })).toBe(2);
   });
 
   // The whole point of storing a section rather than a position: there are
@@ -256,6 +264,26 @@ describe("faq mode parameters", () => {
   });
 });
 
+describe("explanations mode parameters", () => {
+  /* Plan 261029e § 2b: `?explby=` and `?explbar=`, the FAQ's pattern. */
+  it("reads and writes every order, defaults to prioritised, and drops an unknown one", () => {
+    for (const order of ["prioritised", "document", "difficulty", "centrality"] as const) {
+      expect(EXPLANATION_ORDERS).toContain(order);
+      expect(explanationOrderParam.parse(explanationOrderParam.serialize(order))).toBe(order);
+    }
+    expect(explanationOrderParam.defaultValue).toBe("prioritised");
+    expect(explanationOrderParam.parse("hardest")).toBeNull();
+  });
+
+  it("reads a bar on 0–1 to two places, and refuses one outside it", () => {
+    expect(explanationBarParam.parse("0.25")).toBe(0.25);
+    expect(explanationBarParam.parse("0.123")).toBe(0.12);
+    expect(explanationBarParam.serialize(0.1)).toBe("0.10");
+    expect(explanationBarParam.parse("1.5")).toBeNull();
+    expect(explanationBarParam.parse("x")).toBeNull();
+  });
+});
+
 describe("referee mode parameters", () => {
   /**
    * **One ramp for the whole mode**, `?refscale=rg|br` — which is a bug fix
@@ -298,9 +326,9 @@ describe("Sources' sub-mode, and Reception's order", () => {
    * before anything parses it (tests/sources-old-addresses.test.ts).
    */
   /* Where it sits is the default since plan 261025h (decision 7). */
-  it("reads the nine sub-modes, and anything else as Where it sits", () => {
+  it("reads the ten sub-modes, and anything else as Where it sits", () => {
     expect([...SOURCES_VIEWS]).toEqual([
-      "where", "bibliography", "not-cited", "links", "reception", "claims", "investigate", "guess-first", "evidence-first",
+      "where", "digest", "bibliography", "not-cited", "links", "reception", "claims", "investigate", "guess-first", "evidence-first",
     ]);
     expect(sourcesParam.parse("guess-first")).toBe("guess-first");
     expect(sourcesParam.parse("evidence-first")).toBe("evidence-first");

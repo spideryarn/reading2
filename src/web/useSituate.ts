@@ -17,19 +17,24 @@
  * **Nothing here spends on arrival.** There is no `useAutoRun` in this hook,
  * which Investigate mounts too. Since plan 261026g a press that lands on
  * *Where it sits* is the request (useWhereAutoRun.ts, the composite
- * `sources-where` target, owned by that band alone); otherwise the way in is
- * the section's own button, *Search the literature*, which calls `ensure`.
+ * `sources-where` target, owned by that band alone), and since plan 261029h
+ * so is the press that turns the margin on (`useMarginLiteratureAutoRun`, the
+ * `margin-literature` target, owned by the margin's feed alone); otherwise the
+ * way in is the section's own button, *Search the literature*, which calls
+ * `ensure`.
  *
- * The read half is exported alone (`useSituateRead`) for the margin's notes
- * (plan § Marginalia), which must read and never start: the same split as
- * `useReceptionRead`.
+ * The read half is exported alone (`useSituateRead`) for the surfaces that
+ * must read and never start — Sources' experiments: the same split as
+ * `useReceptionRead`. The margin's notes used it until plan 261029h.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCompletionLanding } from "./useCompletionLanding.js";
 import { NONE_YET_AS_NULL_HEADER } from "../types.js";
 import type { Job, Situate, SituateResponse } from "../types.js";
 import { useOrderedRead } from "./useOrderedRead.js";
 import { type FreshReads, useFreshReads, useRewriteHold } from "./rewrite-hold.js";
 import { type StepFailure, useStepJob } from "./useStepJob.js";
+import type { QueueCadence } from "./useJobs.js";
 import { apiFetch, readJson } from "./lib/api.js";
 import { MalformedReply } from "./lib/reader-facing.js";
 import { describeFetchFailure } from "./lib/describe-failure.js";
@@ -85,6 +90,52 @@ export interface UseSituate extends Omit<SituateRead, "reload" | "fresh"> {
   /** The forced run has neither replaced the dossier nor failed. rewrite-hold.ts. */
   rewriting: boolean;
   cancel(id: string): void;
+}
+
+/**
+ * **One unforced Situate POST at a time per article in this tab.** Sources and
+ * Marginalia own separate activation tokens and separate `useSituate` mounts.
+ * `StepJob.starting` belongs to one mount, so the other cannot see the interval
+ * after its POST left and before the job list contains the returned row. Keep
+ * that interval here, at the operation both mounts share.
+ *
+ * The promise carries success so a second press waiting behind a failed POST
+ * still gets its own try. Calls arriving together after that failure contend
+ * here again; one retries and the rest join it. A successful first POST is the
+ * whole operation, regardless of which prelude its caller chose.
+ */
+const situateStarts = new Map<string, Promise<boolean>>();
+const situateStartListeners = new Set<() => void>();
+
+function announceSituateStarts(): void {
+  for (const listener of situateStartListeners) listener();
+}
+
+function subscribeSituateStarts(listener: () => void): () => void {
+  situateStartListeners.add(listener);
+  return () => situateStartListeners.delete(listener);
+}
+
+async function startSituateOnce(slug: string, start: () => Promise<string | null>): Promise<void> {
+  const existing = situateStarts.get(slug);
+  if (existing) {
+    if (await existing) return;
+    /* The first POST failed. This caller's press still deserves its own try,
+       through the same atomic map in case more than one caller was waiting. */
+    return startSituateOnce(slug, start);
+  }
+
+  const mine = start().then((id) => id !== null);
+  situateStarts.set(slug, mine);
+  announceSituateStarts();
+  try {
+    await mine;
+  } finally {
+    if (situateStarts.get(slug) === mine) {
+      situateStarts.delete(slug);
+      announceSituateStarts();
+    }
+  }
 }
 
 export function useSituateRead(slug: string): SituateRead {
@@ -159,31 +210,38 @@ export function useSituateRead(slug: string): SituateRead {
   return { status, situate, stale, outdated, profileChanged, error, retryRead, reload, refresh, fresh };
 }
 
-export function useSituate(slug: string): UseSituate {
+/**
+ * `cadence` is `useStepJob`'s: the band's default watches the queue; the
+ * margin's feed passes `"quiet"`, so a margin left open does not poll every
+ * eight seconds (GPT Sol's MARGIN-3 on plan 261029h). A job it starts still
+ * wakes the engine, so its progress and completion are heard either way.
+ */
+export function useSituate(slug: string, cadence: QueueCadence = "watches-queue"): UseSituate {
   const read = useSituateRead(slug);
   const { refresh } = read;
 
   /* `refresh`, not `reload`: a finished job has just written a new dossier.
      Between the job leaving the queue and that read landing, the section is
      still working: without `landing` it drew the before-run press for a beat
-     (stage 4's browser run). Cleared however the read ends. */
-  /* Key the wait to both this read generation and this completion. The hook
-     instance survives an in-place slug change, including A -> B -> A, and an
-     old read may settle after a new one's; neither fact belongs to the visit
-     now on screen. `refresh` changes identity when the read re-keys. */
-  const [landing, setLanding] = useState<{ read: SituateRead["refresh"] } | null>(null);
-  const finished = useCallback(() => {
-    const mine = { read: refresh };
-    setLanding(mine);
-    void refresh().finally(() => setLanding((current) => (current === mine ? null : current)));
-  }, [refresh]);
-  const queue = useStepJob(slug, "situate", finished, "watches-queue");
+     (stage 4's browser run), and an automatic press could buy a second search
+     (GPT Sol's SD2-02 on plan 261030b). useCompletionLanding.ts, shared with
+     useSourcesDigest.ts. */
+  const { finished, landing, isLanding } = useCompletionLanding(refresh);
+  const queue = useStepJob(slug, "situate", finished, cadence);
+
+  const readSharedStart = useCallback(() => situateStarts.has(slug), [slug]);
+  const sharedStarting = useSyncExternalStore(subscribeSituateStarts, readSharedStart, readSharedStart);
 
   const ensure = useCallback(
     async (options: { withBibliography?: boolean } = {}) => {
-      await queue.start(options.withBibliography ? { precededBy: ["bibliography"] } : {});
+      /* A completion announced earlier in this effect pass: *Where it sits*'
+         and the margin's auto-run still hold the render's old `none`. */
+      if (isLanding()) return;
+      await startSituateOnce(slug, () =>
+        queue.start(options.withBibliography ? { precededBy: ["bibliography"] } : {}),
+      );
     },
-    [queue],
+    [queue, slug, isLanding],
   );
   /* The forced verb holds the dossier it was pressed on (rewrite-hold.ts); its
      clock, `generatedAt`, is its identity. */
@@ -211,7 +269,7 @@ export function useSituate(slug: string): UseSituate {
     job: queue.job,
     failed: hold.rewriting ? null : queue.failed,
     stalled: queue.stalled,
-    starting: queue.starting || landing?.read === refresh,
+    starting: queue.starting || sharedStarting || landing,
     rewriting: hold.rewriting,
     refresh,
     retryRead: read.retryRead,

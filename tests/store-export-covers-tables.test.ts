@@ -370,6 +370,9 @@ const SUGGESTION_READ_FROM_SENTINEL = "3f9c1e00eead4f50";
 function sentinel(table: string): string {
   if (table === "block_identities") return DEPARTED_BLOCK_ID;
   if (table === "reading_time") return READING_TIME_SENTINEL;
+  /* Its only string is a block id the article has had, and it has its own
+     file, so the departed block's id cannot have come from anywhere else. */
+  if (table === "reading_place") return DEPARTED_BLOCK_ID;
   if (table === "glossary_hidden_entries") return HIDDEN_ENTRY_SENTINEL;
   if (table === "command_suggestion_dismissals") return SUGGESTION_DISMISSAL_SENTINEL;
   return `sentinel-3f9c1e-${table}`;
@@ -715,6 +718,10 @@ function fixtures(): Record<RollbackTable | BundledTable, Fixture> {
         seconds: Number(sentinel("reading_time")),
       });
     },
+    /* On the departed block, which has an identity row. Plan 261029f. */
+    reading_place: async () => {
+      await db.insert(schema.readingPlace).values({ articleId: ARTICLE_ID, blockId: sentinel("reading_place") });
+    },
     /* Straight into the table: the store's `hide` would refuse an id the
        glossary does not have, and this file is about the export. */
     glossary_hidden_entries: async () => {
@@ -730,7 +737,7 @@ function fixtures(): Record<RollbackTable | BundledTable, Fixture> {
         tag: sentinel("article_tags"),
       });
     },
-    /* Two finished quiz marks, **in two batches**: the read the panel uses is
+    /* Three finished quiz marks, **in two batches**: the read the panel uses is
        scoped to the current batch, and the exports must not be — a row for a
        batch *Write them again* has replaced is still the reader's (plan
        261005b, GPT Sol's plan review finding 6). This article has no quiz at
@@ -744,6 +751,9 @@ function fixtures(): Record<RollbackTable | BundledTable, Fixture> {
           question: "What does the piece say?",
           answer: sentinel("quiz_attempts"),
           reply: QUIZ_REPLY_SENTINEL,
+          /* Right, wrong and unjudged: every stored shape of the verdict column
+             (plan 261030c). */
+          verdict: "right",
         },
         {
           articleId: ARTICLE_ID,
@@ -752,6 +762,15 @@ function fixtures(): Record<RollbackTable | BundledTable, Fixture> {
           question: REPLACED_QUESTION_SENTINEL,
           answer: REPLACED_ANSWER_SENTINEL,
           reply: "A mark given under the batch that was replaced.",
+          verdict: "wrong",
+        },
+        {
+          articleId: ARTICLE_ID,
+          batchId: "spya-qzbold",
+          questionId: "spya-qzqtwo",
+          question: "What else does the piece say?",
+          answer: "An answer the check could not judge.",
+          reply: "Another mark under the batch that was replaced.",
         },
       ]);
     },
@@ -863,9 +882,11 @@ const COLUMNS_LEFT_OUT: Record<BundledTable, Readonly<Record<string, string>>> =
     bibliography: "Written whole as augmentations/bibliography.json.",
     citationBlurbs: "Written whole as augmentations/citation-blurbs.json.",
     situate: "Written whole as augmentations/situate.json.",
+    sourcesDigest: "Written whole as augmentations/sources-digest.json.",
     quiz: "Written whole as augmentations/quiz.json.",
     faq: "Written whole as augmentations/faq.json.",
     relations: "Written whole as augmentations/relations.json.",
+    explanations: "Written whole as augmentations/explanations.json.",
     sourcesClaims: "Written whole as augmentations/sources-claims.json.",
     skim: "Written whole as augmentations/skim.json.",
     crossrefs: "Written whole as augmentations/crossrefs.json.",
@@ -896,6 +917,7 @@ const COLUMNS_LEFT_OUT: Record<BundledTable, Readonly<Record<string, string>>> =
   citation_investigations: {},
   citation_web_notes: {},
   reading_time: {},
+  reading_place: {},
   glossary_hidden_entries: {},
   article_tags: {},
   quiz_attempts: {},
@@ -947,6 +969,7 @@ const ROWS_IN: Record<BundledTable, (parsed: unknown) => unknown[]> = {
   citation_investigations: (parsed) => listAt(parsed, "investigations"),
   citation_web_notes: (parsed) => listAt(parsed, "notes"),
   reading_time: (parsed) => listAt(parsed, "blocks"),
+  reading_place: (parsed) => listAt(parsed, "places"),
   glossary_hidden_entries: (parsed) => listAt(parsed, "entries"),
   article_tags: (parsed) => listAt(parsed, "tags"),
   quiz_attempts: (parsed) => listAt(parsed, "attempts"),
@@ -995,6 +1018,7 @@ await pgReady({
     "spideryarn.citation_investigations",
     "spideryarn.citation_web_notes",
     "spideryarn.reading_time",
+    "spideryarn.reading_place",
     "spideryarn.glossary_hidden_entries",
     "spideryarn.article_tags",
     "spideryarn.quiz_attempts",
@@ -1176,6 +1200,11 @@ describe("what the record calls exported, both exports were watched writing", ()
       expect(text).toContain("spya-qzbold");
       /* When each happened: the row's own time, in both. */
       expect(text).toMatch(/"createdAt": ?"20\d\d-/);
+      /* Both hidden-check words, and `null` for the row it could not judge
+         (plan 261030c, GPT Sol's plan review F7). */
+      expect(text).toMatch(/"verdict": ?"right"/);
+      expect(text).toMatch(/"verdict": ?"wrong"/);
+      expect(text).toMatch(/"verdict": ?null/);
     }
   });
 

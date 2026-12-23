@@ -178,6 +178,8 @@ const SAYS = {
   illustrated: "The rig, painted",
   sketch: "The calibrated rig",
   situate: SAYS_SITUATE,
+  "sources-digest": "The rig is still cited by those who replicated it.",
+  explanations: "The rig was trusted before anyone could say why it worked.",
 } as const;
 
 const NO_LOSSES = { uncited: 0, selfSource: 0, unverifiedSource: 0, directnessUnverified: 0, sourceIsCopy: 0, claimNotInBlock: 0, unknownBlockId: 0, malformed: 0 };
@@ -197,6 +199,19 @@ const BODIES: Record<string, unknown> = {
     },
     stale: false,
     outdated: false,
+  },
+  explanations: {
+    explanations: {
+      ...STAMP,
+      profileHash: null,
+      explanations: [
+        { id: "expl-1", blockId: AT.blockId, quote: AT.quote, text: SAYS.explanations, sure: true, outside: false },
+      ],
+      dropped: { malformed: 0, unknownIds: 0, unquoted: 0, tooLong: 0, ambiguous: 0, badText: 0, repeated: 0, overCap: 0 },
+    },
+    stale: false,
+    outdated: false,
+    profileChanged: false,
   },
   faq: {
     faq: {
@@ -492,6 +507,33 @@ const BODIES: Record<string, unknown> = {
     outdated: false,
     profileChanged: false,
   },
+  /* Sources > Digest (plan 261030b): the owner's. One overview sentence,
+     which is what the band draws. */
+  "sources-digest": {
+    sourcesDigest: {
+      ...STAMP,
+      version: "sources-digest/1",
+      profileHash: null,
+      phases: { plan: "test", read: "test", write: "test" },
+      year: 2020,
+      outcome: "written",
+      overview: [{ text: "The rig is still cited by those who replicated it.", id: "spya-bbbbbb" }],
+      sections: { cites: [], citedBy: [], missed: [], check: [] },
+      leads: [],
+      pieceSearch: null,
+      citers: 0,
+      reports: [],
+      evidence: [],
+      counts: {
+        leadsWritten: 0, leadsDropped: 0, queriesRefused: 0, searches: 0, readers: 0, readersFailed: 0,
+        offVerdict: 0, quotesWritten: 0, quotesUnknownSource: 0, quotesUnchecked: 0, unknownIds: 0,
+        sentenceIds: 0, unanchored: 0, emptyParagraphs: 0, unknownSources: 0, unknownLeads: 0, overCap: 0,
+      },
+    },
+    stale: false,
+    outdated: false,
+    profileChanged: false,
+  },
 };
 
 /* ------------------------------------------------------------ the network -- */
@@ -562,10 +604,10 @@ async function reply(url: string, method: string, body: string | null): Promise<
   /* Claims's claim checks (plan 261008i stage 3): a second read beside the list, never the row under test. */
   if (/^\/api\/sources-claims\/[^/]+\/checks$/.test(url)) return json({ checks: [] });
   /* `sources-claims` by name: a general `[a-z-]+` would turn reading-time and the like from `{}` into a 404. */
-  const other = /^\/api\/(sources-claims|[a-z]+)\/([^/]+)$/.exec(url);
+  const other = /^\/api\/(sources-claims|sources-digest|[a-z]+)\/([^/]+)$/.exec(url);
   const there = other?.[2] === undefined ? undefined : elsewhere[other[2]];
   if (there && other?.[1] && other[1] in there) return artefactResponse(other[1], there[other[1]] as Answer);
-  const kind = new RegExp(`^/api/(sources-claims|[a-z]+)/${SLUG}$`).exec(url)?.[1];
+  const kind = new RegExp(`^/api/(sources-claims|sources-digest|[a-z]+)/${SLUG}$`).exec(url)?.[1];
   if (kind && kind in BODIES) {
     gets[kind] = (gets[kind] ?? 0) + 1;
     /* The arc is there unless a test says otherwise: `useArc` asks for one the
@@ -594,12 +636,14 @@ const { useSkim } = await import("../src/web/useSkim.js");
 const { useSketch } = await import("../src/web/useSketch.js");
 const { useIllustrated } = await import("../src/web/useIllustrated.js");
 const { useFaqRead } = await import("../src/web/useFaq.js");
+const { useExplanationsRead } = await import("../src/web/useExplanations.js");
 const { useTimelineRead } = await import("../src/web/useTimeline.js");
 const { useReceptionRead } = await import("../src/web/useReception.js");
 const { useSourcesClaims } = await import("../src/web/useSourcesClaims.js");
 const { useBibliographyRead } = await import("../src/web/useBibliography.js");
 const { useSimple } = await import("../src/web/useSimple.js");
 const { useSituateRead } = await import("../src/web/useSituate.js");
+const { useSourcesDigestRead } = await import("../src/web/useSourcesDigest.js");
 
 let host: HTMLDivElement;
 let root: Root;
@@ -708,6 +752,8 @@ interface Row {
 
 const ROWS: readonly Row[] = [
   { hook: "useFaq.ts", kind: "faq", search: "?mode=faq", where: ".mode-band.faq" },
+  /* Owner only, behind the experimental switch (plan 261028c). */
+  { hook: "useExplanations.ts", kind: "explanations", search: "?mode=explanations", where: ".mode-band.expl" },
   { hook: "useSimple.ts", kind: "simple", search: "?mode=summary", where: ".mode-band.summ" },
   { hook: "useSkim.ts", kind: "skim", search: "?mode=skim", where: ".mode-band.skim", needs: ["quotes"] },
   { hook: "useTweets.ts", kind: "tweets", search: "?mode=summary&summary=thread", where: ".mode-band.summ.tweets" },
@@ -736,6 +782,9 @@ const ROWS: readonly Row[] = [
      every owner since plan 261025h (at the top of Investigate, behind the
      switch, before). */
   { hook: "useSituate.ts", kind: "situate", search: "?mode=sources", where: ".mode-band.where" },
+  /* Sources > Digest, the owner's (plan 261030b). A pasted address draws it
+     whatever the experimental switch says. */
+  { hook: "useSourcesDigest.ts", kind: "sources-digest", search: "?mode=sources&sources=digest", where: ".mode-band.digest" },
 ];
 
 /**
@@ -756,6 +805,8 @@ const NOT_A_ROW: Record<string, string> = {
     "Marginalia's relation words: a failed read stores no message and draws nothing, the notes simply have no connective.",
   "useCrossrefs.ts":
     "an enhancement over the prose with no error state at all: a failed first read draws no links, a failed re-read keeps the ones it had, and neither says anything (tests/crossrefs-revalidate.test.tsx).",
+  "skim-briefs.ts":
+    "the list of a Skim's added briefs, not a mode's artefact read: nothing draws its error yet. The band reads it only to find the chosen brief's sentence and to tell an unknown `?brief=` from a real one; a failed read keeps the asked brief, whose own route read (`useSkim`, a row above) says what is wrong. The picker that will draw the list is plan 261027d's stage 4.",
   "Metadata.tsx":
     "the metadata page's provenance read, not a mode band: no ReadError and no Try again, the sentence heads AI processing and a failed first read asks again on a timer. It goes through `describeFetchFailure` since 2026-10-06, checked in tests/metadata-failed-read-says-a-readers-sentence.test.tsx.",
 };
@@ -1452,6 +1503,7 @@ interface ArtefactReadState {
 /** The same twelve reads, alone: the control and the change of article. */
 const AFTER_NONE_READS: readonly { kind: string; use: (slug: string) => ArtefactReadState }[] = [
   { kind: "faq", use: useFaqRead },
+  { kind: "explanations", use: useExplanationsRead },
   { kind: "simple", use: useSimple },
   { kind: "skim", use: (slug) => useSkim(slug, useQuotesRead(slug), useIdeasRead(slug)) },
   { kind: "ideas", use: useIdeasRead },
@@ -1466,6 +1518,7 @@ const AFTER_NONE_READS: readonly { kind: string; use: (slug: string) => Artefact
   { kind: "illustrated", use: (slug) => useIllustrated(slug, BLOCKS) },
   { kind: "sketch", use: (slug) => useSketch(slug, BLOCKS.map((b) => b.id)) },
   { kind: "situate", use: useSituateRead },
+  { kind: "sources-digest", use: useSourcesDigestRead },
 ];
 
 it("the reads alone are the same twelve as the bands", () => {

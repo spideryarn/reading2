@@ -32,24 +32,36 @@ import {
   type BlockId,
   type CitedWork,
   type ClaimOrigin,
+  type Explanation,
   type QuizOrigin,
   type GlossaryEntry,
   type Idea,
   MAX_LENS_CHARS,
   sameOrigin,
+  type SimpleLevel,
+  type SimpleSummary,
+  type SourcesDigest,
+  type SourcesDigestParagraph,
+  sourcesDigestParagraphOf,
+  summaryLevelOf,
   type ThreadOrigin,
+  type ThreadSummary,
 } from "../../types.js";
 import { marginaliaNotes, arcAt, headBlock, headPath } from "../marginalia/notes.js";
 import {
   MarginaliaHead,
   MarginCiteActions,
   type MarginCiteSenders,
+  MarginExplanationActions,
+  type MarginExplanationSenders,
   MarginNotesSlot,
   type MarginFeed,
   NO_OWNER_FEED,
   OwnerMarginFeed,
+  ExplanationsFeed,
   useMarginLayout,
 } from "../marginalia/MarginaliaColumn.js";
+import { type MarginQuiz, MarginQuizContext } from "../marginalia/MarginQuiz.js";
 import { MODE_CATALOG } from "../../mode-catalog.js";
 import { useExperimental } from "../useExperimental.js";
 import { openFromCiteCard } from "../useBibliography.js";
@@ -66,6 +78,7 @@ import { QuotesBand, VisitorQuotesBand } from "../modes/quotes/QuotesMode.js";
 import { quoteCardQuotes, useQuoteMarks } from "./useQuoteMarks.js";
 import { SourcesBand, VisitorSourcesBand } from "../modes/sources/SourcesMode.js";
 import { FaqBand, VisitorFaqBand } from "../modes/faq/FaqMode.js";
+import { ExplanationsBand } from "../modes/explanations/ExplanationsMode.js";
 import {
   armSkimOpening,
   firstSkimArrival,
@@ -78,6 +91,7 @@ import { SkimDoor } from "../SkimPanel.js";
 import { type CardTarget, modeForCardTarget } from "../stop-card.js";
 import type { ChatAnchor, Quote, Situate, SituateFinding } from "../../types.js";
 import { GlossaryBand, VisitorGlossaryBand } from "../modes/glossary/GlossaryMode.js";
+import type { GlossarySelectionFocus } from "../GlossaryPanel.js";
 import { SearchBand, VisitorSearchBand } from "../modes/search/SearchMode.js";
 import { StructureBand } from "../modes/structure/StructureMode.js";
 import { visitorArrival } from "../modes/structure/StructureArriving.js";
@@ -98,13 +112,19 @@ import {
   askAboutCitedWork,
   citingSentences,
   askAboutGlossaryEntry,
+  askAboutExplanation,
+  explanationPassage,
   askAboutIdea,
   askAboutTerm,
   itemOrigin,
   askReceptionThroughLens,
   askInSources,
   askToCheckClaim,
+  askAboutModelText,
+  DIGEST_PARAGRAPH_QUESTION,
 } from "../chat-handoff.js";
+import { digestChatText, digestOrigin, digestParagraphOrigin, type SourcesDigestChats } from "../SourcesDigestPanel.js";
+import { summaryLevelOrigin, summaryLevelText, type SummaryLevelChats } from "../SimplePanel.js";
 import { askAboutBlock, askDoesItSayThat } from "../../chat-question.js";
 import { findingLens, findingLensOrigin, findingOrigin, overviewOrigin, overviewQuestion } from "../situate-dossier.js";
 import { chatDraftsFor } from "../chat-draft.js";
@@ -121,6 +141,7 @@ import { horizontalInset, safeAreaInsets } from "../safe-area.js";
 import type { ArchiveControl } from "../useArchive.js";
 import { Spine } from "../Spine.js";
 import { AnnotateDialog, annotateKey } from "../AnnotateDialog.js";
+import { ReminderBar } from "../ReminderBar.js";
 import { TouchSelectionChip } from "../TouchSelectionChip.js";
 import { CommentDialog } from "../CommentDialog.js";
 import { DEFAULT_HIGHLIGHT, isPristineHighlight, spansOverlap } from "../fresh-highlight.js";
@@ -137,6 +158,7 @@ import { claimFocusKey, focusesLeft, focusOn, focusTaken, type ItemFocus } from 
 import { shownEntries } from "../glossary-shown.js";
 import { editArticleTags } from "../article-tags.js";
 import { chatExecutor, type ModeCommand, modeDoor, readingExecutor, type TagsControl, withModeDoor } from "../command-runners.js";
+import { glossaryProposalFor, runProposal } from "../command-proposal.js";
 import { chipDoorRows, guideDoorRows } from "../chip-door.js";
 import { type FindMoreMode, glossaryAppendOnOffer, quotesAppendOnOffer } from "../find-more.js";
 import { ChatCommands } from "../CommandChip.js";
@@ -187,11 +209,13 @@ import { arrivalTarget, endCentredArrival, isBlockOnScreen, scrollToBlock } from
 import { orderComments, positionOf, stepComment } from "../comment-nav.js";
 import { jumpToComment, stepToComment } from "../comment-jump.js";
 import { readerRowComments } from "../quote-band-rows.js";
-import { buildSections, sectionDepth } from "../position.js";
+import { buildSections, sectionDepth, structureFrontier } from "../position.js";
 import { marginaliaPress, notesFit } from "../marginalia/press.js";
 import { arrivalBringsRailBack, modePress } from "./mode-press.js";
 import { useDockEntrance } from "./dock-entrance.js";
 import { SkipToModes } from "./SkipToModes.js";
+import { useFocusWithinFlag, useRootFlag } from "../root-flags.js";
+import { BandCoversContext } from "../band-root-flags.js";
 import {
   bandCoversProse,
   bandShapeFor,
@@ -261,6 +285,27 @@ const NO_PUBLIC_QUOTES: Quote[] = [];
  * slightly different ways. visitor.ts § markedModes.
  */
 const EVERY_MODE_AVAILABLE: ReadonlyMap<Mode, string> = new Map();
+
+/** The mark a caller mode can draw before the server-backed summary list catches up. */
+function immediateHandoffSummary(
+  taken: ChatHandoff,
+  origin: ThreadOrigin,
+  id: string,
+  previous: ThreadSummary | undefined,
+): ThreadSummary {
+  if (previous) return { ...previous, id };
+  const now = new Date().toISOString();
+  return {
+    id,
+    title: taken.question.slice(0, 60),
+    createdAt: now,
+    updatedAt: now,
+    ...(origin.mode === "cite-check" ? { anchor: { blockId: origin.blockId } } : {}),
+    origin,
+    kind: "chat",
+    turns: 1,
+  };
+}
 
 /**
  * The reading view — **one reading view, for the owner and for a visitor.**
@@ -390,6 +435,15 @@ export function Reader({
     () => buildSections(geometry, article.blocks),
     [geometry, article.blocks],
   );
+  /* **Structure's own, finer list** — a sub-section where the article has
+     them, the section everywhere else (position.ts § `structureFrontier`).
+     Its "you are here" and its ← / → read this; everything else, `?at=`
+     included, keeps `sections`. Plan 261029a. */
+  const frontier = useMemo(
+    () => structureFrontier(geometry, article.blocks),
+    [geometry, article.blocks],
+  );
+  const frontierStarts = useMemo(() => frontier.map((s) => s.row), [frontier]);
   const windowWidth = useWindowWidth();
   const rootFontPx = useRootFontPx();
 
@@ -764,13 +818,19 @@ export function Reader({
    * a narrow mode view the chip is the only thing telling a visitor they are
    * read-only, so the bar stays for it.
    *
-   * The CSS half is `:root:not(:has(.controls))` in shell.css § the bar that
+   * The CSS half is `:root:not([data-bar-drawn])` in shell.css § the bar that
    * leaves while you read, which lets `--bar-bottom` fall to the status-bar
-   * inset when this is false. Nothing in `scroll.ts` needs telling: both
-   * `stickyOffset` and `stickyDestination` already answer `--safe-top` for an
-   * absent bar, and measure a present one.
+   * inset when this is false — the flag is set here, from this, since
+   * 2026-10-29 (it was `:root:not(:has(.controls))`, a walk of the whole
+   * article on every change: plan 261029k, root-flags.ts). Nothing in
+   * `scroll.ts` needs telling: both `stickyOffset` and `stickyDestination`
+   * already answer `--safe-top` for an absent bar, and measure a present one.
    */
   const showBar = owner === null || showCrumbs;
+  useRootFlag("bar-drawn", showBar);
+  /* And focus inside it, for the guard that will not slide away a bar a
+     keyboard reader is standing in (shell.css). */
+  const barFocusRef = useFocusWithinFlag("bar-focus");
 
   // A string, so it compares by value: a fresh object every render would restart the scroll
   // listener every render. `modeW` is in it because entering a mode moves every
@@ -1234,6 +1294,34 @@ export function Reader({
       handToChat(askAboutIdea(idea), "send", itemOrigin("ideas", idea.id, idea.name)),
     [handToChat],
   );
+  /* **An explanation's *Ask in chat*** (plan 261028c), from the band and from
+     the margin: the ordinary chat about a passage, anchored on the
+     explanation's words, its first question carrying the explanation. No
+     origin, so no mark on the item and no way back from Chat's list — the
+     plan's § Not built. The words occur exactly once in their block (the step
+     drops any that do not, src/explanations.ts § 2), so `start` is where
+     they are; a block whose words have since moved anchors on the whole
+     block instead, which the server cannot refuse. */
+  const askExplanationInChat = useCallback(
+    (explanation: Pick<Explanation, "blockId" | "quote" | "text">) => {
+      const block = article.blocks.find((candidate) => candidate.id === explanation.blockId);
+      const passage = explanationPassage(block?.text ?? null, explanation);
+      const question = askAboutExplanation(explanation);
+      /* A stale list can outlive its block. Keep Ask useful, but do not send
+         the vanished id: the route validates every passage anchor. */
+      if (passage === null) {
+        handToChat(question, "send");
+        return;
+      }
+      askPassageInChat({
+        kind: "draft",
+        ...passage,
+        question,
+        sendNow: true,
+      });
+    },
+    [article.blocks, askPassageInChat, handToChat],
+  );
   /* The one sender that waits: the paragraph, quoted, and an empty line for
      the reader's question. There is nothing to ask until they type it. */
   const askAboutSummary = useCallback(
@@ -1260,8 +1348,9 @@ export function Reader({
    * an entry goes once the summaries carry that id, and from then on they are
    * the record. A waiting Quiz handoff has no `onHandoffThread`; its durable
    * draft-origin bridge is `chatDraftsFor(slug)` below.
-   */
-  const handedItemChats = useRef<{ origin: ThreadOrigin; id: string }[]>([]);
+  */
+  const handedItemChats = useRef<{ origin: ThreadOrigin; id: string; summary: ThreadSummary }[]>([]);
+  const [handedItemChatSummaries, setHandedItemChatSummaries] = useState<ThreadSummary[]>([]);
   const handedItemChatsSlug = useRef(slug);
   const handoffThread = useCallback(
     (taken: ChatHandoff, id: string) => {
@@ -1270,28 +1359,23 @@ export function Reader({
       const origin = taken.target === "chat" ? taken.origin : undefined;
       if (origin) {
         const previous = handedItemChats.current.find((h) => sameOrigin(h.origin, origin));
+        const summary = immediateHandoffSummary(taken, origin, id, previous?.summary);
         handedItemChats.current = [
           ...handedItemChats.current.filter((h) => !sameOrigin(h.origin, origin)),
-          { origin, id },
+          { origin, id, summary },
         ];
+        setHandedItemChatSummaries((summaries) => [
+          ...summaries.filter(
+            (candidate) => candidate.origin === undefined || !sameOrigin(candidate.origin, origin),
+          ),
+          summary,
+        ]);
         /* A cite-check's card reads chatAnchors directly, unlike the item
            buttons' short-lived bridge above. Tell it about a manual press as
            soon as Chat names the thread, including a server id correction. */
         if (origin.mode === "cite-check") {
           if (previous && previous.id !== id) owner?.chatAnchors.rename(previous.id, id);
-          else if (!previous) {
-            const now = new Date().toISOString();
-            owner?.chatAnchors.add({
-              id,
-              title: taken.question.slice(0, 60),
-              createdAt: now,
-              updatedAt: now,
-              anchor: { blockId: origin.blockId },
-              origin,
-              kind: "chat",
-              turns: 1,
-            });
-          }
+          else if (!previous) owner?.chatAnchors.add(summary);
         }
       }
     },
@@ -1303,6 +1387,11 @@ export function Reader({
     if (!origin) return;
     handedItemChats.current = handedItemChats.current.filter(
       (handed) => handed.id !== id || !sameOrigin(handed.origin, origin),
+    );
+    setHandedItemChatSummaries((summaries) =>
+      summaries.filter(
+        (summary) => summary.id !== id || summary.origin === undefined || !sameOrigin(summary.origin, origin),
+      ),
     );
     if (origin.mode === "cite-check") owner?.chatAnchors.drop(id);
     refusedHandoffs.current.add(id);
@@ -1318,6 +1407,7 @@ export function Reader({
   useEffect(() => {
     if (handedItemChatsSlug.current !== slug) {
       handedItemChats.current = [];
+      setHandedItemChatSummaries([]);
       refusedHandoffs.current = new Set();
     }
     handedItemChatsSlug.current = slug;
@@ -1420,6 +1510,21 @@ export function Reader({
   const chatSummaries = owner?.chatAnchors.summaries ?? NO_THREADS;
   /* Whether that list has answered yet: an empty one before it has is "not known". */
   const chatSummariesLoaded = owner?.chatAnchors.loaded ?? false;
+  /**
+   * The item summaries plus an immediately sent handoff the server-backed
+   * list has not heard of yet. Digest and Summary use this to replace their
+   * ask box with Continue as soon as the first question leaves. It is a view,
+   * not a write to `chatAnchors`: treating an optimistic row as confirmed
+   * would clear the pending origin that a refused first turn keeps for its
+   * way back. `reopenItemChat` uses the same ref as its synchronous guard.
+   */
+  const itemChatSummaries = useMemo(() => {
+    if (handedItemChatsSlug.current !== slug || handedItemChats.current.length === 0) return chatSummaries;
+    const pending = handedItemChatSummaries.filter(
+      (summary) => summary.origin && threadForOrigin(chatSummaries, summary.origin) === undefined,
+    );
+    return pending.length === 0 ? chatSummaries : [...chatSummaries, ...pending];
+  }, [chatSummaries, handedItemChatSummaries, slug]);
 
   /* Memoised, and this is a performance fix rather than tidiness. Both of these
      build a fresh array and a fresh Map, so calling them inline in the JSX
@@ -1797,6 +1902,21 @@ export function Reader({
    */
   const [termFocus, setTermFocus] = useState<ItemFocus | null>(null);
   const termFocusTaken = useCallback((taken: ItemFocus) => setTermFocus(focusTaken(taken)), []);
+  /* The fresh selection box closes as Glossary opens. Its focused Add button
+     disappears, so the band takes focus once it (or the selected term's row)
+     exists; this request is separate from the visual scroll-and-flash focus. */
+  const [glossarySelectionFocus, setGlossarySelectionFocus] =
+    useState<GlossarySelectionFocus | null>(null);
+  const glossarySelectionFocusNumber = useRef(0);
+  const glossarySelectionFocusTaken = useCallback(
+    (taken: GlossarySelectionFocus) =>
+      setGlossarySelectionFocus((now) => {
+        if (!now || now.kind !== taken.kind || now.n !== taken.n) return now;
+        if (now.kind === "term" && (taken.kind !== "term" || now.id !== taken.id)) return now;
+        return null;
+      }),
+    [],
+  );
   const [ideaFocus, setIdeaFocus] = useState<ItemFocus | null>(null);
   const ideaFocusTaken = useCallback((taken: ItemFocus) => setIdeaFocus(focusTaken(taken)), []);
   const [claimFocus, setClaimFocus] = useState<ItemFocus | null>(null);
@@ -1805,6 +1925,16 @@ export function Reader({
      *literature* line's *Open in Sources*, or a finding/overview chat's way back. */
   const [findingFocus, setFindingFocus] = useState<ItemFocus | null>(null);
   const findingFocusTaken = useCallback((taken: ItemFocus) => setFindingFocus(focusTaken(taken)), []);
+  /* A paragraph of Sources › Digest: a paragraph chat's way back (plan 261030b). */
+  const [digestFocus, setDigestFocus] = useState<ItemFocus | null>(null);
+  const digestFocusTaken = useCallback((taken: ItemFocus) => setDigestFocus(focusTaken(taken)), []);
+  /* An explanation in its band: a margin *Explained* line's *Open in
+     Explanations* (plan 261028c). */
+  const [explanationFocus, setExplanationFocus] = useState<ItemFocus | null>(null);
+  const explanationFocusTaken = useCallback(
+    (taken: ItemFocus) => setExplanationFocus(focusTaken(taken)),
+    [],
+  );
   /**
    * **Open Glossary on one term and bring its row into view** — the prose
    * card's *Open in Glossary* and its second tap, and a chat's way back to a
@@ -1840,6 +1970,7 @@ export function Reader({
       switch (slot) {
         case "term":
           setTermFocus(null);
+          setGlossarySelectionFocus(null);
           break;
         case "cite":
           setCiteFocus(null);
@@ -1852,6 +1983,12 @@ export function Reader({
           break;
         case "finding":
           setFindingFocus(null);
+          break;
+        case "digest":
+          setDigestFocus(null);
+          break;
+        case "explanation":
+          setExplanationFocus(null);
           break;
         default: {
           const unhandled: never = slot;
@@ -2027,6 +2164,31 @@ export function Reader({
         case "situate":
           openFindingInSources(origin.itemId);
           return;
+        /* The digest, or one of its paragraphs, opens Sources › Digest
+           (plan 261030b). A paragraph's chat lands on its paragraph, which
+           the panel marks `data-digest-paragraph`; the whole digest's opens
+           at its top. A digest written since has other ids, so the focus is
+           handed back unserved and the digest opens at its top. */
+        case "sources-digest":
+          setBandAway(false);
+          if (sourcesDigestParagraphOf(origin.itemId) !== null) setDigestFocus(focusOn(origin.itemId));
+          leavePassageChat();
+          void setSourcesWay(
+            { mode: "sources", sources: "digest", bears: null, receptionthread: null, thread: null },
+            { history: "push" },
+          );
+          return;
+        /* A summary level opens Summary on that level. A URL write, not the
+           chip's press, so it never arms a summary run (params.ts §
+           `summaryParam`). */
+        case "summary":
+          setBandAway(false);
+          leavePassageChat();
+          void setSubNav(
+            { mode: "summary", summary: summaryLevelOf(origin.itemId) ?? "brief", thread: null },
+            { history: "push" },
+          );
+          return;
         default: {
           const never: never = origin;
           return never;
@@ -2041,6 +2203,7 @@ export function Reader({
       leavePassageChat,
       openQuizAt,
       openFindingInSources,
+      setSubNav,
     ],
   );
   /**
@@ -2310,10 +2473,11 @@ export function Reader({
     geometry.leafDepth,
     !drawerOpen,
     skimKeys ?? quizStepKeys ?? quoteStepKeys ?? searchStepKeys,
-    /* …and the lowest-level sections while Structure is the mode — the unit
-       `?at=` stores, and the stride ↓ took over the band until 2026-10-01.
-       keyboard.md § ← / → in Structure. */
-    mode === "structure" ? sectionDepth(geometry) : null,
+    /* …and the lowest-level sections while Structure is the mode — the
+       stride ↓ took over the band until 2026-10-01 — or sub-sections where the
+       article has them: Structure's frontier, the rows its "you are here" is
+       measured over (plan 261029a). keyboard.md § ← / → in Structure. */
+    mode === "structure" ? frontierStarts : null,
   );
 
   /* **The door after the current stop's block** — SkimPanel.tsx §
@@ -2353,7 +2517,12 @@ export function Reader({
   const quizRead = owner?.quiz ?? null;
   const drawnQuiz = quizRead?.status === "ready" && !quizRead.stale ? quizRead.quiz : null;
   const quizAfter = useMemo(() => {
-    if (!drawnQuiz || drawnQuiz.questions.length === 0) return null;
+    /* **Not while the margin is on screen**: there the questions are among its
+       notes (Greg, spya-fytjtf; plan 261029c), and drawn in both they would
+       say the same sentence twice, side by side. `marginRoom` is the very
+       condition the margin's notes are drawn on (`marginNotes` below), so a
+       question is always in exactly one of the two. */
+    if (marginRoom || !drawnQuiz || drawnQuiz.questions.length === 0) return null;
     const byBlock = questionsByAnchor(
       drawnQuiz.questions,
       article.blocks.map((b) => b.id),
@@ -2366,7 +2535,7 @@ export function Reader({
       );
     }
     return out;
-  }, [drawnQuiz, article.blocks, openQuizAt]);
+  }, [marginRoom, drawnQuiz, article.blocks, openQuizAt]);
 
   /**
    * **Marginalia: the notes beside each block** — MarginaliaColumn.tsx.
@@ -2378,6 +2547,16 @@ export function Reader({
    * not re-render `TableView`.
    */
   const [ownerFeed, setOwnerFeed] = useState<MarginFeed>(NO_OWNER_FEED);
+  /* **The owner's explanations, for the margin and the prose both** (plan
+     261029j § 5): read by `ExplanationsFeed`, mounted below for an owner with
+     the experimental switch on, in every mode — the prose underlines them
+     whether or not the margin is open. Null otherwise, and for a stale list. */
+  const [ownerExplanations, setOwnerExplanations] = useState<readonly Explanation[] | null>(null);
+  /* Gate the value at the render boundary too. `ExplanationsFeed` clears its
+     parent on unmount, but passive-effect cleanup is after the switch-off
+     render; relying on it leaves one paint in which the hidden experiment's
+     marks and margin notes are still present. */
+  const drawnExplanations = isOwner && experimental.on ? ownerExplanations : null;
   const marginaliaIdeas = owner ? ownerFeed.ideas : (artefacts?.ideas?.ideas ?? null);
   /* **Other modes' items, already stored** (report 82, plan 261002b): the
      owner's FAQ and Reception from the feed's read-only reads, a visitor's from
@@ -2592,6 +2771,35 @@ export function Reader({
   const blockText = useMemo(
     () => new Map(article.blocks.map((b) => [b.id, b.text])),
     [article.blocks],
+  );
+  /**
+   * **What a Quiz line in the margin needs to be answered there** (plan
+   * 261029i; Greg, spya-jzgrua: *"avoid having to jump away from marginalia
+   * mode to the learn mode"*). A context, not a prop through `marginNotes`,
+   * so `memo(TableView)` does not hear about it — `MarginCiteActions`' reason.
+   * Built from the read's fields rather than the read, which is a new object
+   * on every render (GPT Sol's plan review, F4). Owner only.
+   */
+  const quizKept = quizRead?.kept;
+  const quizNoteMark = quizRead?.noteMark;
+  const quizRefresh = quizRead?.refresh;
+  const quizClaimMark = quizRead?.claimMark;
+  const marginQuiz = useMemo<MarginQuiz | null>(
+    () =>
+      drawnQuiz && quizKept && quizNoteMark && quizRefresh && quizClaimMark
+        ? {
+            slug: slug,
+            quiz: drawnQuiz,
+            stale: false,
+            kept: quizKept,
+            noteMark: quizNoteMark,
+            refresh: quizRefresh,
+            claimMark: quizClaimMark,
+            blocks: blockText,
+            onJump: jumpTo,
+          }
+        : null,
+    [slug, drawnQuiz, quizKept, quizNoteMark, quizRefresh, quizClaimMark, blockText, jumpTo],
   );
 
   /**
@@ -2809,6 +3017,12 @@ export function Reader({
       /* The owner's only: the feed reads it whatever the experimental switch says
          since 2026-10-26 (spya-pkpqch, plan 261026g). */
       literature: isOwner ? ownerFeed.literature : null,
+      /* The owner's only, and the feed reads them only with the experimental
+         switch on: the mode is behind it (plan 261028c). */
+      explanations: drawnExplanations,
+      /* The owner's quiz, from the read the prose and the band share — never a
+         stale one, the prose's rule (plan 261029c). */
+      quiz: isOwner && drawnQuiz ? drawnQuiz : null,
       claims: marginaliaClaims,
       citations: marginaliaBibliography,
       comments,
@@ -2837,6 +3051,7 @@ export function Reader({
             onOpenAsked={openAskedFromMargin}
             onJump={jumpTo}
             onOpenFinding={openFindingFromMargin}
+            onOpenQuiz={openQuizAt}
           />
         </>,
       );
@@ -2870,6 +3085,9 @@ export function Reader({
     ownerFeed.relations,
     ownerFeed.notes,
     ownerFeed.literature,
+    drawnExplanations,
+    drawnQuiz,
+    openQuizAt,
     marginaliaClaims,
     marginaliaBibliography,
     comments,
@@ -3014,6 +3232,10 @@ export function Reader({
     if (handedItemChats.current.length > 0) {
       handedItemChats.current = handedItemChats.current.filter((h) => !known.has(h.id));
     }
+    setHandedItemChatSummaries((summaries) => {
+      const waiting = summaries.filter((summary) => !known.has(summary.id));
+      return waiting.length === summaries.length ? summaries : waiting;
+    });
     /* Waiting handoffs are not in `handedItemChats`: they become a stored
        thread only when the reader later sends the seeded question. Their
        draft origin is the bridge across that send and any corrected id, and
@@ -3173,6 +3395,57 @@ export function Reader({
     },
     [reopenItemChat, handToChat],
   );
+  /* **The ask box under the sources digest, and each of its paragraphs'
+     *Ask in chat*** (plan 261030b § The ask box): the reader's words, or the
+     paragraph's fixed question, above the digest's text, fenced and cut to
+     fit (`askAboutModelText`); its own origin, reopened if it has a chat. */
+  const askDigest = useCallback(
+    (digest: SourcesDigest, question: string) => {
+      const origin = digestOrigin(digest);
+      if (reopenItemChat(origin)) return;
+      handToChat(askAboutModelText({ kind: "digest", question, text: digestChatText(digest) }), "send", origin);
+    },
+    [reopenItemChat, handToChat],
+  );
+  const askDigestParagraph = useCallback(
+    (digest: SourcesDigest, number: number, paragraph: SourcesDigestParagraph) => {
+      const origin = digestParagraphOrigin(digest, number, paragraph);
+      if (reopenItemChat(origin)) return;
+      handToChat(
+        askAboutModelText({ kind: "digest-paragraph", question: DIGEST_PARAGRAPH_QUESTION, text: paragraph.text }),
+        "send",
+        origin,
+      );
+    },
+    [reopenItemChat, handToChat],
+  );
+  /* **The ask box under Summary's Brief or Fuller** (the same plan): one chat
+     per level of one summary. Not the paragraph button (`askAboutSummary`),
+     which waits and stores no origin. */
+  const askSummaryLevel = useCallback(
+    (level: SimpleLevel, summary: Pick<SimpleSummary, "generatedAt" | "levels">, question: string) => {
+      const origin = summaryLevelOrigin(summary, level);
+      if (reopenItemChat(origin)) return;
+      handToChat(askAboutModelText({ kind: level, question, text: summaryLevelText(summary, level) }), "send", origin);
+    },
+    [reopenItemChat, handToChat],
+  );
+  /* What the two boxes are handed: the owner's, and **not in view-as**, where
+     nothing may be sent on the owner's behalf; `null` draws no box, no
+     paragraph button and no mark. The server-backed summaries plus the direct
+     handoff bridge, so a slow refresh cannot put a fresh box back after Send. */
+  const digestChats = useMemo<SourcesDigestChats | null>(
+    () =>
+      owner && viewAsNonce() === null
+        ? { summaries: itemChatSummaries, onAsk: askDigest, onParagraph: askDigestParagraph, onOpen: openClaimChat }
+        : null,
+    [owner, itemChatSummaries, askDigest, askDigestParagraph, openClaimChat],
+  );
+  const summaryChats = useMemo<SummaryLevelChats | null>(
+    () =>
+      owner && viewAsNonce() === null ? { summaries: itemChatSummaries, onAsk: askSummaryLevel, onOpen: openClaimChat } : null,
+    [owner, itemChatSummaries, askSummaryLevel, openClaimChat],
+  );
   /* What Claims' claims are handed (ReceptionAndClaimsPanel.tsx § `ReceptionAndClaimsChats`).
      Memoised on the summaries, so the band re-renders when a chat appears or
      its latest line changes and not otherwise. */
@@ -3235,6 +3508,20 @@ export function Reader({
    * on every scroll (GPT Sol F5 on plan 261020g). Null for a visitor, whose
    * column draws no citations anyway. MarginaliaColumn.tsx § MarginCiteSenders.
    */
+  /* **An *Explained* line's two buttons** (plan 261028c): the anchored chat the
+     band's row sends, and the band itself, landing on the row. Owner only, as
+     the lines are. */
+  const openExplanationInBand = useCallback(
+    (explanationId: string) => {
+      setExplanationFocus(focusOn(explanationId));
+      showBand("explanations");
+    },
+    [showBand],
+  );
+  const marginExplanationActions = useMemo<MarginExplanationSenders | null>(
+    () => (isOwner ? { onAsk: askExplanationInChat, onOpen: openExplanationInBand } : null),
+    [isOwner, askExplanationInChat, openExplanationInBand],
+  );
   const marginCiteActions = useMemo<MarginCiteSenders | null>(
     () =>
       isOwner
@@ -3525,6 +3812,62 @@ export function Reader({
       openTheGuide,
       chipModes,
     ],
+  );
+  /**
+   * **_Add to glossary_ on a selection** — Greg, 2026-10-28 (spya-turkg3):
+   * *"When I highlight a piece of text, it gives me the option to highlight or
+   * comment it. Okay, great. Can we also have the option to add it to the
+   * glossary?"* Plan 261029d, Part 2.
+   *
+   * **Exactly the bar's *Look up “X”* for the selected words**, through the
+   * same `executor`: an entry that already names them is opened, and anything
+   * else is handed to the Glossary band's *Look up a term* box, whose finished
+   * answer adds the term for the owner (glossary.md § A finished answer adds
+   * the term). So the gates are the bar's: the owner, a settled glossary for
+   * an ask (`glossaryReady`, so nothing generates on open), and term-sized
+   * words (`parseAskedTerm`). Plus the Dock drawing Glossary, as `moreTerms`
+   * asks. `undefined` means no button anywhere.
+   */
+  const glossaryDrawn = dockDraws("glossary");
+  const selectionGlossary = useMemo(() => {
+    if (!isOwner || !glossaryDrawn) return undefined;
+    const proposalFor = (words: string) => glossaryProposalFor(words, { ready: glossaryReady, terms });
+    return {
+      offers: (words: string) => proposalFor(words) !== null,
+      /**
+       * **Whether it went**: decided again at the press, and `true` only for
+       * the runner's `close`. A `stay` (the entry was hidden since the chip
+       * appeared) or no runner leaves the selection and the highlight as they
+       * were, rather than throwing them away for nothing (GPT Sol, plan
+       * review F6). Both glossary runners answer synchronously.
+       */
+      add: (words: string, takeFocus = false): boolean => {
+        const proposal = proposalFor(words);
+        if (!proposal) return false;
+        const outcome = runProposal(executor.runners, proposal);
+        const went = outcome !== null && !(outcome instanceof Promise) && outcome.kind === "close";
+        if (went && takeFocus) {
+          setGlossarySelectionFocus({
+            ...(proposal.id === "glossary-open"
+              ? { kind: "term" as const, id: proposal.termId }
+              : { kind: "band" as const }),
+            n: ++glossarySelectionFocusNumber.current,
+          });
+        }
+        return went;
+      },
+    };
+  }, [isOwner, glossaryDrawn, glossaryReady, terms, executor]);
+  /** The chip's *Add to glossary*: a finger's words, put away as its other press puts them away. */
+  const chipGlossary = useMemo(
+    () =>
+      selectionGlossary && {
+        offers: selectionGlossary.offers,
+        add: (anchor: SelectionAnchor) => {
+          if (selectionGlossary.add(anchor.quote)) window.getSelection()?.removeAllRanges();
+        },
+      },
+    [selectionGlossary],
   );
   /**
    * **The reader's tags on this article, for the bar** (`ShelfRow.tags`). The
@@ -4006,6 +4349,8 @@ export function Reader({
               chats={entryChats}
               focus={termFocus}
               onFocusTaken={termFocusTaken}
+              selectionFocus={glossarySelectionFocus}
+              onSelectionFocusTaken={glossarySelectionFocusTaken}
             />
           );
         return artefacts?.glossary ? (
@@ -4039,7 +4384,7 @@ export function Reader({
             owner={isOwner}
             article={article}
             leafDepth={geometry.leafDepth}
-            sections={sections}
+            frontier={frontier}
             layoutKey={layoutKey}
             supplementOf={geometry.supplementOf}
             arcByRow={arcCells}
@@ -4087,7 +4432,15 @@ export function Reader({
           );
         /* `onAskChat` on the owner's band only: a visitor has no chat, and
            `VisitorSummaryBand` above has no such prop to be handed. */
-        return <SummaryBand slug={slug} article={article} onJump={bandJump} onAskChat={askAboutSummary} />;
+        return (
+          <SummaryBand
+            slug={slug}
+            article={article}
+            onJump={bandJump}
+            onAskChat={viewAsNonce() === null ? askAboutSummary : undefined}
+            chats={summaryChats}
+          />
+        );
       /* **Mounted for a visitor too, since 2026-09-04** — one branch rather
          than the owner/visitor pair the artefact modes have, because there is
          no artefact to carry and no second component to build: the default
@@ -4247,6 +4600,9 @@ export function Reader({
             onClaimFocusTaken={claimFocusTaken}
             findingFocus={findingFocus}
             onFindingFocusTaken={findingFocusTaken}
+            digestChats={digestChats}
+            digestFocus={digestFocus}
+            onDigestFocusTaken={digestFocusTaken}
             onOpenWork={openBibliographyWork}
           />
         );
@@ -4257,6 +4613,21 @@ export function Reader({
       case "faq":
         if (!owner) return artefacts?.faq ? <VisitorFaqBand faq={artefacts.faq} onJump={bandJump} /> : null;
         return <FaqBand slug={slug} onJump={bandJump} />;
+      /* **The owner's alone** (plan 261028c): no public projection, so a
+         visitor's band is `VisitorBand`, which `visitorGap` puts in the slot
+         before this switch is asked (POLICY.explanations, visitor.ts). Each
+         quote is a jump, and *Ask in chat* is the anchored passage chat. */
+      case "explanations":
+        return owner ? (
+          <ExplanationsBand
+            slug={slug}
+            onJump={bandJump}
+            onAsk={askExplanationInChat}
+            onExplanations={setOwnerExplanations}
+            focus={explanationFocus}
+            onFocusTaken={explanationFocusTaken}
+          />
+        ) : null;
       /* **The owner/visitor pair, since 2026-09-29.** A passage producer (the
          current stop) and a controller (← / → and the door after the stop's
          block), both published up here and both cleared when the band
@@ -4481,6 +4852,8 @@ export function Reader({
             slug={slug}
             shown={marginRoom}
             awaitingStructure={awaitingStructure(article.tree)}
+            bibliography={owner.bibliography}
+            quiz={owner.quiz}
             onFeed={setOwnerFeed}
           />
         )}
@@ -4658,6 +5031,10 @@ export function Reader({
        portal — reads its card and its "is this block real" answer from here.
        BlockLinkCard.tsx. */
     <BlockLinkProvider index={blockLinks} resolveXref={resolveXref} readingTimeFor={owner?.readingTime.timeFor}>
+    {/* Whether `.reader` below carries `band-covers`, for the bands drawn
+        inside it to say on `<html>` (band-root-flags.ts). The same expression
+        as the class, so the two cannot disagree. */}
+    <BandCoversContext.Provider value={fit.modeW === 0}>
     <div
       /* `text-alone` says the prose has no mode band beside it, so the
          stylesheet can centre the reading column and put the masthead over it
@@ -4680,10 +5057,11 @@ export function Reader({
          beside the `--mode-w` it is derived from. **`fit.modeW === 0`, not
          `bandCovers`**: it is also true when no band is open at all, and one
          rule wants exactly that — narrow Marginalia in Plain hides the
-         small-screen banner with `.band-covers:has(.mode-band, .marg-narrow)`
+         small-screen banner with `.reader.band-covers` and a flag on `<html>`
          (styles/narrow-window.css). So every rule keyed off this class also
-         names what is lying over the prose: `.mode-band`, or there
-         `.marg-narrow` — narrow-window.css § a band with no room,
+         names what is lying over the prose: `data-band-covers` (a band, said
+         by the band — band-root-flags.ts, from `BandCoversContext` above), or
+         there `data-marg-narrow` — narrow-window.css § a band with no room,
          tests/spine-width.test.ts, tests/layout-margin.test.ts. */
       className={`reader spine-${fit.spine}${fit.alone ? " text-alone" : ""}${
         fit.modeW === 0 ? " band-covers" : ""
@@ -4747,6 +5125,10 @@ export function Reader({
           constant is the word that decides it belongs here and not in a
           column. */}
       <Masthead article={article} slug={slug} onRenamed={onRenamed} archive={archive} readBand={readSoFarBand} />
+      {/* The masthead again, in brief, while the reader scrolls back on a small
+          device — ReminderBar.tsx says when. Not while a band is open: it
+          would lie over the band's own head (plan 261029d). */}
+      {!bandOpen && <ReminderBar article={article} readBand={readSoFarBand} />}
       {/* The statement, where a visitor's eye already is on arrival. The
           *persistent* half of it is the chip in the bar below, which is sticky;
           this is the sentence and the ask, which belong with the title. Not
@@ -4823,7 +5205,7 @@ export function Reader({
           BarStuckSentinel.tsx. */}
       {showCrumbs && <BarStuckSentinel />}
       {showBar && (
-        <div className="controls">
+        <div className="controls" ref={barFocusRef}>
           {/* First of all: what footing you are reading on outranks every control
               that follows. */}
           {!owner && <ViewOnlyChip sessionUnconfirmed={sessionUnconfirmed} sharedBy={sharedBy} />}
@@ -4863,6 +5245,8 @@ export function Reader({
         </div>
       )}
       <MarginCiteActions.Provider value={marginCiteActions}>
+      <MarginQuizContext.Provider value={marginQuiz}>
+      <MarginExplanationActions.Provider value={marginExplanationActions}>
       <TableView
         article={article}
         /* The route's slug, not `article.meta.slug` — TableView.tsx § `slug`
@@ -4938,6 +5322,8 @@ export function Reader({
         terms={termSelections}
         cites={citeSelections}
         xrefs={xrefs}
+        /* The owner's explanations, underlined in every mode (plan 261029j). */
+        explained={drawnExplanations}
         openTerm={term?.id ?? null}
         hitMarks={hitMarks}
         hitHues={hitHues}
@@ -4945,6 +5331,8 @@ export function Reader({
         onSelect={selectProse}
         onOpenComment={openCommentDialog}
       />
+      </MarginExplanationActions.Provider>
+      </MarginQuizContext.Provider>
       </MarginCiteActions.Provider>
       {/* **A finger's selection gets no `mouseup`**, so the `onSelect` above
           never hears of it on an iPad; this is the button it gets instead, and
@@ -4965,6 +5353,7 @@ export function Reader({
           key={`${slug}:${mode}`}
           suppressed={Boolean(annotating || overlay || openComment)}
           onSelect={selectProseByTouch}
+          glossary={chipGlossary}
         />
       )}
       {owner && annotating && (
@@ -5193,6 +5582,27 @@ export function Reader({
                     api.remove(id);
                     void setNote((current) => (current === id ? null : current));
                   },
+                  /* **_Add to glossary_, the chip's second press on a mouse's
+                     words** (plan 261029d). The reader selected to look a term
+                     up, not to mark it, so an untouched highlight goes as
+                     Copy's does; a touched one stays. The box closes either
+                     way, because the reader has gone to the glossary. */
+                  onAddToGlossary:
+                    selectionGlossary && openComment.quote !== undefined && selectionGlossary.offers(openComment.quote)
+                      ? () => {
+                          const id = openComment.id;
+                          const quote = openComment.quote;
+                          if (quote === undefined || !selectionGlossary.add(quote, true)) return false;
+                          const api = commentsNow.current;
+                          const row = api?.comments.find((comment) => comment.id === id);
+                          if (api && row && isPristineHighlight(row) && !copyOnlyProtected.current.has(id)) {
+                            copyOnlyProtected.current.add(id);
+                            api.remove(id);
+                          }
+                          void setNote((current) => (current === id ? null : current));
+                          return true;
+                        }
+                      : undefined,
                 }
               : undefined
           }
@@ -5356,6 +5766,11 @@ export function Reader({
            view (plan 261010e). Owner only, as the marks are. On a row with
            no note it also starts the one web search (plan 261018o). */
         onOpenCitedWork={owner ? openCitedWorkFromCard : null}
+        /* **An explained passage's card** (plan 261029j § 4): the list the
+           prose underlines, and the margin note's own two senders, so a chat
+           started from the card records the same origin as one from the band. */
+        explanations={drawnExplanations}
+        explanationActions={marginExplanationActions}
         quotes={quoteCard}
         blockText={blockText}
         notes={notes}
@@ -5363,6 +5778,7 @@ export function Reader({
         onJump={jumpTo}
         onFollowNote={followNote}
       />
+      {owner && experimental.on && <ExplanationsFeed slug={slug} bandOpen={mode === "explanations"} onExplanations={setOwnerExplanations} />}
 
       {/* The mode band. Rendered only in its mode, which is what keeps the
           fetch inside it from being charged to every reader of every article —
@@ -5520,6 +5936,7 @@ export function Reader({
           is over the bars it is measuring. ViewportProbe.tsx. */}
       <ViewportProbe laidOutWidth={windowWidth} />
     </div>
+    </BandCoversContext.Provider>
     </BlockLinkProvider>
   );
 }

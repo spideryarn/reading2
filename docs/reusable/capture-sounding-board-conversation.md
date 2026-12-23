@@ -4,7 +4,7 @@ Transform conversations into structured, preservable documents that capture nuan
 context for future reference and reflection.
 
 > **Provenance.** Copied 2026-08-24 from
-> [`docs/instructions/CAPTURE_SOUNDING_BOARD_CONVERSATION.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/instructions/CAPTURE_SOUNDING_BOARD_CONVERSATION.md)
+> [`docs/obsolete/instructions/CAPTURE_SOUNDING_BOARD_CONVERSATION.md`](https://github.com/gregdetre/gjdutils/blob/main/docs/obsolete/instructions/CAPTURE_SOUNDING_BOARD_CONVERSATION.md)
 > in gregdetre/gjdutils — see [gjdutils-instructions.md](gjdutils-instructions.md).
 
 ## Core Principles

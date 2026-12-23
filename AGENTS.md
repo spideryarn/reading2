@@ -68,7 +68,8 @@ listed here; the names under each are files in `docs/project/`.
   `column-context.md` (history: the gist columns' fisheye) ·
   `structure.md` (the tree in the band: two columns or a nested list) ·
   `reading-time.md` (where you have spent time, down the spine) ·
-  `maths.md` (TeX in the prose, drawn as maths) · `glossary.md` · `summaries.md` ·
+  `maths.md` (TeX in the prose, drawn as maths) · `glossary.md` ·
+  `explanations.md` (the places a reader would get stuck, explained in the margin) · `summaries.md` ·
   `ideas.md` (the propositions the piece assumes) ·
   `quotes.md` (the lines worth keeping) ·
   `timeline.md` (when the piece says these things happened) ·
@@ -194,9 +195,12 @@ That's fine. Every doc has exactly one owner, and `tests/doc-links.test.ts` enfo
   before the work is called done. [investigations.md](docs/project/investigations.md)
 - **`docs/user-feedback/`** — one note per reader report: their words, what we did, and which of the
   three endings it got — [feedback-reports.md](docs/project/feedback-reports.md).
+- **`user-conversations-private/`** (top of the repo, gitignored because this repo is public) —
+  transcripts of Greg's conversations with readers, one file each, named `yyMMdd<letter>-…`. On Greg's
+  Mac only.
 - **[`docs/reusable/`](docs/reusable/README.md)** — notes that aren't about this project and are
   meant to be carried elsewhere, several copied in from Greg's
-  [gjdutils](https://github.com/gregdetre/gjdutils/tree/main/docs/instructions) library of "how to
+  [gjdutils](https://github.com/gregdetre/gjdutils/tree/main/docs/obsolete/instructions) library of "how to
   do this kind of task well" instructions. **When a task matches one, follow it rather than
   inventing a process.** The index is [docs/reusable/README.md](docs/reusable/README.md); the one
   worth knowing unprompted is [silent-success.md](docs/reusable/silent-success.md). One of them is a
@@ -463,7 +467,7 @@ nothing else has a copy of.
   no framework churn while the ideas are still moving. Two exceptions exist, both Greg's, both
   weighed rather than slipped past: **Postgres** (a single writable disk is what serverless doesn't
   have) and **shadcn + Tailwind v4**. Check
-  [principles.md § Prefer boring](docs/project/principles.md#2-prefer-boring) before adding a third.
+  [principles.md § Prefer boring](docs/project/principles.md#4-prefer-boring) before adding a third.
 - **Prefer simple over easy.** Simple means un-braided — each piece does one thing and can be read on
   its own; easy just means quick to write. Reuse the machinery that's already here rather than adding
   a second way to do the same thing — before writing a helper, check
@@ -477,7 +481,7 @@ nothing else has a copy of.
   add the complexity or the optimisation later, once something shows it is needed. When a choice
   would add complexity, a dependency or a trade-off, name it at the point of choosing — in the plan
   and in chat — so Greg decides it rather than inherits it.
-  [principles.md § Simpler first](docs/project/principles.md#3-simpler-first). **Ask the other way round
+  [principles.md § Simpler first](docs/project/principles.md#5-simpler-first). **Ask the other way round
   too:** when a small product tweak — dropping a case, changing a default — would take a lot of the
   engineering out, ask Greg before you build the hard version. Often that's the route we'll prefer.
 - **Let the types catch it.** Make a wrong state something the compiler refuses, not something a

@@ -491,9 +491,12 @@ export async function exportArticle(
   if (revision.citationBlurbs)
     await put("article_revisions", "citation-blurbs.json", revision.citationBlurbs);
   if (revision.situate) await put("article_revisions", "situate.json", revision.situate);
+  if (revision.sourcesDigest) await put("article_revisions", "sources-digest.json", revision.sourcesDigest);
   if (revision.quiz) await put("article_revisions", "quiz.json", revision.quiz);
   if (revision.faq) await put("article_revisions", "faq.json", revision.faq);
   if (revision.relations) await put("article_revisions", "relations.json", revision.relations);
+  if (revision.explanations)
+    await put("article_revisions", "explanations.json", revision.explanations);
   /* Missing until 2026-10-09 (qi-mv7wk6ap): the bundle carried a stored debate
      inside content/revision.json all along, and this rollback silently didn't. */
   if (revision.reception) await put("article_revisions", "reception.json", revision.reception);
@@ -1053,6 +1056,12 @@ export async function exportArticle(
     for (const row of rows.readingTime) seconds[row.blockId] = row.seconds;
     await put("reading_time", "reading-time.json", { seconds });
   }
+  /* Where the owner last was, on any device — plan 261029f. */
+  if (rows.readingPlace.length) {
+    await put("reading_place", "reading-place.json", {
+      places: rows.readingPlace.map((row) => ({ blockId: row.blockId, savedAt: row.savedAt.toISOString() })),
+    });
+  }
 
   /* The owner's added Skim briefs, oldest first, with each route as stored —
      plan 261027d. */
@@ -1098,6 +1107,9 @@ export async function exportArticle(
         question: row.question,
         answer: row.answer,
         reply: row.reply,
+        /* The hidden check's word, since plan 261030c: `null` when it failed
+           or declined, and on every row from before — never "wrong". */
+        verdict: row.verdict,
         createdAt: row.createdAt.toISOString(),
       })),
     });

@@ -12,6 +12,7 @@ Up: [dev-and-deployment-overview.md](dev-and-deployment-overview.md)
   microphone is on, the one-minute deadline) and
   [§ The draft survives a reload](#the-draft-survives-a-reload-since-2026-10-10)
 - [§ Your earlier reports](#your-earlier-reports-since-2026-09-16) — the Earlier tab, [§ Shipped or not](#shipped-or-not-since-2026-09-30) (how a note's header becomes a "shipped" mark), [§ What became of each report](#what-became-of-each-report-for-an-admin-since-2026-10-07) (an admin's four statuses, the `#number`, and the note's comment), and [§ Questions for an admin](#questions-for-an-admin-and-replies-to-them-since-2026-10-07) (an agent's questions at the top of *Needs a decision*, the reply box and its microphone, where a reply is stored), and [§ Adding to an earlier report](#adding-to-an-earlier-report-since-2026-10-10) (an admin's addendum to their own report)
+- [§ How old the release is](#how-old-the-release-is-for-an-admin-since-2026-10-30) — an admin's note in the tab row: the release's age and a link to `/changelog`
 - [§ The thank-you](#the-thank-you-and-getting-out-of-it) — the message after sending, and the toast
 - [§ The keyboard](#the-keyboard-and-the-button-under-it) — the phone keyboard's Done/Send, and shortcuts
 - [§ Where it came from](#where-it-came-from) — Greg's original request, verbatim
@@ -124,6 +125,23 @@ unchanged, which is what makes the instruction above still true for a reader who
 toggle. One reassurance was folded out of the disclosure and rides under the three asks; the rest of
 it went. `KindHint` in [`FeedbackDialog.tsx`](../../src/web/FeedbackDialog.tsx) is the whole of it,
 pinned by `tests/feedback-dialog.test.tsx`.
+
+**Since 2026-10-28 an admin has a third kind, *A discussion*** (`spya-zytb0g`). Greg wanted
+somewhere for
+
+> a question or a discussion where I'm going to ramble for a bit, raise some ideas, and I'm going to
+> expect the model to come back with its own responses or proposals that we'll discuss some further,
+> and then eventually go and build them.
+>
+> — Greg, 2026-10-28
+
+Its hint says to think out loud, and that the reply comes back under *Needs a decision* as thoughts
+and proposals, with nothing built until he says so. **It is an admin's alone**, in the dialog and in
+the route, which refuses it from anybody else with the same 400 as any unknown kind: only an admin
+can read a reply, so a kind that promises a conversation is offered only where one can happen.
+Whether readers should get it later is an open question for Greg, not built. A saved draft under it
+comes back unset for anyone without the button.
+[261028b](../plans/261028b-feedback-discussions-monospace-mockups-and-admin-mockups-page.md).
 
 The three old columns were backfilled into `body` under their old headings and **dropped**, so there
 is one shape in the table rather than two. The route still accepts the old three from a tab loaded
@@ -465,8 +483,14 @@ postmortem [261008c](../postmortems/261008c-needs-a-decision-lists-reports-nobod
 - **What a thread shows.** The ids, `q-k3m9qt · about #301 (spya-mdp0em)`, the ones to say to the
   Overseer in a terminal (`feedback-questions.ts --show q-…` prints the file); when it was asked;
   its title and text, which an agent wrote, in the model's face and as plain text with its line
-  breaks ([fonts.md](fonts.md)), everything after a line that is exactly `Details` shut under
-  *Details*; the report it is about, whole and shut, under *Your report #301*, **or, since
+  breaks ([fonts.md](fonts.md)), and the lines between two lines that are exactly ```` ``` ````
+  in the monospace, unwrapped and scrolling sideways, for an ASCII mockup (since 2026-10-28,
+  [plan 261028b](../plans/261028b-feedback-discussions-monospace-mockups-and-admin-mockups-page.md);
+  the compiler refuses an unclosed fence, and a row published with one is drawn as plain text);
+  a mockup's id (`m-k3m9qt`) outside such a block, a button that opens the mockup after its
+  surrounding plain-text run, inside the dialog, since 2026-10-29: a link to its page stranded Greg's home-screen web
+  app outside the dialog ([plan 261029g](../plans/261029g-mockups-shown-inside-the-feedback-dialog-ascii-by-default.md));
+  everything after a line that is exactly `Details`, outside such a block, shut under *Details*; the report it is about, whole and shut, under *Your report #301*, **or, since
   2026-10-20, a reader's** (below); and the admin's replies, in the reader's face: first those **an agent has
   acted on**, each marked *acted on*, with a line saying what happened next is written in the
   question; then those **no agent has acted on yet**. At most the newest five of each, with a count
@@ -621,6 +645,35 @@ box shows again.
 [261010o](../plans/261010o-addendum-to-an-earlier-feedback-report.md) has the design, what the
 review changed, and what was deferred (other readers, `/admin/feedback`).
 
+### How old the release is, for an admin, since 2026-10-30
+
+> In the feedback dialogue, for admins: at the top, can we include a link to the changelog and some
+> kind of indication of when the most recent release came out? You know, three hours ago, six hours
+> ago, whatever.
+>
+> — Greg, 2026-10-30 (`spya-hgpctx`)
+
+At the far end of the tab row, after *Needs a decision*, for an admin only:
+*"Released 3 hours ago · Changelog"*, the link opening
+`/changelog` in a new tab. The time is the build time, which is what a release's `version` is
+([changelog.md § The pending release](changelog.md#the-pending-release)); when the deploy watcher
+has seen a different build live, that one is dated. The line says whether this tab is older or an
+older release is live after a rollback; it does not mistake every difference for a newer deploy.
+It comes after the head in the DOM, so Close is still what the dialog focuses first. It was its own
+line under the title until Greg asked for the room back:
+
+> Can we move that onto the same row as right earlier and needs a decision so that it doesn't use up
+> vertical space?
+>
+> — Greg, 2026-10-31 (`spya-j8xe8w`)
+
+At the panel's 34rem-or-narrower base width it is the short form, *"2h ago · Changelog"*, so it
+does not make the row taller; the long form begins at the panel's 1024px widening step. It sits
+beside the tablist rather than in it, because a link is not a tab.
+`FeedbackDialog.tsx § ReleaseLine`;
+[261030d](../plans/261030d-feedback-dialog-shows-admins-the-release-age-and-a-changelog-link.md),
+[261031a](../plans/261031a-feedback-dialog-release-line-on-the-tab-row.md).
+
 ## The thank-you, and getting out of it
 
 > After submitting a bit of feedback in the feedback dialogue, it says something like thank you that
@@ -632,11 +685,11 @@ review changed, and what was deferred (other readers, `/admin/feedback`).
 >
 > — Greg, 2026-09-05
 
-**Three sentences, not two.** The toggle may be left alone and *"don't default to Problem"* makes
+**Four sentences, not two.** The toggle may be left alone and *"don't default to Problem"* makes
 that the common case, so `THANKS` in [`FeedbackDialog.tsx`](../../src/web/FeedbackDialog.tsx) is
-keyed by problem, suggestion and neither. They carry **no bracketed code** and are not in
-`src/messages.ts`, for the two halves of the same reason: that file is about failures a model call
-can return, and a thank-you is not a failure
+keyed by problem, suggestion, an admin's discussion, and neither. They carry **no bracketed code**
+and are not in `src/messages.ts`, for the two halves of the same reason: that file is about failures
+a model call can return, and a thank-you is not a failure
 ([copy.md § The bracketed code](copy.md#the-bracketed-code)).
 
 **The kind is the one that was sent**, read from the send's own closure rather than from the live
@@ -872,7 +925,7 @@ owner-filtered store, because nobody can consent for somebody else's piece; and 
 sentence promises stays behind. The build and its reasons are in
 [plan 260913a](../plans/260913a-send-the-source-file-and-the-article-with-extra-diagnostics.md).
 
-`kind` is the second sort: two values and a null, `FEEDBACK_KINDS` in
+`kind` is the second sort: three values and a null, `FEEDBACK_KINDS` in
 [`src/types.ts`](../../src/types.ts). It rides to Sentry as a tag, and **as no tag at all when the
 reader did not say** — a tag whose value is `""` is one Sentry will group by, while "the ones nobody
 classified" is a filter on the tag being missing.

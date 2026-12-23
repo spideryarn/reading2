@@ -197,7 +197,7 @@ import {
 } from "./params.js";
 import { METADATA_RERUN_STEPS, RERUN_LABEL, RERUN_LANDS_IN, type MetadataRerunStep, rerunCommand } from "./rerun-commands.js";
 import { rewriteHeld } from "./rewrite-hold.js";
-import { SECTION_ROWS, archiveCommand, exportCommand, originalCommand, sectionCommand } from "./article-commands.js";
+import { RESET_SECTION_ROW, SECTION_ROWS, archiveCommand, exportCommand, originalCommand, sectionCommand } from "./article-commands.js";
 import { openUploadedOriginal, type Original } from "./SourceLink.js";
 import { downloadExport } from "./export-download.js";
 import type { ArchiveControl } from "./useArchive.js";
@@ -420,6 +420,7 @@ export function besideTheModes({
   openFeedback,
   queue,
   extensionStore,
+  experimentalOn,
 }: {
   article: CommandBarArticle | undefined;
   /** The Dock drawer's `onPanel`, already bound to `"questions"`, or absent. */
@@ -431,6 +432,10 @@ export function besideTheModes({
   /** `EXTENSION_STORE_URL`, or `null` on a device the extension is not for
    *  (§ `extensionRow`). Tests that mean every row the bar can draw pass one. */
   extensionStore: string | null;
+  /** The reader's experimental switch: *Start this article again* leads to a
+   *  row drawn only while it is on (article-commands.ts § `RESET_SECTION_ROW`).
+   *  Tests that mean every row the bar can draw pass `true`. */
+  experimentalOn: boolean;
 }): readonly Command[] {
   return [
     ...(article === undefined ? [] : articleRows(article)),
@@ -440,7 +445,7 @@ export function besideTheModes({
        (command-match.ts § `CommandWords.typedOnly`). The Metadata rows first —
        a section, Archive, Export — then the fourteen *Run again*: on a tie the
        one-of-a-kind row is the likelier meaning. */
-    ...(article === undefined ? [] : metadataRows(article)),
+    ...(article === undefined ? [] : metadataRows(article, experimentalOn)),
     /* Before the *Run again* rows: for `glossary`, adding to the list is the
        likelier and the gentler meaning than writing it again. */
     ...(article === undefined ? [] : findMoreRows(article)),
@@ -813,11 +818,16 @@ function goToSection(article: CommandBarArticle, section: MetadataSection): Acti
  * `shelfRow` says which pages hand one in), and Archive only while the
  * controller knows which way round the article is.
  */
-function metadataRows(article: CommandBarArticle): readonly Command[] {
+function metadataRows(article: CommandBarArticle, experimentalOn: boolean): readonly Command[] {
   const own = article.shelfRow;
   const original = article.original;
   return [
     ...SECTION_ROWS.map((row) => sectionCommand(row, () => goToSection(article, row.section))),
+    /* Only while the reset it leads to is drawn: Metadata.tsx § `RerunSection`'s
+       `reset`, the same switch. */
+    ...(experimentalOn
+      ? [sectionCommand(RESET_SECTION_ROW, () => goToSection(article, RESET_SECTION_ROW.section))]
+      : []),
     ...(original === undefined ? [] : [originalRow(article.slug, original)]),
     ...(own === undefined ? [] : [...archiveRows(own.archive), exportRow(article.slug)]),
   ];
@@ -2133,7 +2143,7 @@ export function CommandBar({
           ? structureInSearch(article?.search ?? "")
           : undefined,
       }),
-      ...besideTheModes({ article, openComments, openFeedback, queue, extensionStore }),
+      ...besideTheModes({ article, openComments, openFeedback, queue, extensionStore, experimentalOn: experimental.on }),
       /* Typed-only, so where it sits matters only on a tie — and there the
          page's own rows should win. */
       ...experimentalRows(experimental),
@@ -2565,11 +2575,12 @@ export function CommandBar({
   const dictationBusy = dictate.busy;
   /**
    * **When a press on the ask button would be refused** — `ask`'s own guards,
-   * as the reader can see them: a sentence already out, a run starting, the
-   * microphone on or its words on their way. `ask` is still the lock; this is
+   * as the reader can see them: a sentence already out, a run starting. Not
+   * the microphone: pressed while dictating, the button stops it and presses
+   * Enter once the words land (spya-gjcyq3). `ask` is still the lock; this is
    * the row's `aria-disabled` again, for the same reason.
    */
-  const askRefused = dictationBusy || said?.kind === "asking" || said?.kind === "pending";
+  const askRefused = said?.kind === "asking" || said?.kind === "pending";
   /* **The bar stays mounted when it closes**, so the hook's cleanup never runs
      and a microphone left on would go on recording behind a shut bar.
      `dictation.toggle`, not the field's, which would put the focus back into a
@@ -3008,7 +3019,10 @@ export function CommandBar({
                  question whose answer is now a row that spends: the repeat
                  must not confirm it. */
               if (e.repeat) return;
-              enter();
+              /* Through the field: while dictating, stop the microphone and
+                 press Enter once the words land (`onDone` is `enter`);
+                 idle, `enter` now (spya-gjcyq3). */
+              dictate.submit();
             }
           }}
         />
@@ -3056,7 +3070,7 @@ export function CommandBar({
             refusal. **After the bar's status line, not before it**: the strip
             carries a live region of its own (DictationStrip.tsx), and the
             bar's is the one a reader and every test here looks for first. */}
-        <DictationStrip dictation={dictate.dictation} sendingAfter={dictate.sendingAfter} done="enter" />
+        <DictationStrip dictation={dictate.dictation} sendingAfter={dictate.sendingAfter} unsent={dictate.unsent} done="enter" />
 
         {shown.length === 0 ? (
           /* Greg's answer 3: no search fallback, no list of everything, and
@@ -3089,7 +3103,12 @@ export function CommandBar({
                        suggestions replace this button; a finger tap must not
                        summon the phone keyboard. */
                     const fromKeyboard = e.detail === 0 && document.activeElement === e.currentTarget;
-                    ask();
+                    /* While dictating it is Enter's touch twin: stop, and
+                       press Enter once the words land — the same function a
+                       double press on Stop runs (Sol's plan review of 261103b,
+                       P3: a phone may have no Enter key on screen). */
+                    if (dictationBusy) dictate.submit();
+                    else ask();
                     if (fromKeyboard && !askRefused) inputRef.current?.focus({ preventScroll: true });
                   }}
                 >

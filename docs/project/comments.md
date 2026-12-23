@@ -125,6 +125,11 @@ later from its mark, the drawer or a link is an ordinary box. Only a fresh box h
   neighbour.
 - **A hint**: *Highlighted. Click away to keep it.*
 - **Copy** ([§ Copying the passage](#copying-the-passage)).
+- **Add to glossary**, since 2026-10-29, the finger's chip's second button for a mouse: the words go
+  to the glossary as the command bar's *Look up "X"* would send them, the box closes, and an
+  untouched highlight is taken off as Copy takes it off. Offered only where the glossary can take
+  the words ([glossary.md § Looking a term up](glossary.md#looking-a-term-up),
+  [261029d](../plans/261029d-a-reminder-bar-at-the-top-and-add-a-selection-to-the-glossary.md)).
 
 **Pristine** is the word for a row that is still exactly what the selection wrote: yellow, no
 words, no conversation, no answer, no placement (`isPristineHighlight` in
@@ -245,9 +250,10 @@ words, not the box losing them.
 
 Three things follow from storing on the way out, and the last two hold for every create:
 
-- **A draft stored mid-dictation is stored as the box stands.** Save refuses while the microphone is
-  armed because better words are about to arrive; at an exit nothing better will, so the words the
-  reader could see are kept ([dictation.md § Adding it to a box](dictation.md#adding-it-to-a-box)).
+- **A draft stored mid-dictation is stored as the box stands.** Save pressed while the microphone is
+  armed stops it and waits, because better words are about to arrive; at an exit nothing better
+  will, so the words the reader could see are kept
+  ([dictation.md § Send while dictating](dictation.md#send-while-dictating-stops-and-sends)).
 - **A create made before the comment list has loaded waits for it**, inside `useComments.create`.
   The Save button already waited ([260908c](../postmortems/260908c-an-opening-read-can-erase-a-later-write.md));
   a box that is going away has no button to wait at, so the order is kept one layer down as well.

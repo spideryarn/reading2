@@ -225,6 +225,7 @@ const STEPS = [
   "quiz",
   "faq",
   "relations",
+  "explanations",
   "sketch",
   "illustrated",
   "reception",
@@ -232,6 +233,7 @@ const STEPS = [
   "bibliography",
   "citation-blurbs",
   "situate",
+  "sources-digest",
   "crossrefs",
   "simple",
 ] as const;

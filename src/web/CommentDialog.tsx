@@ -17,6 +17,7 @@
  * are not looking at. Reading order, not ask order — see comment-nav.ts.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRootFlag } from "./root-flags.js";
 import { ChevronLeft, ChevronRight, Globe, LoaderCircle, X } from "lucide-react";
 import { PROVIDER_UNREADABLE, worthRetrying } from "../messages.js";
 import { isImeComposing } from "./key-chord.js";
@@ -138,6 +139,14 @@ export interface FreshBox {
    * the highlight off and close. Called only while the row is untouched.
    */
   onCopiedOnly(): void;
+  /**
+   * **Look these words up in the glossary** — the selection chip's second
+   * press, here for a mouse (plan 261029d). Reader decides what happens to the
+   * highlight and closes the box. Absent when the glossary cannot take these
+   * words, and then there is no button. `false`: nothing happened, and the
+   * box stays.
+   */
+  onAddToGlossary?: (() => boolean) | undefined;
 }
 
 interface Props {
@@ -580,6 +589,11 @@ export function CommentDialog({
     };
   }, []);
 
+  /* While this box is drawn the narrow window's bar stays home, since the box
+     is anchored to the bar's resting room (narrow-window.css § the guard).
+     `side-dialog` is counted, so the other two dialogs can hold it too. */
+  useRootFlag("side-dialog", true);
+
   return (
     <aside
       /* How the comment-change effect above asks "is focus already in here?" */
@@ -862,15 +876,11 @@ export function CommentDialog({
           className="cmt-followup"
           onSubmit={(e) => {
             e.preventDefault();
-            /* Not while a transcript is on its way: `readOnly` stops typing and
-               not Enter, and sending here would hand chat the rough guess a
-               moment before the good words landed. GPT Sol's plan review. */
-            /* **And not while the microphone is still on.** `readOnly` is the
-               two seconds after the reader presses stop; `armed` is the
-               microphone actually recording, and Enter arrives from a soft
-               keyboard as readily as from a hard one. dictation.md § Adding it
-               to a box calls this the guard everybody forgets. */
-            askFollowUp();
+            /* Never the rough live guess: while the microphone is on or its
+               words are on their way, `submit` stops it and asks once the
+               transcript lands; idle, it is `askFollowUp` (the field's
+               `onDone`, which still refuses while busy). spya-gjcyq3. */
+            dictate.submit();
           }}
         >
           <input
@@ -909,15 +919,15 @@ export function CommentDialog({
           <button
             type="submit"
             className="linky"
-            /* **`armed` as well as `readOnly`**, or the button stays lit over a
-               submit handler that returns without doing anything — the guard
-               above is correct and silent, which is the worse half of the two.
-               GPT Sol, 2026-09-04. */
-            disabled={dictate.busy || !followUp.trim()}
+            /* **Live while dictating**: the form's submit goes through
+               `dictate.submit`, which stops the microphone and asks once the
+               words land (spya-gjcyq3). Empty is a refusal only when no words
+               are on their way. */
+            disabled={!dictate.busy && !followUp.trim()}
           >
             Ask in chat
           </button>
-          <DictationStrip dictation={dictate.dictation} sendingAfter={dictate.sendingAfter} />
+          <DictationStrip dictation={dictate.dictation} sendingAfter={dictate.sendingAfter} unsent={dictate.unsent} />
         </form>
       )}
 
@@ -985,6 +995,29 @@ export function CommentDialog({
                   : ""}
             </span>
           </>
+        )}
+        {isFresh && own && fresh.onAddToGlossary && (
+          <Tooltip
+            content={
+              pristine
+                ? "Looks these words up in the glossary and takes the highlight off again."
+                : "Looks these words up in the glossary. The highlight stays."
+            }
+          >
+            <button
+              type="button"
+              className="linky cmt-glossary"
+              onClick={() => {
+                /* The reader has gone to the Glossary band, which may now cover
+                   the prose: focus is not sent back to a passage behind it
+                   (GPT Sol, plan review F3). If nothing happened, the box is
+                   still open and the next close restores as usual. */
+                if (fresh.onAddToGlossary?.()) closedByPress.current = true;
+              }}
+            >
+              Add to glossary
+            </button>
+          </Tooltip>
         )}
         {own && (
           <button type="button" className="linky cmt-delete" onClick={own.onDelete}>
