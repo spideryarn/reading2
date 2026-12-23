@@ -6,9 +6,15 @@
  */
 
 const ACCOUNT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
-const BOX_SPIDERYARN = "/home/greg/code/spideryarn2";
+/** The checkout on the box whose `claude-accounts` every launch runs: the only place that says so.
+ * Cutover changes this line, and jobs generated before it keep the old path, which must stay working. */
+const BOX_ACCOUNTS_CHECKOUT = "/home/greg/code/spideryarn2";
 
 const shq = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
+
+/** Shell text that runs `claude-accounts <args>` on the box; `args` arrives already quoted. */
+const boxAccountsCommand = (args: string): string =>
+  `cd ${shq(BOX_ACCOUNTS_CHECKOUT)} && ${shq("node_modules/.bin/tsx")} scripts/claude-accounts.ts ${args}`;
 
 export function requestedClaudeAccount(requested: string | undefined): string {
   return requested ?? "auto";
@@ -111,11 +117,9 @@ export function accountResolveCommand(
   sessionUuid = launchName,
   waitSeconds = 0,
 ): string {
-  return (
-    `cd ${shq(BOX_SPIDERYARN)} && ` +
-    `${shq("node_modules/.bin/tsx")} scripts/claude-accounts.ts resolve ` +
-    `--account ${shq(requested)} --launch-name ${shq(launchName)} --session-uuid ${shq(sessionUuid)} ` +
-    `--wait-seconds ${shq(String(waitSeconds))}`
+  return boxAccountsCommand(
+    `resolve --account ${shq(requested)} --launch-name ${shq(launchName)} --session-uuid ${shq(sessionUuid)} ` +
+    `--wait-seconds ${shq(String(waitSeconds))}`,
   );
 }
 
@@ -133,7 +137,7 @@ export function accountResolveCommand(
  * the primary's copy of this code, and a change that has not landed on `dev`
  * and been pulled there is simply not present.
  */
-export function accountResolveFailure(stderr: string, requested: string, boxCheckout = BOX_SPIDERYARN): string {
+export function accountResolveFailure(stderr: string, requested: string, boxCheckout = BOX_ACCOUNTS_CHECKOUT): string {
   const lines = stderr.trim().split("\n").map((line) => line.trim()).filter(Boolean);
   const cause = lines.find((line) => /Error:|ERR_[A-Z_]+|FATAL/.test(line)) ?? lines.at(-1) ?? "no output";
   const missingModule = stderr.includes("ERR_MODULE_NOT_FOUND") && stderr.includes("claude-accounts.ts");
@@ -145,10 +149,7 @@ export function accountResolveFailure(stderr: string, requested: string, boxChec
 }
 
 export function accountOutcomeCommand(sessionUuid: string, outcome: "started" | "completed" | "failed"): string {
-  return (
-    `(cd ${shq(BOX_SPIDERYARN)} && ${shq("node_modules/.bin/tsx")} scripts/claude-accounts.ts outcome ` +
-    `--session-uuid ${shq(sessionUuid)} --value ${shq(outcome)})`
-  );
+  return `(${boxAccountsCommand(`outcome --session-uuid ${shq(sessionUuid)} --value ${shq(outcome)}`)})`;
 }
 
 /**
@@ -169,8 +170,7 @@ export function accountJobLines(
   if (account.stateDir === null) return "";
   return [
     `[ -d ${shq(account.stateDir)} ] || ${failures.missingConfig}`,
-    `${verifyCommand ?? (`(cd ${shq(BOX_SPIDERYARN)} && ${shq("node_modules/.bin/tsx")} scripts/claude-accounts.ts verify ` +
-      `--account ${shq(account.name)}${cwd === undefined ? "" : ` --cwd ${shq(cwd)}`} >/dev/null)`)} || ${failures.wrongIdentity}`,
+    `${verifyCommand ?? `(${boxAccountsCommand(`verify --account ${shq(account.name)}${cwd === undefined ? "" : ` --cwd ${shq(cwd)}`}`)} >/dev/null)`} || ${failures.wrongIdentity}`,
   ].join("\n");
 }
 

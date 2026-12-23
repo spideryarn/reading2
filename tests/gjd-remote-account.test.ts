@@ -8,6 +8,7 @@ import {
   accountJobLines,
   accountOutcomeCommand,
   accountResolveCommand,
+  accountResolveFailure,
   accountTmuxFlag,
   accountTmuxPrefix,
   parseResolvedLaunchAccount,
@@ -49,6 +50,35 @@ describe("the on-box account resolution boundary", () => {
     ["missing display email", JSON.stringify({ ...resolved, displayEmail: "" })],
   ])("refuses %s", (_label, raw) => {
     expect(parseResolvedLaunchAccount(raw).kind).toBe("refused");
+  });
+});
+
+/** Written out in full, and passing before the path moved behind one name (slice 1b, plan 261223a):
+ * launches already queued on the box hold this exact text. */
+describe("the generated box commands, byte for byte", () => {
+  const CD = "cd '/home/greg/code/spideryarn2' && 'node_modules/.bin/tsx' scripts/claude-accounts.ts";
+
+  it("resolve, outcome and verify", () => {
+    expect(accountResolveCommand("auto", "agent-one", "session-one", 7200)).toBe(
+      `${CD} resolve --account 'auto' --launch-name 'agent-one' --session-uuid 'session-one' --wait-seconds '7200'`,
+    );
+    expect(accountResolveCommand("it's", "agent-one")).toBe(
+      `${CD} resolve --account 'it'\\''s' --launch-name 'agent-one' --session-uuid 'agent-one' --wait-seconds '0'`,
+    );
+    expect(accountOutcomeCommand("session-one", "failed")).toBe(`(${CD} outcome --session-uuid 'session-one' --value 'failed')`);
+    const failures = { missingConfig: "FAIL_CONFIG", wrongIdentity: "FAIL_IDENTITY" };
+    expect(accountJobLines(resolved, failures)).toBe(
+      `[ -d '/tmp/claude-pool-two' ] || FAIL_CONFIG\n(${CD} verify --account 'pool-two' >/dev/null) || FAIL_IDENTITY`,
+    );
+    expect(accountJobLines(resolved, failures, undefined, "/repo/worktree")).toBe(
+      `[ -d '/tmp/claude-pool-two' ] || FAIL_CONFIG\n(${CD} verify --account 'pool-two' --cwd '/repo/worktree' >/dev/null) || FAIL_IDENTITY`,
+    );
+  });
+
+  it("the hint when the box has no such command", () => {
+    expect(accountResolveFailure("Error [ERR_MODULE_NOT_FOUND]: claude-accounts.ts", "auto")).toContain(
+      " — /home/greg/code/spideryarn2 has no scripts/claude-accounts.ts",
+    );
   });
 });
 

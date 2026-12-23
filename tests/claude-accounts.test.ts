@@ -119,7 +119,7 @@ function codexBaseDeps(root: string, output: string[] = []): Partial<ClaudeAccou
   writeFileSync(ambient, 'model = "gpt-test"\nmodel_reasoning_effort = "high"\napprovals_reviewer = "auto_review"\n[tui]\nnotifications = true\n');
   return {
     homeDir: root,
-    repoRoot: path.join(root, "repo"),
+    trustedRepo: () => ({ ok: true, dir: path.join(root, "repo") }),
     registryPath: path.join(root, ".claude-accounts", "registry.json"),
     codexConfigSource: ambient,
     codexDoctor: (stateDir) => codexDoctorValue(stateDir),
@@ -1863,24 +1863,22 @@ describe("on-box account resolution", () => {
 
 describe("primaryRepoRoot", () => {
   const PRIMARY = "/home/greg/code/spideryarn2";
-  const common = () => `${PRIMARY}/.git`;
+  const primary = () => ({ path: PRIMARY });
 
   /* The bug: it cut the path at `/.claude/worktrees/`, so from a tree under
      /var/tmp/spideryarn-worktrees/ — every new one on the box since 2026-10-05 —
      it answered with the worktree, and `add` seeded that into Codex's trust list. */
   test("is the primary checkout from a worktree under the external root", () => {
-    expect(primaryRepoRoot("/var/tmp/spideryarn-worktrees/some-agent", common)).toBe(PRIMARY);
+    expect(primaryRepoRoot("/var/tmp/spideryarn-worktrees/some-agent", primary)).toBe(PRIMARY);
   });
 
   test("is the primary checkout from the primary and from an in-repo worktree", () => {
-    expect(primaryRepoRoot(PRIMARY, common)).toBe(PRIMARY);
-    expect(primaryRepoRoot(`${PRIMARY}/.claude/worktrees/some-agent`, common)).toBe(PRIMARY);
+    expect(primaryRepoRoot(PRIMARY, primary)).toBe(PRIMARY);
+    expect(primaryRepoRoot(`${PRIMARY}/.claude/worktrees/some-agent`, primary)).toBe(PRIMARY);
   });
 
   test("leaves the checkout as given when git cannot answer", () => {
-    const broken = () => {
-      throw new Error("not a git repository");
-    };
+    const broken = () => ({ why: "not a git repository" });
     expect(primaryRepoRoot("/srv/not-a-repo", broken)).toBe("/srv/not-a-repo");
   });
 

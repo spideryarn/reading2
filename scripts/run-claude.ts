@@ -55,7 +55,7 @@ import {
 } from '../tools/overseer/accounts.js';
 import {
   answerIsUsable, answerWriteConflict, elapsedSeconds, formatAnswer, loadRepoEnv, placeAnswer, readAnswerForConsole,
-  runChild, sameWriteTarget, sanitisedEnv, snapshotWriteTarget, type RunResult,
+  runChild, sameWriteTarget, sanitisedEnv, snapshotWriteTarget, WRAPPER_ENV_FILE, type RunResult,
 } from './subagent-cli.js';
 import type { WrapperFailure, WrapperLaunch } from './launch-dir.js';
 
@@ -304,7 +304,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
   // ones actually used is a different question, and `probeAuth` is what answers it.)
   if (out.auth === 'env' && !ENV_CREDENTIALS.some((n) => env[n])) {
     throw new Error(`--auth env needs one of ${ENV_CREDENTIALS.join(', ')} in the environment`
-      + ' (.env.local counts — it is loaded before this runs); otherwise the run falls through to'
+      + ` (${WRAPPER_ENV_FILE} counts — it is loaded before this runs); otherwise the run falls through to`
       + " whatever this machine's own login is, which is what --auth machine says out loud");
   }
   // Same reasoning as run-codex: a fractional or zero cap makes `half` zero, and the truncation

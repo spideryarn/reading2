@@ -459,8 +459,15 @@ export function runChild(opts: {
 }
 
 /**
- * `.env.local` → `process.env`, so a subagent CLI's API key can live in the same file as every
- * other secret in this repo and a caller doesn't have to know to export it first. Follows
+ * The `.env.local` {@link loadRepoEnv} reads: the one in **the checkout this file is in**, wherever
+ * the wrapper was called from. Never the caller's: the CLI is found on PATH after this load, so a
+ * repo that could supply the file could choose the binary.
+ */
+export const WRAPPER_ENV_FILE = join(import.meta.dirname, '..', '.env.local');
+
+/**
+ * {@link WRAPPER_ENV_FILE} → `process.env`, so a subagent CLI's API key can live in the same file as
+ * every other secret in this checkout and a caller doesn't have to know to export it first. Follows
  * [`scripts/db-migrate.ts`](db-migrate.ts), which imports the same loader.
  *
  * Dynamic on purpose: this file is documented as portable
@@ -469,7 +476,7 @@ export function runChild(opts: {
  * does not exist. That case is detected by *looking for the file* rather than by catching the
  * import's failure — a broken import somewhere inside a loader that does exist raises the same
  * ERR_MODULE_NOT_FOUND, and catching by code swallows it. So there is no catch at all: a loader
- * that is absent is skipped, and a loader that is present but broken throws, rather than leaving a
+ * that is absent is skipped with a warning, since most runs need no key, and a loader that is present but broken throws, rather than leaving a
  * half-built environment to surface downstream as an auth failure pointing at the wrong thing.
  *
  * Note what this does *not* do: it does not decide what the subagent sees. It loads the whole file
@@ -477,7 +484,11 @@ export function runChild(opts: {
  * the named ones crossing into the child.
  */
 export async function loadRepoEnv(): Promise<void> {
-  if (!existsSync(join(import.meta.dirname, '..', 'src', 'env.ts'))) return;
+  if (!existsSync(join(import.meta.dirname, '..', 'src', 'env.ts'))) {
+    console.error(`WARNING: ${WRAPPER_ENV_FILE} was not read: this wrapper's checkout has no src/env.ts to`
+      + " load it with. A key a run needs has to be exported; the calling repo's .env.local is never read");
+    return;
+  }
   const mod = await import('../src/env.js');
   mod.loadEnvLocal();
 }

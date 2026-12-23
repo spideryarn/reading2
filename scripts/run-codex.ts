@@ -57,7 +57,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { isMain } from '../src/is-main.js';
 import {
   ABSENT_TARGET, answerIsUsable, answerWriteConflict, type ChildStdin, elapsedSeconds, formatAnswer, loadRepoEnv,
-  placeAnswer, readAnswerForConsole, runChild, sameWriteTarget, sanitisedEnv, snapshotWriteTarget,
+  placeAnswer, readAnswerForConsole, runChild, sameWriteTarget, sanitisedEnv, snapshotWriteTarget, WRAPPER_ENV_FILE,
   type RunResult, type WriteTargetSnapshot,
 } from './subagent-cli.js';
 import type { WrapperFailure, WrapperLaunch } from './launch-dir.js';
@@ -659,7 +659,7 @@ export function authHint(log: string, usedKey = true): string {
         ' A ChatGPT subscription with credit left is reachable with --auth subscription-only.'
       // Not "falls back on its own": on a write run it doesn't, and this sentence would be
       // contradicted by the very next line of the same error.
-      : '\n  The ChatGPT subscription is out of credits. Setting CODEX_API_KEY (in .env.local, or' +
+      : `\n  The ChatGPT subscription is out of credits. Setting CODEX_API_KEY (in ${WRAPPER_ENV_FILE}, or` +
         ' exported) bills pay-as-you-go instead; --auth subscription-first spends the subscription' +
         ' first and falls back to the key on a read-only run.';
   }

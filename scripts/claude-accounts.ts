@@ -43,7 +43,8 @@ import {
   type RegistryReading,
 } from "../tools/overseer/accounts.js";
 import { releaseLock, takeLock } from "../tools/overseer/lock.js";
-import { gitCommonDir } from "./worktree-port.js";
+import { appTarget } from "../tools/fleet/app-target.js";
+import { primaryCheckout } from "../tools/fleet/readiness-git.js";
 import {
   readCodexAuth,
   type CodexAuthReading,
@@ -93,26 +94,22 @@ export interface ClaudeAccountsDeps {
   codexAuth: (stateDir: string) => Promise<CodexAuthReading>;
   codexDoctor: (stateDir: string) => CodexDoctorReading;
   codexConfigSource: string;
-  repoRoot: string;
+  /** The one repository a pool home is told to trust. A function, so only `add` asks it: `resolve`
+   *  and `verify` run on every launch and must work without knowing where the app is. */
+  trustedRepo: () => TrustedRepo;
 }
 
+export type TrustedRepo = { readonly ok: true; readonly dir: string } | { readonly ok: false; readonly why: string };
+
 /**
- * The primary checkout this script's own checkout belongs to — what gets seeded
- * into a pool home's Codex trust list, so it has to be the repository and not
- * whichever worktree `add` happened to be run from.
- *
- * Asked of git. It used to cut the path at `/.claude/worktrees/`, so from a tree
- * under `/var/tmp/spideryarn-worktrees/` (every new one on the box since
- * 2026-10-05) it answered with the worktree itself and trusted a directory that
- * is deleted when the work lands. A git that cannot answer leaves the checkout
- * as given, which is what the old code did for anything it did not recognise.
+ * The primary checkout `checkout` belongs to: what a pool home's Codex trust list
+ * gets, so it has to be the repository and not a worktree that is deleted when
+ * its work lands. Asked of git, never cut out of the path, because worktrees also
+ * live outside the repo. A git that cannot answer leaves the checkout as given.
  */
-export function primaryRepoRoot(checkoutRoot: string, commonDir: (cwd: string) => string = gitCommonDir): string {
-  try {
-    return path.dirname(commonDir(checkoutRoot));
-  } catch {
-    return checkoutRoot;
-  }
+export function primaryRepoRoot(checkout: string, primary: typeof primaryCheckout = primaryCheckout): string {
+  const found = primary(checkout);
+  return "path" in found ? found.path : checkout;
 }
 
 const realDeps = (): ClaudeAccountsDeps => {
@@ -141,7 +138,10 @@ const realDeps = (): ClaudeAccountsDeps => {
     codexAuth: readCodexAuth,
     codexDoctor: runCodexDoctor,
     codexConfigSource: path.join(homeDir, ".codex", "config.toml"),
-    repoRoot: primaryRepoRoot(path.resolve(import.meta.dirname, "..")),
+    trustedRepo: () => {
+      const app = appTarget();
+      return app.ok ? { ok: true, dir: primaryRepoRoot(app.target.dir) } : app;
+    },
   };
 };
 
@@ -901,6 +901,8 @@ function tomlText(value: Record<string, unknown>): string {
 }
 
 function seedCodexConfig(targetDir: string, deps: ClaudeAccountsDeps): SeedResult {
+  const trusted = deps.trustedRepo();
+  if (!trusted.ok) return { ok: false, why: `no repo to trust: ${trusted.why}` };
   const source = parseTomlFile(deps.codexConfigSource, false);
   if (!source.ok) return source;
   const targetPath = path.join(targetDir, "config.toml");
@@ -932,7 +934,7 @@ function seedCodexConfig(targetDir: string, deps: ClaudeAccountsDeps): SeedResul
   // Only the repo root is *added*; the ambient config's own project entries are
   // still never copied, which is what this seed is careful about.
   const priorProjects = object(target.value.projects) ?? {};
-  after.projects = { ...priorProjects, [deps.repoRoot]: { trust_level: "trusted" } };
+  after.projects = { ...priorProjects, [trusted.dir]: { trust_level: "trusted" } };
   const desired = tomlText(after);
   const changed = desired !== (target.text ?? "");
   if (changed) writeFileAtomic(targetPath, desired, 0o600);
