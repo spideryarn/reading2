@@ -64,6 +64,7 @@ import { describeNote, readNotes } from "../tools/overseer/notes.js";
 import { describeArtefactCheck, parseArtefactSpec, spellArtefactRef, type ArtefactRef } from "../tools/fleet/artefact-ref.js";
 import { decisionsRoot } from "../tools/overseer/decisions.js";
 import { queueRoot } from "../tools/overseer/idea-queue.js";
+import { appTarget } from "../tools/fleet/app-target.js";
 import { makeArtefactChecker } from "../tools/overseer/report-artefacts.js";
 import { observeOwnExecution, type OwnExecution } from "../tools/overseer/report-identity.js";
 import {
@@ -1309,13 +1310,13 @@ function withoutCommentLines(text: string): string {
  * The daemon's report drain as `run` composes it — exported so a test can see
  * where a session's decision lands. The decision record's directory comes from
  * `decisionsRoot(env)`, so `OVERSEER_DECISIONS_DIR` is honoured here exactly as
- * `overseer-decisions` honours it. The default checker looks at THIS checkout,
- * from this file's own location, for the reason `repoRoot` gives.
+ * `overseer-decisions` honours it. The default checker looks at the APP's
+ * checkout (tools/fleet/app-target.ts), not at whichever one this file is in.
  */
 export function makeReportDrain(
   root: string,
   env: NodeJS.ProcessEnv,
-  checkArtefact: AsyncArtefactChecker = makeArtefactChecker({ repoDir: repoRoot(), decisionsRoot: decisionsRoot(env), queueRoot: queueRoot(env) }),
+  checkArtefact: AsyncArtefactChecker = makeArtefactChecker({ app: appTarget(), decisionsRoot: decisionsRoot(env), queueRoot: queueRoot(env) }),
 ): (register: SessionRegister, stillOwner: () => boolean) => Promise<ReportDrainOutcome> {
   const decisions = decisionsRoot(env);
   return (register, stillOwner) => drainReportsAsync({ root, register, now: () => new Date(), checkArtefact, decisionsRoot: decisions, stillOwner });

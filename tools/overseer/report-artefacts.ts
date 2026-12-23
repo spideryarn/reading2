@@ -33,12 +33,13 @@
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { APP_TRUNK, type AppTargetReading } from "../fleet/app-target.js";
 import { untrustedTextProblem, type ArtefactCheck, type ArtefactRef } from "../fleet/artefact-ref.js";
 import { processProbeOwner, type ProbeOwner } from "../fleet/child.js";
 import { readDecisions } from "./decisions.js";
 import { readQueue } from "./idea-queue.js";
 
-const DEV = "refs/remotes/origin/dev";
+const DEV = `refs/remotes/origin/${APP_TRUNK}`;
 const GIT_TIMEOUT_MS = 2_000;
 const GIT_PROBE_KEY = "reports:artefact-git";
 
@@ -155,20 +156,25 @@ function checkQueueItem(root: string, id: string): ArtefactCheck {
   return known ? { state: "found" } : { state: "not-found" };
 }
 
-/** The real checker the daemon's drain is given. `repoDir` is the checkout the daemon runs from. */
+/**
+ * The real checker the daemon's drain is given. Commits and paths are looked for
+ * in the APP's checkout, which is what sessions report about and what the links
+ * point at. When that is not known they are `unchecked`: nobody looked.
+ */
 export function makeArtefactChecker(options: {
-  repoDir: string;
+  app: AppTargetReading;
   decisionsRoot: string;
   queueRoot: string;
   git?: GitProbeOptions;
 }): (ref: ArtefactRef, stillWanted: () => boolean) => Promise<ArtefactCheck> {
-  const git = gitIn(options.repoDir, options.git);
+  const { app } = options;
+  const inApp = app.ok ? { dir: app.target.dir, git: gitIn(app.target.dir, options.git) } : { why: `the app's checkout is not known: ${clip(app.why)}` };
   return async (ref, stillWanted) => {
     switch (ref.kind) {
       case "commit":
-        return checkCommit(git, ref.sha, stillWanted);
+        return "why" in inApp ? { state: "unchecked", why: inApp.why } : checkCommit(inApp.git, ref.sha, stillWanted);
       case "path":
-        return checkPath(git, options.repoDir, ref.path);
+        return "why" in inApp ? { state: "unchecked", why: inApp.why } : checkPath(inApp.git, inApp.dir, ref.path);
       case "decision":
         return checkDecision(options.decisionsRoot, ref.id);
       case "queue-item":

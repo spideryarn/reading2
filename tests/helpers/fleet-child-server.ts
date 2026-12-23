@@ -25,6 +25,7 @@
  * | cwd → a temp dir that is not a repo | the primary checkout: readiness runs `git` and scans worktree logs from cwd |
  * | `FLEET_DESCRIBE_MAX_CALLS=0`, a bogus `OPENROUTER_API_KEY` | OpenRouter. The key is set so the lookup never falls through to a real `.env.local` |
  * | `GJD_REMOTE_*`, `FLEET_NEW_DIR*` deleted | `gjd-remote`, which the new-session route launches agents through |
+ * | `SPIDERYARN_APP_DIR` deleted | another checkout: the child's app is the one under test |
  * | `accountNeutralEnv` (CLAUDE_CONFIG_DIR and friends) | whichever Claude/Codex account ran the suite |
  * | `FLEET_ACT_ENABLED`, `FLEET_BROADCAST_ENABLED`, `FLEET_ANSWER_ENABLED` = `0` | enacted actions, broadcast and answering, whatever the inherited shell says |
  *
@@ -110,7 +111,7 @@ export async function freePort(): Promise<number> {
 function isolatedEnv(root: string, port: number, bind: string): NodeJS.ProcessEnv {
   const env = accountNeutralEnv();
   for (const name of Object.keys(env)) {
-    if (name.startsWith("GJD_REMOTE_") || name.startsWith("FLEET_NEW_DIR")) delete env[name];
+    if (name.startsWith("GJD_REMOTE_") || name.startsWith("FLEET_NEW_DIR") || name === "SPIDERYARN_APP_DIR") delete env[name];
   }
   delete env["TMUX"];
   delete env["TMUX_PANE"];

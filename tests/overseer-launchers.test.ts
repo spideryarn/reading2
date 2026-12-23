@@ -43,6 +43,7 @@ import {
   writeStartFile,
   type ExitRecord,
 } from "../tools/overseer/launch-artefacts.js";
+import { APP_SLUG, APP_TRUNK, checkAppCheckout, type AppTargetReading } from "../tools/fleet/app-target.js";
 import { pinOf, type LaunchInput } from "../tools/overseer/launch-protocol.js";
 import {
   GJD_REMOTE_MAX_PROMPT_BYTES,
@@ -59,6 +60,9 @@ import { resolveAsWrapper, wrapperEnv } from "./helpers/wrapper-env.js";
 import { hostileParent, makeLaunchDir, type LaunchFixture } from "./helpers/launch-fixture.js";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+/** The app the launches work in, already known. That it is a different directory from the tool's, and refused when it is not known: tests/fleet-app-target.test.ts. */
+const APP_DIR = mkdtempSync(join(tmpdir(), "launch-app-"));
+const APP = (): AppTargetReading => ({ ok: true, target: { dir: APP_DIR, slug: APP_SLUG, trunk: APP_TRUNK } });
 const linux = process.platform === "linux";
 
 function inputOf(fixture: LaunchFixture, material?: string): LaunchInput {
@@ -409,7 +413,7 @@ describe("the gjd-remote tmux adapter", () => {
     const f = makeLaunchDir({ parent: hostileParent(), launcherKind: "tmux" });
     const calls: Spawned[] = [];
     const repo = repoWithTsx();
-    const launcher = gjdRemoteLauncher({ repoRoot: repo, spawnProcess: fakeSpawner(calls) });
+    const launcher = gjdRemoteLauncher({ toolRoot: repo, app: APP, spawnProcess: fakeSpawner(calls) });
     expect(launcher.kind).toBe("tmux");
     const answer = launcher.launch(inputOf(f, "prompt with 'quotes' and $(no)"));
     expect(answer.kind).toBe("started");
@@ -417,7 +421,7 @@ describe("the gjd-remote tmux adapter", () => {
     const call = calls[0]!;
     expect(call.command).toBe(join(repo, "node_modules", ".bin", "tsx"));
     expect(call.args).toEqual([
-      "scripts/gjd-remote.ts",
+      join(repo, "scripts", "gjd-remote.ts"),
       "new-claude",
       f.correlationId,
       "--account",
@@ -432,17 +436,17 @@ describe("the gjd-remote tmux adapter", () => {
     ]);
     // A regular file, never a pipe: EOF because the file ends, not because a writer remembered.
     expect(call.stdin).toBe("prompt with 'quotes' and $(no)\n");
-    expect(call.options.cwd).toBe(repo);
+    expect(call.options.cwd).toBe(APP_DIR);
   });
 
   it("refuses before any effect when it cannot run gjd-remote at all", () => {
     const calls: Spawned[] = [];
     const noTsx = mkdtempSync(join(tmpdir(), "launch-repo-bare-"));
-    expect(gjdRemoteLauncher({ repoRoot: noTsx, spawnProcess: fakeSpawner(calls) }).launch(inputOf(makeLaunchDir({ launcherKind: "tmux" }))).kind).toBe("refused-before-effect");
-    expect(gjdRemoteLauncher({ repoRoot: repoWithTsx(), spawnProcess: fakeSpawner(calls, { throws: new Error("EACCES") }) }).launch(inputOf(makeLaunchDir({ launcherKind: "tmux" }))).kind).toBe(
+    expect(gjdRemoteLauncher({ toolRoot: noTsx, app: APP, spawnProcess: fakeSpawner(calls) }).launch(inputOf(makeLaunchDir({ launcherKind: "tmux" }))).kind).toBe("refused-before-effect");
+    expect(gjdRemoteLauncher({ toolRoot: repoWithTsx(), app: APP, spawnProcess: fakeSpawner(calls, { throws: new Error("EACCES") }) }).launch(inputOf(makeLaunchDir({ launcherKind: "tmux" }))).kind).toBe(
       "refused-before-effect",
     );
-    expect(gjdRemoteLauncher({ repoRoot: repoWithTsx(), spawnProcess: fakeSpawner(calls, { pid: undefined }) }).launch(inputOf(makeLaunchDir({ launcherKind: "tmux" }))).kind).toBe(
+    expect(gjdRemoteLauncher({ toolRoot: repoWithTsx(), app: APP, spawnProcess: fakeSpawner(calls, { pid: undefined }) }).launch(inputOf(makeLaunchDir({ launcherKind: "tmux" }))).kind).toBe(
       "refused-before-effect",
     );
     expect(calls).toHaveLength(1); // only the pid-less one reached the spawner, and it never started
@@ -451,7 +455,7 @@ describe("the gjd-remote tmux adapter", () => {
   it("refuses a prompt gjd-remote would refuse, before spawning it", () => {
     const f = makeLaunchDir({ launcherKind: "tmux" });
     const calls: Spawned[] = [];
-    const answer = gjdRemoteLauncher({ repoRoot: repoWithTsx(), spawnProcess: fakeSpawner(calls) }).launch(inputOf(f, "x".repeat(GJD_REMOTE_MAX_PROMPT_BYTES)));
+    const answer = gjdRemoteLauncher({ toolRoot: repoWithTsx(), app: APP, spawnProcess: fakeSpawner(calls) }).launch(inputOf(f, "x".repeat(GJD_REMOTE_MAX_PROMPT_BYTES)));
     expect(answer).toMatchObject({ kind: "refused-before-effect", why: expect.stringMatching(/KB|bytes/) });
     expect(calls).toHaveLength(0);
   });
@@ -462,28 +466,29 @@ describe("the headless adapter", () => {
     const f = makeLaunchDir({ parent: hostileParent(), run: { timeoutMinutes: 45, access: "write", account: "pool-d" } });
     const calls: Spawned[] = [];
     const repo = repoWithTsx();
-    const launcher = headlessLauncher({ repoRoot: repo, wrapper: "run-claude", spawnProcess: fakeSpawner(calls) });
+    const launcher = headlessLauncher({ toolRoot: repo, app: APP, wrapper: "run-claude", spawnProcess: fakeSpawner(calls) });
     expect(launcher.kind).toBe("headless");
     expect(launcher.launch(inputOf(f)).kind).toBe("started");
     const call = calls[0]!;
     // The run spec's pool account, as run-claude's own --account: without it the run bills the daemon's account.
-    expect(call.args).toEqual(["scripts/run-claude.ts", "--prompt-file", join(f.dir, "prompt.md"), "--launch-dir", f.dir, "--timeout-minutes", "45", "--access", "write", "--account", "pool-d"]);
+    expect(call.args).toEqual([join(repo, "scripts", "run-claude.ts"), "--prompt-file", join(f.dir, "prompt.md"), "--launch-dir", f.dir, "--timeout-minutes", "45", "--access", "write", "--account", "pool-d"]);
     expect(Array.isArray(call.options.stdio) && call.options.stdio[0]).toBe("ignore");
   });
 
   it("maps access onto run-codex's own sandbox word", () => {
     const f = makeLaunchDir({ run: { timeoutMinutes: 5, access: "write", account: "pool-d" } });
     const calls: Spawned[] = [];
-    expect(headlessLauncher({ repoRoot: repoWithTsx(), wrapper: "run-codex", spawnProcess: fakeSpawner(calls) }).launch(inputOf(f)).kind).toBe("started");
+    const repo = repoWithTsx();
+    expect(headlessLauncher({ toolRoot: repo, app: APP, wrapper: "run-codex", spawnProcess: fakeSpawner(calls) }).launch(inputOf(f)).kind).toBe("started");
     // No --account: run-codex has no account flag, and the handle names a Claude pool account.
-    expect(calls[0]!.args).toEqual(["scripts/run-codex.ts", "--prompt-file", join(f.dir, "prompt.md"), "--launch-dir", f.dir, "--timeout-minutes", "5", "--sandbox", "workspace-write"]);
+    expect(calls[0]!.args).toEqual([join(repo, "scripts", "run-codex.ts"), "--prompt-file", join(f.dir, "prompt.md"), "--launch-dir", f.dir, "--timeout-minutes", "5", "--sandbox", "workspace-write"]);
   });
 
   it("writes the VERIFIED bytes, 0600, whatever the shared material.txt says by now (F5, scheduled-dispatch's F9)", () => {
     const f = makeLaunchDir({ material: "the verified bytes" });
     writeFileSync(f.materialPath, "changed after the protocol verified it");
     const calls: Spawned[] = [];
-    expect(headlessLauncher({ repoRoot: repoWithTsx(), wrapper: "run-claude", spawnProcess: fakeSpawner(calls) }).launch(inputOf(f, "the verified bytes")).kind).toBe("started");
+    expect(headlessLauncher({ toolRoot: repoWithTsx(), app: APP, wrapper: "run-claude", spawnProcess: fakeSpawner(calls) }).launch(inputOf(f, "the verified bytes")).kind).toBe("started");
     expect(readFileSync(join(f.dir, "prompt.md"), "utf8")).toBe("the verified bytes");
     expect(statSync(join(f.dir, "prompt.md")).mode & 0o777).toBe(0o600);
   });
@@ -491,7 +496,7 @@ describe("the headless adapter", () => {
   it("refuses before any effect when there is no run spec, or a prompt.md is already there", () => {
     const f = makeLaunchDir();
     const calls: Spawned[] = [];
-    const launcher = headlessLauncher({ repoRoot: repoWithTsx(), wrapper: "run-claude", spawnProcess: fakeSpawner(calls) });
+    const launcher = headlessLauncher({ toolRoot: repoWithTsx(), app: APP, wrapper: "run-claude", spawnProcess: fakeSpawner(calls) });
     expect(launcher.launch({ ...inputOf(f), run: null }).kind).toBe("refused-before-effect");
     writeFileSync(join(f.dir, "prompt.md"), "somebody else's");
     expect(launcher.launch(inputOf(f)).kind).toBe("refused-before-effect");
@@ -512,7 +517,7 @@ describe("the tmux-headless adapter, with a stand-in tmux", () => {
   it("refuses before any effect when no tmux server is running, rather than fork one inside the daemon's cgroup", () => {
     const f = makeLaunchDir({ launcherKind: "tmux-headless" });
     const calls: Call[] = [];
-    const answer = tmuxHeadlessLauncher({ repoRoot: repoWithTsx(), run: stand(calls, false) }).launch(inputOf(f));
+    const answer = tmuxHeadlessLauncher({ toolRoot: repoWithTsx(), app: APP, run: stand(calls, false) }).launch(inputOf(f));
     expect(answer).toMatchObject({ kind: "refused-before-effect", why: expect.stringMatching(/no tmux server/) });
     expect(calls.map((call) => call[0])).toEqual(["list-sessions"]);
   });
@@ -526,7 +531,7 @@ describe("the tmux-headless adapter, with a stand-in tmux", () => {
     const node = join(repo, "node");
     writeFileSync(node, `#!/usr/bin/env bash\nprintf '%s\\0' "$@" > ${shellQuote(argvFile)}\n`);
     chmodSync(node, 0o755);
-    const answer = tmuxHeadlessLauncher({ repoRoot: repo, node, run: stand(calls, true) }).launch(inputOf(f));
+    const answer = tmuxHeadlessLauncher({ toolRoot: repo, app: APP, node, run: stand(calls, true) }).launch(inputOf(f));
     expect(answer.kind).toBe("started");
     const created = calls.find((call) => call[0] === "new-session");
     expect(created?.slice(0, -1)).toEqual(["new-session", "-d", "-s", f.correlationId, "-e", `SPIDERYARN_LAUNCH_ID=${f.correlationId}`, "-e", `SPIDERYARN_LAUNCH_DIR=${f.dir}`]);
@@ -561,7 +566,7 @@ describe("the tmux-headless adapter, with a stand-in tmux", () => {
     const f = makeLaunchDir({ launcherKind: "tmux-headless" });
     const duplicate: TmuxRun = (args) =>
       args[0] === "list-sessions" ? { status: 0, stdout: "$0\n", stderr: "" } : { status: 1, stdout: "", stderr: `duplicate session: ${f.correlationId}` };
-    expect(() => tmuxHeadlessLauncher({ repoRoot: repoWithTsx(), run: duplicate }).launch(inputOf(f))).toThrow(/duplicate session/);
+    expect(() => tmuxHeadlessLauncher({ toolRoot: repoWithTsx(), app: APP, run: duplicate }).launch(inputOf(f))).toThrow(/duplicate session/);
   });
 });
 
@@ -698,7 +703,7 @@ describe.runIf(tmuxUsable())("against a real tmux on a disposable socket", () =>
     const lonely = join(base, "lonely");
     sockets.push(lonely);
     const f = makeLaunchDir({ parent: base, launcherKind: "tmux-headless" });
-    const answer = tmuxHeadlessLauncher({ repoRoot: REPO, socket: lonely }).launch(inputOf(f));
+    const answer = tmuxHeadlessLauncher({ toolRoot: REPO, app: () => checkAppCheckout(REPO, "this checkout"), socket: lonely }).launch(inputOf(f));
     expect(answer).toMatchObject({ kind: "refused-before-effect", why: expect.stringMatching(/no tmux server/) });
     expect(existsSync(lonely)).toBe(false);
   });
@@ -729,7 +734,7 @@ describe.runIf(tmuxUsable())("against a real tmux on a disposable socket", () =>
     expect(execFileSync("tmux", ["-S", serverSock, "show-environment", "-g", "SPIDERYARN_ENV_PINNED"], { encoding: "utf8" })).toMatch(/[=,]PATH(,|\n)/);
 
     const f = makeLaunchDir({ parent: base, launcherKind: "tmux-headless", run: { timeoutMinutes: 2, access: "read-only", account: "pool-nowhere" } });
-    expect(tmuxHeadlessLauncher({ repoRoot: REPO, socket: serverSock, env }).launch(inputOf(f)).kind).toBe("started");
+    expect(tmuxHeadlessLauncher({ toolRoot: REPO, app: () => checkAppCheckout(REPO, "this checkout"), socket: serverSock, env }).launch(inputOf(f)).kind).toBe("started");
     const log = join(f.dir, "launcher.log");
     // If the wrapper never gets as far as exit.json, say why: its console is in the attempt's launcher.log.
     await until(() => existsSync(join(f.dir, EXIT_FILE)), 60_000).catch((cause: unknown) => {
@@ -758,7 +763,7 @@ describe.runIf(tmuxUsable())("against a real tmux on a disposable socket", () =>
     execFileSync("tmux", ["-S", serverSock, "-f", "/dev/null", "new-session", "-d", "-s", "keeper", "sleep 300"], { env });
     expect(execFileSync("tmux", ["-S", serverSock, "show-environment", "-g", "CLAUDE_CONFIG_DIR"], { encoding: "utf8" }).trim()).toBe("CLAUDE_CONFIG_DIR=/somewhere");
     const f = makeLaunchDir({ parent: base, launcherKind: "tmux-headless" });
-    expect(tmuxHeadlessLauncher({ repoRoot: repo, node, socket: serverSock, env }).launch(inputOf(f)).kind).toBe("started");
+    expect(tmuxHeadlessLauncher({ toolRoot: repo, app: APP, node, socket: serverSock, env }).launch(inputOf(f)).kind).toBe("started");
     await until(() => existsSync(envFile), 30_000);
     const seen = readFileSync(envFile, "utf8");
     /* Compared as NAMES, never as the dump: a failure message holding the environment would print

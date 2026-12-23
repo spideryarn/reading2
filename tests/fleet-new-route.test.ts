@@ -32,6 +32,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { APP_SLUG, APP_TRUNK, type AppTargetReading } from "../tools/fleet/app-target.js";
 import {
   checkDir,
   checkRequest,
@@ -60,6 +61,8 @@ import type { NotifyOutcomeView } from "../tools/fleet/wire.js";
 
 const ROOT = "/home/greg/code/spideryarn2";
 const DIR = "/home/greg/code/spideryarn2";
+/** The app, already known. Whether it is refused when it is not: tests/fleet-app-target.test.ts. */
+const TARGET = (): AppTargetReading => ({ ok: true, target: { dir: DIR, slug: APP_SLUG, trunk: APP_TRUNK } });
 
 type FakeRes = {
   status: number | null;
@@ -159,7 +162,7 @@ function fake(overrides: Parameters<typeof createNewSessionRoutes>[0] = {}): Fak
   const routes = createNewSessionRoutes({
     io,
     root: ROOT,
-    defaultDir: DIR,
+    target: TARGET,
     roots: ["/home/greg"],
     timeoutMs: 240_000,
     cooldownMs: 60_000,
@@ -411,7 +414,7 @@ describe("an unnamed launch gets an opaque name, not the first words of the prom
  * ---------------------------------------------------------------- */
 
 describe("the body is checked before anything is run", () => {
-  const parse = (raw: string) => parseNewSessionBody(raw, { defaultDir: DIR, roots: ["/home/greg"] });
+  const parse = (raw: string) => parseNewSessionBody(raw, { defaultDir: () => ({ ok: true, value: DIR }), roots: ["/home/greg"] });
 
   it("refuses an empty or whitespace-only prompt", async () => {
     const f = fake();
@@ -484,7 +487,7 @@ describe("the directory is a path this box may start an agent in", () => {
     const runs: RunRequest[] = [];
     const routes = createNewSessionRoutes({
       root: ROOT,
-      defaultDir: DIR,
+      target: TARGET,
       roots,
       io: {
         run: (r) => {
@@ -740,13 +743,13 @@ describe("a repo launch goes through gjd-remote's setup admission, not around it
 
   it("refuses an unsafeDir that is not a boolean rather than reading it as one", () => {
     const parse = (v: unknown) =>
-      parseNewSessionBody(JSON.stringify({ prompt: "p", unsafeDir: v }), { defaultDir: DIR, roots: ["/home/greg"] });
+      parseNewSessionBody(JSON.stringify({ prompt: "p", unsafeDir: v }), { defaultDir: () => ({ ok: true, value: DIR }), roots: ["/home/greg"] });
     for (const v of ["true", "false", 1, 0, null]) expect(parse(v)).toMatchObject({ ok: false, status: 400 });
     expect(parse(true)).toMatchObject({ ok: true, value: { unsafeDir: true } });
     expect(parse(false)).toMatchObject({ ok: true, value: { unsafeDir: false } });
     // Absent is the safe default, which is the whole point of the flag's name.
     expect(
-      parseNewSessionBody(JSON.stringify({ prompt: "p" }), { defaultDir: DIR, roots: ["/home/greg"] }),
+      parseNewSessionBody(JSON.stringify({ prompt: "p" }), { defaultDir: () => ({ ok: true, value: DIR }), roots: ["/home/greg"] }),
     ).toMatchObject({ ok: true, value: { unsafeDir: false } });
   });
 
@@ -851,7 +854,7 @@ describe("a launch that failed says so, and says whether something may still exi
     const runs: RunRequest[] = [];
     const routes = createNewSessionRoutes({
       root: ROOT,
-      defaultDir: DIR,
+      target: TARGET,
       roots: ["/home/greg"],
       io: {
         run: (r) => {
@@ -960,7 +963,7 @@ describe("no import side effects", () => {
     expect(() =>
       createNewSessionRoutes({
         root: ROOT,
-        defaultDir: DIR,
+        target: TARGET,
         roots: ["/home/greg"],
         io: {
           run: forbidden("run"),

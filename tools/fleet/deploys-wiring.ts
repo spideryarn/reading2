@@ -15,28 +15,21 @@
  * `tests/fleet-health-wiring.test.ts` uses.
  */
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { appTarget, type AppTargetReading } from "./app-target.js";
 import { gitProbe } from "./git-probe.js";
 import { deploysRoute, readRecordFrom, type DeploysPayload } from "./routes-deploys.js";
 
 /**
- * The repository this dashboard is running out of.
- *
- * `tools/fleet/` → up two. Derived from this module's own location rather than
- * from `process.cwd()`, which is whatever directory somebody happened to start
- * the server from and has been the wrong answer before.
- */
-export const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-/**
- * Where the deploy record lives.
+ * Where an app checkout keeps its deploy record.
  *
  * Under `src/web/` because it is imported by the public `/changelog` page
  * through Vite's `?raw` — docs/project/changelog.md § The page. This tool only
  * ever reads it.
  */
-export const RECORD_PATH = path.join(REPO_ROOT, "src", "web", "changelog-versions.ndjson");
+export function deployRecordIn(appDir: string): string {
+  return path.join(appDir, "src", "web", "changelog-versions.ndjson");
+}
 
 export type DeploysWiring = {
   route: {
@@ -46,14 +39,29 @@ export type DeploysWiring = {
   lines: { log: string[] };
 };
 
-export function makeDeploys(options: { repoRoot?: string; recordPath?: string } = {}): DeploysWiring {
-  const repoRoot = options.repoRoot ?? REPO_ROOT;
-  const recordPath = options.recordPath ?? RECORD_PATH;
-
+/**
+ * The record and the git beside it are the APP's, never this tool's own
+ * checkout: they are one directory only while the tool lives inside the app
+ * (app-target.ts). An app that is not known is an unreadable record with the
+ * reason, not a dashboard that will not start.
+ */
+export function makeDeploys(app: AppTargetReading = appTarget()): DeploysWiring {
+  if (!app.ok) {
+    const { why } = app;
+    return {
+      route: deploysRoute({
+        readRecord: () => ({ ok: false, why }),
+        git: gitProbe({ repoRoot: "/", run: async () => ({ ok: false, why, status: null }) }),
+        nowMs: () => Date.now(),
+      }),
+      lines: { log: [`deploys record → none: ${why}`] },
+    };
+  }
+  const recordPath = deployRecordIn(app.target.dir);
   return {
     route: deploysRoute({
       readRecord: readRecordFrom(recordPath),
-      git: gitProbe({ repoRoot }),
+      git: gitProbe({ repoRoot: app.target.dir }),
       nowMs: () => Date.now(),
     }),
     /* Named at startup rather than only on a request, because "the dashboard is

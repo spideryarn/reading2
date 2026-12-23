@@ -120,8 +120,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { appTarget, checkAppCheckout, toolRoot, type AppTargetReading } from "./app-target.js";
 import { computeVerdict, type HealthLevel, type HealthReport } from "./health.js";
 import { addressableHost } from "./origin.js";
 import type {
@@ -314,7 +314,8 @@ export function checkDir(dir: string, roots: readonly string[]): Parsed<string> 
  */
 export function parseNewSessionBody(
   raw: string,
-  opts: { defaultDir: string; roots: readonly string[] },
+  /** `defaultDir` is asked only when the body names no directory, so an unknown app refuses that request and no other. */
+  opts: { defaultDir: () => Parsed<string>; roots: readonly string[] },
 ): Parsed<NewSessionRequest> {
   let body: unknown;
   try {
@@ -353,10 +354,10 @@ export function parseNewSessionBody(
   if (dirGiven !== undefined && dirGiven !== null && typeof dirGiven !== "string") {
     return { ok: false, status: 400, why: "dir must be a string" };
   }
-  const dirChecked = checkDir(
-    dirGiven === undefined || dirGiven === null || dirGiven === "" ? opts.defaultDir : dirGiven,
-    opts.roots,
-  );
+  const dirWanted: Parsed<string> =
+    dirGiven === undefined || dirGiven === null || dirGiven === "" ? opts.defaultDir() : { ok: true, value: dirGiven };
+  if (!dirWanted.ok) return dirWanted;
+  const dirChecked = checkDir(dirWanted.value, opts.roots);
   if (!dirChecked.ok) return dirChecked;
 
   // A BOOLEAN OR NOTHING. `"false"`, `0` and `"no"` are all truthy-or-falsy in
@@ -601,11 +602,6 @@ export type NewSessionIo = {
   }): Promise<NotifyOutcomeView>;
 };
 
-/** The repo this file is in — `tools/fleet/` is two levels down from its root. */
-export function repoRoot(): string {
-  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-}
-
 /**
  * How to run gjd-remote, without depending on PATH.
  *
@@ -772,8 +768,8 @@ export function realIo(): NewSessionIo {
 
 export type NewSessionOptions = {
   io?: NewSessionIo;
-  /** Where a request with no `dir` starts. */
-  defaultDir?: string;
+  /** The app: where a request with no `dir` starts, or why it cannot. {@link newSessionTarget} by default. */
+  target?: () => AppTargetReading;
   /** Directories a session may be started under. */
   roots?: readonly string[];
   /** How long to wait for `new-claude` before killing it. */
@@ -788,7 +784,7 @@ export type NewSessionOptions = {
   uncertainCooldownMs?: number;
   /** Refuse when the box reports `critical` — or `unknown`, which is not better. */
   gateOnHealth?: boolean;
-  /** The repo whose `scripts/gjd-remote.ts` we run, and the child's cwd. */
+  /** The TOOL's checkout, whose `scripts/gjd-remote.ts` we run. Never the child's cwd, which is the app's. */
   root?: string;
 };
 
@@ -802,10 +798,36 @@ export type NewSessionRoutes = {
 /** How many attempts we remember. A live view, not a history — the store is the Overseer's job. */
 const KEEP = 20;
 
+let sharedTarget: AppTargetReading | undefined;
+
+/**
+ * Where a prompt with no directory goes: the app, or the checkout of it that
+ * `FLEET_NEW_DIR` names. That variable used to be taken as it came; it is now
+ * held to the app's origin like any other default, because a prompt that lands
+ * in the wrong repo reports success. A request that names its own `dir` is not
+ * asked this.
+ *
+ * With no argument it is this process's answer, read once — `server.ts` asks at
+ * startup, so the git behind it never runs inside a request.
+ */
+export function newSessionTarget(env?: NodeJS.ProcessEnv): AppTargetReading {
+  const read = (from: NodeJS.ProcessEnv): AppTargetReading => {
+    const named = (from["FLEET_NEW_DIR"] ?? "").trim();
+    return named === "" ? appTarget() : checkAppCheckout(named, "FLEET_NEW_DIR");
+  };
+  if (env !== undefined) return read(env);
+  sharedTarget ??= read(process.env);
+  return sharedTarget;
+}
+
 export function createNewSessionRoutes(options: NewSessionOptions = {}): NewSessionRoutes {
   const io = options.io ?? realIo();
-  const root = options.root ?? repoRoot();
-  const defaultDir = options.defaultDir ?? process.env["FLEET_NEW_DIR"] ?? root;
+  const root = options.root ?? toolRoot();
+  const target = options.target ?? newSessionTarget;
+  const defaultDir = (): Parsed<string> => {
+    const app = target();
+    return app.ok ? { ok: true, value: app.target.dir } : { ok: false, status: 503, why: `not starting anything: ${app.why}` };
+  };
   const roots =
     options.roots ??
     (process.env["FLEET_NEW_DIR_ROOTS"]?.split(",").map((s) => s.trim()).filter(Boolean) ?? DEFAULT_DIR_ROOTS);

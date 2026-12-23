@@ -49,6 +49,7 @@ import { spawn as spawnChild, spawnSync, type SpawnOptions } from "node:child_pr
 import { closeSync, existsSync, fsyncSync, openSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import type { AppTargetReading } from "../fleet/app-target.js";
 import { TSX_RELATIVE_PATH, type ChildSpawner } from "./dispatch.js";
 import { LAUNCH_DIR_VAR, LAUNCH_ID_VAR, exitArtefactLine, launchDirProblem, shellQuote, startArtefactLine } from "./launch-artefacts.js";
 import { isCorrelationId, type CorrelationId, type LaunchInput, type Launcher, type LauncherAnswer, type RunAccess, type RunSpec, type TmuxReading } from "./launch-protocol.js";
@@ -161,8 +162,10 @@ function spawnDetached(
  * ------------------------------------------------------------------ */
 
 export type GjdRemoteLauncherOptions = {
-  /** The PRIMARY checkout, as for `dispatch.ts`. */
-  readonly repoRoot: string;
+  /** The TOOL's checkout: whose tsx and scripts run. Never where the work happens. */
+  readonly toolRoot: string;
+  /** The app the session works in: the child's cwd, or why nothing may start. `appTarget` in production. */
+  readonly app: () => AppTargetReading;
   /** A registry handle or `auto`, as `gjd-remote --account` takes it. */
   readonly account?: string;
   /** Injected by tests. Nothing in production passes it. */
@@ -173,6 +176,9 @@ export type GjdRemoteLauncherOptions = {
  * `gjd-remote new-claude <correlationId> --account auto --no-attach
  * --launch-id <id> --launch-dir <dir> -p -`, both new options before the
  * unchanged final `-p -` (F13).
+ *
+ * **Run standing in the app**, because gjd-remote identifies the repo from the
+ * git origin of its cwd; its own script is named by path.
  *
  * **Stdin is a regular file**, holding the verified material plus a newline —
  * never a pipe the daemon writes. A pipe that the daemon was killed halfway
@@ -186,7 +192,9 @@ export function gjdRemoteLauncher(options: GjdRemoteLauncherOptions): Launcher {
     launch(input) {
       const bad = inputProblem(input);
       if (bad !== null) return refused(bad);
-      const tsx = join(options.repoRoot, TSX_RELATIVE_PATH);
+      const app = options.app();
+      if (!app.ok) return refused(`${app.why} — nothing was started`);
+      const tsx = join(options.toolRoot, TSX_RELATIVE_PATH);
       if (!existsSync(tsx)) return refused(`${tsx} does not exist, so this checkout cannot run gjd-remote — nothing was started`);
       const stdinBytes = Buffer.concat([input.material.bytes, Buffer.from("\n", "utf8")]);
       if (stdinBytes.byteLength > GJD_REMOTE_MAX_PROMPT_BYTES) {
@@ -204,7 +212,7 @@ export function gjdRemoteLauncher(options: GjdRemoteLauncherOptions): Launcher {
       }
       const [stdinFd, logFd] = fds as [number, number];
       const args = [
-        "scripts/gjd-remote.ts",
+        join(options.toolRoot, "scripts", "gjd-remote.ts"),
         "new-claude",
         input.correlationId,
         "--account",
@@ -217,7 +225,7 @@ export function gjdRemoteLauncher(options: GjdRemoteLauncherOptions): Launcher {
         "-p",
         "-",
       ];
-      const spawned = spawnDetached(spawnProcess, tsx, args, { cwd: options.repoRoot, stdio: [stdinFd, logFd, logFd], detached: true }, fds, "gjd-remote");
+      const spawned = spawnDetached(spawnProcess, tsx, args, { cwd: app.target.dir, stdio: [stdinFd, logFd, logFd], detached: true }, fds, "gjd-remote");
       if (spawned.kind !== "spawned") return spawned;
       return { kind: "started", detail: `gjd-remote new-claude ${input.correlationId} (pid ${spawned.pid})` };
     },
@@ -229,7 +237,10 @@ export function gjdRemoteLauncher(options: GjdRemoteLauncherOptions): Launcher {
  * ------------------------------------------------------------------ */
 
 export type HeadlessLauncherOptions = {
-  readonly repoRoot: string;
+  /** The TOOL's checkout: whose tsx and scripts run. Never where the work happens. */
+  readonly toolRoot: string;
+  /** The app the session works in: the child's cwd, or why nothing may start. `appTarget` in production. */
+  readonly app: () => AppTargetReading;
   readonly wrapper: WrapperName;
   /** Injected by tests. Nothing in production passes it. */
   readonly spawnProcess?: ChildSpawner;
@@ -248,7 +259,9 @@ export function headlessLauncher(options: HeadlessLauncherOptions): Launcher {
       const bad = inputProblem(input);
       if (bad !== null) return refused(bad);
       if (input.run === null) return refused("a headless launch needs a run spec, and this one has none — nothing was started");
-      const tsx = join(options.repoRoot, TSX_RELATIVE_PATH);
+      const app = options.app();
+      if (!app.ok) return refused(`${app.why} — nothing was started`);
+      const tsx = join(options.toolRoot, TSX_RELATIVE_PATH);
       if (!existsSync(tsx)) return refused(`${tsx} does not exist, so this checkout cannot run ${options.wrapper} — nothing was started`);
       const material = writePrompt(input);
       if (!material.ok) return refused(material.why);
@@ -258,8 +271,8 @@ export function headlessLauncher(options: HeadlessLauncherOptions): Launcher {
       } catch (cause) {
         return refused(`the launcher's log could not be opened, so ${options.wrapper} was not run: ${messageOf(cause)}`);
       }
-      const args = [`scripts/${options.wrapper}.ts`, "--prompt-file", material.path, "--launch-dir", input.artefactDir, ...wrapperRunArgs(options.wrapper, input.run)];
-      const spawned = spawnDetached(spawnProcess, tsx, args, { cwd: options.repoRoot, stdio: ["ignore", logFd, logFd], detached: true }, [logFd], options.wrapper);
+      const args = [join(options.toolRoot, "scripts", `${options.wrapper}.ts`), "--prompt-file", material.path, "--launch-dir", input.artefactDir, ...wrapperRunArgs(options.wrapper, input.run)];
+      const spawned = spawnDetached(spawnProcess, tsx, args, { cwd: app.target.dir, stdio: ["ignore", logFd, logFd], detached: true }, [logFd], options.wrapper);
       if (spawned.kind !== "spawned") return spawned;
       return { kind: "started", detail: `${options.wrapper} --launch-dir ${input.artefactDir} (pid ${spawned.pid})` };
     },
@@ -334,8 +347,10 @@ function createSession(run: TmuxRun, args: readonly string[], name: string): Lau
  * ------------------------------------------------------------------ */
 
 export type TmuxHeadlessLauncherOptions = TmuxTarget & {
-  /** The checkout whose `scripts/run-claude.ts` runs, and the session's working directory. */
-  readonly repoRoot: string;
+  /** The TOOL's checkout: whose tsx and scripts run. Never where the work happens. */
+  readonly toolRoot: string;
+  /** The app the session works in: the child's cwd, or why nothing may start. `appTarget` in production. */
+  readonly app: () => AppTargetReading;
   /** The node that runs tsx: the daemon's own by default, named by path rather than found on a PATH. */
   readonly node?: string;
   /** Injected by tests. */
@@ -383,20 +398,22 @@ export function tmuxHeadlessLauncher(options: TmuxHeadlessLauncherOptions): Laun
       const bad = inputProblem(input);
       if (bad !== null) return refused(bad);
       if (input.run === null) return refused("a tmux-headless launch needs a run spec, and this one has none — nothing was started");
-      const tsx = join(options.repoRoot, TSX_RELATIVE_PATH);
+      const app = options.app();
+      if (!app.ok) return refused(`${app.why} — nothing was started`);
+      const tsx = join(options.toolRoot, TSX_RELATIVE_PATH);
       if (!existsSync(tsx)) return refused(`${tsx} does not exist, so this checkout cannot run run-claude — nothing was started`);
       const server = listSessions(run);
       if (server.kind === "none") return refused("no tmux server is running; refusing to start one inside the daemon's own cgroup, where the next restart would kill it — nothing was started");
       if (server.kind === "cannot-tell") return refused(`cannot tell whether a tmux server is running (${server.why}) — nothing was started`);
       const material = writePrompt(input);
       if (!material.ok) return refused(material.why);
-      const words = [options.node ?? process.execPath, tsx, join(options.repoRoot, "scripts", "run-claude.ts"), "--prompt-file", material.path, "--launch-dir", input.artefactDir, ...wrapperRunArgs("run-claude", input.run)];
+      const words = [options.node ?? process.execPath, tsx, join(options.toolRoot, "scripts", "run-claude.ts"), "--prompt-file", material.path, "--launch-dir", input.artefactDir, ...wrapperRunArgs("run-claude", input.run)];
       // The wrapper's console goes to the attempt's launcher.log: a session that exits takes its pane with it.
       const log = shellQuote(join(input.artefactDir, LAUNCHER_LOG_FILE));
       const command = [
         `unset ${SESSION_UNSET_VARIABLES.join(" ")}`,
         `export PATH="$PATH:/usr/local/bin:/usr/bin:/bin"`,
-        `cd ${shellQuote(options.repoRoot)} || exit 1`,
+        `cd ${shellQuote(app.target.dir)} || exit 1`,
         `exec ${words.map(shellQuote).join(" ")} >> ${log} 2>&1`,
       ].join("; ");
       return createSession(

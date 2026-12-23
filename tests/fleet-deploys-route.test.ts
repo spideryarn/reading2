@@ -24,7 +24,8 @@ import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { makeDeploys, RECORD_PATH, REPO_ROOT } from "../tools/fleet/deploys-wiring.js";
+import { appTarget, toolRoot } from "../tools/fleet/app-target.js";
+import { deployRecordIn, makeDeploys } from "../tools/fleet/deploys-wiring.js";
 import { gitProbe, type GitProbe, type Ran } from "../tools/fleet/git-probe.js";
 import {
   DEFAULT_LIMIT,
@@ -35,6 +36,9 @@ import {
   type DeploysRouteDeps,
 } from "../tools/fleet/routes-deploys.js";
 import type { GitSnapshot, Watermark } from "../tools/fleet/wire.js";
+
+/** This checkout, for its source and for a real git to ask. */
+const REPO_ROOT = toolRoot();
 
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
@@ -589,10 +593,13 @@ describe("gitProbe against a real repository", () => {
  */
 describe("makeDeploys, the composition the server mounts", () => {
   it("points at the real record in this checkout, and reads it", () => {
-    expect(RECORD_PATH).toBe(path.join(REPO_ROOT, "src", "web", "changelog-versions.ndjson"));
+    const app = appTarget();
+    if (!app.ok) throw new Error(app.why);
+    const recordPath = deployRecordIn(app.target.dir);
+    expect(makeDeploys().lines.log.join()).toContain(recordPath);
 
-    const read = readRecordFrom(RECORD_PATH)();
-    expect(read.ok, `could not read ${RECORD_PATH}`).toBe(true);
+    const read = readRecordFrom(recordPath)();
+    expect(read.ok, `could not read ${recordPath}`).toBe(true);
   });
 
   it("answers a real request end to end, through the same route the server mounts", async () => {

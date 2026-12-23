@@ -43,6 +43,7 @@ import {
 } from "../tools/overseer/decisions.js";
 import type { SessionKey, StatusKey } from "../tools/overseer/diff.js";
 import { releaseLock, takeLock } from "../tools/overseer/lock.js";
+import { APP_SLUG, APP_TRUNK, type AppTargetReading } from "../tools/fleet/app-target.js";
 import { makeArtefactChecker } from "../tools/overseer/report-artefacts.js";
 import { MAX_ANCESTRY_STEPS, observeOwnExecution } from "../tools/overseer/report-identity.js";
 import {
@@ -1622,24 +1623,25 @@ describe("observeOwnExecution walks up to the claude process", () => {
  * ------------------------------------------------------------------ */
 
 describe("makeArtefactChecker", () => {
+  const appAt = (dir: string): AppTargetReading => ({ ok: true, target: { dir, slug: APP_SLUG, trunk: APP_TRUNK } });
   const repoDir = join(import.meta.dirname, "..");
   const empty = (): string => tempRoot();
 
   test("git says no is not-found; could not run git is unchecked", async () => {
-    const check = makeArtefactChecker({ repoDir, decisionsRoot: empty(), queueRoot: empty() });
+    const check = makeArtefactChecker({ app: appAt(repoDir), decisionsRoot: empty(), queueRoot: empty() });
     expect(await check({ kind: "commit", sha: "0000000" }, () => true)).toEqual({ state: "not-found" });
     expect(await check({ kind: "path", path: "no/such/file-here.ts" }, () => true)).toEqual({ state: "not-found" });
-    const gone = makeArtefactChecker({ repoDir: join(empty(), "missing"), decisionsRoot: empty(), queueRoot: empty() });
+    const gone = makeArtefactChecker({ app: appAt(join(empty(), "missing")), decisionsRoot: empty(), queueRoot: empty() });
     expect((await gone({ kind: "commit", sha: "0000000" }, () => true)).state).toBe("unchecked");
 
     const notRepo = empty();
     writeFileSync(join(notRepo, "local.ts"), "local but git cannot say whether it is on dev");
-    const noGitAnswer = makeArtefactChecker({ repoDir: notRepo, decisionsRoot: empty(), queueRoot: empty() });
+    const noGitAnswer = makeArtefactChecker({ app: appAt(notRepo), decisionsRoot: empty(), queueRoot: empty() });
     expect((await noGitAnswer({ kind: "path", path: "local.ts" }, () => true)).state).toBe("unchecked");
   });
 
   test("a commit on origin/dev and a path in its tree are on-dev", async () => {
-    const check = makeArtefactChecker({ repoDir, decisionsRoot: empty(), queueRoot: empty() });
+    const check = makeArtefactChecker({ app: appAt(repoDir), decisionsRoot: empty(), queueRoot: empty() });
     const sha = execFileSync("git", ["rev-parse", "refs/remotes/origin/dev"], { cwd: repoDir, encoding: "utf8" }).trim();
     expect(await check({ kind: "commit", sha }, () => true)).toEqual({ state: "on-dev" });
     expect(await check({ kind: "path", path: "package.json" }, () => true)).toEqual({ state: "on-dev" });
@@ -1653,7 +1655,7 @@ describe("makeArtefactChecker", () => {
     writeFileSync(bin, "#!/bin/sh\ntrap '' TERM\nsleep 4 &\nwait\nsleep 4\n");
     chmodSync(bin, 0o755);
     const check = makeArtefactChecker({
-      repoDir,
+      app: appAt(repoDir),
       decisionsRoot: empty(),
       queueRoot: empty(),
       git: { bin, timeoutMs: 150, graceMs: 50, owner: probeOwner() },
@@ -1683,7 +1685,7 @@ describe("makeArtefactChecker", () => {
     const bin = join(dir, "git-that-says-yes");
     writeFileSync(bin, `#!/bin/sh\necho "$1" >> ${calls}\nexit 0\n`);
     chmodSync(bin, 0o755);
-    const check = makeArtefactChecker({ repoDir, decisionsRoot: empty(), queueRoot: empty(), git: { bin, owner: probeOwner() } });
+    const check = makeArtefactChecker({ app: appAt(repoDir), decisionsRoot: empty(), queueRoot: empty(), git: { bin, owner: probeOwner() } });
     expect(await check({ kind: "commit", sha: "0000000" }, () => true)).toEqual({ state: "on-dev" });
     expect(readFileSync(calls, "utf8")).toBe("cat-file\nmerge-base\n");
 
@@ -1694,7 +1696,7 @@ describe("makeArtefactChecker", () => {
   });
 
   test("a decision or queue item absent from a never-written record is not-found", async () => {
-    const check = makeArtefactChecker({ repoDir, decisionsRoot: empty(), queueRoot: empty() });
+    const check = makeArtefactChecker({ app: appAt(repoDir), decisionsRoot: empty(), queueRoot: empty() });
     expect(await check({ kind: "decision", id: "dec-22222222" }, () => true)).toEqual({ state: "not-found" });
     expect(await check({ kind: "queue-item", id: "qi-22222222" }, () => true)).toEqual({ state: "not-found" });
   });

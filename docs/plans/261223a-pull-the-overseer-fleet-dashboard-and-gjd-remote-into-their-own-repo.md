@@ -211,7 +211,10 @@ Each stage ends with typecheck, tests, and a GPT Astra review, as Greg asked on 
 Each is committed on its own, with a test seen to fail first where behaviour changes.
 
 - **1a. The explicit Spideryarn target.** Dashboard and Overseer launches stop inferring where the work
-  goes from where the tool lives.
+  goes from where the tool lives. *Built 2026-12-23*: [`tools/fleet/app-target.ts`](../../tools/fleet/app-target.ts),
+  and [every place that works out a directory](../investigations/261223a-where-the-control-plane-takes-its-directory-from.md),
+  sorted into tool, app and undecided. The app is the tool's own checkout only if its origin says so, or
+  the one `SPIDERYARN_APP_DIR` names; otherwise launches are refused.
 - **1b. Agent wrappers and accounts callable from any directory**, old paths forwarding. `loadRepoEnv`
   says so when it finds no environment loader.
 - **1c. App-side commands for readiness and admission**, used by the dashboard and the watchdog.

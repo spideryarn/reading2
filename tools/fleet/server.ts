@@ -67,6 +67,7 @@ import {
   configureNewSessionNotifier,
   newSessionHealthLevel,
   newSessionRoutes,
+  newSessionTarget,
 } from "./routes-new.js";
 import { makeDecisionsRoute } from "./routes-decisions.js";
 import { makeRecoveryRoute } from "./routes-recovery.js";
@@ -458,6 +459,11 @@ function tellOverseer(input: {
 }
 
 configureNewSessionNotifier(tellOverseer);
+/* Asked now, so the git behind it runs before anything listens, and so a
+   dashboard that will refuse every prompt says so in its log at startup. */
+const newSessionsGoTo = newSessionTarget();
+if (newSessionsGoTo.ok) console.log(`new sessions → ${newSessionsGoTo.target.dir} (${newSessionsGoTo.target.slug})`);
+else console.error(`✗ new sessions will be refused: ${newSessionsGoTo.why}`);
 /* New-session admission reads the report `refreshHealth` last stored instead of
    running its own survey inside the request. A report that is missing or too
    old is `unknown`, which that gate refuses. The trade-off: the gate sees the

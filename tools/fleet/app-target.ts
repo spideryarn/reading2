@@ -1,0 +1,96 @@
+/**
+ * **The app that work happens in, as opposed to where this tool's code lives.**
+ *
+ * Until 2026-12-23 both were "up two directories from this file". They are the
+ * same checkout only while the tool lives inside the app: after the move in
+ * docs/plans/261223a-pull-the-overseer-fleet-dashboard-and-gjd-remote-into-their-own-repo.md,
+ * a prompt typed into the dashboard would have started a session in the tool's
+ * repo and reported success. So:
+ *
+ *  - {@link toolRoot} finds **executables**: tsx, `scripts/gjd-remote.ts`.
+ *  - {@link appTarget} says where **work** goes: a session's cwd, the deploy
+ *    record, the commits a report points at.
+ *
+ * One app, named here. Not a registry; a second app is a later stage.
+ *
+ * **A refusal, never a guess.** The default is the tool's own checkout, and only
+ * because its git origin is checked: once the tool moves, that default stops
+ * being the app and says so, rather than being the wrong repo quietly.
+ */
+import { realpathSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { localRepo } from "../../scripts/gjd-remote-repo.js";
+
+/** The app's git origin, in `remoteSlug`'s lower-cased form. Never a folder name: the box's checkout is `spideryarn2`. */
+export const APP_SLUG = "spideryarn/reading2";
+/** The app's trunk, as a branch on `origin`. */
+export const APP_TRUNK = "dev";
+/** An absolute path to the app's checkout, for when it is not the tool's own. Empty counts as unset. */
+export const APP_DIR_VAR = "SPIDERYARN_APP_DIR";
+
+export type AppTarget = { readonly dir: string; readonly slug: string; readonly trunk: string };
+export type AppTargetRefusal = { readonly ok: false; readonly why: string };
+export type AppTargetReading = { readonly ok: true; readonly target: AppTarget } | AppTargetRefusal;
+
+/** The checkout this tool's code is in. For executables only; never where work goes. */
+export function toolRoot(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+}
+
+/**
+ * Is `dir` the root of a checkout of the app? `from` says who named it and `fix`
+ * which variable to change, so a refusal says what to do.
+ *
+ * Synchronous git, so a long-running process asks at startup and keeps the
+ * answer ({@link appTarget}); it is not for a request path.
+ */
+export function checkAppCheckout(dir: string, from: string, fix: string = from): AppTargetReading {
+  const no = (what: string): AppTargetRefusal => ({
+    ok: false,
+    why: `${from} ${what}, so it is not known where ${APP_SLUG} is checked out. Set ${fix} to its absolute path and restart`,
+  });
+  if (!path.isAbsolute(dir)) return no(`is ${JSON.stringify(dir)}, which is not an absolute path`);
+  try {
+    if (!statSync(dir).isDirectory()) return no(`(${dir}) is not a directory`);
+  } catch {
+    return no(`(${dir}) does not exist or cannot be read`);
+  }
+  const repo = localRepo(dir);
+  switch (repo.kind) {
+    case "not-git":
+      return no(`(${dir}) is not a git checkout, or git could not say`);
+    case "no-origin":
+      return no(`(${dir}) is a git checkout with no origin`);
+    case "submodule":
+      return no(`(${dir}) is a git submodule`);
+    case "unrecognised-remote":
+      // The URL is left out: a hand-made remote can have a token in it.
+      return no(`(${dir}) has an origin that is not a GitHub repository`);
+    case "repo":
+      if (repo.slug !== APP_SLUG) return no(`(${dir}) is a checkout of ${repo.slug}, not ${APP_SLUG}`);
+      if (realpathSync(repo.toplevel) !== realpathSync(dir)) return no(`(${dir}) is inside a checkout rather than its root, ${repo.toplevel}`);
+      return { ok: true, target: { dir: path.resolve(dir), slug: APP_SLUG, trunk: APP_TRUNK } };
+    default: {
+      const never: never = repo;
+      throw new Error(String(never));
+    }
+  }
+}
+
+/** The target from an environment and a tool checkout: the override if there is one, else the tool's own checkout if that really is the app. */
+export function resolveAppTarget(options: { env?: NodeJS.ProcessEnv; toolRoot?: string } = {}): AppTargetReading {
+  const named = ((options.env ?? process.env)[APP_DIR_VAR] ?? "").trim();
+  return named === ""
+    ? checkAppCheckout(options.toolRoot ?? toolRoot(), "this tool's own checkout", APP_DIR_VAR)
+    : checkAppCheckout(named, APP_DIR_VAR);
+}
+
+let read: AppTargetReading | undefined;
+
+/** This process's target, read once and kept. A refusal is kept too: it clears on restart, like the variable that fixes it. */
+export function appTarget(): AppTargetReading {
+  read ??= resolveAppTarget();
+  return read;
+}
