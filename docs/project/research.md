@@ -74,4 +74,4 @@ The same convention as a planning doc — `yyMMdd<letter>-kebab-description.md`,
 
 ---
 
-Up: [vision.md](vision.md)
+Up: [product-vision.md](product-vision.md)

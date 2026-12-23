@@ -29,7 +29,7 @@
  * docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md.
  *
  * The write half is src/tweets.ts, the read half `GET /api/tweets/:slug`, and
- * the argument for the feature existing at all — including the two vision.md
+ * the argument for the feature existing at all — including the two product-vision.md
  * anti-goals it sits next to — is docs/plans/260825g-tweet-thread-page.md.
  * Read that before changing what is on screen here; several things this does
  * *not* do were decided rather than skipped.
@@ -555,7 +555,7 @@ function CopyButton({
  * The whole thread, as Markdown, with the article's title and URL at the top.
  *
  * **The source line is not decoration.** A generated summary loose on the
- * internet with no path back to what it summarises is one of vision.md's
+ * internet with no path back to what it summarises is one of product-vision.md's
  * anti-goals by name, and carrying the URL is the cheapest answer to it.
  *
  * The `n/total` prefix belongs here and not on the per-post copy: this is the

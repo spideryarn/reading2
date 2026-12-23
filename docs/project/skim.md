@@ -896,7 +896,7 @@ article; the mode only chooses where to stand and in what order.
 Three things follow from Greg's words and they shape everything below:
 
 - **It is still reading.** A stop is a passage of the article, drawn in the prose where it sits,
-  not a summary of it. That is [vision.md](vision.md)'s whole argument — augment the reading, do not
+  not a summary of it. That is [product-vision.md](product-vision.md)'s whole argument — augment the reading, do not
   replace it — and it is why the mode's own generated text is one short line per stop naming *what
   the passage does* ("the headline result", "how they measured it"), never what it found.
 - **The order is the mode's, not the paper's.** A paper is written in the order it was done;

@@ -77,11 +77,11 @@ The plan, the reasoning and the cross-family review:
 
 ## Why this one is not the anti-goal
 
-[vision.md § Anti-goals](vision.md#anti-goals) names *"a chatbot with the article stuffed in the
+[product-vision.md § Anti-goals](product-vision.md#anti-goals) names *"a chatbot with the article stuffed in the
 context window"*, and [260826a-chat-mode.md § Say the awkward thing
 first](../plans/260826a-chat-mode.md#say-the-awkward-thing-first) is a long apology for building one anyway.
 Recall needs less of one. For a reader who has read the piece the reason is structural: they supply
-the answer first, and the output is a set of paragraphs to go back to. vision.md's *recall* entry is
+the answer first, and the output is a set of paragraphs to go back to. product-vision.md's *recall* entry is
 the nearest thing already written down; this is that idea with the direction reversed.
 
 **Since 2026-10-20 that is not the whole of it.** Until then Recall was unusable without having read
@@ -870,4 +870,4 @@ be rescued from.
 - [chat-tools.md](chat-tools.md) — the tools, and the rule about never claiming one you did not run
 - [dictation.md](dictation.md) — the microphone
 - [prompt-caching.md](prompt-caching.md) — the breakpoint this is careful about
-- [vision.md](vision.md) — *recall*, the nearest thing already written down
+- [product-vision.md](product-vision.md) — *recall*, the nearest thing already written down

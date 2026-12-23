@@ -18,7 +18,7 @@ The product helps people understand, interrogate, connect and remember difficult
 
 ## Evidence and constraints
 
-- [Vision](../project/vision.md), [positioning](../project/positioning.md), [design/logo](../project/design-logo.md), [third-party selection](../reusable/third-party-library-selection.md).
+- [Vision](../project/product-vision.md), [positioning](../project/positioning.md), [design/logo](../project/design-logo.md), [third-party selection](../reusable/third-party-library-selection.md).
 - `src/web/LogoGlyphs.tsx` centralizes all app mark consumers. The app supports light and dark through `html[data-theme]`.
 - `src/web/styles/logo-animations.css` uses `/spideryarn-logo.png` as an alpha mask. Preserve transparent image bounds, wrapper classes and effects; do not substitute an opaque tile as the alpha mask.
 - Existing binaries: app PNG, favicon 16/32 PNGs, ICO 16/32/48, Apple 180, Android 192/512 and OG 1200x630. `scripts/make-og-card.ts` is the only existing generator. `@napi-rs/canvas` is already a direct dependency.

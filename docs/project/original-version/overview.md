@@ -158,7 +158,7 @@ chrome exists, `.logo-text` / `.logo-image` are waiting.
 ## Where the two projects agree
 
 `docs/reference/VISION_PRODUCT_STRATEGY.md` — their vision doc, and it is close kin to
-[ours](../vision.md). Worth knowing that the atrophy worry predates this repo:
+[ours](../product-vision.md). Worth knowing that the atrophy worry predates this repo:
 
 > The AI should do absolutely everything possible to empower and augment the human … **However, the
 > AI must never replace human judgment or critical thinking.**
@@ -211,7 +211,7 @@ Two more orientation docs:
 
 ## See also
 
-- [vision.md](../vision.md) — what *this* project is for, and its [anti-goals](../vision.md#anti-goals)
+- [product-vision.md](../product-vision.md) — what *this* project is for, and its [anti-goals](../product-vision.md#anti-goals)
 - [granularity-zoom.md](../granularity-zoom.md) — the one feature we're testing
 - [architecture.md](../architecture.md) — pipeline, storage, [stage ownership](../architecture.md#stage-ownership)
 - [content-extraction.md](../content-extraction.md) — our Readability stage
@@ -222,4 +222,4 @@ Two more orientation docs:
 
 ---
 
-Up: [vision.md](../vision.md)
+Up: [product-vision.md](../product-vision.md)

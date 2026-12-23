@@ -185,7 +185,7 @@ under it (`Readability.js:1546`), so changing it moves when those fallback passe
 much survives.
 
 Rung 2 is the one the external number points at, and it is a dependency decision rather than a
-technical one — [vision.md § Principles](../project/vision.md#principles) says prefer boring and
+technical one — [vision.md § Principles](../project/product-vision.md#principles) says prefer boring and
 names the two exceptions already made.
 
 ## What the model arm actually did

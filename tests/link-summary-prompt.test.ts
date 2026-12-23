@@ -9,7 +9,7 @@
  *    reader is in — its title, its one-sentence gist, the link's own words and
  *    the paragraph the author put them in. Drop the last two and the model can
  *    only write a gist of the destination, which
- *    docs/project/vision.md names as the failure this whole feature is designed
+ *    docs/project/product-vision.md names as the failure this whole feature is designed
  *    against. The card would look exactly the same.
  * 2. **The destination cannot instruct the model.** It is a stranger's page —
  *    untrusted party #1 in docs/project/security-map.md — and this is the one

@@ -20,7 +20,7 @@ out for yourself. A plan and its review artefacts share one letter, so they sort
 
 - **Name the simpler option you passed over, and why.** Not what we built — what we didn't, and what
   it would have cost. That is the half nobody can recover afterwards.
-  [vision.md § Simpler first](vision.md#simpler-first).
+  [principles.md § Simpler first](principles.md#5-simpler-first).
 - **A status line has to rest on something.** *Decided, not built — evidence: no hit for
   `realtime_sessions` outside prose.* A plan that says "done" with nothing behind it is prose, and
   prose cannot fail ([written-down-is-not-checked.md](../reusable/written-down-is-not-checked.md)).
@@ -46,4 +46,4 @@ out for yourself. A plan and its review artefacts share one letter, so they sort
 
 ---
 
-Up: [vision.md](vision.md)
+Up: [product-vision.md](product-vision.md)

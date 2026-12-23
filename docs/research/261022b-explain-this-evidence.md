@@ -194,7 +194,7 @@ length, keep one density rule, and do not build the continuum or underline candi
   assumed, as a footnote in a good edition does.
 - It sees a model-placed "this sentence is hard" underline as replacing: it tells the reader not to
   wrestle with the sentence, and takes away the confusion signal
-  [vision.md](../project/vision.md) calls the most valuable input there is.
+  [vision.md](../project/product-vision.md) calls the most valuable input there is.
 - A reader-chosen "explain this" is fine. A "guess first" step on it is better.
 
 **The other was prompted as a pragmatic engineer.**

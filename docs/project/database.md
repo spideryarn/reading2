@@ -11,7 +11,7 @@ are present, and `data/_blobs/` as the local fallback, described below.
 >
 > — Greg, 2026-08-28
 
-That is the whole reason, and it is the same one [vision.md](vision.md#one-the-database) gives for
+That is the whole reason, and it is the same one [principles.md](principles.md#one-the-database) gives for
 reversing *"filesystem over database"*: a single writable disk is the thing serverless hosting does
 not have, so the choice is a database or no deploy. The work is
 [260825f-postgres-migration.md](../plans/260825f-postgres-migration.md); the migrations are under `drizzle/` and

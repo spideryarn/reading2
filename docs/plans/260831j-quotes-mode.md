@@ -78,7 +78,7 @@ and it is the only one of the three whose answer is **entirely in the author's o
 whichever length you ask for, in the model's words. This is the opposite operation: it gives you the
 author's own sentences, chosen. Nothing here is generated prose.
 
-**It is not a highlight reel that replaces reading.** [vision.md](../project/vision.md) is against
+**It is not a highlight reel that replaces reading.** [vision.md](../project/product-vision.md) is against
 "trying to replace the words with quick and easy summaries". A list of the lines the piece turns on
 is a way *into* the prose — every row jumps to where it sits — not a substitute for it. The
 distinction that keeps it honest is that pressing a quote takes you to the paragraph it came from,
@@ -280,7 +280,7 @@ quote is a `{blockId, text, start}` and that is what `resolveOne` already takes.
 drawing a marked passage is a second thing to keep in step with the first.
 
 **One quote at a time, and only while it is selected.** The prose never acquires marks on the model's
-initiative — [vision.md § Principles](../project/vision.md#principles) — which is the same rule the
+initiative — [vision.md § Principles](../project/product-vision.md#principles) — which is the same rule the
 glossary's underlines and the ideas' washes follow.
 
 **No `‹ 1/2 ›` stepper.** A quote is one passage in one block; there is nothing to step between.

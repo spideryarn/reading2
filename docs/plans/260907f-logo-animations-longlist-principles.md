@@ -3,7 +3,7 @@
 One of eight parallel longlists generated on 2026-09-07 against
 [260907f-logo-animations-brief.md](260907f-logo-animations-brief.md). **This agent's framing was
 the product's own argument about reading**: every idea here is an eight-second claim about a
-commitment in [vision.md](../project/vision.md) or [README.md](../../README.md) — augmentation
+commitment in [vision.md](../project/product-vision.md) or [README.md](../../README.md) — augmentation
 rather than replacement, the text as destination, the citation that always lands, descent on demand,
 difficulty deliberately preserved, the dog-eared book with a clever friend's marginalia, and the
 four named anti-goals. The test applied to each was: *if a researcher hovered this and thought about

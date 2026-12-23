@@ -192,7 +192,7 @@ a backlog to import*.
 >   Answered in [260825g-tweet-thread-page.md § Say the awkward thing first](260825g-tweet-thread-page.md#say-the-awkward-thing-first).
 > - **Chat** — the stronger objection: [their own docs](../project/original-version/search-and-chat.md#chat-the-one-to-be-suspicious-of)
 >   single it out as the one to be most suspicious of, and it sits closest to our
->   [anti-goals](../project/vision.md#anti-goals). Built 2026-08-25 at Greg's request, and **not as
+>   [anti-goals](../project/product-vision.md#anti-goals). Built 2026-08-25 at Greg's request, and **not as
 >   the thing that was refused**: it is a *mode* in the band between the spine and the prose rather
 >   than a pane over the article, and every claim it makes carries a block id you can press. The
 >   full argument, including which half of the original version's own constraint we did not keep, is

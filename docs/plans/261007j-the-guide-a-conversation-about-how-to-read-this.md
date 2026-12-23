@@ -77,7 +77,7 @@ seven.
 1. **A `guide` thread kind**, one per article, owner only, opened and talked to in the Chat band,
    pinned at the top of Chat's list with its own icon. Its own system prompt, `GUIDE_SYSTEM`: you
    are this reader's guide to reading this piece well with Spideryarn; the subject is the reading,
-   not a replacement for it (no summaries in place of the prose — [the anti-goal](../project/vision.md#anti-goals));
+   not a replacement for it (no summaries in place of the prose — [the anti-goal](../project/product-vision.md#anti-goals));
    one question at a time; if they have not said why they are reading, ask; if *About you* is empty,
    invite it once; match the introduction to their experience; propose actions as buttons. It sees
    the article (cached, like every kind), the profile (`with-the-reader` stance, like Explore), and

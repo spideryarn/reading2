@@ -13,8 +13,8 @@ It should land first. Everything below assumes it has.
 
 ## Say the awkward thing first
 
-A tweet thread sits close to two of [vision.md](../project/vision.md)'s
-[anti-goals](../project/vision.md#anti-goals): *"Read this in 2 minutes"* and *"auto-generated
+A tweet thread sits close to two of [vision.md](../project/product-vision.md)'s
+[anti-goals](../project/product-vision.md#anti-goals): *"Read this in 2 minutes"* and *"auto-generated
 confident claims with no path back to the source"*. `Dock.tsx` currently carries a comment saying
 tweet threads are "simply not what this is", written a few hours before Greg asked for them. That
 comment goes.
@@ -648,7 +648,7 @@ A thread, 5 posts · 1,131 characters from 3,182 words
 The document's word count is the one that earns its place. On its own "1,131 characters" is a fact
 about nothing; beside the article's length it is the compression the reader is being asked to
 trust — which is the honest thing to put at the top of a summary that sits next to
-[vision.md](../project/vision.md)'s anti-goals.
+[vision.md](../project/product-vision.md)'s anti-goals.
 
 The footer gained the other number the artefact already held: **how long the model took**.
 `elapsedMs` has been written into `tweets.json` since the first run and nothing has ever shown it,
@@ -693,6 +693,6 @@ merely displayed.
 - [../project/ingest-queue.md](../project/ingest-queue.md) — the queue this generation runs through,
   and why the pipeline is a list
 - [../project/architecture.md](../project/architecture.md) — storage layout and stage ownership
-- [../project/vision.md](../project/vision.md) — the anti-goals this feature has to answer to
+- [../project/vision.md](../project/product-vision.md) — the anti-goals this feature has to answer to
 - [../project/original-version/borrow-list.md](../project/original-version/borrow-list.md) — what
   else that codebase is worth taking, in priority order

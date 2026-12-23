@@ -209,7 +209,7 @@ function fake(overrides: Parameters<typeof createNewSessionRoutes>[0] = {}): Fak
 describe("a valid request runs gjd-remote new-claude, with the prompt on stdin", () => {
   it("hands the seam the expected argv, and the prompt only through stdin", async () => {
     const f = fake();
-    const prompt = "read docs/project/vision.md and tell me what it says";
+    const prompt = "read docs/project/product-vision.md and tell me what it says";
     const out = await f.post({ prompt });
 
     expect(out.status).toBe(202);

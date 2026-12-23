@@ -11,7 +11,7 @@
  *
  * The passages *are* the answer. A model-written paragraph under each question
  * would be generated text standing in for prose the view can show — a summary
- * wearing question marks, which is vision.md's anti-goal exactly. Fable and GPT
+ * wearing question marks, which is product-vision.md's anti-goal exactly. Fable and GPT
  * Sol both argued it out of v1 (the plan's § The one product call). So a row is
  * the question, then the article's own words, then a jump — and nothing else.
  *

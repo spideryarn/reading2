@@ -14,7 +14,7 @@
  * docs/plans/260831b-finish-the-database-move.md § sub-stage I).
  *
  * Why this exists, and the awkwardness it has to answer to. A tweet thread sits
- * close to two of vision.md's anti-goals — "read this in 2 minutes" and
+ * close to two of product-vision.md's anti-goals — "read this in 2 minutes" and
  * "auto-generated confident claims with no path back to the source". Greg asked
  * for it anyway, and said what it is for: a reading aid first, copyable second.
  * So the prompt below is written against hype rather than for it, and when

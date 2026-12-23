@@ -170,7 +170,7 @@ set when a title quotes the block's opening words.)
 
 **Leaves carry no `gist`, but they do carry a `navLabel`.** These are different things, and keeping
 them separate is what lets Structure (and, before 2026-09-29, Hierarchy) go "all the way down to a paragraph level" without breaking
-[principle 1](vision.md#principles).
+[principle 1](product-vision.md#principles).
 
 - A **gist** is *substitutable prose*. It appears in the reading view **in place of** the text it
   compresses. Leaves never get one, because at the rightmost level the real paragraph is right
@@ -298,7 +298,7 @@ differently-organised take on the same material. The cost is a telephone-game dr
 of the tree; mitigate by letting each parent also see its range's headings and first/last block, and
 by keeping the tree shallow (3–4 levels covers a book-length piece at branching factor 8).
 
-Prompt rules, derived from the [vision](vision.md#principles):
+Prompt rules, derived from the [vision](product-vision.md#principles):
 
 - One sentence for a `gist`, and it must be a *claim or a move*, not a topic label.
   "Seth rejects substrate independence because…" — not "discusses substrate independence".
@@ -759,7 +759,7 @@ keeps the sentences in the author's vocabulary rather than in a summary of a sum
 `arc.json` nothing draws the rung, so the feature is additive and an article is readable without it.
 
 **Still open.** Whether this earns its place is being judged by using it, and the honest risk is the
-one the [vision](vision.md) warns about: an arc sentence is generated prose about the argument rather
+one the [vision](product-vision.md) warns about: an arc sentence is generated prose about the argument rather
 than a door into it. The defence is that it says *where you are in a case being made*, which is
 orientation rather than substitution — but that is an argument, not evidence.
 
@@ -904,7 +904,7 @@ The sketch, recorded so it isn't lost:
 
 Note this view leans toward showing the author's real sentences rather than generated gists, which
 is a different bargain from the tabular view's and closer to
-[principle 1](vision.md#principles). That tension is worth resolving deliberately rather than by
+[principle 1](product-vision.md#principles). That tension is worth resolving deliberately rather than by
 whichever view gets built second.
 
 ## Interaction
@@ -942,7 +942,7 @@ stays put while the text breathes around it.
 Worth stating up front, because each is a testable failure mode:
 
 - **The gists are good enough.** If the coarse levels are satisfying to read, we've built exactly
-  the thing [vision.md](vision.md) says not to build. Watch for readers who never scroll right.
+  the thing [product-vision.md](product-vision.md) says not to build. Watch for readers who never scroll right.
   Mitigation is in the prompting: gists that assert something specific enough to make you want the
   argument, and that read as pointers rather than as prose.
 - **Boundaries feel arbitrary.** LLM-proposed sections that cut mid-argument make the coarse levels

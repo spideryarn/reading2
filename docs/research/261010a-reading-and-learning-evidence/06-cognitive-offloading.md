@@ -74,7 +74,7 @@ The question: when a person hands part of a mental job to a tool (a search engin
 
 ## What it means for Spideryarn
 
-The stance is in [vision.md](../../project/vision.md): "it augments human cognition, but it doesn't replace it", with the forklift-truck analogy and the tiebreak "what will help the human to best form their own rich updated internal representations?"
+The stance is in [vision.md](../../project/product-vision.md): "it augments human cognition, but it doesn't replace it", with the forklift-truck analogy and the tiebreak "what will help the human to best form their own rich updated internal representations?"
 
 ### The overall stance (augment, don't replace)
 **Supports.** The Bastani contrast (an unrestricted helper harms later unaided performance; a guardrailed tutor largely does not) is the closest direct evidence for "design the aid so the effort stays with the learner". Grinschgl supports "intent to learn" as the lever. Caveat: that is school maths and a lab task, not reading. **Untested** for readers of papers.

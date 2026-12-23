@@ -5,12 +5,12 @@ and every idea with its status in one line. Each idea with more to it than that 
 Started 2026-10-09 and still being worked out with Greg. It is a list of things to try, not a plan
 yet.
 
-Up: [vision.md](vision.md)
+Up: [product-vision.md](product-vision.md)
 
 **What we are promising, and the rules the copy follows, are not here.** The promise (read deeply
-and efficiently) is [vision.md § Deeply and efficiently](vision.md#deeply-and-efficiently). What the
+and efficiently) is [product-vision.md § Deeply and efficiently](product-vision.md#deeply-and-efficiently). What the
 website says, who it speaks to and whose words it uses is [positioning.md](positioning.md). Nothing
-here may break [vision.md § Anti-goals](vision.md#anti-goals). A channel that only works by
+here may break [product-vision.md § Anti-goals](product-vision.md#anti-goals). A channel that only works by
 promising "read this in 2 minutes" is not one we use.
 
 ## What we start with
@@ -103,7 +103,7 @@ Gitignore"*.
 
 ## The docs under this one
 
-Each is also listed under [vision.md](vision.md), which owns every doc in this area.
+Each is also listed under [product-vision.md](product-vision.md), which owns every doc in this area.
 
 - **[marketing-author-gifts.md](marketing-author-gifts.md)** — giving people their own writing, in
   Spideryarn: the five-contacts experiment, the author-gift idea and its risks, and the admin tool.

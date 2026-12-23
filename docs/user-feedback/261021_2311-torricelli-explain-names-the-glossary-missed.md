@@ -52,7 +52,7 @@ for $0.25. One *Find more* on his existing list takes it from 20 to 87. Section 
 **The write-up.** The direction is
 [explain-this-vision.md](../project/explain-this-vision.md) (not decided), signposted from
 [reading-view-overview.md](../project/reading-view-overview.md),
-[vision.md](../project/vision.md) and [interface-vision.md](../project/interface-vision.md). The
+[vision.md](../project/product-vision.md) and [interface-vision.md](../project/interface-vision.md). The
 evidence is [261022b](../research/261022b-explain-this-evidence.md), a web and literature search
 plus two Opus subagents prompted from opposite sides.
 

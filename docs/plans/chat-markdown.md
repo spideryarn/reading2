@@ -184,7 +184,7 @@ of these — the last two were defects, and are free now:
 - **The prompt.** `FORMAT` still says plain prose paragraphs, short lists only when the answer really
   is a list, no headings. Nothing needed relaxing: the point was to draw what the prompt already
   permits, not to invite a reading companion to answer in bullet points.
-  [vision.md § Anti-goals](../project/vision.md#anti-goals).
+  [vision.md § Anti-goals](../project/product-vision.md#anti-goals).
 - **The summary panel's structure.** `CitedText` is the flat entry point: it reads the marks and
   refuses the blocks, because a summary sits inside a `<p>` that is already `pre-wrap` and is dense
   enough that a stray `#` becoming a heading would be worse than a stray `#`.

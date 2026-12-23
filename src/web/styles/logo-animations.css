@@ -498,7 +498,7 @@
    Then it tries again.
 
    The one animation here that is an argument: the text does not move, whatever
-   the tool does to it (docs/project/vision.md § Principles). The `scaleX(1.1)`
+   the tool does to it (docs/project/product-vision.md § Principles). The `scaleX(1.1)`
    is what sells the effort — without it the lean reads as the icon simply being
    crooked.
 
@@ -796,7 +796,7 @@
    The single most recognisable thing a spider does, and the reason it is worth
    the only hard-coded geometry in this file: a dragline is a spider's undo. It
    never lets go of where it came from, which is the citation promise
-   (docs/project/vision.md § Principles) drawn rather than stated.
+   (docs/project/product-vision.md § Principles) drawn rather than stated.
 
    The thread hangs from `.logo-mark`, the wrapper that is exactly the image's
    box — so it finds the spider's centre wherever a layout has put it, including

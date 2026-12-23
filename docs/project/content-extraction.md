@@ -1313,7 +1313,7 @@ from the URL (`slugForOutFile`, gone 2026-09-05); `runExtract` takes the slug as
 the queue has always known it. The slug's story is in
 [library.md § meta.json](library.md#metajson-and-the-articles-identity).
 
-Why any of this exists at all: [vision.md](vision.md).
+Why any of this exists at all: [product-vision.md](product-vision.md).
 
 ## Prior art
 

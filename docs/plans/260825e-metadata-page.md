@@ -72,7 +72,7 @@ material there is documentation of something that was superseded or never built,
 borrowing from that page should read the component rather than the doc.
 
 We are not building the verdict, and the reason is not the accuracy argument. It is that a document-level
-verdict does the reader's judging for them, which is what [vision.md](../project/vision.md) is
+verdict does the reader's judging for them, which is what [vision.md](../project/product-vision.md) is
 against. The case is already written up in
 [difficulty-and-reading-time.md](../project/original-version/difficulty-and-reading-time.md), along
 with what we would build instead if we ever do: a **per-node, per-passage** signal anchored to block
@@ -89,7 +89,7 @@ is where somebody wondering will look.
 
 *"What's your purpose for reading this document?"* — free text the reader typed, stored against
 `(user_id, document_id)`. It is a genuinely good question to ask, and it is the sort of input
-[vision.md](../project/vision.md) is actually interested in: the reader's own judgment, not a
+[vision.md](../project/product-vision.md) is actually interested in: the reader's own judgment, not a
 substitute for it. But it is reader state, we have exactly one reader-state store today
 (`comments.json`), and inventing a second one for a text field is the wrong order to do things in.
 Noted, not built.

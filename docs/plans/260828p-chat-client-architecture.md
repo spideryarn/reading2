@@ -196,7 +196,7 @@ no longer needs a counter to notice that a ref changed.
 - **No state library.** Not Redux, Zustand, XState, TanStack Query or Jotai. Sol agreed unprompted:
   the machinery needed is a discriminated union, a pure transition function and a small driver, and
   a dependency would be a third framework exception without buying the project-specific invariants.
-  See [vision.md § Principles](../project/vision.md#principles).
+  See [vision.md § Principles](../project/product-vision.md#principles).
 - **No naïve "put it all in `useReducer`."** Without operation ids and one admission gate that
   relocates the races rather than removing them.
 - **No stream sequence numbers.** One fetch body is already read in order. They would not fix stale

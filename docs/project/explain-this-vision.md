@@ -59,7 +59,7 @@ pointed at gets wider as you go down the list:
 
 The first three rows are **referents**: something outside the sentence that the author assumed you
 would bring. Explaining one is a footnote in a good edition. It supplies what you lack and leaves the
-reading to you, which is squarely what [vision.md](vision.md) means by augmenting. The last row is
+reading to you, which is squarely what [product-vision.md](product-vision.md) means by augmenting. The last row is
 different in kind. An explanation of a sentence can become the thing read *instead of* the sentence.
 That is where "explain this" stops augmenting and starts replacing, so it is the row to be most
 careful with.
@@ -141,7 +141,7 @@ None of these is built, and each is queued rather than promised.
 7. **"Explain this sentence", underlined.** The reader-initiated version exists (above). A version
    where the model underlines the sentences it thinks are hard is the one the evidence and the
    principles are most against, because it takes away the reader's own confusion signal, which
-   [vision.md](vision.md#where-this-goes-after-granularity-zoom) calls the most valuable input we
+   [product-vision.md](product-vision.md#where-this-goes-after-granularity-zoom) calls the most valuable input we
    have. If it is ever built, it should sit **beside** the author's sentence, never replace it, and it
    could offer *what do you think it means?* first (the self-explanation evidence).
 

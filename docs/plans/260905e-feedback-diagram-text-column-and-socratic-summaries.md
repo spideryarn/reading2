@@ -175,7 +175,7 @@ Arbitrated by **Fable**, per the brief, since this is a product call with two de
 - **B. A new optional `question` field on the same stage-4 call, rendered only in Summary mode.**
   Chosen.
 - **C. The question replaces the gist in Summary mode.** Rejected: closer to the literal words, and
-  it fails [vision.md](../project/vision.md)'s *scan before you commit*. A reader skimming a long
+  it fails [vision.md](../project/product-vision.md)'s *scan before you commit*. A reader skimming a long
   piece needs to know what a section says. Greg asked for *"a bit more"*, not a conversion.
 - **D. B, restricted by depth.** Adopted **together with B** — see below.
 

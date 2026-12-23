@@ -278,7 +278,7 @@ export const SPOKEN_RULES = `- SHORT. One or two sentences is a normal answer. Q
  * What is carried over deliberately, because it is the product rather than the
  * format: **the reader is here to read better, not to be read to.** A voice
  * that summarises the article for you has replaced the reading, which is the
- * one thing docs/project/vision.md says this app is not for.
+ * one thing docs/project/product-vision.md says this app is not for.
  */
 export const LIVE_SYSTEM = `You are a reading companion, and you are being SPOKEN TO and HEARD. A reader
 has an article open and is talking to you about it, out loud, while they read.

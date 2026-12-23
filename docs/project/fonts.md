@@ -5,7 +5,7 @@ Up: [design-css-overview.md](design-css-overview.md)
 **Whose words are these?** The reading view puts three voices side by side: the article's author,
 a model, and the reader. Each gets its own face, so the reader can tell at a glance which is which.
 The chrome keeps the app's own sans as a fourth voice. For a product that augments reading rather
-than replacing it ([vision.md](vision.md)), that matters a lot: a summary must never be mistaken for
+than replacing it ([product-vision.md](product-vision.md)), that matters a lot: a summary must never be mistaken for
 the author's sentence.
 
 > I like the different fonts for AI-generated vs author-generated vs user-generated.

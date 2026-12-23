@@ -65,7 +65,7 @@ The question: when a language model helps someone study, do they learn more, or 
 
 ## What it means for Spideryarn
 
-Spideryarn's principle is that AI augments reading rather than replacing it ([vision.md](../../project/vision.md)). This evidence broadly supports the principle, but says little about this population of readers.
+Spideryarn's principle is that AI augments reading rather than replacing it ([vision.md](../../project/product-vision.md)). This evidence broadly supports the principle, but says little about this population of readers.
 
 ### Learn mode
 **Today:** the reader says what they remember; the model corrects at most once, cites the passage, and nudges them to remember more, filling the gap only when they are stuck. The reader must have read the piece first, which is the structural reason it is not the anti-goal ([learn-mode.md](../../project/learn-mode.md#why-this-one-is-not-the-anti-goal)).

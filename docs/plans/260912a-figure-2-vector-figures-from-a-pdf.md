@@ -122,7 +122,7 @@ to WASM needs no native addon at all.
 
 **This is a new dependency, named here so Greg decides it rather than inherits it.** It is a library
 in the sense `pdf-lib` is, not a framework, so it is not a third exception to *prefer boring*
-([vision.md § Principles](../project/vision.md#principles)) — but it is 4.6 MB added to the API
+([vision.md § Principles](../project/product-vision.md#principles)) — but it is 4.6 MB added to the API
 function (Vercel's limit is 250 MiB), and it is the first thing on the server that *renders* a
 stranger's document (§ Security).
 

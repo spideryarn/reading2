@@ -18,7 +18,7 @@
  *
  * **It is not a verdict on the piece.** A theme says *what several sources pick
  * up*, never who is right, and a key source says *why it stands out*, never how
- * good it is. That is the line docs/project/vision.md draws against a
+ * good it is. That is the line docs/project/product-vision.md draws against a
  * summary-shaped answer, and why there is no score anywhere in this file.
  *
  * Pure: no network, no store. The call itself is `synthesiseReception` in

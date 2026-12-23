@@ -29,7 +29,7 @@ discredited with citations; the model was adopted on the strength of the argumen
 
 A document-level verdict is the wrong shape for this project. "Post-doctoral, 80% confident" is a
 label the reader accepts or rejects before reading — it does the reader's judging for them, which is
-what [vision.md](../vision.md) is against, and it is unfalsifiable in the moment.
+what [product-vision.md](../product-vision.md) is against, and it is unfalsifiable in the moment.
 
 **Make it local and diagnostic.** Which *passages* are dense is a genuinely useful thing to know and
 it maps onto structure we already have: a per-node signal, anchored to block ids, that the reading
@@ -82,7 +82,7 @@ Two things ours already does better, worth not losing:
 ## See also
 
 - [overview.md](overview.md) — the map to that codebase
-- [../vision.md](../vision.md) — why a document-level verdict is the wrong shape
+- [../product-vision.md](../product-vision.md) — why a document-level verdict is the wrong shape
 - [../open-questions.md#q6](../open-questions.md#q6) — how we'd know any of this is working
 - [glossary.md](glossary.md) — the other place they scored things on the reader's behalf
 - [typography.md](typography.md) — the rest of what they learned about long-form reading

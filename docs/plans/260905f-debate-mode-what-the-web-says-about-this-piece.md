@@ -158,7 +158,7 @@ because the tempting version is the one we are not building:
 > A taxonomy is a map; a valence is a scoreboard.
 
 A "62% negative" line hands the reader a verdict on a piece they are in the middle of reading, which
-is the summary-shaped failure [vision.md](../project/vision.md#anti-goals) exists to refuse.
+is the summary-shaped failure [vision.md](../project/product-vision.md#anti-goals) exists to refuse.
 
 **Referee mode's signed valence is not a precedent**, and the difference should stop anyone
 reconciling them later: `Comment.valence` is **the referee's own placement** of a passage on their own
@@ -311,7 +311,7 @@ enough here:
 
 What this still cannot prove, said plainly because the panel must say it too: that the source passage
 means what the model says it means. The excerpt in the tooltip is the reader's one-action check —
-[vision.md](../project/vision.md#principles) principle 4, legible provenance, pointed outside the
+[vision.md](../project/product-vision.md#principles) principle 4, legible provenance, pointed outside the
 article.
 
 **The extract is incomplete evidence, not the page** (Sol's F18), and every rule above inherits that.

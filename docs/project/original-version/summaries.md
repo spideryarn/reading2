@@ -73,7 +73,7 @@ failure; the model wants to introduce itself.
 **And here is the absence.** Nothing in that prompt asks the model to reuse the author's own terms
 or framing. Nothing tells it what *not* to do beyond formatting. So it produces good, fluent,
 generic summary prose — the "the author argues that…" voice that
-[vision.md § Principles](../vision.md#principles) names as principle 2 and forbids.
+[product-vision.md § Principles](../product-vision.md#principles) names as principle 2 and forbids.
 
 That absence is the single clearest difference between their summariser and what we are building.
 Theirs makes a good summary; ours has to make **a door into the passage**. The prompt rules at

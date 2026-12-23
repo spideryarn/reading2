@@ -92,7 +92,7 @@ Four reasons, in the order they will actually bite:
    CDNs hotlink-check on. We are currently one policy change away from broken figures.
 4. **Privacy.** Every reader's browser announces itself to the publisher's CDN on every read, with
    the reader's IP and User-Agent, once per image. Hosting the bytes ends that. This is the reason
-   that fits [vision.md](../project/vision.md) best and the one nobody will ever file a bug about.
+   that fits [vision.md](../project/product-vision.md) best and the one nobody will ever file a bug about.
 
 ## What was measured, not assumed
 

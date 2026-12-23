@@ -43,7 +43,7 @@ So this is a **review-then-build** job with the review as the deliverable:
 | [overseer-queue.md](../project/overseer-queue.md) | The slow lane; being on it is the authorisation gate 3 asks for. |
 | `tools/fleet/web/src/SessionDetail.tsx:1-95` | The file's own header: six sections, the clutter pass, and Fable's caveat rule. |
 | `tools/fleet/web/src/mode.ts` | Three modes, state in the URL hash — `#sessions?order=uptime&sel=%242475`. |
-| [vision.md § Principles](../project/vision.md#principles) | The augmentation principle, and its narrow application here (§ Does the augmentation principle apply?). |
+| [vision.md § Principles](../project/product-vision.md#principles) | The augmentation principle, and its narrow application here (§ Does the augmentation principle apply?). |
 
 ## Principles and constraints for this plan
 

@@ -39,7 +39,7 @@ demand into the actual prose, at the point you care about. Stay oriented at what
 are flying. Ask questions at the moment of confusion, in place. Come away with something retained.
 
 Three commitments separate this from the summariser it superficially resembles
-([vision.md § Principles](docs/project/vision.md#principles)):
+([product-vision.md § Principles](docs/project/product-vision.md#principles)):
 
 - **The text is the destination, not the source material.** Every generated line is a door into the
   prose, not a wall in front of it. We never silently rewrite the author's words: the full text is
@@ -51,7 +51,7 @@ Three commitments separate this from the summariser it superficially resembles
   form their own rich, updated internal representation — digest, understand, learn, notice,
   integrate, critique?
 
-And deliberately not, ever ([vision.md § Anti-goals](docs/project/vision.md#anti-goals)): "read
+And deliberately not, ever ([product-vision.md § Anti-goals](docs/project/product-vision.md#anti-goals)): "read
 this in 2 minutes"; streaks, nudges, anything optimising for time in the app; confident generated
 claims with no path back to the source.
 
@@ -195,13 +195,13 @@ before touching anything that resolves an id.
 ## Where the real documentation is
 
 **This file is a signpost, and so is [AGENTS.md](AGENTS.md)** (`CLAUDE.md` is the same file).
-Everything real lives in `docs/project/`, and AGENTS.md has the full table — seven entry-point
+Everything real lives in `docs/project/`, and AGENTS.md has the full table — eight entry-point
 docs, one line per doc beneath each, saying what is in it. Start there. The handful worth naming
 here:
 
 | Doc | What's in it |
 |---|---|
-| [vision.md](docs/project/vision.md) | what we're trying to do, the principles, and what we're deliberately *not* doing |
+| [product-vision.md](docs/project/product-vision.md) | what we're trying to do, the reading principles, and what we're deliberately *not* doing |
 | [reading-view-overview.md](docs/project/reading-view-overview.md) | everything the reader sees, and every mode |
 | [setup-dev.md](docs/project/setup-dev.md) | install, dev, every pipeline command, and which model each job uses |
 | [original-version/](docs/project/original-version/overview.md) | the larger app this came from — a library to consult, not a backlog to import |
@@ -226,7 +226,7 @@ Nothing here has produced more change per minute spent than a precisely-describe
 **And if you want to write code, I'd love to work with you.** Get in touch first at
 **hello@spideryarn.com** — say what you want to build and we'll work out whether it fits, which
 saves you building something the vision doc rules out
-([vision.md § Anti-goals](docs/project/vision.md#anti-goals) is worth a read either way).
+([product-vision.md § Anti-goals](docs/project/product-vision.md#anti-goals) is worth a read either way).
 [setup-dev.md](docs/project/setup-dev.md) takes an empty checkout to a running app, and
 [the architecture tutorial](docs/tutorials/architecture.html) explains how the whole thing works.
 

@@ -174,7 +174,7 @@ change. It is still the wrong trade:
 - Run time is roughly *mutants × suite*, and this suite already has Postgres lanes that are contended
   enough on a shared box that [a red batch is usually the box](../project/testing.md#test-database-contended). A gate nobody can afford to run is a gate
   people learn to skip.
-- It is a new dependency in a repo that [prefers boring](../project/vision.md#principles), for a job
+- It is a new dependency in a repo that [prefers boring](../project/product-vision.md#principles), for a job
   a human does in minutes.
 - A mutation *score* is a number to satisfy, and the mutations that mattered here — a deleted field
   in a key, a second annotation pass — are semantic, not the arithmetic-operator swaps a generic

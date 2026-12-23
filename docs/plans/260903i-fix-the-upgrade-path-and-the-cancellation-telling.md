@@ -107,7 +107,7 @@ only the time actually unused. The alternative — prorating the quota to match 
 correct and much more machinery: the limit becomes time-dependent, which means storing when the
 switch happened and what the previous tier was, and doing that arithmetic **inside the admission
 transaction that holds the row lock**. Rejected on [simplest version
-first](../project/vision.md#simpler-first).
+first](../project/principles.md#5-simpler-first).
 
 ### Proration: `always_invoice`
 
@@ -269,7 +269,7 @@ billing system.
 **Noted, not built:** a rolling rate ceiling (say 30 ingests per 24h) that no plan change can move.
 It closes nothing here, so it is not a substitute, but it would bound the blast radius of billing
 tricks nobody has thought of yet and touches no Stripe code. A candidate for later, on
-[simplest version first](../project/vision.md#simpler-first).
+[simplest version first](../project/principles.md#5-simpler-first).
 
 ### Stage 4 — an invoice that cannot be finalised *(fault 4)*
 

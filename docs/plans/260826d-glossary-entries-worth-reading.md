@@ -477,4 +477,4 @@ discarded by the next run.
 - [original-version/glossary.md](../project/original-version/glossary.md) — the prompt this borrowed
   from, including the outside-knowledge line that became `fromOutside`
 - [comments.md](../project/comments.md) — the web-search badge and the citation rendering this reuses
-- [vision.md § Principles](../project/vision.md#principles) — principle 4, legible provenance
+- [vision.md § Principles](../project/product-vision.md#principles) — principle 4, legible provenance

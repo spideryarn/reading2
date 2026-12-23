@@ -24,7 +24,7 @@ A note on rarity that applies to the whole list: the picker must be **stateless 
 and stateful only about counts. Never make a rare animation *guaranteed* on the fiftieth hover in a
 visible way, because the reader who works it out stops being surprised and starts being managed —
 which is uncomfortably close to the streaks and nudges in
-[vision.md § Anti-goals](../project/vision.md#anti-goals). Weighted random, and no counter the
+[vision.md § Anti-goals](../project/product-vision.md#anti-goals). Weighted random, and no counter the
 reader can see.
 
 ---

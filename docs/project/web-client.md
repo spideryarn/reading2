@@ -1114,4 +1114,4 @@ tripped it.
   [260827t-mobile-reading-view.md](../plans/260827t-mobile-reading-view.md).
 - **Never substitute generated text for prose silently.** The prose column is the author's words,
   and no band replaces it; generated text sits beside it, labelled. See
-  [vision.md](vision.md#principles) — "no hidden reformulation".
+  [product-vision.md](product-vision.md#principles) — "no hidden reformulation".

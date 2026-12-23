@@ -36,7 +36,7 @@
  *    deliberately keeps a term that matched nothing and says so, because an
  *    unmatched entry is still a definition you can read. An idea with no
  *    occurrence is a claim with no evidence and no way back to the page, which
- *    is what vision.md § Principles 4 refuses. It is also exactly the failure
+ *    is what product-vision.md § Principles 4 refuses. It is also exactly the failure
  *    to expect — the model naming a general topic instead of finding a
  *    load-bearing assumption — so the count is logged.
  *
