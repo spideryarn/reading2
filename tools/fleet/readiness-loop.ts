@@ -50,6 +50,28 @@ export const VOID_RETRY_COOLDOWN_MS = 30 * 60 * 1000;
  */
 export const MAX_VOIDS_PER_WINDOW = 3;
 
+/**
+ * How many vitest workers a check should ask for, or null to leave the box's
+ * own rules in charge (`~/.config/spideryarn/vitest-max-workers`, and one
+ * worker while a deploy runs).
+ *
+ * The cap of two is for a box ten suites share. On a quiet one it left the check
+ * at ninety minutes, and when the box slowed on 2026-11-17 every check outran
+ * the loop's timeout for five weeks. Quiet means no deploy, and room for these
+ * workers beside the load already here: `load1` from **before** the loop's own
+ * install and builds, which would otherwise make a quiet box look busy.
+ * docs/plans/261223c-readiness-check-takes-half-a-quiet-box.md.
+ */
+export function quietBoxWorkers(args: {
+  load1: number;
+  cores: number;
+  deployRunning: boolean;
+  wanted: number;
+}): number | null {
+  const { load1, cores, deployRunning, wanted } = args;
+  return !deployRunning && load1 + wanted <= cores ? wanted : null;
+}
+
 export type TickDecision =
   | { kind: "run"; sha: string }
   | { kind: "skip"; why: string; cause?: "memory-admission" };

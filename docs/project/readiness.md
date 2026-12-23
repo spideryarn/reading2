@@ -92,6 +92,13 @@ working on Spideryarn less for a while, so can you make all the ticks/daemons/se
 as often?"* Idle ticks now decide every twenty minutes, up from ten. A check that finishes and
 then throws while processing its outcome still earns the same rest.
 
+**On a quiet box the check takes half the machine** (8 workers) rather than the crowded-box 2, since
+2026-12-23: no deploy running, and `load1 + 8` within the cores, by
+`quietBoxWorkers` in the same file. The loop's log has a `workers:` line for each run. A run that
+outlasts `CHECK_TIMEOUT_MS`, two hours, is stopped and recorded void, so **a string of voids at
+120 minutes means the check got slower, not that a test hung**: that went unread for five weeks in
+[261223a](../postmortems/261223a-a-fixed-timeout-over-a-duration-nobody-was-watching-grow.md).
+
 Since 2026-10-08 a `test` or `check` record also carries **`testOutcome`**: vitest's own verdict on
 the suite inside the run — green, red only in the files it names, or no use, and why — written by
 [`scripts/vitest-outcome-reporter.ts`](../../scripts/vitest-outcome-reporter.ts), which the wrapper
