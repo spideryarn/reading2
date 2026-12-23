@@ -99,9 +99,11 @@ now on. Before any later open-sourcing, scan the new repo's whole history, not o
 for one text box. The copies will drift, and that is accepted. `tests/fleet-imports.test.ts` already
 marks the boundary; keep that guard and the browser tests with the copy.
 
-**D4. Keep gjd-remote's env-key proposal, as an optional command.** The first draft dropped it to avoid
-importing Spideryarn's AI gateway. Not needed: the caller already carries on without a proposal. So the
-proposal becomes a command the Spideryarn checkout provides, given key names only.
+**D4. Drop gjd-remote's own model call for env keys; let the agent doing the setup suggest them.** Greg,
+2026-12-23: *"I'm willing to drop it. Maybe we have a prompt so the LLM can try and guess which ones
+will be needed to make this process more efficient for the human? Up to you"*. So no gateway code moves
+and no command crosses the repos. The setup instructions tell the agent to propose ticks from key **names
+only, never values**, and the person still confirms them. Spideryarn's own fixed list is unchanged.
 
 **D5. Readiness, admission policy and worktree tooling stay whole in Spideryarn.** The dashboard and
 watchdog ask it through a small read-only command. This replaces the first draft's shared file formats.
@@ -169,6 +171,9 @@ the same as this."* So:
   money, so it is asked for separately.
 
 ## Agreed with Greg, 2026-12-23
+
+**Overnight, 23 to 24 December: Stages 1 and 2 only.** No cutover and no change to the box while he is
+asleep, although the cutover itself is approved. The Overseer may deploy as normal, so `dev` will move.
 
 He said yes to all of these, so they need no further question: switching the box over once checks pass and
 going back has been rehearsed, with short gaps in the Overseer and dashboard; copying the few existing keys
