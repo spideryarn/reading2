@@ -42,7 +42,7 @@ Paint again; these are different verbs on the same note, and no wish can be made
 ## Tests, red first
 
 - Field (`tests/dictation-finish-then-done.test.tsx`, real hook): with `doubleStop: false`, one Stop
-  stops at once with no hold, two presses run nothing, and `submit` while listening still runs it.
+  stops at once with no hold and runs no done action; `submit` while listening still runs it.
 - `tests/illustrated-paint-again-dictation.test.tsx`, the real view, field and dictation hook, with
   a fake recorder, a stubbed transcriber and every `POST /api/jobs` recorded: repaints once, forced,
   with the words; two presses, one job; Stop then Paint again; **a failed upload, an empty
@@ -55,3 +55,12 @@ READY, no P0 or P1. **F1 (P2)**: the plan claimed a refusal until any painting w
 this tab's own paint is held that long; another tab's counts only while it is running. Taken by
 narrowing the claim in § The change. An ordinary press on Paint again has the same gap today, and
 the press was still the reader's own.
+
+## After GPT Sol's code review
+
+READY, no P0 or P1. It removed each guard in turn (missing words, a note too long, another painting,
+the paid double Stop, waiting for the transcript, other boxes' double Stop) and a test went red each
+time. One P3, fixed by the reviewer: a field test's title claimed two Stop presses and made one.
+
+Not done: a browser check, and the full suite (very slow at the time). The view test runs the real
+view, field and dictation hook in jsdom with a stand-in recorder.

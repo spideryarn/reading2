@@ -1,7 +1,7 @@
 ---
 reports: spya-gjcyq3
 ending: shipped
-comment: Send while dictating now stops the microphone and sends once your words are in, in every box with a Send. If the words don't come through, nothing is sent and the box says so. Illustrated's Paint again does the same, and repaints nothing if the words don't come.
+comment: Send while dictating now stops the microphone and sends once your words are in, in every box with a Send, and Illustrated's Paint again works the same way. If the words don't come through, nothing is sent or repainted, and the box says so.
 ---
 # Send while dictating stops the microphone and sends
 

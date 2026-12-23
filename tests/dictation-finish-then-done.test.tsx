@@ -464,7 +464,7 @@ describe("doubleStop: false", () => {
     expect(harness({ doubleStop: false }).get().doubleStop).toBe(false);
   });
 
-  it("stops at the first press, with no hold, and a second press runs nothing", async () => {
+  it("stops at the first press, with no hold, and runs no done action", async () => {
     const h = harness({ doubleStop: false });
     await h.start();
     clock += 3000;
