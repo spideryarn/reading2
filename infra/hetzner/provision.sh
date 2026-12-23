@@ -129,15 +129,40 @@ apt_get() {
   apt-get -o DPkg::Lock::Timeout=600 -y "$@" </dev/null
 }
 
-# The apt timers fire on first boot and fight us for the dpkg lock. Stop them until
-# the last apt step below, and put them back even if a step dies before that:
-# they used to come back only near the end, so a run that died left them off until
-# the next reboot. The trap is dropped after that step, before any other is set.
-restore_apt_timers() {
-  systemctl start apt-daily.timer apt-daily-upgrade.timer unattended-upgrades 2>/dev/null || true
+# The apt jobs fight us for the dpkg lock. Stop their timers until the last apt
+# step below, wait for a job already running, and put back what was active even
+# if a step dies in between. unattended-upgrades always ends up running, whatever
+# it was before: old versions of this script stopped it and never restarted it.
+apt_units_to_start=""
+for u in apt-daily.timer apt-daily-upgrade.timer; do
+  if systemctl is-active --quiet "$u"; then apt_units_to_start="$apt_units_to_start $u"; fi
+done
+apt_units_to_start="$apt_units_to_start unattended-upgrades.service"
+apt_not_restored=""
+restore_apt_units() {
+  for u in $apt_units_to_start; do
+    systemctl start "$u" || { apt_not_restored="$apt_not_restored $u"; echo "WARNING: could not start $u" >&2; }
+  done
 }
-trap restore_apt_timers EXIT
-systemctl stop apt-daily.timer apt-daily-upgrade.timer unattended-upgrades 2>/dev/null || true
+trap 'rc=$?; restore_apt_units; exit "$rc"' EXIT
+systemctl stop apt-daily.timer apt-daily-upgrade.timer
+for _ in $(seq 1 180); do
+  apt_busy=""
+  for u in apt-daily.service apt-daily-upgrade.service; do
+    case "$(systemctl is-active "$u" || true)" in
+      active | activating | deactivating | reloading) apt_busy="$apt_busy $u" ;;
+    esac
+  done
+  if [ -z "$apt_busy" ]; then break; fi
+  echo "waiting for$apt_busy to finish"
+  sleep 5
+done
+if [ -n "$apt_busy" ]; then
+  echo "FATAL: still running after 15 minutes:$apt_busy - they hold the dpkg lock" >&2
+  exit 1
+fi
+# After the wait, because stopping this one mid-upgrade blocks until it is done.
+systemctl stop unattended-upgrades.service
 
 echo "=== swap ==="
 # Creates swap once; it deliberately does NOT resize existing swap. Growing it
@@ -147,15 +172,21 @@ echo "=== swap ==="
 # second file instead (safe, no swapoff, takes effect immediately):
 #   docs/reusable/diagnose-box-resources.md - "Add swap without disrupting anything"
 # So raising swap_gb reaches new boxes only. Existing ones need the manual step.
-if [ ! -f /swapfile ]; then
-  fallocate -l ${GJD_SWAP_GB}G /swapfile
-  chmod 600 /swapfile
-  mkswap /swapfile
+#
+# Each part is checked for itself, so a run that died between two of them is put
+# right by the next. A /swapfile with no swap signature is a half-made one.
+if ! swapon --show=NAME --noheadings | grep -x /swapfile >/dev/null; then
+  if [ "$(blkid -p -s TYPE -o value /swapfile 2>/dev/null || true)" != swap ]; then
+    rm -f /swapfile
+    fallocate -l "${GJD_SWAP_GB}G" /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
   swapon /swapfile
-  echo '/swapfile none swap sw 0 0' >> /etc/fstab
-  echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf
-  sysctl -w vm.swappiness=10
 fi
+grep -q '^/swapfile[[:space:]]' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf
+sysctl -w vm.swappiness=10
 
 echo "=== volume ==="
 # The attachment is a separate Terraform resource applied AFTER the server
@@ -392,15 +423,26 @@ echo "=== chrome ==="
 # amd64 only: this block is wrong on an ARM (CAX) server.
 run 60 "chrome signing key" bash -o pipefail -c 'curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /usr/share/keyrings/google-chrome.gpg'
 chmod 0644 /usr/share/keyrings/google-chrome.gpg
-# The package replaces this line with a google-chrome.sources of its own, and a
-# daily cron job keeps that file. Write ours only when theirs is absent, or a
-# re-run leaves the box with two sources for one package.
-if [ ! -f /etc/apt/sources.list.d/google-chrome.sources ]; then
-  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
-    > /etc/apt/sources.list.d/google-chrome.list
+# This line is only for getting the package. The package then keeps a
+# google-chrome.sources of its own, and ours goes once theirs is usable, so there
+# is one source and not two.
+chrome_list=/etc/apt/sources.list.d/google-chrome.list
+chrome_sources=/etc/apt/sources.list.d/google-chrome.sources
+chrome_package_source_usable() {
+  grep -qs '^URIs:.*dl\.google\.com/linux/chrome' "$chrome_sources" &&
+    ! grep -qiE '^Enabled:[[:space:]]*(no|false|off|0)' "$chrome_sources"
+}
+if ! chrome_package_source_usable; then
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > "$chrome_list"
 fi
 run 180 "apt update" bash -c 'apt-get -o DPkg::Lock::Timeout=600 --error-on=any -y update'
 run 300 "install chrome" bash -c 'apt-get -o DPkg::Lock::Timeout=600 -y install google-chrome-stable'
+if chrome_package_source_usable && [ -f "$chrome_list" ]; then
+  # Only the line this script writes, http or https; anything else in it stays.
+  grep -vE '^deb \[arch=amd64 signed-by=/usr/share/keyrings/google-chrome\.gpg\] https?://dl\.google\.com/linux/chrome/deb/ stable main$' \
+    "$chrome_list" > "$chrome_list.new" || true
+  if [ -s "$chrome_list.new" ]; then mv "$chrome_list.new" "$chrome_list"; else rm -f "$chrome_list.new" "$chrome_list"; fi
+fi
 
 echo "=== playwright ==="
 # The SYSTEM PACKAGES a browser needs -- shared libraries, and also Playwright's
@@ -688,9 +730,10 @@ echo "=== python ==="
 # above spells out: this is the file that reaches boxes that already exist.
 run 300 "install python3-venv" bash -c 'apt-get -o DPkg::Lock::Timeout=600 -y install python3-venv python3-pip'
 
-# The last apt step, so the timers can have the lock back.
-restore_apt_timers
+# The last apt step, so the apt jobs can have the lock back. One that will not
+# start is a FAIL in the verify block rather than a stop here.
 trap - EXIT
+restore_apt_units
 
 echo "=== git ==="
 # Identity, so commits from the box are attributed like commits from the laptop.
@@ -1354,6 +1397,19 @@ Host 127.0.0.1 localhost
   IdentitiesOnly yes
 EOF
 '
+# The box's own host keys, for the loopback. ~/.ssh/known_hosts is on the volume,
+# so after a rebuild it still holds the OLD server's key for 127.0.0.1, and ssh
+# rightly refuses a changed key. The system-wide file is on the disposable disk
+# and ssh accepts a key that either file vouches for, so the true keys go there,
+# read off this machine and not over the network. Nobody's known_hosts is edited.
+ssh_known=/etc/ssh/ssh_known_hosts
+touch "$ssh_known"
+grep -v ' gjd-remote-loopback$' "$ssh_known" > "$ssh_known.new" || true
+for key in /etc/ssh/ssh_host_*_key.pub; do
+  echo "127.0.0.1,localhost $(cut -d' ' -f1,2 "$key") gjd-remote-loopback" >> "$ssh_known.new"
+done
+chmod 0644 "$ssh_known.new"
+mv "$ssh_known.new" "$ssh_known"
 # ...and the address, so `gjd-remote` on the box needs no argument and no
 # Terraform. Only ever written on a box: on the laptop this file does not exist
 # and the address still comes out of Terraform state, which is what makes it
@@ -2862,6 +2918,13 @@ fi
 
 check "/home is the volume"      'test "$(stat -c %d /home)" = "$(stat -c %d /mnt/data/home)"'
 check "swap active"              'swapon --show | grep -q swapfile'
+check "swap comes back at boot"  'grep -q "^/swapfile[[:space:]]" /etc/fstab'
+if [ -z "$apt_not_restored" ]; then
+  say "ok   apt jobs running again"
+else
+  say "FAIL apt jobs not started again:$apt_not_restored"
+  fail=1
+fi
 # The number, not the file: an EMPTY file is what vitest.config.ts treats as
 # "this machine has nothing to say", so a check for existence alone would pass
 # on the state that silently gives the box back the repo's own default of half
@@ -3090,6 +3153,8 @@ PROBE
 chmod 0644 "$CODEX_CFG_PROBE"
 check "codex accepts a repo-shaped [permissions] config" 'timeout 180 su - '"$USER_NAME"' -c "bash '"$CODEX_CFG_PROBE"'"'
 rm -f "$CODEX_CFG_PROBE"
+# Asked of apt itself, so a disabled source does not count and a second one does.
+check "chrome has exactly one apt source" 'test "$(apt-get indextargets --format "\$(REPO_URI)" "Identifier: Packages" | grep "dl.google.com/linux/chrome" | sort -u | wc -l)" -eq 1'
 check "chrome runs"              'timeout 30 su - '"$USER_NAME"' -c "google-chrome --version"'
 # Was: `playwright cr --version || ls ~/.cache/ms-playwright/.../chrome`. Both
 # halves were wrong. The `||` put the WEAK test first -- `cr --version` prints
@@ -3120,15 +3185,17 @@ check "chrome runs"              'timeout 30 su - '"$USER_NAME"' -c "google-chro
 # already gone wrong once: --isolated was missing from chrome-devtools from
 # 2026-08-31 to 2026-09-08, and every check on the box stayed green
 # (docs/postmortems/260908g-a-check-asserted-registration-not-behaviour.md).
-check "playwright mcp uses system chrome" 'timeout 30 su - '"$USER_NAME"' -c "claude mcp get playwright" | grep -q -- "--browser chrome"'
-check "playwright mcp"           'timeout 30 su - '"$USER_NAME"' -c "claude mcp get playwright" | grep -q max-old-space-size'
-check "devtools mcp"             'timeout 30 su - '"$USER_NAME"' -c "claude mcp get chrome-devtools" | grep -q max-old-space-size'
+# 90 seconds, because `get` also starts the server, and on an empty volume that
+# is a first npx download.
+check "playwright mcp uses system chrome" 'timeout 90 su - '"$USER_NAME"' -c "claude mcp get playwright" | grep -q -- "--browser chrome"'
+check "playwright mcp"           'timeout 90 su - '"$USER_NAME"' -c "claude mcp get playwright" | grep -q max-old-space-size'
+check "devtools mcp"             'timeout 90 su - '"$USER_NAME"' -c "claude mcp get chrome-devtools" | grep -q max-old-space-size'
 # Both servers, separately: one persistent profile supports exactly one browser,
 # and this box is for parallel sessions. The reason is stated once above BOTH
 # registrations up in `=== mcp servers ===`, and for eight days only one line
 # carried it -- so this is two checks, not one covering "the browser MCPs".
-check "playwright mcp isolated" 'timeout 30 su - '"$USER_NAME"' -c "claude mcp get playwright" | grep -q -- "--isolated"'
-check "devtools mcp isolated"   'timeout 30 su - '"$USER_NAME"' -c "claude mcp get chrome-devtools" | grep -q -- "--isolated"'
+check "playwright mcp isolated" 'timeout 90 su - '"$USER_NAME"' -c "claude mcp get playwright" | grep -q -- "--isolated"'
+check "devtools mcp isolated"   'timeout 90 su - '"$USER_NAME"' -c "claude mcp get chrome-devtools" | grep -q -- "--isolated"'
 check "docker daemon runs"       'timeout 30 docker info'
 # Assert the EFFECT, not the artefact. `id -nG | grep docker` would pass on a
 # box where the daemon is dead or the socket unreachable; running a container
@@ -3199,7 +3266,28 @@ check "overseer key file, if present, is root 0600" '! test -e /etc/overseer-sec
 # The dashboard is a boot service: the repeating jobs deliver through it, so a
 # rebuilt box must not come up with an alarm path that has no listener.
 check "fleet dashboard unit installed" 'test -f /etc/systemd/system/fleet-dashboard.service'
-check "fleet dashboard unit parses"    'systemd-analyze verify /etc/systemd/system/fleet-dashboard.service'
+# `verify` also wants ExecStart's program to exist, and on an empty volume it
+# cannot: it comes with the checkout, which is a later step. Until then verify a
+# copy with that one path swapped for /bin/true; the rest is still checked, and
+# the ExecStart check below still reads the real unit.
+dashboard_tsx=/home/$USER_NAME/code/spideryarn2/node_modules/.bin/tsx
+dashboard_unit_parses() {
+  if test -x "$dashboard_tsx"; then
+    systemd-analyze verify /etc/systemd/system/fleet-dashboard.service
+    return
+  fi
+  unit_dir=$(mktemp -d)
+  unit_rc=0
+  sed "s|^ExecStart=$dashboard_tsx |ExecStart=/bin/true |" /etc/systemd/system/fleet-dashboard.service > "$unit_dir/fleet-dashboard.service"
+  systemd-analyze verify "$unit_dir/fleet-dashboard.service" || unit_rc=$?
+  rm -rf "$unit_dir"
+  return "$unit_rc"
+}
+check "fleet dashboard unit parses"    'dashboard_unit_parses'
+if ! test -x "$dashboard_tsx"; then
+  say "note NOT VERIFIED: that the Overseer, dashboard and timers can start. Their programs come with the checkout,"
+  say "note which is not here yet. After the clone and npm ci, step 7 of the README's rebuild sequence checks it."
+fi
 check "fleet dashboard enabled"        'test -L /etc/systemd/system/multi-user.target.wants/fleet-dashboard.service'
 check "fleet dashboard runs as $USER_NAME" 'systemctl show -p User --value fleet-dashboard.service | grep -qx '"$USER_NAME"''
 check "fleet dashboard restarts always" 'systemctl show -p Restart --value fleet-dashboard.service | grep -qx always'
@@ -3224,8 +3312,9 @@ check "fleet dashboard binds the tailnet once tailscale is logged in" 'fleet_now
 # FLEET_ACT_ENABLED gates enacted actions -- removing a worktree, killing a
 # session -- and stays unset until routes-actions.ts has had its GPT Sol review.
 # A unit that named it, even as false, is one edit away from enabling it, and a
-# unit file is exactly the sort of file somebody skims and completes.
-check "fleet dashboard does not name FLEET_ACT_ENABLED" '! grep -q FLEET_ACT_ENABLED /etc/systemd/system/fleet-dashboard.service && { ! test -f /etc/fleet-dashboard.env || ! grep -q FLEET_ACT_ENABLED /etc/fleet-dashboard.env; }'
+# unit file is exactly the sort of file somebody skims and completes. Comments do
+# not count: the unit has one saying why the name is absent.
+check "fleet dashboard does not name FLEET_ACT_ENABLED" '! cat /etc/systemd/system/fleet-dashboard.service /etc/fleet-dashboard.env 2>/dev/null | grep -vE "^[[:space:]]*[#;]" | grep -q FLEET_ACT_ENABLED'
 # THE ARMING FILE EXISTS, because the unit reads it without a `-` and a missing
 # one is a service that will not start. This asserts existence, NOT a value: a
 # box whose owner has armed it must stay armed across a re-provision, so a check

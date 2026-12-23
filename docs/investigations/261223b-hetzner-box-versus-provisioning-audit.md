@@ -10,10 +10,16 @@ Up: [investigations.md](../project/investigations.md). The instructions checked 
 >
 > — Greg, 2026-12-23
 
-**In short: yes, more or less, on the same `/home` volume.** Everything the script writes is on the
-box with the same content, bar one unit's comment and the default model. The script had last run to
+**In short: the configuration matches; that a new server can be built from it has not been shown.**
+Everything the script writes is on the box with the same content, bar one unit's comment and the
+default model. The script had last run to
 the end on 2026-09-03; later changes were put on the box by hand, and the two had stayed in step.
 On a **new** volume, several logins and personal settings are a person's job.
+
+As it stood that morning the script could not have finished: one of its own checks failed on every
+box, because it found `FLEET_ACT_ENABLED` in the unit's comment. A cross-family review found that and
+seven more, now fixed ([below](#found-by-the-review)). `tests/provision-blocks.test.ts` runs the fixed
+pieces against stubs, which is not the same as building a server.
 
 **How.** Read-only over ssh: each file `provision.sh` writes was extracted, hashed and compared with
 the box's, then package versions, enabled units, settings keys and the files under `/etc` that no
@@ -31,10 +37,24 @@ Supabase CLI and `playwright-core`, the test limits, git config and the editor.
 | What | Fix |
 |---|---|
 | The default Claude model was set by hand and by pinned id | `provision.sh` sets `opus`, the moving alias, and checks it |
-| The apt timers were stopped at the start and restarted only near the end, so a run that died left them off; `unattended-upgrades` was never restarted at all | all three come back after the last apt step, or by an `EXIT` trap if a step dies first. Shown with a stubbed `systemctl`: the old script leaves them off, the new one does not |
-| Chrome's package now keeps its own `.sources` file, so a re-run would have added a second source | ours is written only when theirs is absent |
+| The apt timers were stopped at the start and restarted only near the end, so a run that died left them off; `unattended-upgrades` was never restarted at all | what was running comes back after the last apt step, or by an `EXIT` trap if a step dies first; `unattended-upgrades` always does |
+| Chrome's package now keeps its own `.sources` file, so a re-run would have added a second source | ours goes once theirs is usable |
 | `playwright@latest` chose the browser's system packages | pinned to the version used elsewhere in the script |
 | README: dashboard "left disabled", feedback sweep "until he has", the loopback address "exported", MCP versions "current at provision time" | corrected, and the steps only a person can do are now one list |
+
+## Found by the review
+
+None of these shows up when a finished box is compared with the script. They appear only when it runs.
+
+- The dashboard check above, on every run.
+- On an empty volume, checking the dashboard's unit needs a program that comes with the checkout. The
+  script now checks the rest, and prints what it could not verify.
+- On a kept volume, `known_hosts` still has the old server's key for the loopback. The new server's
+  own keys now go in `/etc/ssh/ssh_known_hosts`.
+- A failed restart of the apt jobs was silent, and a job already running was not waited for.
+- A first install left Chrome with two apt sources, ours and the package's.
+- A run that died while making swap was never put right by the next.
+- The README's steps for a new volume needed a checkout before there was one.
 
 ## Different, and left alone
 

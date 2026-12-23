@@ -47,7 +47,9 @@ sha256 on the box before running anything, and runs it with the output streaming
 prints the verdict — and the verdict is not the exit code. See
 [Why provisioning is a separate command](#why-provisioning-is-a-separate-command).
 
-Safe to re-run at any time; that is how you move a pinned version or apply a change to the script.
+It is written to be re-run, which is how you move a pinned version or apply a change to the script.
+**On a box people are using, pick a quiet moment**: a re-run also upgrades Docker, Node and others,
+and that restarts things. Step 1 at the end of "Can I just apply the missing bits?" below says what.
 
 To read the state later, or after somebody else provisioned:
 
@@ -450,18 +452,19 @@ That is the machine. **It is not yet the box you had**, and the rest is below.
 
 ### What only a person can do
 
-In order. A rebuild that keeps the `/home` volume needs the first five; a new volume needs all of
-them. The detail for each is in the sequence below, or behind the link.
+A checklist of the human steps, not the whole order: the sequence below has the order, and it
+branches for a new volume. A rebuild that keeps the `/home` volume needs the first five; a new volume
+needs all of them.
 
 1. Decide that the local database may be lost, and copy the two GitHub token files off `/`.
 2. Read the `tofu plan`, then apply it, with the right project's token.
 3. Log Tailscale in, and remove the old machine from the tailnet's admin console.
 4. Put the two GitHub tokens back, or mint new ones ([the ceremony](#the-ceremony-greg-once-on-githubcom)).
 5. Say yes again to the feedback sweep's timer, because it spends money.
-6. *New volume:* `claude`, then `/login`; `claude mcp login` for Vercel and Sentry
-   ([MCP servers](#mcp-servers)).
+6. *New volume:* `claude`, then `/login`. After the clone, `claude mcp login` for Vercel and Sentry
+   ([MCP servers](#mcp-servers)), from inside the checkout.
 7. *New volume:* `codex login --device-auth` ([Codex](#codex-for-cross-family-review)).
-8. *New volume:* `gjd-remote push-env` from the laptop, copy `.env.prod` over by hand, `vercel login`.
+8. *New volume, after the clone:* `gjd-remote push-env` from the laptop, copy `.env.prod` over by hand, `vercel login`.
 9. *New volume:* the Stripe CLI and its login, if anybody still needs it.
 
 The live box was last compared with this folder on 2026-12-23:
@@ -493,7 +496,16 @@ value is written here or anywhere in the repo; each line names where one lives.
 3. **Tell the Overseer.** Every tmux session dies with the server, and `/tmp` with it, which is
    where each session's scratchpad is.
 
-**Then** `apply -replace`, `forget-key`, `provision`, `doctor`, as above. **Then, in this order:**
+**Then** `apply -replace`, `forget-key`, `provision`, `doctor`, as above. `provision` can say
+`PROVISION OK` with nothing cloned yet; it then prints `NOT VERIFIED` for the services that run from
+the checkout, and steps 7 to 9 are what check those.
+
+**Then it depends on the volume:**
+
+- **The same `/home` volume**: steps 4 to 10, in order.
+- **A new, empty volume**: step 4; then [First run](#first-run) steps 1 to 8 in place of steps 5 and
+  6, because there is no checkout yet and most of them need one; then
+  [the extras for a new volume](#the-extras-for-a-new-volume); then steps 7 to 10.
 
 4. **Tailscale** (Greg, a browser): `sudo tailscale up --hostname=spideryarn-box --operator=greg`,
    then the two lines in
@@ -502,7 +514,17 @@ value is written here or anywhere in the repo; each line names where one lives.
    console as a second `spideryarn-box`; remove it there.
 5. **GitHub tokens** (Greg): put the two files back in `/etc/github-tokens/`, mode 0600, owned by
    `greg`. Minting them is [The ceremony](#the-ceremony-greg-once-on-githubcom). Until this is done
-   no agent can push. Check: `git -C ~/code/spideryarn2 fetch origin`.
+   no agent can push. `git -C ~/code/spideryarn2 fetch origin` proves only that GitHub is reachable,
+   because the repo is public. To check that each owner's token may write, ask to push and stop short
+   of it, once per owner. Nothing is sent, and no token is printed:
+
+   ```
+   cd ~/code/spideryarn2
+   for repo in spideryarn/reading2 gregdetre/gjdutils; do
+     GIT_TERMINAL_PROMPT=0 git push --dry-run --no-verify "https://github.com/$repo.git" HEAD:refs/heads/token-check \
+       && echo "ok $repo" || echo "FAILED $repo"
+   done
+   ```
 6. **The app**: in `~/code/spideryarn2`, `npm ci && npm run setup`. Docker's images and the local
    database are being made from nothing, so this is the slow step.
 7. **The fleet dashboard**: `sudo systemctl restart fleet-dashboard`, which builds the client itself.
@@ -553,19 +575,28 @@ value is written here or anywhere in the repo; each line names where one lives.
 `box-tidy.timer` and `overseer-watchdog.timer`; the dashboard opens from Greg's phone; a session
 started with `gjd-remote new-claude` can push to `dev`.
 
-**A new volume as well** loses what `/home` was carrying, and each of these is then a step for a
-person, none of them scripted: `claude` `/login` and `claude mcp login` for Sentry and Vercel
-([MCP servers](#mcp-servers)); `codex login --device-auth`
-([Codex](#codex-for-cross-family-review)); `gjd-remote push-env` from the laptop for `.env.local`;
-**`.env.prod`, copied from Greg's laptop by hand**, and `vercel login`, both of which only the
-Overseer's deploys need ([overseer.md § Deploying](../../docs/project/overseer.md#deploying)); the
+### The extras for a new volume
+
+[First run](#first-run) covers the logins, the clone, `.env.local`, the app and the fixtures. These
+are left, none of them scripted. Two are needed before step 7:
+
+- **Trust the checkout in Codex**, or it ignores the repo's own config. Add to
+  `~/.codex/config.toml`:
+
+  ```
+  [projects."/home/greg/code/spideryarn2"]
+  trust_level = "trusted"
+  ```
+- **Make the Overseer's working directory**: `mkdir -p ~/.overseer/scratch`.
+
+The rest can wait until something needs them: **`.env.prod`, copied from Greg's laptop by hand**, and
+`vercel login`, both of which only the Overseer's deploys need
+([overseer.md § Deploying](../../docs/project/overseer.md#deploying)); the
 Stripe CLI, a binary in `~/.local/bin` with its login in `~/.config/stripe`, which nothing
 installs; `~/gjd-remote/sessions.mjs`, which is not in this repo; and all of `~/.overseer`, the
 fleet's recorded history. Also the settings nothing here writes: in `~/.claude/settings.json`, the
 theme, `tui`, `timeFormat` and other display choices, `worktree.baseRef`, and the `autoMode` rules
-that tell the permission classifier what this box is; and in `~/.codex/config.toml`, the entry that
-trusts the checkout, without which Codex ignores the repo's own config
-([`scripts/run-codex.ts`](../../scripts/run-codex.ts) prints the lines to add).
+that tell the permission classifier what this box is.
 
 The volume has two locks: `prevent_destroy` (Terraform refuses to replace or destroy it) and
 `delete_protection` (Hetzner refuses, so it also covers the console and the API). Retiring the data

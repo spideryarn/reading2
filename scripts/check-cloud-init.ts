@@ -117,10 +117,8 @@ const REQUIRED_CHECKS = [
   // stops it pointing into a worktree that `git worktree remove` will delete.
   "overseer starts at boot",
   "overseer ExecStart is in the primary checkout",
-  // The dashboard's unit is installed and deliberately NOT enabled — its owner
-  // asked to read it before it is switched on, and the page is up under a tmux
-  // job meanwhile — so there is no boot check to require here. These two are
-  // the ones that would be expensive to discover on the day it is enabled.
+  // The dashboard is enabled too: the repeating jobs deliver through it.
+  "fleet dashboard enabled",
   "fleet dashboard ExecStart is in the primary checkout",
   "fleet dashboard does not name FLEET_ACT_ENABLED",
 ];
