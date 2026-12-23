@@ -1353,8 +1353,11 @@ describe("Codex account preparation and identity", () => {
   });
 
   test("an invalid family names both accepted families", async () => {
+    const root = tempRoot();
     const output: string[] = [];
     expect(await main(["add", "--family", "other", "--yes"], {
+      homeDir: root,
+      registryPath: path.join(root, "accounts", "registry.json"),
       out: (line) => output.push(line),
       err: (line) => output.push(line),
     })).toBe(2);
