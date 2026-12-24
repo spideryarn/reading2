@@ -192,8 +192,9 @@ erase the evidence the next one needed.) Still refused: cloud-init still running
 boot that left artefacts out. `cloudInitGate` in
 [`scripts/gjd-remote-provision.ts`](../../scripts/gjd-remote-provision.ts).
 
-**Steps that run as Greg run in a non-login shell** (`"${AS_USER[@]}"` in `provision.sh`), never
-`su - greg -c`. A login shell runs `~/.bash_logout` on the way out, whose `clear_console -q` fails
+**Installer steps that run as Greg use a non-login shell** (`"${AS_USER[@]}"` in `provision.sh`), not
+`su - greg -c`; use it for new steps too. (The git and loopback-key steps still use `su -`, and get
+away with it because they never call `exit`.) A login shell that exits explicitly runs `~/.bash_logout` on the way out, whose `clear_console -q` fails
 without a console, and under `set -e` that became the step's exit status after the installer had
 already succeeded —
 [260903a-a-logout-hook-decided-the-exit-status.md](../postmortems/260903a-a-logout-hook-decided-the-exit-status.md).
@@ -1156,6 +1157,10 @@ printf 'FLEET_BIND=127.0.0.1,%s\n' "$(tailscale ip -4 | head -n 1)" | sudo tee /
 sudo systemctl restart fleet-dashboard      # provisioning enables the unit for boot
 ```
 
+**On a new, empty volume, leave the restart out**: there is no checkout for the dashboard to run from
+yet. [The README's step 7](../../infra/hetzner/README.md#the-whole-sequence-with-the-steps-no-script-can-do)
+starts it later.
+
 **That order, and it matters.** `EnvironmentFile=` is read when the service *starts*, so a restart
 before the file exists binds loopback and looks fine until somebody picks up a phone. Written first,
 the *first* start after login already has the address.
@@ -1331,7 +1336,7 @@ often?"* (the watchdog went from five minutes to ten, box-tidy from one hour to 
 | `box-health` | 20 min | the dashboard's own health verdict, and whether any of the box's units has `failed` | when its alarms change; daily while one lasts |
 | `worktree-sweep` | 06:30 every other day | `worktree:sweep --remove` | only trees that need judging |
 | `dashboard-refresh` | 2 h | merge `origin/dev` into the primary; restart the dashboard if its inputs changed | through box-health, when it fails |
-| `feedback-sweep` | 6 h after the last | one Claude feedback sweep | through box-health, when it fails. Installed; provisioning leaves enablement unchanged until Greg says |
+| `feedback-sweep` | 6 h after the last | one Claude feedback sweep | through box-health, when it fails. Greg enabled it on 2026-10-10; provisioning installs it and never enables it |
 
 Each exits nonzero when it could not do its work, so its unit shows `failed`; box-health reports
 those failures as a line from speaker `box`. The worktree sweep also sends its own successful
@@ -1480,8 +1485,7 @@ it on the PNGs a `git commit` carries, so nobody has to remember —
 immediate Claude failure — a bad option, an auth problem — leaves a live login shell and still
 prints `✓ started`. Undecided; raised with Greg 2026-08-31.
 
-**The fresh-boot path has not been run since provisioning was split out of cloud-init**
-(2026-09-01). `gjd-remote provision` has been exercised against the live box; what has not is a
-server built from the new `cloud-init.yaml`, because that needs creating one. Until somebody
-rebuilds, or spends a few cents on a throwaway box, the bootstrap half is verified only by the
-preflight and by reading.
+**Some of a rebuild has never been rehearsed**: the logins, Tailscale, the Supabase stacks, and a
+re-run on the older live box. The rest was, on 2026-12-24, and any later change to `provision.sh` or
+`cloud-init.yaml` needs it again
+([what was run](../investigations/261223b-hetzner-box-versus-provisioning-audit.md#rehearsed-on-2026-12-24)).

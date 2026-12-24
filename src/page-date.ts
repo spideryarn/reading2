@@ -20,8 +20,9 @@
  * Both give a calendar day, `YYYY-MM-DD`, or nothing. Month names are read
  * here into numbers, never by `Date.parse`, which would read
  * `"November 2, 2025"` in the server's zone. A day must exist, fall in the
- * web's lifetime (`MIN_YEAR` on), and not be after the fetch: a refused day is
- * no date, which is honest, rather than a nearby one.
+ * web's lifetime (`MIN_YEAR` on), and not be after the fetch (`dayByFetch`,
+ * which the markup's own date must pass too): a refused day is no date, which
+ * is honest, rather than a nearby one.
  */
 import { realIsoDay } from "./bibliographic.js";
 import { openingRecordElement, type OpeningRecord } from "./front-matter-authors.js";
@@ -68,8 +69,14 @@ const DATE_FORMS: { re: RegExp; parts: (m: RegExpExecArray) => [string, number, 
 
 /** `y`, `m`, `d` as a real day in range, or nothing. */
 function day(y: string, m: number, d: string, fetchedAt: string): string | undefined {
-  const iso = realIsoDay(`${y}-${String(m).padStart(2, "0")}-${d.padStart(2, "0")}`);
-  if (iso === undefined || Number(y) < MIN_YEAR) return undefined;
+  const iso = `${y}-${String(m).padStart(2, "0")}-${d.padStart(2, "0")}`;
+  return Number(y) < MIN_YEAR ? undefined : dayByFetch(iso, fetchedAt);
+}
+
+/** `s` when it is a real `YYYY-MM-DD` (`realIsoDay`) that had come somewhere on earth when the page was fetched. */
+export function dayByFetch(s: string, fetchedAt: string): string | undefined {
+  const iso = realIsoDay(s);
+  if (iso === undefined) return undefined;
   /* A day after the fetch is not when it was published. Compared as days, and
      against the latest calendar day anywhere on earth, so a piece dated today
      in a zone ahead of UTC is still today. */

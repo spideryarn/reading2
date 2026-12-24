@@ -59,10 +59,11 @@ await pgReady({
  * The repo has been here before: "Five seconds is not a timeout for a test that
  * starts tsx, it is a load test" (3ed5741).
  *
- * Twenty, which is long enough that a real hang still fails rather than hanging
- * the run.
+ * Sixty: ten to thirteen seconds is normal on the box since it slowed on
+ * 2026-11-17, and twenty failed a deploy on 2026-12-24 with the suite running in
+ * parallel. A real hang still fails rather than hanging the run.
  */
-const SLOW = 20_000;
+const SLOW = 60_000;
 
 /** Is this a string a `Date` can be built from, and does it round-trip? */
 function isIso(value: unknown): boolean {

@@ -221,6 +221,14 @@ export const EXTRA_FIXTURES: { name: string; file: string; url: string; slot: st
     url: "https://ieeexplore.ieee.org/document/9069875" },
   { name: "springer-client-challenge", file: "springer_client_challenge.html", slot: "—",
     url: "https://link.springer.com/article/10.1007/s10648-015-9348-9" },
+  /* **And two more, 2026-12-24**, off Greg's own failed imports: under the
+     floor, refused with the wrong sentence for a month —
+     docs/plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md.
+     Bytes unedited. */
+  { name: "fleursdumal-litespeed", file: "fleursdumal_litespeed.html", slot: "—",
+    url: "https://fleursdumal.org/poem/191" },
+  { name: "openreview-challenge", file: "openreview_challenge.html", slot: "—",
+    url: "https://openreview.net/pdf?id=BZ5a1r-kVsf" },
 ];
 
 /** Every committed fixture, for an eval whose denominator is not `CORPUS`'s. */

@@ -1829,9 +1829,9 @@ function Mark({
  * Collapsed rather than absent, because a reader who has given up wants it and
  * a reader who has not must not have it in the corner of their eye. Whoever
  * mounts it owns shutting it again — `move` in `QuizPanel` does, on every
- * change of question.
+ * change of question, and `show` in marginalia/MarginQuiz.tsx.
  */
-function ReferenceAnswer({
+export function ReferenceAnswer({
   question,
   open,
   onToggle,

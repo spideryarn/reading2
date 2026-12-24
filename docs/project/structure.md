@@ -47,8 +47,8 @@ live.
 
 ## Fisheye and Expanded
 
-Two views (and a third behind the experimental switch, [§ Hover](#hover-an-experiment)), chosen by
-chips in the band's head row and kept in `?structure=`
+Two views of the tree, a list of the article's figures ([§ Figures](#figures-a-list-of-them)), and
+one more behind the experimental switch ([§ Hover](#hover-an-experiment)), chosen by chips in the band's head row and kept in `?structure=`
 ([url-state.md](url-state.md)). **Fisheye**, the default, is everything below: the two faces, each
 opened up around where you are reading. **Expanded** is one list in every band width — every part
 and every section under it, at any depth, each with its gist, and each part's arc — and its list
@@ -115,6 +115,25 @@ iPad a band redrawn several times a second under a moving finger flickered. So, 
 
 `scripts/structure-scroll-trace.ts` counts the redraws in one scroll at an iPad's size, in WebKit.
 
+## Figures, a list of them
+
+> Add a submode to the structure mode for media that just provides a list of all of the figures and
+> tables.
+>
+> — Greg, 2026-11-24, spya-tkxu4g, in [261224f](../plans/261224f-structure-figures-submode.md)
+
+A chip, **Figures**, with its count (`?structure=figures`): every figure, table and media item in
+reading order, under the section it is in, in one scrolling list at every band width. A press jumps
+there. It is an index, where Skim's *Figures* ([skim.md](skim.md)) is a walk with a current stop, so
+← / → go on stepping sections here. It is called what Skim calls it because it is the same items,
+from the same [`src/figures.ts`](../../src/figures.ts), with no model call; "media" finds it in the
+command bar.
+
+The section being read is marked when it holds figures, and the list follows it. Figures the tree
+names no section for (a headings tree can hold blocks straight under its root) are listed with no
+heading. **An article with none is not offered the chip**; a link or the command bar can still open
+the view there, and it says so.
+
 ## Hover, an experiment
 
 > when the user hovers their mouse over a section, it automatically opens up that section in the
@@ -122,7 +141,7 @@ iPad a band redrawn several times a second under a moving finger flickered. So, 
 >
 > — Greg, 2026-10-23, spya-kaxamm, in [261024k](../plans/261024k-structure-hover-submode.md)
 
-A third chip, **Hover** (`?structure=hover`), behind the experimental-features switch. It draws
+Another chip, **Hover** (`?structure=hover`), behind the experimental-features switch. It draws
 exactly what Fisheye draws. In the two columns, a mouse resting on a row (150ms,
 [`useHoverGlance.ts`](../../src/web/useHoverGlance.ts)) goes there, in either column, and no row
 has a card. The list face behaves as Fisheye, because it scrolls itself to follow the reader and
@@ -195,8 +214,8 @@ and shallow everywhere else.
 **The list has a floor, and scrolls rather than go below it** (since 2026-10-03,
 [261003k](../plans/261003k-structure-fisheye-list-always-shows-the-current-sections-and-summary-and-scrolls.md)).
 It always draws every part, the sections directly under the part you are in, and the available
-summary of the current one. Deeper subsections still need Expanded; that extension is
-[deferred in the plan](../plans/261003k-structure-fisheye-list-always-shows-the-current-sections-and-summary-and-scrolls.md#not-in-this-change).
+summary of the current one. In the section you are in it goes down to the
+sub-sections, where there are any ([§ Sub-sections](#sub-sections-where-the-article-has-them)).
 With room to spare it adds the part's arc and then the section's paragraphs. Without
 room for the floor it draws the floor anyway and the list scrolls, following the reader as
 Expanded does and keeping the whole of the current part's block in view when that fits. Before
@@ -235,8 +254,8 @@ fallback, is separate work.
 
 **The line.** *"These section names are the document's own headings and opening words. The fuller
 version, with a line on what each section says, could not be made."* ("And opening words", because
-a stretch with no heading of its own is named by its first words.) It is in the band's head row, under the Fisheye and Expanded
-chips, so it is in the columns, the list and Expanded alike. It shows exactly when the tree is
+a stretch with no heading of its own is named by its first words.) It is in the band's head row, under the view
+chips, so it is in every view. It shows exactly when the tree is
 marked `provisional: "headings"`, never because gists happen to be missing, and every reader sees
 it, a visitor included.
 
@@ -318,6 +337,7 @@ Each file's header comment says what it owns.
 - [`src/web/OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx) and
   [`src/web/outline.ts`](../../src/web/outline.ts) — the nested list, the narrow face, under its old
   name.
+- [`src/web/StructureFigures.tsx`](../../src/web/StructureFigures.tsx) — the Figures list.
 - [`src/web/useColumnContext.ts`](../../src/web/useColumnContext.ts) — which section the reader is
   in, Structure's "you are here" in both faces; the name is left over from the gist columns, and
   [column-context.md](column-context.md) is that history.

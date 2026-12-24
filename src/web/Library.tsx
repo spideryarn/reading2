@@ -294,6 +294,19 @@ export function Library({
     () => new Set([...(articles ?? []), ...shelf.archivedVisible].map((a) => a.slug)),
     [articles, shelf.archivedVisible],
   );
+  /* What the add box calls the article each job is about. An archived one is
+     here only if the archive has been loaded; AddArticle falls back to its
+     address. */
+  const titles = useMemo(
+    () =>
+      new Map(
+        [...(articles ?? []), ...shelf.archivedVisible].map((a) => [
+          a.slug,
+          { title: a.title, voice: articleTitleVoice(Boolean(a.titleOverridden)) },
+        ]),
+      ),
+    [articles, shelf.archivedVisible],
+  );
   /* Something wants the public listing: the Include public section, or the
      count beside a search's answer. A boolean, so typing does not re-run the
      effect below. */
@@ -741,7 +754,7 @@ export function Library({
           `?q=`: that reader came to look at results, so nothing is focused.
           AddArticle reads this once, on mount (`takesFocusOnArrival` there has
           the rest). Plan 261027a. */}
-      <AddArticle queue={queue} focusOnArrival={query === ""} />
+      <AddArticle queue={queue} titles={titles} focusOnArrival={query === ""} />
 
       {/* **Several files dropped at once**, each added with only its title,
           authors and abstract read — nothing at all while there is no batch.

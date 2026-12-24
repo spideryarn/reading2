@@ -14354,6 +14354,898 @@
     "exercised": false
   },
   {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "shipped",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 1,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": null,
+        "exercised": 0,
+        "detail": "0 block(s) found in the source — the WEAK text form, no stamped output"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": null,
+        "exercised": 0,
+        "detail": "0 block(s) in source order (WEAK text form)"
+      }
+    },
+    "placements": {
+      "form": "text",
+      "carriers": {
+        "direct": 0,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 0,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": true,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [],
+    "finding": {
+      "assertionsHeld": true,
+      "gates": {
+        "attribution": null,
+        "sourceOrder": null
+      },
+      "regressions": [],
+      "articleChars": null,
+      "gistableChars": 0,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "raw-body",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 0,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": true,
+        "exercised": 1,
+        "detail": "1 output node(s) each say what their own source element said"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": null,
+        "exercised": 1,
+        "detail": "1 text run(s) placed in source order; no DIRECTLY stamped node said twice"
+      }
+    },
+    "placements": {
+      "form": "provenance",
+      "carriers": {
+        "direct": 1,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 1,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": false,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [
+      "kept excluded text: \"Verifying that you are not a robot\"",
+      "this page is not an article and the extractor did not refuse it — it returned 54 characters as though they were one"
+    ],
+    "finding": {
+      "assertionsHeld": false,
+      "gates": {
+        "attribution": true,
+        "sourceOrder": null
+      },
+      "regressions": [
+        "exclusionPrecision"
+      ],
+      "articleChars": null,
+      "gistableChars": 54,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "first-20-percent",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "article-plus-rail",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "restore-everything",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 0,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": true,
+        "exercised": 1,
+        "detail": "1 output node(s) each say what their own source element said"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": null,
+        "exercised": 1,
+        "detail": "1 text run(s) placed in source order; no DIRECTLY stamped node said twice"
+      }
+    },
+    "placements": {
+      "form": "provenance",
+      "carriers": {
+        "direct": 1,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 1,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": false,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [
+      "kept excluded text: \"Verifying that you are not a robot\"",
+      "this page is not an article and the extractor did not refuse it — it returned 54 characters as though they were one"
+    ],
+    "finding": {
+      "assertionsHeld": false,
+      "gates": {
+        "attribution": true,
+        "sourceOrder": null
+      },
+      "regressions": [
+        "exclusionPrecision"
+      ],
+      "articleChars": null,
+      "gistableChars": 54,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "drop-every-short-block",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "needle-collage",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "region-padded-collage",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "drop-generated-nodes",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "repeat-one-generated-node",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "reverse-generated-nodes",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "region-padding-only",
+    "exercised": false
+  },
+  {
+    "fixture": "fleursdumal-litespeed",
+    "arm": "duplicate-paragraph",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "shipped",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 1,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": null,
+        "exercised": 0,
+        "detail": "0 block(s) found in the source — the WEAK text form, no stamped output"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": null,
+        "exercised": 0,
+        "detail": "0 block(s) in source order (WEAK text form)"
+      }
+    },
+    "placements": {
+      "form": "text",
+      "carriers": {
+        "direct": 0,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 0,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": true,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [],
+    "finding": {
+      "assertionsHeld": true,
+      "gates": {
+        "attribution": null,
+        "sourceOrder": null
+      },
+      "regressions": [],
+      "articleChars": null,
+      "gistableChars": 0,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "raw-body",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 0,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": true,
+        "exercised": 9,
+        "detail": "9 output node(s) each say what their own source element said"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": true,
+        "exercised": 10,
+        "detail": "10 text run(s) placed in source order; no DIRECTLY stamped node said twice"
+      }
+    },
+    "placements": {
+      "form": "provenance",
+      "carriers": {
+        "direct": 9,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 10,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": false,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [
+      "kept excluded text: \"Complete the check below to continue to OpenReview\"",
+      "this page is not an article and the extractor did not refuse it — it returned 245 characters as though they were one"
+    ],
+    "finding": {
+      "assertionsHeld": false,
+      "gates": {
+        "attribution": true,
+        "sourceOrder": true
+      },
+      "regressions": [
+        "exclusionPrecision"
+      ],
+      "articleChars": null,
+      "gistableChars": 239,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "first-20-percent",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "article-plus-rail",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 1,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": true,
+        "exercised": 4,
+        "detail": "4 output node(s) each say what their own source element said"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": true,
+        "exercised": 4,
+        "detail": "4 text run(s) placed in source order; no DIRECTLY stamped node said twice"
+      }
+    },
+    "placements": {
+      "form": "provenance",
+      "carriers": {
+        "direct": 4,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 4,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": true,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [],
+    "finding": {
+      "assertionsHeld": true,
+      "gates": {
+        "attribution": true,
+        "sourceOrder": true
+      },
+      "regressions": [],
+      "articleChars": null,
+      "gistableChars": 73,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "restore-everything",
+    "tier": "manifest",
+    "metrics": {
+      "requiredRecall": {
+        "name": "requiredRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "mustContain needles"
+      },
+      "exclusionPrecision": {
+        "name": "exclusionPrecision",
+        "value": 0,
+        "exercised": 1,
+        "basis": "named needles only — says nothing about junk nobody named"
+      },
+      "bodyPurity": {
+        "name": "bodyPurity",
+        "value": null,
+        "exercised": 0,
+        "basis": "no gold — a page off the web cannot say what fraction of an output is the article"
+      },
+      "articleRecall": {
+        "name": "articleRecall",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "regionPrecision": {
+        "name": "regionPrecision",
+        "value": null,
+        "exercised": 0,
+        "basis": "no articleRegion declared — nobody has written down what the article is here"
+      },
+      "structureFidelity": {
+        "name": "structureFidelity",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared per-tag floors met"
+      },
+      "metadataExactness": {
+        "name": "metadataExactness",
+        "value": null,
+        "exercised": 0,
+        "basis": "declared metadata fields matching exactly"
+      },
+      "blockCleanliness": {
+        "name": "blockCleanliness",
+        "value": null,
+        "exercised": 0,
+        "basis": "offending blocks against a budget of 40"
+      }
+    },
+    "gates": {
+      "attribution": {
+        "name": "attribution",
+        "passed": true,
+        "exercised": 7,
+        "detail": "7 output node(s) each say what their own source element said"
+      },
+      "sourceOrder": {
+        "name": "sourceOrder",
+        "passed": true,
+        "exercised": 8,
+        "detail": "8 text run(s) placed in source order; no DIRECTLY stamped node said twice"
+      }
+    },
+    "placements": {
+      "form": "provenance",
+      "carriers": {
+        "direct": 7,
+        "descendant": 0,
+        "ancestor": 0,
+        "none": 0
+      },
+      "runs": {
+        "owner": 8,
+        "subtreeEarlier": 0,
+        "subtreeOnly": 0,
+        "page": 0,
+        "behind": 0,
+        "behindSubtree": 0,
+        "unplaceable": 0
+      },
+      "ownerlessStamped": 0
+    },
+    "assertionsPassed": false,
+    "article": {
+      "chars": null,
+      "recall": null,
+      "precision": null,
+      "outputChars": 0,
+      "regionChars": 0,
+      "exercised": 0,
+      "basis": "no articleRegion declared — nobody has written down what the article is here"
+    },
+    "failures": [
+      "kept excluded text: \"Complete the check below to continue to OpenReview\"",
+      "this page is not an article and the extractor did not refuse it — it returned 226 characters as though they were one"
+    ],
+    "finding": {
+      "assertionsHeld": false,
+      "gates": {
+        "attribution": true,
+        "sourceOrder": true
+      },
+      "regressions": [
+        "exclusionPrecision"
+      ],
+      "articleChars": null,
+      "gistableChars": 225,
+      "articleRecall": null
+    },
+    "exercised": true
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "drop-every-short-block",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "needle-collage",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "region-padded-collage",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "drop-generated-nodes",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "repeat-one-generated-node",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "reverse-generated-nodes",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "region-padding-only",
+    "exercised": false
+  },
+  {
+    "fixture": "openreview-challenge",
+    "arm": "duplicate-paragraph",
+    "exercised": false
+  },
+  {
     "fixture": "negative-controls",
     "arm": "shipped",
     "tier": "manifest",

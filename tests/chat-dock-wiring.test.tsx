@@ -13,7 +13,7 @@
  *
  * Not here: where the panel lands on screen. That is the browser check's.
  */
-import { act } from "react";
+import { act, cloneElement, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,10 +32,32 @@ vi.mock("../src/web/ChatDialog.js", async () => {
   };
 });
 
+/* What Reader hands a citation's card, and a check whose thread the test names when it likes. */
+const cite = vi.hoisted(() => ({
+  onCheck: null as ((work: CitedWork, blockId: BlockId) => void) | null,
+  settle: (_after: { open: string } | { start: true }): void => {},
+}));
+vi.mock("../src/web/ProseHoverCard.js", async (original) => ({
+  ...(await original<typeof import("../src/web/ProseHoverCard.js")>()),
+  ProseHoverCard: (props: { onCheckCitedWork?: typeof cite.onCheck }) => {
+    cite.onCheck = props.onCheckCitedWork ?? null;
+    return null;
+  },
+}));
+vi.mock("../src/web/cite-check.js", async (original) => ({
+  ...(await original<typeof import("../src/web/cite-check.js")>()),
+  pressCiteCheck: () => ({
+    wait: new Promise((resolve) => {
+      cite.settle = resolve;
+    }),
+  }),
+}));
+
 import type { ReactElement } from "react";
+import { forgetChatDrafts } from "../src/web/chat-draft.js";
 import { clearFoldArticle, isRowHidden, setFoldArticle, toggleFold } from "../src/web/fold.js";
 import { chatCard, chatDock, fitView } from "../src/web/layout.js";
-import type { BlockId, ThreadSummary } from "../src/types.js";
+import type { BlockId, CitedWork, ThreadSummary } from "../src/types.js";
 import {
   readerReadingProbe,
   readingHarnessArticle,
@@ -354,4 +376,56 @@ describe("Reader draws the block chat as a card in the column", () => {
     expect(card()).not.toBeNull();
     expect(dialog.mounts).toBe(1);
   });
+});
+
+describe("a citation check that was still starting when it was pressed", () => {
+  const WORK = { id: "spya-w2rk3a", title: "A cited work" } as CitedWork;
+  const urls: string[] = [];
+  /* One case's unsent chat about this work would be the next case's way in, before any wait. */
+  beforeEach(() => forgetChatDrafts());
+
+  /** Long enough for the band's own address writes, and any the press makes, to land. */
+  const settled = () => act(async () => void (await new Promise((r) => setTimeout(r, 300))));
+
+  function articleView(slug = "reading-harness") {
+    const view = readingHarnessView(readingHarnessOwner(), true, {
+      search: "mode=learn",
+      onUrlUpdate: (e) => urls.push(e.queryString),
+    });
+    return createElement(StrictMode, null, cloneElement(view, {}, cloneElement(view.props.children, { slug })));
+  }
+
+  /** Press *Does it say that?*, let `leave` happen, then the check names its thread or gives up. */
+  async function pressThen(leave: () => void | Promise<void>, after: { open: string } | { start: true }): Promise<string[]> {
+    await act(async () => root.render(articleView()));
+    await settled();
+    await act(async () => cite.onCheck?.(WORK, BLOCK));
+    await leave();
+    await settled();
+    urls.length = 0;
+    await act(async () => cite.settle(after));
+    await settled();
+    return [...urls];
+  }
+
+  for (const [ending, after] of [
+    ["its thread", { open: "spya-th7ead" }],
+    ["a new chat", { start: true }],
+  ] as const) {
+    it(`opens ${ending} for a reader who is still here`, async () => {
+      expect((await pressThen(() => {}, after)).length).toBeGreaterThan(0);
+    });
+    it(`does not open ${ending} once the reader has left the article`, async () => {
+      expect(await pressThen(() => act(() => root.render(null)), after)).toEqual([]);
+    });
+    it(`does not open ${ending} after changing articles without unmounting Reader`, async () => {
+      expect(await pressThen(() => act(() => root.render(articleView("another-piece"))), after)).toEqual([]);
+    });
+    it(`does not open ${ending} after leaving and returning to the same article`, async () => {
+      expect(await pressThen(async () => {
+        await act(async () => root.render(articleView("another-piece")));
+        await act(async () => root.render(articleView()));
+      }, after)).toEqual([]);
+    });
+  }
 });

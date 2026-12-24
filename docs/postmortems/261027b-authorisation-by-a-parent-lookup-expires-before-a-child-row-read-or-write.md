@@ -73,6 +73,12 @@ brief store does not establish it elsewhere.
    Under `READ COMMITTED`, separate statements can still see ownership change;
    a transaction alone does not supply the required predicate or lock.
 
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) (O1) counted twelve more locked writes with this shape, through `lockArticleRow` (`824f5e266`), reachable since articles could be transferred (`fcd64d042`). The locking statement now takes the owner itself, and a race test covers all twelve. Reads and unlocked writes stay queued as `qi-3recafqm`.
+
+Its review found two more: `addTerm` in `src/store/pg-lookups.ts`, a thirteenth, which looked up the
+owner inside the transaction and then locked by id; and chat's reading of a conflicting thread after
+its transaction had failed and let the lock go (`339091370`). Both now ask for the owner too.
+
 ---
 
 Up: [Postmortems](../project/postmortems.md)

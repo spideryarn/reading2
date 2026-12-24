@@ -637,7 +637,10 @@ today's quality under Sonnet and came close to a full Opus read under Opus, for 
 writer Haiku lost half the findings. The check runs against **all** the evidence, not the
 shortlist, so the shortlist narrows what the writer is shown and cannot loosen or tighten what it
 must quote. A triage that names no source it was shown fails the run with its own sentence
-(`jb-situate-shortlist`), rather than storing an empty dossier. The dossier records each call's
+(`jb-situate-shortlist`), rather than storing an empty dossier, and a read whose every finding
+the check rejects fails too; one that honestly wrote none is stored. The dossier records the
+publication year its findings were checked against (`checkedYear`), and is stale when the article's
+year has moved; one written before 2026-12-24 records none and is not judged on it. It records each call's
 model (`phases`), and is outdated when any of them would differ today; one written before the triage
 has none and stays current, because its prompt and checks are today's (`isOutdated` in
 [`src/situate.ts`](../../src/situate.ts) says why).

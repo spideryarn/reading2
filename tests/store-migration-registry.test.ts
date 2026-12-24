@@ -1,34 +1,16 @@
 /**
- * **The registry is complete, and every verdict in it names a file that
- * exists** — [store-migration-registry.ts](store-migration-registry.ts), stage
- * A of docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md.
+ * **The records in [store-migration-registry.ts](store-migration-registry.ts)
+ * are complete, and name files that exist.**
  *
  * ## What a green run here does not mean
  *
- * The plan is explicit and it is worth repeating at the top of the guard rather
- * than the bottom: **the manifest is a ledger, not the protection.** These
- * cases can prove that every entry names a file and carries a reason (and,
- * until 2026-10-06, that every mechanically discovered candidate had an entry).
- * **They cannot prove a single verdict is right.** The real
- * protection against a wrong classification is the per-suite mutation evidence
- * from stage B and the assertion inventory in stage G, and nothing here
- * substitutes for either. If somebody classifies `store-parity.test.ts` as
- * collateral and deletes it, every case below stays green.
+ * **These cases cannot prove a single verdict is right**, only that every file a
+ * scan finds has one. A conversion is proved by the mutation evidence written in
+ * the converted file.
  *
- * ## What went on 2026-10-06, and what is left
- *
- * The registry was built from two witnesses: an instrumented full-suite run
- * recording which files executed a condemned function, and a transitive
- * import-graph walk run live from here in a fourteen-second subprocess. Both
- * instruments, and the four cases that read them, were deleted on 2026-10-06
- * with the last of the filesystem store's leftovers
- * (docs/plans/261006j-sixth-sweep-s1-filesystem-store-leftovers.md): there was
- * nothing condemned left to witness.
- *
- * What is still checked: `STORE_MIGRATION` names only files that exist, with
- * reasons somebody wrote; `STORE_CONVERSIONS` and the mutation markers agree;
- * and **the lane map**, which is live and is the reason this file runs at all
- * (`TEST_LANES` is what `vitest.config.ts` builds its three projects from).
+ * What is checked: `STORE_CONVERSIONS` and the mutation markers agree; every
+ * (file, owner) pair has a verdict; and **the lane map** (`TEST_LANES` is what
+ * `vitest.config.ts` builds its three projects from).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -40,7 +22,6 @@ import {
   LANES_BEYOND_THE_SCAN,
   OWNER_AUDIT,
   STORE_CONVERSIONS,
-  STORE_MIGRATION,
   TEST_LANES,
 } from "./store-migration-registry.js";
 
@@ -114,74 +95,6 @@ function blocksWithoutJudgement(lines: string[]): string[] {
 }
 
 describe("the store-migration registry", () => {
-  /* **Four cases stood here that read the store-migration witness, and went
-     with it on 2026-10-06** (docs/plans/261006j-sixth-sweep-s1-filesystem-store-leftovers.md):
-     that every file the instrumented run watched touch the filesystem store had
-     an entry; that `evidence: "dynamic"` named a file the run had watched; that
-     no file the import graph could reach from a condemned module was
-     unaccounted for; and that the instrument's two blind spots stayed written
-     down. The filesystem store went on 2026-09-05, the import walk's last
-     target was a module nobody is deleting, and the instrumented run was a
-     measurement from 2026-09-03 that could not be re-taken. So the last of
-     them had become a gate that asked every new test file for a verdict about a
-     migration that was over. `STORE_MIGRATION` is a closed record now: the
-     cases below still hold what is in it to a file that exists and a reason
-     somebody wrote, and nothing asks for a new entry. */
-
-  it("names only files that exist on disk", () => {
-    const gone = Object.keys(STORE_MIGRATION).filter(
-      (f) => !existsSync(path.join(REPO, f)),
-    );
-    expect(gone, "registry entries whose file has been renamed or deleted").toEqual([]);
-    expect(Object.keys(STORE_MIGRATION).length).toBeGreaterThan(50);
-  });
-
-  it("gives every entry a reason that somebody actually wrote", () => {
-    /* Three separate ways a reason can be worthless, and they need three
-       different checks — a length floor cannot see a copy-paste, and a
-       duplicate check cannot see `TODO`. */
-    const short: string[] = [];
-    const placeholder: string[] = [];
-    for (const [file, entry] of Object.entries(STORE_MIGRATION)) {
-      /* Sixty characters is roughly one clause. Every genuine reason written in
-         stage A is several times that; the floor is here to catch a future
-         entry added in a hurry, not to grade prose. */
-      if (entry.reason.trim().length < 60) short.push(file);
-      /* Deliberately a short list of things that are *only* ever placeholders.
-         `unknown` was in it for one run and matched "an unknown `questionId` is
-         a 404" — a perfectly specific reason. A ban list that catches ordinary
-         English trains people to reword good prose, which is worse than the
-         placeholder it was guarding against. */
-      if (/\b(TODO|TBD|FIXME|n\/a|see above|same as above|classify later)\b/i.test(entry.reason)) {
-        placeholder.push(file);
-      }
-    }
-    expect(short, "reasons too short to say anything specific to their file").toEqual([]);
-    expect(placeholder, "reasons that defer instead of deciding").toEqual([]);
-
-    /**
-     * Exact duplicates only, after collapsing whitespace and case — and that
-     * strictness is deliberate rather than lazy.
-     *
-     * The obvious tighter rule, *no two reasons may be similar*, would be
-     * wrong here: eight of these entries are store-parity suites whose honest
-     * reasons legitimately share most of their words, because the files
-     * legitimately do the same thing to different stores. A similarity
-     * threshold would push an author to add distinguishing noise, which is
-     * worse than the duplication it removed. What a duplicate check can catch
-     * without false positives is the thing that actually happens — a block
-     * copied down and the file name changed — and that leaves the text
-     * identical.
-     */
-    const byReason = new Map<string, string[]>();
-    for (const [file, entry] of Object.entries(STORE_MIGRATION)) {
-      const key = entry.reason.replace(/\s+/g, " ").trim().toLowerCase();
-      byReason.set(key, [...(byReason.get(key) ?? []), file]);
-    }
-    const copied = [...byReason.values()].filter((files) => files.length > 1);
-    expect(copied, "entries sharing a reason word for word").toEqual([]);
-  });
-
   /**
    * **Every converted file shows its working** — and the version below is the
    * fourth, because the first three all under-reported while staying green.
@@ -387,9 +300,8 @@ describe("the store-migration registry", () => {
       const misordered = orderProblem(file, found);
       if (misordered !== undefined) outOfOrder.push(misordered);
 
-      /* Same floor and the same reasoning as `reason` above: roughly one
-         clause. It catches the marker added to satisfy this test and left
-         empty, not prose it dislikes. */
+      /* Sixty characters is roughly one clause. It catches the marker added
+         to satisfy this test and left empty, not prose it dislikes. */
       for (const { body } of found) {
         if (body.length < 60) thin.push(`${file}: "${body}"`);
         texts.set(body.toLowerCase(), [...(texts.get(body.toLowerCase()) ?? []), file]);

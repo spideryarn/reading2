@@ -35,6 +35,8 @@
  * floor, with sentences that send the reader back to the address; named here,
  * they get `[jb-bot-check]` and the Upload button —
  * docs/plans/261017b-a-refused-site-the-free-copy-and-the-bookmarklet-after-greg-s-reply.md.
+ * **LiteSpeed's and OpenReview's are too** (2026-12-24, plan 261224a): both
+ * sat on Greg's shelf for a month as "not enough on the page".
  * The rest of this paragraph is 2026-10-06's measurement. Cloudflare's, reCAPTCHA's, hCaptcha's and the
  * *"enable JavaScript"* shells have no entry because none was seen clearing
  * the floor: of 109 walled addresses fetched on 2026-10-06, 61 never passed
@@ -52,7 +54,7 @@
  */
 
 /** Whose check it is. For the log and the eval; the reader's sentence does not name it. */
-export type ChallengeProvider = "anubis" | "aws-waf" | "client-challenge";
+export type ChallengeProvider = "anubis" | "aws-waf" | "client-challenge" | "litespeed" | "openreview";
 
 /**
  * **The document is a bot check** — stage 2's third typed refusal, beside
@@ -265,11 +267,67 @@ function isClientChallenge(doc: Document): boolean {
   return false;
 }
 
+/**
+ * **LiteSpeed's "Bot Verification" page** (seen at fleursdumal.org).
+ *
+ * The web server answers for the site with a form that posts to its own
+ * address. Both are required, on one element: an HTML `<form
+ * id="lsrecaptcha-form">` whose `action` has the path `/.lsrecap/recaptcha`.
+ * The widget inside is not read, because the server can be set to several
+ * (this page carried an ALTCHA one).
+ *
+ * Captured 2026-12-24 through `fetchDocument`:
+ * evals/extraction/fixtures/fleursdumal_litespeed.html. 54 characters of
+ * article text, so the floor refused it before, with a sentence that sent the
+ * reader back to the address —
+ * docs/plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md.
+ */
+function isLiteSpeedCheck(doc: Document): boolean {
+  return hasElementWithId(
+    doc,
+    "FORM",
+    "lsrecaptcha-form",
+    (form) => attributeUrl(form, "action")?.pathname === "/.lsrecap/recaptcha",
+  );
+}
+
+/**
+ * **OpenReview's own page around Cloudflare Turnstile**, which every
+ * `openreview.net` address redirects us to (`/challenge?redirect=…`).
+ *
+ * **Turnstile alone is not a bot-check page**: ordinary pages put the widget
+ * on a comment or contact form. So all three are required:
+ *
+ * - an HTML `<script>` from `challenges.cloudflare.com` under `/turnstile/`;
+ * - a `<div class="cf-turnstile">` whose `data-callback` is `onSolve`, the
+ *   function this page's own script defines to carry the reader onwards;
+ * - a link to `/login` with a `redirect` in its query, the page's other way
+ *   past itself.
+ *
+ * Captured 2026-12-24 through `fetchDocument`:
+ * evals/extraction/fixtures/openreview_challenge.html. 146 characters of
+ * article text, refused by the floor before, as LiteSpeed's was.
+ */
+function isOpenReviewCheck(doc: Document): boolean {
+  const some = (selector: string, passes: (el: Element) => boolean): boolean =>
+    [...doc.querySelectorAll(selector)].some(passes);
+  return (
+    some("script[src]", (el) => {
+      const src = attributeUrl(el, "src");
+      return el.tagName === "SCRIPT" && src?.hostname === "challenges.cloudflare.com" && src.pathname.startsWith("/turnstile/");
+    }) &&
+    some('.cf-turnstile[data-callback="onSolve"]', (el) => el.tagName === "DIV") &&
+    some('a[href^="/login?redirect="]', (el) => el.tagName === "A")
+  );
+}
+
 /** The registry. A `Record` over the union, so a new provider cannot be named and left out. */
 const RECOGNISERS: Record<ChallengeProvider, (doc: Document) => boolean> = {
   anubis: isAnubis,
   "aws-waf": isAwsWafChallenge,
   "client-challenge": isClientChallenge,
+  litespeed: isLiteSpeedCheck,
+  openreview: isOpenReviewCheck,
 };
 
 /**

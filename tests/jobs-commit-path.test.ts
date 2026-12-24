@@ -110,8 +110,7 @@
  * the store the file happened to be running on.
  *
  * `contextPaths` stayed for `StepContext.dir` and `htmlFile`, which `stepIsDone`
- * took and the Postgres reads ignored — the `step-context-paths` mechanism the
- * registry names. All three went on 2026-09-05 with the filesystem store, so
+ * took and the Postgres reads ignored. All three went on 2026-09-05 with the filesystem store, so
  * the context below is the slug and nothing about storage.
  *
  * ## The mutation, watched red on 2026-09-04 — and what it does *not* cover

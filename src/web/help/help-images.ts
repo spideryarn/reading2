@@ -179,7 +179,7 @@ export const HELP_IMAGES: Readonly<Record<string, HelpImage>> = {
     src: addingArticlesPng,
     w: 1344,
     h: 200,
-    shows: "The Add an article box on the shelf, cropped to the box alone; the row of earlier imports under it hidden with CSS so no title shows; the (i) beside File closed.",
+    shows: "The Add an article box on the shelf, cropped to the box alone; the row of earlier work under it hidden with CSS so no title shows; the (i) beside File closed.",
     article: "none (the shelf, cropped to the box)",
     window: "1440×900 at 2×",
     taken: "2026-10-26",

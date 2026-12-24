@@ -2457,6 +2457,48 @@ export async function finishIn(
 }
 
 /**
+ * **A failure a later run made good leaves the reader's list**, in the
+ * transaction that ended the later run `done`.
+ *
+ * Greg, 2026-11-24 (spya-bnembp): *"What are all these failures?"* One of the
+ * four he was shown was an arc that another job had written nine hours after
+ * it failed; nothing connected the two, so the card said "did not finish"
+ * about something that had.
+ *
+ * **`work_key` and not the step names.** The key is what the queue already
+ * means by *the same piece of work* (src/jobs.ts § `sameWork`): the steps,
+ * which are forced, the profile, the address, the note, the brief. By name
+ * alone, an unforced run that skipped would hide a rebuild nobody did, and
+ * Illustrated with one note would hide the failure of another (GPT Sol, plan
+ * 261224a F1 and F2). **Never a reset**, whose key covers every reset plan.
+ *
+ * Stamped like Dismiss (`forget`) and so kept for a report's job id. `error`
+ * only: the reader stopped a cancelled one themselves. Here rather than in
+ * `list`, because successes are trimmed and the failure would come back.
+ *
+ * Unguarded, like `finishIn`, and for the same callers.
+ */
+export async function retireMadeGoodIn(exec: Executor, id: string): Promise<void> {
+  const [done] = await exec
+    .select({ ownerId: jobs.ownerId, slug: jobs.slug, workKey: jobs.workKey, reset: jobs.reset })
+    .from(jobs)
+    .where(eq(jobs.id, id));
+  if (!done || done.reset !== null) return;
+  await exec
+    .update(jobs)
+    .set({ dismissedAt: sql`now()` })
+    .where(
+      and(
+        eq(jobs.ownerId, done.ownerId),
+        eq(jobs.slug, done.slug),
+        eq(jobs.workKey, done.workKey),
+        eq(jobs.status, "error"),
+        isNull(jobs.dismissedAt),
+      ),
+    );
+}
+
+/**
  * **The fence, in one place so that no transition can be written without it.**
  *
  * All four conditions, and it is `src/store/job-fence.ts` rather than a local

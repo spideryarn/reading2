@@ -44,23 +44,21 @@ vi.mock("../src/web/lib/supabase.js", () => ({
 
 /** The microphone, as booleans — the real hook opens a device. */
 const mic = { supported: true, armed: false, transcribing: false, toggles: 0 };
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (opts: { onDone?(): unknown }) => ({
-    dictation: {
-      ...mic,
-      toggle: () => {
-        mic.toggles += 1;
-        mic.armed = false;
-      },
-    },
-    readOnly: mic.transcribing,
-    busy: mic.transcribing || mic.armed,
-    toggle: () => {},
-    submit: () => {
-      if (!(mic.transcribing || mic.armed)) opts.onDone?.();
-    },
-  }),
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { onDone?(): unknown }) =>
+      fakeDictationField(options, {
+        supported: mic.supported,
+        armed: mic.armed,
+        transcribing: mic.transcribing,
+        toggle: () => {
+          mic.toggles += 1;
+          mic.armed = false;
+        },
+      }),
+  };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => createElement("button", { type: "button", className: "dictation-button" }),
   DictationStrip: () => null,

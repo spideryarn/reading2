@@ -478,11 +478,13 @@ slot rather than spending it, since only `done` charges
 - **`ChallengePage`** — the document is a site's **bot check**, not the page behind it, since
   2026-10-06. The first two ask whether there is an article and how much of one; this asks what the
   page *is*, and it is answered only by markup the check's own software wrote for its own script:
-  a registry in [`src/challenge-page.ts`](../../src/challenge-page.ts), with three entries: Anubis,
-  and since 2026-10-17 AWS WAF (IEEE) and a page titled *"Client Challenge"* (Springer, JSTOR; its
-  vendor is not confirmed). Those two are under the floor and were refused already, but with the
+  a registry in [`src/challenge-page.ts`](../../src/challenge-page.ts), with five entries: Anubis,
+  since 2026-10-17 AWS WAF (IEEE) and a page titled *"Client Challenge"* (Springer, JSTOR; its
+  vendor is not confirmed), and since 2026-12-24 LiteSpeed's (fleursdumal.org) and OpenReview's own
+  page around Turnstile. All but Anubis are under the floor and were refused already, but with the
   floor's or `ReadabilityRefused`'s sentence, which sends the reader to the address rather than to
-  Upload ([261017b](../plans/261017b-a-refused-site-the-free-copy-and-the-bookmarklet-after-greg-s-reply.md)).
+  Upload ([261017b](../plans/261017b-a-refused-site-the-free-copy-and-the-bookmarklet-after-greg-s-reply.md),
+  [261224a](../plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md)).
   hal.science's check explains itself in 1,034 characters of prose, twice the floor, and was
   published as an article titled *"Making sure you're not a bot!"*. **The entry reads two shapes of
   that page**, since the same day: the challenge written into the page (the element
@@ -529,9 +531,10 @@ the floor stood in for the registry because every wall we had seen was short
 ([the postmortem](../postmortems/261006c-a-size-floor-stood-in-for-a-recogniser-of-kind.md)).
 
 **The registry reads markup, never wording, and gets an entry only with a captured page.** Visible
-text is not evidence: `acx.html`, a real essay, says *"just a moment"* twice. Cloudflare's check,
+text is not evidence: `acx.html`, a real essay, says *"just a moment"* twice. Cloudflare's own check,
 reCAPTCHA's and the *"enable JavaScript"* shells are all refused by the floor today, so none has an
-entry; one is added when a page of that kind is seen to clear the floor, with its fixture
+entry; one is added when a page of that kind is seen to clear the floor, or a reader is shown the
+floor's sentence for one, with its fixture
 ([261006c](../plans/261006c-a-bot-check-page-is-refused-by-its-own-markup.md), and
 [260904e § C1](../plans/260904e-extraction-repair-evals-and-llm-post-processing.md) for the design).
 It does not get past the check either: the address still cannot be imported, and the reader is told
@@ -939,7 +942,10 @@ fetch instant in UTC+14 (the earliest place a new day begins).
   it goes back beside `meta` (`ExtractResult.addressDay`), and the step applies it **after the
   registry below**, only when that left no day and no year.
 
-The markup still wins whenever it states a date.
+The markup still wins whenever it states a date we can believe: a real day, from 1500 on, and no
+later than the same UTC+14 day. The 1990 floor is not applied to it, because a newspaper's archive
+declares its older days truly. A refused one (`0001-01-01`, a day that has not come) counts as none
+stated, so the dateline, the registry and the address get their turn.
 
 > Why doesn't this show an estimated publication date? … it should be obvious from the publication
 > slug in the URL, for example, what the publication date is. So that should be part of our import

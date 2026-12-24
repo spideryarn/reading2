@@ -403,6 +403,9 @@ export const CODE_KINDS: Record<string, FailureKind> = {
      "tests/messages.test.ts round-trips every sentence in that file", and
      since the move that is true of this one too. */
   "ai-unusable": "retry",
+  /* The arc came back unusable, and either the second go did too or the claim
+     had no room for one. See `ARC_UNUSABLE`. */
+  "ai-arc-unusable": "retry",
   /* Not a model call, and not the reader's fault either. `retry` on purpose:
      an interrupted job resumes from its artefacts rather than starting again,
      so another go is both allowed and cheap. See `INTERRUPTED`. */
@@ -724,14 +727,11 @@ export const CODE_KINDS: Record<string, FailureKind> = {
      having failed, so an interface that told the reader "that is a bug, tell
      somebody" at that exact moment would have handed them a loop. `retry`, and
      the dialog puts a Copy button beside it for the case where it keeps failing.
-     `fb-store` is a deployment running without the database reports are kept in,
-     which another go cannot fix. `fb-list` is the transient failure to read the
-     reports back. `fb-reply` is an admin's reply to a question not getting
-     through, and `fb-reply-stale` the same on a page older than the server it
-     reached: both leave the words in the box. See § feedback below, and
-     docs/project/feedback.md. */
+     `fb-list` is the transient failure to read the reports back. `fb-reply` is an
+     admin's reply to a question not getting through, and `fb-reply-stale` the
+     same on a page older than the server it reached: both leave the words in the
+     box. See § feedback below, and docs/project/feedback.md. */
   "fb-send": "retry",
-  "fb-store": "ours",
   "fb-list": "retry",
   "fb-reply": "retry",
   "fb-reply-stale": "retry",
@@ -975,6 +975,19 @@ export const ANSWER_UNUSABLE: ReaderFacingFailure = {
     "The model answered, but nothing it returned could be used, so there is nothing to show. " +
     "That is about the answer rather than about the paper, and asking again usually works. " +
     "[ai-unusable]",
+};
+
+/**
+ * **The arc could not be used.** Almost always one sentence too many or
+ * too few, so nobody can say which part each belongs to; the step refuses to
+ * guess and asks once more when the claim has room (src/arc.ts § `generateArc`).
+ */
+export const ARC_UNUSABLE: ReaderFacingFailure = {
+  kind: "retry",
+  message:
+    "The arc is one sentence for each part of the article. The model was asked for it, and what " +
+    "came back could not be matched to the parts, so none of it was kept. The article itself is " +
+    "unchanged, and trying again usually works. [ai-arc-unusable]",
 };
 
 /**
@@ -6560,25 +6573,6 @@ export const FEEDBACK_SEND_FAILED: ReaderFacingFailure = {
     "That report did not get through. Your words are still in the box above — trying again in a " +
     "moment usually works, and if it does not, the Copy button puts the whole report on your " +
     "clipboard so you can send it by email instead. [fb-send]",
-};
-
-/**
- * Feedback is asking for a database this deployment does not have.
- *
- * `ours`, not `retry`: until 2026-09-05 the filesystem store answered this
- * route with a 501 by design, so trying again was the one thing guaranteed not
- * to work. Nothing in src/ sends a 501 since that store went; the dialog still
- * maps one to this sentence (src/web/FeedbackDialog.tsx). It was a
- * developer-machine sentence rather than one a reader meets, written plainly
- * anyway because the whole point of copy.md is that we do not know in advance
- * who is reading.
- */
-export const FEEDBACK_NOT_AVAILABLE: ReaderFacingFailure = {
-  kind: "ours",
-  message:
-    "This copy of the app cannot file reports — it is running without the database they are kept " +
-    "in. Trying again will not help. The Copy button below puts the report on your clipboard. " +
-    "[fb-store]",
 };
 
 /**

@@ -116,7 +116,7 @@ import { READ_COMMITTED } from "./isolation.js";
 import { DraftGoneError, StaleAttemptError } from "./jobs.js";
 import type { JobEnding } from "./jobs.js";
 import { RELEASED, settleReservation, supersedeMinimal } from "./pg-billing.js";
-import { anotherJobCarriesLabelsIn, finishIn, keepStepIn, releaseStepIn } from "./pg-jobs.js";
+import { anotherJobCarriesLabelsIn, finishIn, keepStepIn, releaseStepIn, retireMadeGoodIn } from "./pg-jobs.js";
 import {
   JobDraftGone,
   NotTheLiveAttempt,
@@ -606,6 +606,8 @@ export function pgStoreSession(options: PgStoreSessionOptions): StoreSession {
     }
 
     const after = await finishIn(tx, transition.jobId, transition.attempt, ending);
+    /* After the fence has accepted the ending, and never for a failure. */
+    if (ending.status === "done") await retireMadeGoodIn(tx, transition.jobId);
 
     /**
      * **The charge, and the release, in the transaction that just ended the

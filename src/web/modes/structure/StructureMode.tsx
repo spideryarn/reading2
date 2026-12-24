@@ -38,6 +38,7 @@ import { OutlinePanel } from "../../OutlinePanel.js";
 import { STRUCTURE_VIEWS, type StructureView, structureParam } from "../../params.js";
 import { useRenderCount } from "../../perf.js";
 import { StructureNotice } from "../../StructureNotice.js";
+import { StructureFigures } from "../../StructureFigures.js";
 import { StructurePanel } from "../../StructurePanel.js";
 import { StructureArriving, type StructureArrival } from "./StructureArriving.js";
 import { STRUCTURE_SUB_MODES } from "../../sub-modes.js";
@@ -99,12 +100,13 @@ const VIEW_HOW: Readonly<Record<StructureView, string>> = {
   fisheye: "It opens up as you read. With room it is two columns, otherwise one list.",
   expanded:
     "The list scrolls on its own, and follows you each time you move into another section.",
+  figures: "Press one to go to it. Video and audio are listed too.",
   hover:
     "Where there is room for two columns. A click still goes there too, and Back undoes only clicks.",
 };
 
 /**
- * **Fisheye / Expanded** — Greg, 2026-10-01 (spya-gxyhcc). Referee's chips are
+ * **Fisheye / Expanded / Figures / Hover** — Greg, 2026-10-01 (spya-gxyhcc). Referee's chips are
  * the pattern (RefereeMode.tsx § `RefereeViews`): a radiogroup of buttons, each
  * its own tab stop, a card on each. Neither arms anything — there is nothing
  * to generate — so the click is only the URL write. Drawn as the part-switcher
@@ -114,16 +116,24 @@ export function StructureViewToggle({
   view,
   onView,
   experimental,
+  figures,
 }: {
   view: StructureView;
   onView(next: StructureView): void;
   /** The reader's experimental-features switch — Hover is behind it (experimental-visibility.ts). */
   experimental: boolean;
+  /**
+   * How many figures, tables and media the article has: the count on the
+   * Figures chip, which an article with none is not offered, as in Skim —
+   * unless a link opened that view, when the chip has to say where they are.
+   */
+  figures: number;
 }) {
   const group = useRef<HTMLDivElement>(null);
   useRevealChosen(group, view);
   const shown = STRUCTURE_VIEWS.filter((v) =>
-    shownBehindTheSwitch({ experimental: STRUCTURE_SUB_MODES[v].experimental, on: experimental, current: v === view }),
+    shownBehindTheSwitch({ experimental: STRUCTURE_SUB_MODES[v].experimental, on: experimental, current: v === view }) &&
+    (v !== "figures" || figures > 0 || v === view),
   );
   return (
     <div ref={group} className="struct-views summ-views" role="radiogroup" aria-label="How Structure is drawn">
@@ -156,6 +166,7 @@ export function StructureViewToggle({
               }}
             >
               {STRUCTURE_SUB_MODES[v].label}
+              {v === "figures" && figures > 0 && <span className="summ-view-n"> {figures}</span>}
             </button>
           </Tooltip>
         ))}
@@ -353,10 +364,13 @@ export function StructureBand({
   }, [band, proseBeside, rootFontPx]);
 
   /**
-   * **Fisheye or Expanded** — `?structure=` (params.ts § `structureParam`).
+   * **Which view** — `?structure=` (params.ts § `structureParam`).
    * Expanded is the list in every band width: one scrolling list of every part
    * and section, so it has no columns face. The face is still measured while
    * it is open, so going back to Fisheye lands on the right one.
+   *
+   * **Figures** is a list too, of the figures rather than the sections
+   * (StructureFigures.tsx, plan 261224f).
    *
    * **Hover** is Fisheye with `onGlance` handed to the columns (§ `glance`
    * below). The list face ignores it and behaves as Fisheye: the list scrolls
@@ -365,7 +379,7 @@ export function StructureBand({
    */
   const [view, setView] = useQueryState("structure", structureParam);
   /* **The stand-in line rides in the head row**, under the chips, so one place
-     puts it in all three presentations. Both faces measure their room from
+     puts it in every view. Both faces measure their room from
      where their rows actually start (OutlinePanel.tsx § `measure`,
      StructurePanel.tsx § `roomBelow`), so the columns, which never scroll,
      give up rows to it rather than overflowing.
@@ -377,7 +391,7 @@ export function StructureBand({
   const provisional = article.tree.provisional;
   const head = (
     <>
-      <StructureViewToggle view={view} onView={(v) => void setView(v)} experimental={experimental} />
+      <StructureViewToggle view={view} onView={(v) => void setView(v)} experimental={experimental} figures={figures.length} />
       {arrival ? (
         <StructureArriving arrival={arrival} />
       ) : provisional === "headings" ? (
@@ -386,6 +400,19 @@ export function StructureBand({
     </>
   );
 
+  if (view === "figures") {
+    return (
+      <StructureFigures
+        surfaceRef={setBand}
+        head={head}
+        figures={figures}
+        blocks={blocks}
+        tree={article.tree}
+        focusRow={live.focusRow}
+        onJump={onJump}
+      />
+    );
+  }
   if (view === "expanded" || face === "list") {
     return (
       <OutlinePanel

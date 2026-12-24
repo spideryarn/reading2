@@ -75,3 +75,5 @@ passes its read to about ten components, and this fix did not need it.
 4. A shared retry inside `useOrderedRead` for every artefact read. Rejected for now: most of its
    callers refresh on a job finishing, and a retry there would need to know which failures are
    worth repeating. One page needed it; one page has it.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found the opposite mix-up in *Where it sits*, from `d4712dc12` (BROW-05): it was not handed the error, so a failed read of the cited works said they "have not been listed yet". The error and its *Try again* are now passed down (`ec471443f`).

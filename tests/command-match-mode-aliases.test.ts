@@ -41,6 +41,7 @@ import { MODE_CATALOG } from "../src/mode-catalog.js";
 import { MODES, type Mode } from "../src/modes.js";
 import { MODE_LABEL } from "../src/title-text.js";
 import { appearanceRows } from "../src/web/appearance-commands.js";
+import { textSizeRows } from "../src/web/text-size-commands.js";
 import { besideTheModes, experimentalRows, subModeRows } from "../src/web/CommandBar.js";
 import { extensionStoreUrl } from "../src/web/extension-handoff.js";
 import {
@@ -105,6 +106,7 @@ function rows(archived: boolean): readonly Command[] {
       set: async () => ({ kind: "saved" }) as const,
     }),
     ...appearanceRows("dark", () => true),
+    ...textSizeRows("default", () => true),
   ];
 }
 

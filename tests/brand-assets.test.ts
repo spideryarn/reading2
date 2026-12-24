@@ -290,7 +290,9 @@ describe("brand assets", () => {
     for (const [index, name] of publicNames.entries()) expect(await readFile(path.join(outputDir, name))).toEqual(publicBefore[index]);
     for (const [index, file] of extensionFiles.entries()) expect(await readFile(file)).toEqual(extensionBefore[index]);
     await generateBrandAssets({ outputDir });
-  });
+    // Regenerates the whole family several times: real CPU work, 30–31 s on the
+    // box since it slowed on 2026-11-17, so the default 30 s failed every run.
+  }, 120_000);
 
   it("treats a shift beyond the tolerance, a resize or undecodable bytes as different", async () => {
     const canvas = createCanvas(8, 8);

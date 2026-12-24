@@ -353,9 +353,12 @@ describe("over the committed fixtures", () => {
      * 2026-10-17**: `ieee-aws-waf` and `springer-client-challenge`, bot checks.
      * Springer's has a few hundred characters; **IEEE's has none at all**,
      * because every word of it is inside a `<noscript>`, so it is named in
-     * `EMPTY` and held to exactly that rather than to a floor.
+     * `EMPTY` and held to exactly that rather than to a floor. **And two more
+     * on 2026-12-24**: OpenReview's clears the floor, and LiteSpeed's whole page
+     * is 71 characters, so it is held to its own sentence instead.
      */
     const EMPTY = new Set(["ieee-aws-waf"]);
+    const ONE_SENTENCE = new Map([["fleursdumal-litespeed", "Verifying that you are not a robot"]]);
     const NOT_ARTICLES = new Set([
       "medium-about",
       "pmc-article",
@@ -363,11 +366,17 @@ describe("over the committed fixtures", () => {
       "winehq-anubis",
       "ieee-aws-waf",
       "springer-client-challenge",
+      "openreview-challenge",
     ]);
     for (const { name, text } of texts) {
       if (EMPTY.has(name)) {
         /* Its manifest carries no needles for exactly this reason. */
         expect(text, `${name}: expected no visible text`).toBe("");
+        continue;
+      }
+      const sentence = ONE_SENTENCE.get(name);
+      if (sentence !== undefined) {
+        expect(text, `${name}: its one sentence`).toContain(sentence);
         continue;
       }
       /* Substantial, because "" satisfies every `mustNotContain` there is —

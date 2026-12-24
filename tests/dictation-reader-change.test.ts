@@ -9,12 +9,15 @@ import type { Transcriber } from "../src/web/transcriber.js";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let mountedTranscriber!: Transcriber<DictationContext>;
 let roots: Root[] = [];
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (options: { transcribe: Transcriber<DictationContext> }) => {
-    mountedTranscriber = options.transcribe;
-    return { dictation: { supported: false, armed: false, transcribing: false }, readOnly: false, toggle() {} };
-  },
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { transcribe: Transcriber<DictationContext> }) => {
+      mountedTranscriber = options.transcribe;
+      return fakeDictationField();
+    },
+  };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({ DictationButton: () => null, DictationStrip: () => null }));
 
 interface FakeSession {

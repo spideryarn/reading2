@@ -44,7 +44,8 @@ import { type BriefDraftBox, type BriefIntent, type BriefPicking, intends } from
 import { type Figure, figuresOf } from "../../../figures.js";
 import type { Voice } from "../../voice.js";
 import { FiguresWalk } from "./FiguresWalk.js";
-import { arriveAtBlock, figureLabel, takeArrival, useClaimedArrival, usePublishedControl } from "./walk.js";
+import { figureLabel } from "../../FigureLabel.js";
+import { arriveAtBlock, takeArrival, useClaimedArrival, usePublishedControl } from "./walk.js";
 import { usePassageLifecycle } from "../../passage-lifecycle.js";
 import { useRenderCount } from "../../perf.js";
 import { quoteStroke } from "../../QuotesPanel.js";

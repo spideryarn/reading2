@@ -9,11 +9,8 @@
  *
  * See docs/plans/260825f-postgres-migration.md and docs/project/supabase-local.md.
  *
- * **These skip when there is no database**, so `npm test` still passes on a
- * fresh clone with no Docker. That is a deliberate trade and it has a cost:
- * skipped tests protect nothing, and a green run here does NOT mean the schema
- * was checked. Run `npm run db:start && npm run db:migrate` before trusting it.
- * The skip is reported loudly for that reason.
+ * **These fail when there is no database** (tests/helpers/pg-ready.ts). Run
+ * `npm run db:start && npm run db:migrate` first.
  *
  * Every test runs inside a transaction that is rolled back, so the database is
  * left exactly as found and the tests do not care what order they run in.

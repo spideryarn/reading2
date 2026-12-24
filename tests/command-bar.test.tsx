@@ -535,7 +535,7 @@ describe("the keyboard contract", () => {
        reader is offered. (It was Hierarchy until that went behind the
        experimental switch on 2026-09-12.) */
     type("structure");
-    /* Structure leads; its two views (Fisheye, Expanded) follow since 2026-10-01. */
+    /* Structure leads; its views follow. */
     expect(listed()[0]).toBe(MODE_LABEL.structure);
     press("Enter");
     expect(onMode).toHaveBeenCalledWith("structure", undefined, false);
@@ -1216,7 +1216,7 @@ describe("the changelog command", () => {
     openBar();
     /* An always-visible mode, typed by its own name. */
     type("structure");
-    /* Structure leads; its two views (Fisheye, Expanded) follow since 2026-10-01. */
+    /* Structure leads; its views follow. */
     expect(listed()[0]).toBe(MODE_LABEL.structure);
     press("Enter");
     expect(wentTo()).toBeNull();

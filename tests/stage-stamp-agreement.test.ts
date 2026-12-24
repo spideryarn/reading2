@@ -60,9 +60,7 @@
  * ## The store here is a fake, and the header above already said so
  *
  * *"No network, no directory reads — the store is the only thing either side is
- * given"* is the `store-agnostic-fake` verdict in
- * [store-migration-registry.ts](store-migration-registry.ts) written in this
- * file's own words. Until 2026-09-05 the store that gave was a
+ * given"*. Until 2026-09-05 the store that gave was a
  * `createFsArtifactStore` over three copies of `example/`; it is
  * `memoryArtefactsFrom` now, reading each of those same three copies once. The
  * copies stay, because they are how the three fixtures' *inputs* differ — one

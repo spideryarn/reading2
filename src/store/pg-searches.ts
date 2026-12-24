@@ -148,12 +148,11 @@ const rawPgSearchStore: SearchStore = {
     options: { revises?: boolean } = {},
   ): Promise<{ run: SearchRun; attempt: string }> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = now();
     const attempt = randomUUID();
 
     const run = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       /* **The fingerprint is the caller's, not read here** (plan 261005i § D).
          It is the hash of the blocks the caller is about to send the model, so
          the row and the answer are about the same blocks whatever is extracted

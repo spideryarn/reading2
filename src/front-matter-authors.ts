@@ -164,8 +164,10 @@ function elementsHiddenByStyleRules(doc: Document): Set<Element> {
       const media = (rule as CSSRule & { media?: MediaList }).media?.mediaText.toLowerCase();
       /* A print-only rule says nothing about what the reader sees on screen. */
       if (nested && !(media?.includes("print") && !/\b(?:screen|all)\b/u.test(media))) visit(nested);
+      /* `@page :first` has a selector too, and a style without these properties. */
+      if (rule.type !== 1 /* CSSRule.STYLE_RULE */) continue;
       const styled = rule as CSSStyleRule;
-      if (!styled.selectorText || !styleHides(styled.style)) continue;
+      if (!styleHides(styled.style)) continue;
       try {
         for (const el of Array.from(doc.querySelectorAll(styled.selectorText))) candidates.add(el);
       } catch {

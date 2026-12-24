@@ -13,7 +13,7 @@ import {
   type ComfortSetting,
   setComfort,
   TEXT_SIZE,
-  type TextSize,
+  TEXT_SIZE_LABEL,
   useComfort,
   useComfortSaved,
 } from "./reading-comfort.js";
@@ -23,12 +23,6 @@ const BRIGHTNESS_LABEL: Record<Brightness, string> = {
   dim: "Dim",
   dimmer: "Dimmer",
   dimmest: "Dimmest",
-};
-const TEXT_SIZE_LABEL: Record<TextSize, string> = {
-  default: "Default",
-  large: "Large",
-  larger: "Larger",
-  largest: "Largest",
 };
 
 function Row<V extends string>({

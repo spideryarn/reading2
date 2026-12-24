@@ -1,7 +1,7 @@
 ---
 title: Keyboard shortcuts
 summary: The command bar and what you can type or say into it, and the keys for moving around an article.
-keywords: keys hotkeys backspace way back arrow up down left right command k ctrl enter escape tab skip to modes g glossary navigate jump first find look up define find more terms quotes tag untag microphone dictate speak sentence ask did you mean natural language suggest what to do here from why you are reading short list
+keywords: font text size bigger smaller zoom keys hotkeys backspace way back arrow up down left right command k ctrl enter escape tab skip to modes g glossary navigate jump first find look up define find more terms quotes tag untag microphone dictate speak sentence ask did you mean natural language suggest what to do here from why you are reading short list
 related: touch, jumping-around
 ---
 
@@ -19,7 +19,9 @@ related: touch, jumping-around
   entropy* opens a matching term already visible in the glossary, or, once the article has a
   glossary, offers to look it up and add it. *tag as methods* and *untag methods* change your own
   tags, and *experimental* turns experimental features on or off. *dark mode*, *light mode* and
-  *system* change the page’s colours on this device, the choice your Profile also has. *find more
+  *system* change the page’s colours on this device, the choice your Profile also has. *bigger text*
+  and *smaller text* change the size of all the text a step at a time, also the Profile setting: the
+  bar stays open, so press <kbd>Enter</kbd> again for another step. *find more
   terms* and *more quotes* open Glossary or Quotes and press its **Find more** for you; they are
   offered only while that list can be added to. Press the microphone in the box to say it instead of
   typing. Press Stop twice quickly and the bar presses <kbd>Enter</kbd> for you once the words

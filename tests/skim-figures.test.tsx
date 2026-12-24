@@ -620,8 +620,8 @@ describe("a figure stop on the route", () => {
     expect(chipText()).toEqual(["Gist3", "More1", "Figures2"]);
     const rows = [...host.querySelectorAll(".skim-row")];
     expect(rows.map((r) => r.getAttribute("data-stop"))).toEqual([Q[2], FIG, Q[0]]);
-    expect(rows[1]!.querySelector(".skim-fig-icon")).not.toBeNull();
-    expect(rows[1]!.querySelector(".skim-fig-text")?.textContent).toBe("The landscape, by category");
+    expect(rows[1]!.querySelector(".fig-label-icon")).not.toBeNull();
+    expect(rows[1]!.querySelector(".fig-label-text")?.textContent).toBe("The landscape, by category");
     expect(rows[1]!.querySelector(".skim-words")).toBeNull();
   });
 
@@ -689,7 +689,7 @@ describe("a figure stop on the route", () => {
     expect(chipText()).toEqual(["Gist3", "More1", "Figures2"]);
     const rows = [...host.querySelectorAll(".skim-row")];
     expect(rows.map((r) => r.getAttribute("data-stop"))).toEqual([Q[2], FIG, Q[0]]);
-    expect(rows[1]!.querySelector(".skim-fig-text")?.textContent).toBe("The landscape, by category");
+    expect(rows[1]!.querySelector(".fig-label-text")?.textContent).toBe("The landscape, by category");
     await act(async () => void control!.step(1));
     await settled();
     expect(param("stop")).toBe(FIG);

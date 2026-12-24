@@ -30,8 +30,7 @@
  * Until 2026-09-05 it was a `createFsArtifactStore` over a copy of `example/`,
  * with the Sketch written straight to `sketch.json` beside it. Nothing here is a
  * claim about files: the store appears so that a stage has somewhere to read its
- * input from and somewhere to record a stamp — the `store-agnostic-fake` verdict
- * in [store-migration-registry.ts](store-migration-registry.ts). It is
+ * input from and somewhere to record a stamp. It is
  * `memoryArtefactsFrom` now, so stage G of
  * docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * can delete `src/store/artifacts-fs.ts` without this file noticing.

@@ -1377,19 +1377,20 @@ export function summaryInSearch(search: string): SummaryView {
    docs/plans/261001q-structure-fisheye-expanded-and-arrow-keys.md. */
 
 /**
- * Structure's three views: the fisheye, which opens up around the part you are
+ * Structure's four views: the fisheye, which opens up around the part you are
  * reading (both faces, StructureMode.tsx § `structureFace`); Expanded, every
- * part and section with its gist, in one list that scrolls; and Hover, the
+ * part and section with its gist, in one list that scrolls; Figures, a list of
+ * its figures, tables and media (spya-tkxu4g, plan 261224f); and Hover, the
  * fisheye where a mouse resting on a row goes there — an experiment, behind
  * the switch (Greg, 2026-10-23, spya-kaxamm;
  * docs/plans/261024k-structure-hover-submode.md).
  */
-export const STRUCTURE_VIEWS = ["fisheye", "expanded", "hover"] as const;
+export const STRUCTURE_VIEWS = ["fisheye", "expanded", "figures", "hover"] as const;
 export type StructureView = (typeof STRUCTURE_VIEWS)[number];
 
 /**
- * Which of Structure's views is open — `fisheye` (the default, omitted) or
- * `expanded`. Greg, 2026-10-01 (spya-gxyhcc): "Add a toggle to Structure mode
+ * Which of Structure's views is open — `fisheye` is the default, and omitted.
+ * Greg, 2026-10-01 (spya-gxyhcc): "Add a toggle to Structure mode
  * to switch between the Fisheye submode (which should be the default …) and
  * Expanded mode". The shape of `?learn=` and `?summary=`: in the URL because
  * it changes the whole band, pushed because switching is a deliberate act Back

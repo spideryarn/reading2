@@ -174,6 +174,8 @@ const QUERY_FOR_MAX_CHARS = 200;
 export const SEARCHES_IN_FLIGHT = 8;
 /** One search's whole call. The spike's were well inside it; `search_web`'s own is 25 s. */
 export const SEARCH_TIMEOUT_MS = 40_000;
+/** OpenAlex's citers, beside the searches: no longer than one search. Shared with src/sources-digest.ts. */
+export const CITERS_TIMEOUT_MS = SEARCH_TIMEOUT_MS;
 /** Every page's extracts, clipped, before the read sees them. The spike's number. */
 export const EXTRACT_CHARS = 2_500;
 /** Pages read at most: sixteen searches of five. */
@@ -272,14 +274,32 @@ export function inputFingerprint(
   return checkpointKey(["situate-input/1", articleWithIds(promptMeta, evidence)]);
 }
 
+/** The cited head plus the two fields the code-owned publication year is read from (`pieceFacts`). */
+export type MetaFingerprintWithYear = MetaFingerprintWithUrl & Pick<Meta, "publishedAt" | "publishedYear">;
+
+/**
+ * **Were the findings checked against another publication year than the
+ * article has now?** A *since* finding's sources are held to that year
+ * (`notSinceSources`). Not in `inputFingerprint`, which would make every
+ * stored dossier stale: one that records no `checkedYear` is not asked.
+ * `isStale`, the step's `stamp` and the metadata page all ask this.
+ */
+export function checkedYearMoved(
+  situate: Pick<Situate, "checkedYear">,
+  meta: MetaFingerprintWithYear | null,
+  now: Date = new Date(),
+): boolean {
+  return situate.checkedYear !== undefined && situate.checkedYear !== pieceFacts(meta, now).year;
+}
+
 /** Does this still describe the article as it is? */
 export function isStale(
-  situate: Pick<Situate, "sourceHash">,
+  situate: Pick<Situate, "sourceHash" | "checkedYear">,
   blocks: readonly BlockFingerprint[],
   tree: Tree,
-  meta: MetaFingerprintWithUrl | null,
+  meta: MetaFingerprintWithYear | null,
 ): boolean {
-  return situate.sourceHash !== inputFingerprint(blocks, tree, meta);
+  return situate.sourceHash !== inputFingerprint(blocks, tree, meta) || checkedYearMoved(situate, meta);
 }
 
 /**
@@ -1567,6 +1587,35 @@ export interface SituateRun {
   cacheWriteTokens: number;
 }
 
+/**
+ * OpenAlex's citers under their own clock: a slow answer is `unavailable`,
+ * never a stalled run, and a cancelled job stops waiting at once. The lookup
+ * itself takes no signal, so a late one finishes in the background (free, and
+ * each request has its own fetch deadline); passing the signal through the
+ * citation stack is deferred (GPT Sol's SD1-04, plan 261030b § Deferred).
+ */
+export async function citersWithin(
+  citers: SituateDeps["citers"],
+  identity: ArticleIdentity | null,
+  signal?: AbortSignal,
+): Promise<SituateCitersResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  const late = new Promise<SituateCitersResult>((resolve) => {
+    timer = setTimeout(() => resolve({ kind: "unavailable" }), CITERS_TIMEOUT_MS);
+    if (!signal) return;
+    onAbort = () => resolve({ kind: "unavailable" });
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([citers(identity).catch((): SituateCitersResult => ({ kind: "unavailable" })), late]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+  }
+}
+
 /** One Messages call with a strict schema, metered by the wrapper. Throws a stage failure. */
 async function messagesCall(
   job: "situate-plan" | "situate-triage" | "situate",
@@ -1645,7 +1694,7 @@ export async function generateSituate(
   const identity = realMeta ?? null;
   const [searched, citers] = await Promise.all([
     searchAll(plan.queries, deps.search, call),
-    deps.citers(identity),
+    citersWithin(deps.citers, identity, opts.signal),
   ]);
   if (opts.signal?.aborted) throw opts.signal.reason ?? new Error("aborted");
   const searchMs = Date.now() - searchStarted;
@@ -1811,7 +1860,20 @@ export async function generateSituate(
      shortlist, as the eval checked every arm: what a source must be found in
      is the source's own text whichever sources the writer was shown, so the
      shortlist can make the check neither looser nor stricter. */
-  const findings = checkFindings(parsed.findings, evidence, sources, counts, pieceFacts(realMeta ?? null, today));
+  const piece = pieceFacts(realMeta ?? null, today);
+  const findings = checkFindings(parsed.findings, evidence, sources, counts, piece);
+  /* Not in `checkFindings`, which the evaluations call for its counts. */
+  if (parsed.findings.length > 0 && findings.length === 0) {
+    throw new Error(
+      `The read wrote ${parsed.findings.length} findings and none of them could be kept, so there is ` +
+        "nothing to write. " +
+        `Dropped: ${counts.malformed} malformed, ${counts.unknownBlock} naming a block that is not in this ` +
+        `article's body, ${counts.unquoted} whose quote is not in the block it named, ` +
+        `${counts.noSource} with no source left (${counts.unknownSource} sources never gathered, ` +
+        `${counts.sourceUnquoted} not quoted in their own words), ${counts.citationRule} against the citation rule, ` +
+        `${counts.notSince ?? 0} with no source after the piece.`,
+    );
+  }
   const readMs = Date.now() - readStarted;
   const usage = (m: Anthropic.Message) => m.usage;
   const calls = [planned.message, triaged.message, read.message];
@@ -1819,6 +1881,7 @@ export async function generateSituate(
     situate: {
       ...base,
       phases: { plan: planned.model, triage, write: read.model },
+      checkedYear: piece.year,
       outcome: "read",
       overview: cutAtWord(modelProse(parsed.overview), MAX_OVERVIEW_CHARS),
       findings,

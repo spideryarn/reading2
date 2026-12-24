@@ -119,7 +119,7 @@ export function AddSharing({
           {summary}
         </h2>
       ) : (
-        /* The disclosure the shelf's *earlier imports* wears (AddArticle.tsx):
+        /* The disclosure the shelf's *Earlier work* wears (AddArticle.tsx):
            a chevron that turns, `-ml-2` so the label stays on the margin, and
            the page's one small-control height. */
         /* The button stays inside an h2, as PageSection's disclosure does, so

@@ -30,7 +30,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQueryStates } from "nuqs";
 import type { Block, BlockId, Tree } from "../../../types.js";
-import { type Figure, FIGURE_NOUN } from "../../../figures.js";
+import type { Figure } from "../../../figures.js";
 import { blockIndex, sectionNodesOf } from "../../../section-path.js";
 import { titleVoice } from "../../tree.js";
 import { depthParam, type SkimPart, stopParam } from "../../params.js";
@@ -39,11 +39,11 @@ import { positionsOf, type DepthChoice } from "../../skim-route.js";
 import { FOLLOW_ATTR, useFollow } from "../../follow.js";
 import { ModeSurface } from "../../ModeSurface.js";
 import { TooltipGroup } from "../../Tooltip.js";
-import { FIGURE_ICON } from "../../FigureMark.js";
-import { type PlaceStep, PlacePath, partChoices, placeText, SkimHead, SkimParts, StopPosition } from "../../SkimPanel.js";
-import { voiceClass } from "../../voice.js";
+import { FigureLabel, figureLabel as labelOf } from "../../FigureLabel.js";
+import { type PlaceStep, placeText } from "../../PlacePath.js";
+import { PlacePath, partChoices, SkimHead, SkimParts, StopPosition } from "../../SkimPanel.js";
 import type { DoorView, SkimArrival, SkimControl } from "./SkimMode.js";
-import { arriveAtBlock, figureLabel as labelOf, takeArrival, useClaimedArrival, usePublishedControl } from "./walk.js";
+import { arriveAtBlock, takeArrival, useClaimedArrival, usePublishedControl } from "./walk.js";
 
 /** What the band's (i) says while walking the figures. */
 export const FIGURES_ABOUT =
@@ -126,8 +126,6 @@ export function FiguresWalk({
               const place = row.place === null ? null : placeText(row.place);
               const above = view.rows[index - 1]?.place;
               const repeatedPlace = place !== null && above != null && place === placeText(above);
-              const label = labelOf(row.figure);
-              const Icon = FIGURE_ICON[row.figure.kind];
               return (
                 <li
                   key={row.figure.blockId}
@@ -148,14 +146,11 @@ export function FiguresWalk({
                       </span>
                       <span className="skim-what">
                         {repeatedPlace ? <span className="sr-only">{place}</span> : <PlacePath place={row.place} />}
-                        <span className="skim-fig-label">
-                          <Icon size={14} aria-hidden="true" className="skim-fig-icon" />
-                          {/* The icon says the kind for the eye; a caption may not. */}
-                          {row.figure.caption && (
-                            <span className="sr-only">{FIGURE_NOUN[row.figure.kind]}: </span>
-                          )}
-                          <span className={`skim-fig-text ${voiceClass(label.voice)}`}>{label.text}</span>
-                        </span>
+                        <FigureLabel
+                          kind={row.figure.kind}
+                          captioned={row.figure.caption !== null}
+                          {...labelOf(row.figure)}
+                        />
                       </span>
                     </button>
                   </div>

@@ -1692,9 +1692,8 @@ async function main(): Promise<void> {
  * and through it `src/cli-ledger.ts` and, until 2026-09-05, the ledger's
  * filesystem adapter. This file already imports the world and is never loaded
  * by a test; `harness.ts` is imported by `tests/deepen-eval.test.ts`, and
- * keeping the reach out of it was what let that suite touch no store at all
- * rather than needing an entry in `tests/store-migration-registry.ts` excusing
- * one. The import walk that said whether this was still true went on
+ * keeping the reach out of it was what let that suite touch no store at all.
+ * The import walk that said whether this was still true went on
  * 2026-10-06; docs/project/database.md.
  *
  * The assertions it is held to are `assertSeamProof`, which stays in

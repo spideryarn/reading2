@@ -153,7 +153,10 @@ runcmd:
   # `PROVISION NOT RUN` is an exact string doctor matches. A friendlier sentence
   # with no marker in it would have read as a report with zero failures in it,
   # which is to say as a healthy box.
-  - bash -o pipefail -c 'printf "ran: %s\nattempt: none\nPROVISION NOT RUN (cloud-init bootstrapped this box; run: gjd-remote provision)\n" "$(date -Is)" > /var/log/gjd-provision-status && chmod 0644 /var/log/gjd-provision-status'
+  # A block scalar, because the text has a colon and a space in it. Unquoted on
+  # the `-` line that is a YAML mapping, and cloud-init then drops this WHOLE file.
+  - |
+    bash -o pipefail -c 'printf "ran: %s\nattempt: none\nPROVISION NOT RUN (cloud-init bootstrapped this box; run: gjd-remote provision)\n" "$(date -Is)" > /var/log/gjd-provision-status && chmod 0644 /var/log/gjd-provision-status'
 
 final_message: |
   Box up after $UPTIME s. It is BOOTSTRAPPED, not built: no node, no Claude, no

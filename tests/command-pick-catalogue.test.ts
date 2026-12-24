@@ -37,6 +37,7 @@ import { MODES } from "../src/modes.js";
 import { MODE_LABEL } from "../src/title-text.js";
 import { modeGenerates, subModeGenerates } from "../src/web/activation.js";
 import { appearanceRows } from "../src/web/appearance-commands.js";
+import { textSizeRows } from "../src/web/text-size-commands.js";
 import { besideTheModes, experimentalRows, subModeRows } from "../src/web/CommandBar.js";
 import { extensionStoreUrl } from "../src/web/extension-handoff.js";
 import { PICK_SLUG } from "../src/command-pick.js";
@@ -145,6 +146,7 @@ function rowsIn(context: Context): readonly Command[] {
     /* One state is every state: the mark on the appearance in force is the
        row's `marker`, which `pickOption` does not read (plan 261005d, F2). */
     ...appearanceRows("dark", () => true),
+    ...textSizeRows("default", () => true),
   ];
 }
 

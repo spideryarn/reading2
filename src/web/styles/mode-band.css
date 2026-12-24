@@ -227,6 +227,12 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
+/* A part's count, after its name: Skim's passes, and Figures in both modes. */
+.summ-view-n {
+  color: var(--ink-faint);
+  font-size: max(var(--text-min), 0.75rem);
+  font-variant-numeric: tabular-nums;
+}
 .summ-view-btn {
   flex: none;
   display: inline-flex;
@@ -783,6 +789,77 @@ svg.band-waiting-ghost { flex: none; }
 .guide-greeting-bubble p:last-child { margin-bottom: 0; }
 .guide-greeting-icon { flex: none; margin-top: 0.2rem; color: var(--ink-faint); }
 .guide-greeting-title { font-style: italic; }
+/* The two questions side by side where they fit. */
+.guide-greeting .guide-starts { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+/* The modes as big buttons, and the tour under them (plan 261224b): GuideModes.tsx,
+   GuideTour.tsx. As many columns as fit, so one on a very narrow band. */
+.guide-tour-head {
+  margin: 1.1rem 0 0.45rem;
+  font-family: var(--font-ui);
+  font-size: max(var(--text-min), 0.75rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--ink-faint);
+}
+.chat-suggest .guide-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.4rem, 50% - 0.25rem)), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  align-items: stretch;
+}
+.guide-modes > li { display: flex; flex-direction: column; min-width: 0; }
+.guide-mode {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.guide-mode:hover:not(:disabled) { border-color: var(--highlight); }
+.guide-mode:disabled { color: var(--ink-faint); cursor: default; }
+.guide-mode-words { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
+.guide-mode-does { font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
+.guide-mode-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: max(var(--text-min), 0.8rem); color: var(--highlight-text); }
+.guide-mode-wait { color: var(--ink-faint); }
+.guide-mode-when { font-size: max(var(--text-min), 0.8rem); line-height: 1.35; color: var(--ink-soft); }
+.mode-sketch { display: block; width: 100%; max-height: 3.6rem; border-radius: calc(var(--radius) / 2); background: var(--page); }
+.mode-sketch .sk-line { fill: var(--ink-faint); opacity: 0.55; }
+.mode-sketch .sk-mark { fill: var(--highlight); }
+.mode-sketch .sk-wash { fill: var(--highlight); opacity: 0.35; }
+.mode-sketch .sk-panel { fill: none; stroke: var(--rule-strong); }
+.mode-sketch .sk-stroke { fill: none; stroke: var(--highlight); stroke-width: 1.5; }
+.mode-sketch .sk-text { fill: var(--highlight); font: 600 11px var(--font-ui); }
+.mode-sketch .sk-text-small { font-size: 7px; }
+.chat-suggest .guide-modes + .guide-modes-list { margin-top: 0.5rem; }
+.chat-suggest .guide-modes-list { grid-template-columns: 1fr; gap: 0.35rem; }
+.guide-modes-list .guide-mode { flex-direction: row; align-items: center; gap: 0.65rem; padding: 0.4rem 0.5rem; }
+.guide-modes-list .mode-sketch { flex: none; width: 4.6rem; }
+.guide-modes-list .guide-mode-words { flex: 1; gap: 0.1rem; }
+.chat-suggest .guide-hints { gap: 0.3rem; align-items: stretch; margin-top: 0.7rem; font-family: var(--font-ui); font-size: 0.86rem; line-height: 1.35; color: var(--ink-soft); }
+.guide-hints > li { display: flex; align-items: center; gap: 0.6rem; }
+.guide-hint-icons { display: flex; flex: none; justify-content: center; gap: 0.25rem; width: 3.4rem; color: var(--highlight-text); }
+.guide-tour-what { margin: 0.9rem 0 0; font-family: var(--font-ui); font-size: 0.91rem; line-height: 1.45; }
+.guide-tour-more { margin-top: 0.6rem; }
+.guide-how { display: flex; align-items: center; gap: 0.35rem; margin: 0.9rem auto 0; }
+.guide-how[aria-expanded="true"] svg { transform: rotate(180deg); }
+.guide-tour-question { border-bottom: 1px solid var(--rule); font-family: var(--font-ui); font-size: 0.91rem; }
+.guide-tour-question summary { display: flex; align-items: center; gap: 0.35rem; padding: 0.5rem 0; list-style: none; cursor: pointer; }
+.guide-tour-question summary::-webkit-details-marker { display: none; }
+.guide-tour-question summary svg { flex: none; color: var(--ink-faint); }
+.guide-tour-question[open] summary svg { transform: rotate(90deg); }
+.guide-tour-answer { padding: 0 0 0.6rem 1.2rem; line-height: 1.45; color: var(--ink-soft); }
+.guide-tour-answer p { margin: 0 0 0.45rem; }
 /* The guide's offer to save the reader's reason or About you (plan 261009q):
    a card under its answer, the words in the model's face (`.voice-ai`), and a
    button only the reader presses. */

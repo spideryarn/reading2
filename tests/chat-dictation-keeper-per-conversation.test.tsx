@@ -23,23 +23,16 @@ vi.mock("../src/web/dictation-keep.js", () => ({
     return { box, begin: () => null, recover: async () => null };
   },
 }));
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (opts: { keep?: { box: string } }) => {
-    void opts.keep;
-    return {
-      dictation: { supported: false, armed: false, transcribing: false, toggle: () => {} },
-      readOnly: false,
-      busy: false,
-      toggle: () => {},
-      sendingAfter: false,
-      doubleStop: true,
-    };
-  },
-}));
-vi.mock("../src/web/router.js", () => ({
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return { useDictationField: fakeDictationField };
+});
+/* The real addresses, with only the route faked: the command bar reads several
+   of them as it loads, and a hand-written list went stale each time one was added. */
+vi.mock("../src/web/router.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/web/router.js")>()),
   useRoute: () => ({ kind: "read", slug: "a-piece", view: "article" }),
   parseRoute: () => ({ kind: "read", slug: "a-piece", view: "article" }),
-  HELP_HREF: "/help",
 }));
 vi.mock("../src/web/lib/api.js", () => ({
   apiFetch: async () => new Response("{}", { status: 200 }),

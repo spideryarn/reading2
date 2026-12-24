@@ -12,8 +12,10 @@
  *
  * Until plan 261029i a press on a question here opened Learn › Quiz at it. Now
  * it opens a small answer box under the question, in the margin; *Open in
- * Quiz* is one line in that box, for the walk, the premise and the reference
- * answer. A microphone on the question line opens the box and starts listening
+ * Quiz* is one line in that box, for the walk and the premise. The reference
+ * answer was there only too until 2026-12-24 (Greg's spya-z9qkzq); it is now
+ * the band's own disclosure at the foot of the box, shut every time a box
+ * opens. A microphone on the question line opens the box and starts listening
  * in the same press. **An answered question turns a quiet green**, and stays
  * green. Since plan 261029m (Greg's spya-v2aehw, his answer to q-cj0fv8) a
  * question the hidden check judged right *this visit* turns a deeper green, and
@@ -30,7 +32,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import { flushSync } from "react-dom";
 import { Check, CircleCheck, History, LoaderCircle, MessageCircleQuestionMark, Mic, SendHorizontal } from "lucide-react";
 import { type BlockId, MAX_QUIZ_ANSWER_CHARS, type QuizQuestion, type QuizQuestionId } from "../../types.js";
-import { QuizMarkText, RecallLine, showEarlierAnswer } from "../QuizPanel.js";
+import { QuizMarkText, RecallLine, ReferenceAnswer, showEarlierAnswer } from "../QuizPanel.js";
 import { DictationButton, DictationStrip, TalkLabel } from "../DictationStrip.js";
 import { keepDictation } from "../dictation-keep.js";
 import { useReaderTranscriber } from "../dictation-upload.js";
@@ -122,6 +124,8 @@ function Answerable({
   const { attempt, mark, clearAttempt, showKept } = useQuizMark(slug, ctx);
   const [openId, setOpenId] = useState<QuizQuestionId | null>(null);
   const [typed, setTyped] = useState("");
+  /** The open question's reference answer, asked for. Shut by `show`, every time. */
+  const [showAnswer, setShowAnswer] = useState(false);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const boxId = useId();
 
@@ -180,6 +184,9 @@ function Answerable({
     if (dictate.busy) return;
     if (id === openId) return;
     clearAttempt();
+    /* As the band's `move`: left open, it would meet the next question with
+       its answer already showing. */
+    setShowAnswer(false);
     const earlier = id ? kept.get(id) : undefined;
     /* **A due question opens empty** (plan 261029m): putting the old answer
        back would turn a recall into a re-read. `showEarlier` is the press that
@@ -325,7 +332,21 @@ function Answerable({
               )}
             </div>
             {isOpen && (
-              <div className="marg-quiz-answer" id={`${boxId}-${q.id}`}>
+              // biome-ignore lint/a11y/noStaticElementInteractions: keyboard boundary for the child controls, not a focusable control itself
+              <div
+                className="marg-quiz-answer"
+                id={`${boxId}-${q.id}`}
+                /* The reference disclosure and its evidence take focus too.
+                   Keep their keys inside the box: article navigation listens
+                   on window, and Escape belongs to the whole open box. */
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    closeFromKeyboard(q.id);
+                  }
+                }}
+              >
                 <textarea
                   ref={box}
                   className="marg-quiz-box"
@@ -336,15 +357,7 @@ function Answerable({
                   readOnly={dictate.readOnly}
                   disabled={marking || stale}
                   onChange={(e) => setTyped(e.target.value)}
-                  /* Stopped from bubbling for the band's reason: the article's
-                     ↑/↓ listen on the window (keynav.ts). */
                   onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Escape") {
-                      e.preventDefault();
-                      closeFromKeyboard(q.id);
-                      return;
-                    }
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                       e.preventDefault();
                       dictate.submit();
@@ -409,6 +422,12 @@ function Answerable({
                     quoteAnswer={mine.restored === true && openLook === "due"}
                   />
                 )}
+                <ReferenceAnswer
+                  question={q}
+                  open={showAnswer}
+                  onToggle={() => setShowAnswer((v) => !v)}
+                  onJump={ctx.onJump}
+                />
               </div>
             )}
           </div>

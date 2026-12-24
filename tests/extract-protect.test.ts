@@ -129,9 +129,17 @@ const WALLS = ["medium-about", "pmc-article"];
  * The bot checks refused by their own markup (src/challenge-page.ts): one
  * Anubis page of each shape, both long enough to clear the floor, and since
  * 2026-10-17 IEEE's AWS WAF page and the "Client Challenge", which are under it
- * but are reported as the bot checks they are.
+ * but are reported as the bot checks they are; and since 2026-12-24
+ * LiteSpeed's and OpenReview's, the same.
  */
-const CHALLENGES = ["hal-anubis", "winehq-anubis", "ieee-aws-waf", "springer-client-challenge"];
+const CHALLENGES = [
+  "hal-anubis",
+  "winehq-anubis",
+  "ieee-aws-waf",
+  "springer-client-challenge",
+  "fleursdumal-litespeed",
+  "openreview-challenge",
+];
 
 /**
  * **A digest, so "byte-identical" is a comparison of bytes rather than of
@@ -172,7 +180,7 @@ async function armOf(html: string, url: string, slug: string, keepHtml: boolean)
 }
 
 /**
- * **Both arms of all 41 fixtures, run once and in sequence.**
+ * **Both arms of all 43 fixtures, run once and in sequence.**
  *
  * Sequence is required rather than tidy: `withProtectionDisabled` is module
  * state, so two extractions in flight at once in different arms would see each
@@ -796,7 +804,7 @@ describe("rule B's boundary — 25 points of weight, and not one paragraph paid 
  * The corpus residual, both arms.
  * ------------------------------------------------------------------ */
 
-describe("the residual — what this pass does to the other 37 fixtures", CORPUS_TIMEOUT, () => {
+describe("the residual — what this pass does to the other 39 fixtures", CORPUS_TIMEOUT, () => {
   /**
    * **Both arms are run.** The first draft's spike did not: for a zero-stamp
    * fixture it assigned the treatment result *from* the control and compared
@@ -808,9 +816,9 @@ describe("the residual — what this pass does to the other 37 fixtures", CORPUS
     const corpus = await CORPUS;
     /* 39 since 2026-10-07: the two reader-comment fixtures joined. Both
        extract without a protection stamp, so they move the comparison from
-       twenty-nine to thirty-one. 41 since 2026-10-17: two bot checks
+       twenty-nine to thirty-one. 43 since 2026-12-24 (261224a), and 41 since 2026-10-17: two bot checks
        (261017b), both refused, so the comparison stays at thirty-one. */
-    expect(corpus.size).toBe(41);
+    expect(corpus.size).toBe(43);
     const stamped = [...corpus].filter(([, r]) => r.kind === "extracted" && Object.keys(r.on.kept).length > 0);
     expect(stamped.map(([n]) => n).sort()).toEqual([
       "ar5iv-attention",
@@ -890,7 +898,7 @@ describe("the residual — what this pass does to the other 37 fixtures", CORPUS
       expect(r.onRefusal, name).toBeInstanceOf(ChallengePage);
       expect(r.offRefusal, name).toBeInstanceOf(ChallengePage);
     }
-    expect(CHALLENGES).toHaveLength(4);
+    expect(CHALLENGES).toHaveLength(6);
     /* And those six are every refusal in the corpus. */
     const refused = [...corpus].filter(([, r]) => r.kind === "refused").map(([n]) => n);
     expect(refused.sort()).toEqual([...WALLS, ...CHALLENGES].sort());

@@ -56,22 +56,24 @@ const page = (head: string) => `<!doctype html>
 const DATED = page('<meta property="article:published_time" content="2026-08-29T22:47:53+00:00">');
 const UNDATED = page("");
 
+const FETCHED = "2026-12-31T12:00:00.000Z";
+
 describe("publicationDate, on the strings a page can actually contain", () => {
   it("keeps a full ISO instant in the publisher's own zone", () => {
     /* Not `toISOString()`. 8pm on 31 December in New York is 1 January in UTC,
        and the calendar day is the entire point of the field. */
-    expect(publicationDate("2026-12-31T20:00:00-05:00")).toBe("2026-12-31T20:00:00-05:00");
-    expect(publicationDate("2026-08-29T22:47:53+00:00")).toBe("2026-08-29T22:47:53+00:00");
-    expect(publicationDate("2026-08-29T22:47:53Z")).toBe("2026-08-29T22:47:53Z");
+    expect(publicationDate("2026-12-31T20:00:00-05:00", FETCHED)).toBe("2026-12-31T20:00:00-05:00");
+    expect(publicationDate("2026-08-29T22:47:53+00:00", FETCHED)).toBe("2026-08-29T22:47:53+00:00");
+    expect(publicationDate("2026-08-29T22:47:53Z", FETCHED)).toBe("2026-08-29T22:47:53Z");
   });
 
   it("takes a bare date, which is what most publishers emit", () => {
-    expect(publicationDate("2026-08-29")).toBe("2026-08-29");
+    expect(publicationDate("2026-08-29", FETCHED)).toBe("2026-08-29");
   });
 
   it("spells one offset one way, so a re-extraction cannot move the hash", () => {
-    expect(publicationDate("2026-08-29T22:47:53+0000")).toBe("2026-08-29T22:47:53+00:00");
-    expect(publicationDate("2026-08-29 22:47:53")).toBe("2026-08-29T22:47:53");
+    expect(publicationDate("2026-08-29T22:47:53+0000", FETCHED)).toBe("2026-08-29T22:47:53+00:00");
+    expect(publicationDate("2026-08-29 22:47:53", FETCHED)).toBe("2026-08-29T22:47:53");
   });
 
   it("drops anything it cannot read as a date rather than guessing", () => {
@@ -89,15 +91,26 @@ describe("publicationDate, on the strings a page can actually contain", () => {
       null,
       undefined,
     ]) {
-      expect(publicationDate(junk)).toBeUndefined();
+      expect(publicationDate(junk, FETCHED)).toBeUndefined();
     }
   });
 
   it("drops a date that is well-formed and does not exist", () => {
-    expect(publicationDate("2026-02-31")).toBeUndefined();
-    expect(publicationDate("2026-13-01")).toBeUndefined();
+    expect(publicationDate("2026-02-31", FETCHED)).toBeUndefined();
+    expect(publicationDate("2026-13-01", FETCHED)).toBeUndefined();
     /* And keeps the leap day that does. */
-    expect(publicationDate("2024-02-29")).toBe("2024-02-29");
+    expect(publicationDate("2024-02-29", FETCHED)).toBe("2024-02-29");
+  });
+
+  it("drops a year nothing was published on the web in, and a day that has not come", () => {
+    /* Go's zero date. */
+    expect(publicationDate("0001-01-01T00:00:00Z", FETCHED)).toBeUndefined();
+    expect(publicationDate("2999-01-01", FETCHED)).toBeUndefined();
+    expect(publicationDate("2027-01-02", FETCHED)).toBeUndefined();
+    /* Already 1 January somewhere on earth when it was fetched. */
+    expect(publicationDate("2027-01-01T00:30:00+13:00", FETCHED)).toBe("2027-01-01T00:30:00+13:00");
+    /* A newspaper's archive. */
+    expect(publicationDate("1912-04-16", FETCHED)).toBe("1912-04-16");
   });
 });
 
@@ -197,6 +210,15 @@ ${prose(8)}
     const result = await extract(titled(head, DATELINE), DATED_ADDRESS);
     expect(result.meta.publishedAt).toBe("2025-11-03T08:00:00+01:00");
     expect(result.addressDay).toBeUndefined();
+  });
+
+  it.each(["0001-01-01T00:00:00Z", "2999-01-01"])("lets the dateline and the address speak when the markup's date is %s", async (bad) => {
+    const head = `<meta property="article:published_time" content="${bad}">`;
+    expect((await extract(titled(head, DATELINE), SOURCE)).meta.publishedAt).toBe("2025-11-02");
+    const undated = await extract(titled(head, ""), DATED_ADDRESS);
+    /* Absent, which is also what lets the registry fill it. */
+    expect("publishedAt" in undated.meta).toBe(false);
+    expect(undated.addressDay).toBe("2024-03-14");
   });
 
   it("reads no dateline off a page with no <h1>", async () => {

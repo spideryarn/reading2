@@ -1455,16 +1455,32 @@ from the pinned row above the list. What makes it a guide rather than a chat:
   2026-10-09 it asks in the conversation rather than in a box
   ([261009i](../plans/261009i-the-guide-greets-in-chat-takes-live-and-a-bar-row.md); Greg,
   `spya-s6qhzv`: *"if we're in a chat interface, I want to use the chat interface"*). It welcomes
-  the reader to the piece by title, asks why they are reading it when no reason is stored (*a few
-  words is plenty*) and says they can just ask something about it instead, and stays above the
+  the reader to the piece by title, says the article is theirs to read, asks why they are reading it when no reason is stored
+  and says they can just ask something about it instead, and stays above the
   turns while the conversation is mounted. Since 2026-10-19 it no longer asks about the reader
   themselves, nor quotes *About you* back to ask if it is still right: the guide uses it without
   asking. The older optional profile link remains only when a reason is already stored and *About
   you* is empty ([261019p](../plans/261019p-guide-chat-plainer.md)). What the reader answers is saved only
   through the guide's offer and their press (above). While the conversation is empty it offers
-  three ways in, each sent as the reader's first message (*Where should I start?*, *What is this
-  piece about?*, *Help me work out what I want from this*; plan 261009u, and 261019p's second
-  in place of *How could I read this well?*); after that, the guide's own next steps (above). `GUIDE_SYSTEM` is told the greeting exists, since it is not in the transcript.
+  two ways in, each sent as the reader's first message (*What is this piece about?*, *Where should
+  I start?*; plan 261009u, cut from three on 2026-12-24); after that, the guide's own next steps
+  (above). `GUIDE_SYSTEM` is told the greeting exists, since it is not in the transcript.
+- **The greeting also shows the way round, free** (since 2026-12-24,
+  [261224b](../plans/261224b-first-open-guide-modes-as-buttons-and-a-tour.md); Greg, `spya-byavx3`:
+  *"new users are completely bewildered when they first open an article"*). Four modes as big
+  buttons with sketches, *Just read it* (Plain), where the bar is, that Back returns here, and *How
+  Spideryarn works*, which opens the reader's own modes and a few answers in place. **What it
+  says about a mode is not its own**: that is `MODE_DOES` and `MODE_WHEN`
+  ([`help-mode-when.tsx`](../../src/web/help/help-mode-when.tsx)), the catalogue, and Help's
+  question pages, so a mode changed there is changed here. The hints about the bar and Back, and the
+  tour's opening lines, are written in [`GuideGreeting.tsx`](../../src/web/GuideGreeting.tsx) and
+  [`GuideTour.tsx`](../../src/web/GuideTour.tsx). Why each piece is there, and what naive
+  readers made of the ones that went, is in
+  [261224a](../investigations/261224a-naive-readers-shown-the-opening-guide.md): read it before
+  adding a line.
+- **Leaving a guide nothing was sent to and coming back**, by Back or by the Chat button, finds the
+  greeting again (`ChatDrafts.unsentGuide`). Not after a reload, and not from Learn by the Chat
+  button, which shows the list on purpose.
 - **A row in the command bar**, *Guide chat*, on the owner's reading view (`guideRow` in
   [`CommandBar.tsx`](../../src/web/CommandBar.tsx)), which opens it as `?guide=1` does — first on
   an empty bar, with the guide's `Compass`, since 2026-10-10

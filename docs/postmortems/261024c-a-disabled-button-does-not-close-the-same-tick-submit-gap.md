@@ -66,3 +66,5 @@ tabs and retries. The dialog now acquires the latch before the POST and releases
 If the second call must be rejected synchronously, I would not use a value that changes only on the
 next render as the lock. State shows busy, a ref admits the event, and the server defends the durable
 operation.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found it in the claims' *Check*, from `570156267` (BROW-04): two presses in one tick sent two checks, and the second's refusal cleared the first's busy state. A ref now holds the press (`ec471443f`).

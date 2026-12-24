@@ -530,6 +530,23 @@ does. If the device refuses to keep the choice the colours still change and the 
 say it will last only until the page is closed. Words in
 [`src/web/appearance-commands.ts`](../../src/web/appearance-commands.ts).
 
+**Text size is two rows since 2026-12-24** — *Bigger text* and *Smaller text*
+([261224c](../plans/261224c-text-size-commands-in-the-command-bar.md)):
+
+> A way to increase/decrease the font size in the reader app, accessible from command bar
+>
+> — Greg, 2026-12-20 (spya-s05wxp)
+
+A second door to /profile's Text size
+([typography.md § The reader's text size scales the root](typography.md#the-readers-text-size-scales-the-root)),
+stepping along its four sizes; *Smaller text* stops at Default. The rows are not named *Text size: …*,
+as Appearance's are named for their setting, because `text` is Plain's nickname. Typed-only, and both always there with the
+size in force as their `marker`. **A step leaves the bar open**, which no Appearance row does, so
+Enter again takes the next one; the line under the box names the new size or says there is no
+further to go. The article keeps the paragraph at the reading line while it rewraps
+([`useReadingPosition.ts`](../../src/web/reader/useReadingPosition.ts)). Words in
+[`src/web/text-size-commands.ts`](../../src/web/text-size-commands.ts).
+
 **It proposes a short list from why you are reading, since 2026-10-05**
 ([261005k](../plans/261005k-why-you-are-reading-feeds-the-command-bar-and-debate-takes-a-lens.md)).
 On the owner's reading view, for an article that has a *why you're reading this*, an empty bar offers

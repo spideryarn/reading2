@@ -103,7 +103,8 @@ export function SummaryBand({
 }) {
   useRenderCount("SummaryBand");
   const [view, setView] = useQueryState("summary", summaryParam);
-  const controls = <SummaryControls slug={slug} value={view} onChange={(next) => void setView(next)} />;
+  const onChange = (next: SummaryView) => void setView(next);
+  const controls = <SummaryControls slug={slug} value={view} onChange={onChange} />;
   if (view === "thread") {
     return <TweetsBand slug={slug} article={article} onJump={onJump} controls={controls} />;
   }
@@ -114,6 +115,7 @@ export function SummaryBand({
       onJump={onJump}
       onAskChat={onAskChat}
       chats={chats}
+      onOtherLength={(next) => chooseSummaryView(slug, view, next, onChange)}
       render={(body, badge, about) => (
         <SummarySurface controls={controls} about={about} profile={badge}>
           {body}
@@ -135,6 +137,7 @@ function OwnerSimple({
   onJump,
   onAskChat,
   chats,
+  onOtherLength,
   render,
 }: {
   slug: string;
@@ -144,6 +147,8 @@ function OwnerSimple({
   onAskChat: ((paragraphText: string) => void) | undefined;
   /** See `SummaryBand`. */
   chats: SummaryLevelChats | null;
+  /** The button under the paragraphs (SimplePanel.tsx § `SIMPLE_OTHER_LENGTH`). */
+  onOtherLength(next: SummaryLength): void;
   render(body: ReactNode, badge: ReactNode, about: ReactNode): ReactNode;
 }) {
   useRenderCount("OwnerSimple");
@@ -179,7 +184,13 @@ function OwnerSimple({
   return (
     <>
       {render(
-        <SimplePanel access={{ kind: "owner", owner, chats }} level={level} onJump={onJump} onAskChat={onAskChat} />,
+        <SimplePanel
+          access={{ kind: "owner", owner, chats }}
+          level={level}
+          onJump={onJump}
+          onAskChat={onAskChat}
+          onOtherLength={onOtherLength}
+        />,
         badge,
         about,
       )}
@@ -218,7 +229,8 @@ export function VisitorSummaryBand({
 }) {
   useRenderCount("VisitorSummaryBand");
   const [view, setView] = useQueryState("summary", summaryParam);
-  const controls = <SummaryControls slug={null} value={view} onChange={(next) => void setView(next)} />;
+  const onChange = (next: SummaryView) => void setView(next);
+  const controls = <SummaryControls slug={null} value={view} onChange={onChange} />;
   if (view === "thread") {
     if (thread) {
       return <VisitorTweetsBand slug={slug} thread={thread} article={article} onJump={onJump} controls={controls} />;
@@ -233,7 +245,12 @@ export function VisitorSummaryBand({
   }
   return (
     <SummarySurface controls={controls}>
-      <SimplePanel access={{ kind: "visitor", simple: simple ?? null }} level={view} onJump={onJump} />
+      <SimplePanel
+        access={{ kind: "visitor", simple: simple ?? null }}
+        level={view}
+        onJump={onJump}
+        onOtherLength={(next) => chooseSummaryView(null, view, next, onChange)}
+      />
     </SummarySurface>
   );
 }
@@ -307,6 +324,37 @@ const VIEW: Record<SummaryView, { label: string; what: string; how: string }> = 
 };
 
 /**
+ * **The gesture seam.** Choosing a length with nothing stored writes the
+ * plain-words levels — Greg's rule about opening a mode, one level down
+ * (src/web/activation.ts). Here, in a real `onClick`, and not in `onChange`
+ * of the query state: `?summary=` moves on Back, Forward, a pasted link and
+ * a last-view restore too, and none of them may buy a model call.
+ *
+ * **What a segment arms is `activationForSummary` of the view it names**:
+ * `simple` for Brief and Fuller, which one job writes together, and nothing
+ * for Thread, whose band writes on arrival and claims no token.
+ *
+ * **Armed before the "already there" check**, so pressing the length already
+ * open mints a fresh press — the only way back from a failed read, as
+ * QuizPanel.tsx § `LearnSubModeToggle` has it.
+ *
+ * **One function for both controls that make this press**: a segment at the top,
+ * and the button under the paragraphs (SimplePanel.tsx § `SIMPLE_OTHER_LENGTH`).
+ */
+function chooseSummaryView(
+  slug: string | null,
+  value: SummaryView,
+  next: SummaryView,
+  onChange: (next: SummaryView) => void,
+): void {
+  const target = activationForSummary(next);
+  if (slug !== null && target !== null) armActivation(slug, target);
+  /* Writing the value already open would push a history entry that goes
+     nowhere. */
+  if (value !== next) onChange(next);
+}
+
+/**
  * **Brief | Fuller | Thread** — Summary's one row, a three-way segmented
  * control. Greg, 2026-10-03 (spya-thpsnd): *"three buttons somehow. Not
  * buttons, like group buttons. Not radio buttons exactly, but like, you know,
@@ -337,26 +385,7 @@ export function SummaryControls({
   value: SummaryView;
   onChange(next: SummaryView): void;
 }) {
-  /* **The gesture seam.** Choosing a length with nothing stored writes the
-     plain-words levels — Greg's rule about opening a mode, one level down
-     (src/web/activation.ts). Here, in a real `onClick`, and not in `onChange`
-     of the query state: `?summary=` moves on Back, Forward, a pasted link and
-     a last-view restore too, and none of them may buy a model call.
-
-     **What a segment arms is `activationForSummary` of the view it names**:
-     `simple` for Brief and Fuller, which one job writes together, and nothing
-     for Thread, whose band writes on arrival and claims no token.
-
-     **Armed before the "already there" check**, so pressing the length already
-     open mints a fresh press — the only way back from a failed read, as
-     QuizPanel.tsx § `LearnSubModeToggle` has it. */
-  const choose = (next: SummaryView) => {
-    const target = activationForSummary(next);
-    if (slug !== null && target !== null) armActivation(slug, target);
-    /* Writing the value already open would push a history entry that goes
-       nowhere. */
-    if (value !== next) onChange(next);
-  };
+  const choose = (next: SummaryView) => chooseSummaryView(slug, value, next, onChange);
   const group = useRef<HTMLDivElement>(null);
   useRevealChosen(group, value);
 

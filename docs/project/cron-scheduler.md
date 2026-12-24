@@ -128,11 +128,11 @@ wrong place to touch that from. The row that says the box *"should not become it
 [hetzner-remote-server-box.md](hetzner-remote-server-box.md) is unchanged by any of this.
 
 **The box's own chores are plain systemd timers**, since 2026-10-10: box health, the worktree
-sweep, the dashboard refresh, and (once Greg enables it) the feedback sweep. Current intervals:
+sweep, the dashboard refresh, and the feedback sweep. Current intervals:
 [hetzner-remote-server-box.md § The repeating jobs, on timers](hetzner-remote-server-box.md#the-repeating-jobs-on-timers).
 The first three are about the fleet and the box, never a reader's data. The feedback sweep is an
-operator workflow over reports readers chose to send; it remains disabled until Greg approves the
-paid, clock-driven work.
+operator workflow over reports readers chose to send. It is paid, clock-driven work, so provisioning
+never enables it; Greg did, on 2026-10-10.
 
 ## See also
 

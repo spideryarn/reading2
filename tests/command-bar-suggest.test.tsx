@@ -60,15 +60,10 @@ vi.mock("../src/web/lib/supabase.js", () => ({
   },
   googleSignInAvailable: false,
 }));
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (opts: { onDone?(): unknown }) => ({
-    dictation: { supported: false, armed: false, transcribing: false, toggle: () => {} },
-    readOnly: false,
-    busy: false,
-    toggle: () => {},
-    submit: () => opts.onDone?.(),
-  }),
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return { useDictationField: fakeDictationField };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

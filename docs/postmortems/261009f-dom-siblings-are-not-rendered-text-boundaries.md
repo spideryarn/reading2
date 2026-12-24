@@ -77,3 +77,5 @@ class, so that option was rejected.
 I knew the operation was about words a reader sees, but I tested the exact producer serialization
 instead of the equivalent DOM shapes the browser can use for the same sentence. Whenever the claim
 is about adjacent visible characters, sibling nodes are evidence only for the flat case.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found it in the Europe PMC reader, from `d5aafcd19`, in four places (IMP-2, IMP-3). Text gathered across neighbouring elements ran together: registry numbers into affiliations (7 of 27 live papers), a group's members into its name, one table footnote into the next, a DOI into the PubMed id. Fixed in `c62422006`, each in its own place; **none of the hand-picked fixtures had an `institution-id`**, and a sample of live papers is what showed it.

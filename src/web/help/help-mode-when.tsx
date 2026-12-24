@@ -33,7 +33,7 @@ export const MODE_WHEN: Record<Mode, string> = {
   summary: "you need to decide whether this is worth reading at all, or want it as a thread to share",
   diagram: "you think better from a picture of the argument",
   ideas: "you want to know what the piece takes for granted, and what it adds",
-  learn: "you have finished and want to test what you took from it",
+  learn: "you want to say what it says in your own words, be quizzed on it, or think your own view through",
   quotes: "you want the lines worth keeping, in the piece’s own words",
   timeline: "the piece tells a story in time and you have lost track of the order",
   sources: "you want what the piece leans on, with links, or what other people have said about it",
@@ -42,6 +42,35 @@ export const MODE_WHEN: Record<Mode, string> = {
   skim: "you want to go round a paper more than once, a little deeper each time",
   explanations: "you expect to get stuck, and want the missing step or background beside the passage that needs it",
   marginalia: "you want a few quiet notes beside the text while you read",
+};
+
+/**
+ * **What a press on it does for you, in two to four plain words**: the headline
+ * on a mode's card in the guide (GuideModes.tsx), above the mode's own name.
+ *
+ * It exists because the names are ours and not yet the reader's. In the reader
+ * rounds (docs/investigations/261224a) *Structure* and *Learn* read as jargon,
+ * and the sentence under them was the part everybody skipped. Beside
+ * `MODE_WHEN` and total like it, so the two are changed together.
+ */
+export const MODE_DOES: Record<Mode, string> = {
+  plain: "Just read it",
+  chat: "Ask about it",
+  glossary: "Look up its terms",
+  search: "Find a passage",
+  referee: "Peer-review it",
+  summary: "Get the gist",
+  diagram: "See it as a picture",
+  ideas: "See what it assumes",
+  learn: "Test yourself on it",
+  quotes: "Keep its best lines",
+  timeline: "Follow its events",
+  sources: "Check what it cites",
+  structure: "See how it’s built",
+  faq: "See what it answers",
+  skim: "Read it in passes",
+  explanations: "Get past the hard bits",
+  marginalia: "Read notes beside it",
 };
 
 const CELL = "tw:border-b tw:border-rule tw:py-1.5 tw:align-top tw:text-left";

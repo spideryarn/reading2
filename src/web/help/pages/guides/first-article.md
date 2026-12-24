@@ -23,7 +23,8 @@ mark things as you go.
 ## Get your bearings
 
 - **Start with the guide.** A new article opens with the guide beside it, where there is room: tell
-  it why you are reading, and it suggests where to begin and which modes would help — see
+  it why you are reading, and it suggests where to begin and which modes would help, or press one of
+  its buttons to try a mode. Your browser’s Back button returns you to it — see
   [Chat](/help/mode-chat).
 - **Look at the screen** with [The parts of the reading view](/help/the-reading-view) to hand: the
   spine down the left edge, the article in the main column, the bottom bar with the mode buttons.

@@ -24,12 +24,11 @@ import { DEADLINE_MARGIN_MS, LEASE_MS, STEP_BUDGET_MS } from "../src/jobs.js";
 import { SOURCES_DIGEST_LIMITED, SOURCES_DIGEST_READERS_FAILED } from "../src/messages.js";
 import { DIGEST_READ_MODEL, HIGH_POWER_MODEL_OPENROUTER, modelFor } from "../src/models.js";
 import { DEFAULT_INGEST_STEPS, FORCE_ONLY_WHEN_NAMED, STEP_ORDER, STEPS, sourcesDigestStep } from "../src/pipeline.js";
-import type { SearchCall, SituateCitersResult } from "../src/situate.js";
+import { citersWithin, type SearchCall, type SituateCitersResult } from "../src/situate.js";
 import {
   ASKED_MIN_LEADS,
   checkDigest,
   checkReport,
-  citersWithin,
   DIGEST_EXTRACT_CHARS,
   DIGEST_PLAN_SCHEMA,
   DIGEST_PLAN_SYSTEM,

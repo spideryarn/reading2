@@ -102,3 +102,5 @@ different words. The durable version is procedural and belongs with how findings
 **When a review finding is that something CLAIMS TOO MUCH, grep the whole feature — code, comments,
 docs, tests, commit-message drafts — for the claim, before editing anything. Then fix, then grep
 again.**
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found it between a copy and its original (SP3, SP5). Situate (`8cf25115e`) took no notice of a changed publication year and could not be cancelled while it waited for the citing works. Review fixed both in the Sources digest, grown from it, in `6f7135008`, whose comment even says "unlike Situate"; nobody went back. Fixed in `8c11e3b4f`.

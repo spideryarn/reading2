@@ -3168,6 +3168,9 @@ export const jobs = spideryarn.table(
      * *Report this* names the job by id, and an id whose record Dismiss
      * deleted traces nothing. `trimFinished` still retires it with the rest;
      * an import's ending outlives that in `import_records` below (2026-10-08).
+     *
+     * **Also stamped on a failure the same work later made good**, since
+     * 2026-12-24 — src/store/pg-jobs.ts § `retireMadeGoodIn`.
      */
     dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
 

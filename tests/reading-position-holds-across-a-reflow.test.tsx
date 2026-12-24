@@ -57,6 +57,7 @@ import {
   useFoldArticle,
 } from "../src/web/fold.js";
 import { useReadingPosition } from "../src/web/reader/useReadingPosition.js";
+import { clearArmedJump, withStamp } from "../src/web/jump-history.js";
 
 enableHistorySync();
 
@@ -120,10 +121,12 @@ function rowIndexOf(el: Element): number | null {
 
 let host: HTMLDivElement;
 let root: Root;
+let returnToOrigin: () => void;
+let jumpTo: (blockId: BlockId) => void;
 
 /** The hook under test, with `layoutKey` driven from a prop. */
 function Harness({ layoutKey, sections }: { layoutKey: string; sections: Section[] }): ReactNode {
-  useReadingPosition(sections, BLOCKS, layoutKey);
+  ({ returnToOrigin, jumpTo } = useReadingPosition(sections, BLOCKS, layoutKey));
   return null;
 }
 
@@ -211,6 +214,7 @@ afterEach(() => {
      leak does to a mutation check. */
   abandonScroll();
   clearArrivalAnchor();
+  clearArmedJump();
   clearFoldArticle();
   vi.restoreAllMocks();
 });
@@ -292,6 +296,141 @@ describe("a reflow under a reader who is staying put", () => {
     render("portrait");
     await settle();
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * **The paragraph, not only the section** — plan 261224c. The command bar's
+   * text size rows rewrap the article under somebody partway down a section,
+   * where `?at=` still names its start; going back to that threw a reader of a
+   * long section several screens up at every press.
+   */
+  describe("partway through a section", () => {
+    /** Read down to `row`, whose top is 30px above the line. */
+    async function readTo(row: number): Promise<void> {
+      scrollY = row * rowHeight + 30;
+      window.dispatchEvent(new Event("scroll"));
+      await settle();
+    }
+
+    it("puts back the paragraph, leaves ?at= on the section, and does not drift over repeated steps", async () => {
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+      expect(atNow()).toBe(block(12));
+
+      for (const [step, height] of [110, 120, 130, 120, 110, PORTRAIT].entries()) {
+        rowHeight = height;
+        render(`step ${step}`);
+        await settle();
+        expect(scrollY).toBe(17 * height);
+        expect(atNow()).toBe(block(12));
+      }
+    });
+
+    it("goes to where a jump went, not to the paragraph before it", async () => {
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+
+      history.replaceState(null, "", `/read/x?at=${block(24)}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await settle();
+      rowHeight = LANDSCAPE;
+      render("bigger");
+      await settle();
+      expect(scrollY).toBe(24 * LANDSCAPE);
+    });
+
+    it("goes where a glide within the section was heading", async () => {
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+
+      scrollToBlock(block(12), "smooth");
+      expect(glideTarget()).not.toBeNull();
+      rowHeight = LANDSCAPE;
+      render("bigger");
+      await settle();
+      expect(scrollY).toBe(12 * LANDSCAPE);
+    });
+
+    it("does not resurrect the old paragraph after a return to the same ?at=", async () => {
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+      history.replaceState(
+        withStamp(history.state, { origin: { kind: "block", blockId: block(12) }, earlier: [] }),
+        "",
+      );
+
+      act(() => returnToOrigin());
+      expect(scrollY).toBe(12 * PORTRAIT);
+      /* A layout change before the spy's next frame must keep the return,
+         even though the address still names the very same section. */
+      rowHeight = LANDSCAPE;
+      render("landscape");
+      expect(scrollY).toBe(12 * LANDSCAPE);
+      await settle();
+    });
+
+    it("does not resurrect it after an instant jump to the same ?at=, for a reader who asks for less motion", async () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("reduced-motion"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      try {
+        history.replaceState(null, "", `/read/x?at=${block(12)}`);
+        render("default");
+        await settle();
+        await readTo(17);
+
+        act(() => jumpTo(block(12)));
+        rowHeight = LANDSCAPE;
+        render("landscape");
+        expect(scrollY).toBe(12 * LANDSCAPE);
+        await settle();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("leaves a fold shut when the paragraph was folded away in the same breath", async () => {
+      setFoldArticle(
+        "x",
+        BLOCKS.map((b, i) => (i === 15 ? { ...b, kind: "heading", tag: "h2", level: 2 } : b)) as Block[],
+      );
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+
+      /* No measurement between the two, so the note is stale. */
+      toggleFold(block(15));
+      rowHeight = LANDSCAPE;
+      render("bigger");
+      expect(isRowHidden(block(17))).toBe(true);
+      expect(scrollY).toBe(12 * LANDSCAPE);
+      await settle();
+    });
+
+    it("falls back to ?at= when the paragraph has gone from the page", async () => {
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+
+      document.querySelector(`tr[data-block="${block(17)}"]`)?.remove();
+      rowHeight = LANDSCAPE;
+      render("bigger");
+      expect(scrollY).toBe(12 * LANDSCAPE);
+      await settle();
+    });
   });
 
   /**

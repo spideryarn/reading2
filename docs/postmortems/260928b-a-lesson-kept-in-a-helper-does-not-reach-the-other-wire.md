@@ -124,3 +124,5 @@ reports it when it goes wrong.
   because changing their effort changes their answers and each wants its own look.
 - **On the 152,000-word PDF, 7–8 passages per claims run were dropped as unquoted.** That is a
   quoting problem on long PDFs, not a budget problem, and it is not this fix's.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found two more. JSDOM prints a page's text to the server log unless it is silenced, known since `1a72220d6`, and seven other whole-page readers did not silence it, the newest from `2bea294f4` (SP1). Citation notes accepted an answer the model had not finished normally, from `d8933fe53`, though the PDF reader had required `stop` since `1954c4865` (SP2). Both fixed in `8c11e3b4f`.

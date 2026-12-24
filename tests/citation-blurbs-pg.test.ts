@@ -251,8 +251,8 @@ async function walkToTheEnd(id: string, parts: AdvanceParts): Promise<Job> {
   return job;
 }
 
-/** One unforced `citation-blurbs` job, run to its end with these registries. */
-async function runNotesJob(slug: string, lookups: Partial<Record<string, LookupResult>>) {
+/** One `citation-blurbs` job, unforced unless its step says so, run to its end with these registries. */
+async function runNotesJob(slug: string, lookups: Partial<Record<string, LookupResult>>, step: Partial<JobStep> = {}) {
   const reg = registries(lookups);
   const model = fakeModel(WORKS);
   /* The real clock: the claim's deadline is `Date.now()`'s, and the fakes'
@@ -271,7 +271,7 @@ async function runNotesJob(slug: string, lookups: Partial<Record<string, LookupR
     id: mintId(),
     ownerId: OWNER,
     slug,
-    steps: [{ name: "citation-blurbs", label: STEPS["citation-blurbs"].label, status: "pending" }],
+    steps: [{ name: "citation-blurbs", label: STEPS["citation-blurbs"].label, status: "pending", ...step }],
     status: "queued",
     createdAt: new Date().toISOString(),
   };
@@ -312,5 +312,35 @@ describe("two real jobs, the first partial (G1, G2)", () => {
     expect(third.asked).toEqual([]);
     expect(third.model.writes).toHaveLength(0);
     expect(third.model.checks).toHaveLength(0);
+  });
+});
+
+describe("a forced job over notes already stored", () => {
+  const busy = { "doi:10.1234/b": { kind: "unavailable", why: "cooling-down" } as LookupResult };
+
+  it("asks every work again, over a finished result and over a partial one", async () => {
+    const slug = `${SLUG_PREFIX}forced-${randomUUID().slice(0, 6)}`;
+    await articleWithAList(slug);
+    await runNotesJob(slug, {});
+
+    const overWhole = await runNotesJob(slug, busy, { force: true });
+    expect(overWhole.ended.status, overWhole.ended.error).toBe("done");
+    expect([...overWhole.asked].sort()).toEqual(["doi:10.1234/a", "doi:10.1234/b"]);
+    expect(overWhole.blurbs?.sourceHash).toMatch(/:partial$/);
+
+    const overPartial = await runNotesJob(slug, busy, { force: true });
+    expect(overPartial.ended.status, overPartial.ended.error).toBe("done");
+    expect([...overPartial.asked].sort()).toEqual(["doi:10.1234/a", "doi:10.1234/b"]);
+    expect(overPartial.model.writes).toHaveLength(1);
+  });
+
+  it("does not ask again under a force this job has already spent", async () => {
+    const slug = `${SLUG_PREFIX}spent-${randomUUID().slice(0, 6)}`;
+    await articleWithAList(slug);
+    await runNotesJob(slug, busy);
+    /* A later claim of a forced job whose step finished, partial, in an earlier one. */
+    const resumed = await runNotesJob(slug, {}, { force: true, status: "done" });
+    expect(resumed.ended.status, resumed.ended.error).toBe("done");
+    expect(resumed.asked).toEqual(["doi:10.1234/b"]);
   });
 });

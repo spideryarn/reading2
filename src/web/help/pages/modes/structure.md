@@ -1,5 +1,5 @@
 ---
-keywords: outline contents table of contents tree map hierarchy sections parts shape headings navigate overview
+keywords: figures tables images media outline contents table of contents tree map hierarchy sections parts shape headings navigate overview
 related: spine, mode-summary
 ---
 
@@ -29,7 +29,11 @@ summary of the current one; when that will not all fit, the list scrolls. Use **
 deeper subsections too. Both scrolling lists follow you only when you move into another section, so
 if you scroll one by hand it keeps your place until then. Press any row to jump there.
 
-With experimental features on, there is a third, **Hover**: Fisheye’s two columns, where resting the
+**Figures** lists every figure, table and video in the article, each under its section; press one to
+go to it. It is there only when the article has some. To step through them one at a time, use
+[Skim](/help/mode-skim)’s Figures.
+
+With experimental features on, there is one more, **Hover**: Fisheye’s two columns, where resting the
 mouse on a row for a moment goes there without a click. Back undoes only the jumps you clicked.
 
 <kbd>←</kbd> in the middle of a section goes back to that section’s start first. Titles here leave
