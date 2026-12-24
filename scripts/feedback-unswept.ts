@@ -8,7 +8,8 @@
  * **`--json` is half of the sweep's list.** The Overseer's queue covers reports
  * too, and belongs to the control plane, whose `overseer-feedback.ts` runs this,
  * takes out what the queue covers and prints the list to work from
- * (docs/project/feedback-reports.md § Where the queue lives).
+ * (docs/project/feedback-reports.md § Where the queue lives). With neither `--json`
+ * nor `--show`, this runs that command.
  *
  * The document has every production `feedback` row since `--since` (default 30d)
  * whose id no `docs/user-feedback/` note's `reports:` header names. An id shared
@@ -59,9 +60,14 @@
  * verified TLS, hosted Supabase, the production project ref, one `select`
  * inside `begin read only` and rolled back, and a `Target:` line.
  */
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import type { QueryResultRow, default as pg } from "pg";
 
 import { isAdmin } from "../src/admin.js";
+import { controlPlaneScript } from "./control-plane.js";
 import { type NoteFile, parseNoteHeader, readNotes } from "./feedback-endings.js";
 import {
   ADDENDA_DEPLOYED_SQL,
@@ -81,6 +87,8 @@ import {
   type ReportRef,
   reportRefLabel,
 } from "./feedback-reporter.js";
+
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** One row, as much of it as a listing needs — never the body. */
 export interface UnsweptRow {
@@ -622,7 +630,7 @@ export function renderShown(
   ];
 }
 
-type Command = { kind: "list"; since: Date } | { kind: "show"; report: ReportRef };
+type Command = { kind: "list"; since: Date } | { kind: "show"; report: ReportRef } | { kind: "moved" };
 
 export function parseCommand(argv: readonly string[], now: Date = new Date()): Command {
   if (argv[0] === "--json") {
@@ -630,14 +638,7 @@ export function parseCommand(argv: readonly string[], now: Date = new Date()): C
     if (argv.length === 3 && argv[1] === "--since") return { kind: "list", since: parseSince(argv[2] ?? "", now) };
   }
   const [flag, value, ...rest] = argv;
-  /* What this command was until the Overseer's queue left the app. Listing without
-     the queue would hand out reports somebody is already on. */
-  if (flag === undefined || flag === "--since") {
-    throw new Error(
-      "this no longer prints the list: the Overseer's queue covers reports too, and the app cannot read it. " +
-        "Run the control plane's overseer-feedback.ts, with the same --since: docs/project/feedback-reports.md § Where the queue lives",
-    );
-  }
+  if (flag === undefined || flag === "--since") return { kind: "moved" };
   if (rest.length > 0 || value === undefined) {
     throw new Error("usage: feedback-unswept.ts --json [--since 30d | 12h | <ISO date>] | --show spya-xxxxxx | --show 212");
   }
@@ -649,6 +650,28 @@ export function parseCommand(argv: readonly string[], now: Date = new Date()): C
   throw new Error(`unknown option ${flag}`);
 }
 
+/**
+ * **The list this printed until the Overseer's queue left the app**, still asked for
+ * by a sweep started with the older prompt. Handed to the control plane, arguments
+ * and exit code included, because a list made here would leave out the queue and give
+ * away reports somebody is already on. Goes at cutover (plan 261223a).
+ */
+function forwardList(argv: readonly string[]): number {
+  const found = controlPlaneScript("overseer-feedback.ts");
+  if (!found.ok) {
+    console.error(`the list is the control plane's, overseer-feedback.ts, and it could not be run: ${found.why}`);
+    return 2;
+  }
+  console.error("note: this list is now the control plane's overseer-feedback.ts; running that instead");
+  const { cmd, args } = found.value;
+  const ran = spawnSync(cmd, [...args, ...argv], {
+    stdio: "inherit",
+    env: { ...process.env, SPIDERYARN_APP_DIR: process.env["SPIDERYARN_APP_DIR"] || HERE },
+  });
+  if (ran.error !== undefined) console.error(`overseer-feedback.ts could not be run: ${ran.error.message}`);
+  return ran.status ?? 2;
+}
+
 async function main(argv: readonly string[]): Promise<number> {
   let command: Command;
   try {
@@ -657,6 +680,7 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error((error as Error).message);
     return 2;
   }
+  if (command.kind === "moved") return forwardList(argv);
   try {
     return command.kind === "list" ? await list(command.since) : await show(command.report);
   } catch (error) {

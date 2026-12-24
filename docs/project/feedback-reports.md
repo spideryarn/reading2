@@ -70,8 +70,9 @@ npx tsx scripts/overseer-feedback.ts           # --since 30d by default; exit 2 
 It lists every production row that no note's `reports:` header and no queue item's `source` names. Two
 programs share the work, because the queue is the Overseer's and the database is the app's:
 `scripts/feedback-unswept.ts --json` prints what no note covers, and `overseer-feedback.ts` runs it
-and takes out what the queue covers. Run without `--json` or `--show`, `feedback-unswept.ts` refuses
-(exit 2) rather than list reports somebody is already on.
+and takes out what the queue covers. Run without `--json` or `--show`, `feedback-unswept.ts` runs
+`overseer-feedback.ts` for you, until the two are in separate repos. The box's sweep counts as a success only
+if `overseer-feedback.ts` read the list during it (`feedback-sweep-once.sh`).
 **That list is what needs doing**, whether or not Sentry has the report.
 Report ids are unique only per owner; if two owners share one, it lists both as ambiguous even when
 that id is covered, because the coverage record cannot say which row it meant.

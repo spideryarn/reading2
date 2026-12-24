@@ -9,7 +9,12 @@
  * nobody has written up is still unswept. What the queue covers is the control
  * plane's half: tests/overseer-feedback.test.ts.
  */
-import { describe, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   addendaListSql,
@@ -222,8 +227,32 @@ describe("parseCommand", () => {
 });
 
 describe("the list this used to print", () => {
-  it.each([[[]], [["--since", "30d"]]])("refuses %j and says who has it, rather than listing without the queue", (argv) => {
-    expect(() => parseCommand(argv)).toThrow(/overseer-feedback\.ts/);
+  const ROOT = path.resolve(import.meta.dirname, "..");
+  const dir = mkdtempSync(path.join(tmpdir(), "feedback-forward-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, "scripts"));
+  symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"));
+  writeFileSync(
+    path.join(dir, "scripts", "overseer-feedback.ts"),
+    "console.log(JSON.stringify([process.argv.slice(2), process.env.SPIDERYARN_APP_DIR, process.env.OVERSEER_FEEDBACK_RECEIPT])); process.exitCode = 2;",
+  );
+  const run = (argv: string[], controlPlane: string) =>
+    spawnSync(path.join(ROOT, "node_modules/.bin/tsx"), [path.join(ROOT, "scripts/feedback-unswept.ts"), ...argv], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, HOME: dir, TMPDIR: tmpdir(), COORDINATOR_DIR: controlPlane, OVERSEER_FEEDBACK_RECEIPT: "/a/receipt" },
+    });
+
+  it.each([[[]], [["--since", "30d"]]])("hands %j to the control plane, with its answer, its exit code and a note", (argv) => {
+    const ran = run(argv, dir);
+    expect(JSON.parse(ran.stdout)).toEqual([argv, ROOT, "/a/receipt"]);
+    expect(ran.status).toBe(2);
+    expect(ran.stderr).toContain("overseer-feedback.ts");
+  });
+
+  it("refuses when there is no control plane, rather than listing without the queue", () => {
+    const ran = run([], path.join(dir, "scripts"));
+    expect([ran.status, ran.stdout]).toEqual([2, ""]);
+    expect(ran.stderr).toContain("COORDINATOR_DIR");
   });
 });
 

@@ -11,7 +11,12 @@
  *
  * Exit 0: the list, possibly empty. Exit 2: production, the notes or the queue could
  * not be read, which is **not** "nothing to do".
+ *
+ * With `OVERSEER_FEEDBACK_RECEIPT` set to a path, a list that was read leaves its last
+ * line there. scripts/overseer-tools/feedback-sweep-once.sh calls no sweep a success
+ * without it.
  */
+import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import { runAppCommand } from "../tools/fleet/app-command.js";
@@ -34,7 +39,17 @@ async function main(): Promise<number> {
   if (!queue.ok) return refuse(queue.why);
   const answer = await runAppCommand(feedbackCommand(since));
   if (!answer.ok) return refuse(answer.why);
-  console.log(renderFeedbackList(answer.value, queue.entries).join("\n"));
+  const lines = renderFeedbackList(answer.value, queue.entries);
+  console.log(lines.join("\n"));
+  const receipt = process.env["OVERSEER_FEEDBACK_RECEIPT"] ?? "";
+  if (receipt !== "") {
+    try {
+      writeFileSync(receipt, `${lines.at(-1)}\n`);
+    } catch (cause) {
+      // The list stands; the sweep will be reported failed, which is the safe side.
+      console.error(`the list above was read, but its receipt could not be written: ${(cause as Error).message}`);
+    }
+  }
   return 0;
 }
 

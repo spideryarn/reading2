@@ -6,8 +6,9 @@
 #
 # Run every six hours by feedback-sweep.timer (plan 261010d) once Greg has approved it as a
 # permanent unit, and until then by feedback-sweep-loop.sh in tmux. One body for both, so the two
-# cannot drift. Exits with run-claude's status, so a sweep that failed marks the unit failed and
-# box-health tells the Overseer.
+# cannot drift. Exits with run-claude's status, or 3 if that was 0 and no feedback list was read
+# during the sweep: a model that stops at a failed command still ends well. Either marks the unit
+# failed and box-health tells the Overseer.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 S=${OVERSEER_SCRATCH:?set OVERSEER_SCRATCH to the Overseer working directory; see scripts/overseer-tools/README.md}
@@ -17,10 +18,17 @@ LOG=$HOME/code/spideryarn2/logs/feedback-sweep-loop.log
 mkdir -p "$S" "$(dirname "$LOG")" || exit 1
 unset CLAUDE_CONFIG_DIR
 stamp=$(date -u +%H%M)
+# Written by overseer-feedback.ts when it has read the list. The stamp repeats daily, so clear it.
+export OVERSEER_FEEDBACK_RECEIPT=$S/fbsweep-$stamp.listed
+rm -f "$OVERSEER_FEEDBACK_RECEIPT" || exit 1
 echo "$(date -u +%FT%TZ) starting fbsweep-$stamp (run-claude, ambient login, --mcp)" | tee -a "$LOG"
 ./node_modules/.bin/tsx scripts/run-claude.ts --model opus --effort high --access write --mcp --tools Read,Grep,Glob,Bash,Edit,Write,TodoWrite,mcp__sentry__search_issues,mcp__sentry__get_sentry_resource,mcp__sentry__search_events,mcp__sentry__update_issue --allow mcp__sentry__search_issues --allow mcp__sentry__get_sentry_resource --allow mcp__sentry__search_events --allow mcp__sentry__update_issue \
   --timeout-minutes 150 --prompt-file "$PROMPT" \
   --output "$S/fbsweep-$stamp.md" --activity-log "$S/fbsweep-$stamp.activity.jsonl" >> "$LOG" 2>&1
 rc=$?
+if [ "$rc" -eq 0 ] && [ ! -s "$OVERSEER_FEEDBACK_RECEIPT" ]; then
+  echo "$(date -u +%FT%TZ) fbsweep-$stamp FAILED: run-claude ended well, but the sweep never read the feedback list (no $OVERSEER_FEEDBACK_RECEIPT)" | tee -a "$LOG"
+  rc=3
+fi
 echo "$(date -u +%FT%TZ) fbsweep-$stamp exit=$rc debrief=$S/fbsweep-$stamp.md" | tee -a "$LOG"
 exit "$rc"

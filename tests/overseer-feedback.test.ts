@@ -4,7 +4,7 @@
  * are made by the app's own code, so the two cannot drift apart unseen.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { type ListedAddendum, unsweptDocument, type UnsweptRow } from "../scripts/feedback-unswept.js";
 import { feedbackCommand, type FeedbackDocument, queueEntries, type QueueEntry, renderFeedbackList } from "../tools/overseer/feedback-list.js";
 import { EMPTY_VIEW, type IdeaItem, type QueueView } from "../tools/overseer/idea-queue.js";
+import { git } from "./helpers/temporary-checkout.js";
 
 const SINCE = new Date("2026-10-01T00:00:00Z");
 
@@ -177,6 +178,33 @@ describe("overseer-feedback.ts", () => {
       });
       expect(ran.stderr).toContain("could not read the app's unswept feedback");
       expect([ran.status, ran.stdout]).toEqual([2, ""]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves a receipt of the list it read, and none when it could not read one", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "feedback-receipt-"));
+    try {
+      const app = path.join(dir, "app");
+      mkdirSync(path.join(app, "scripts"), { recursive: true });
+      git(app, "init", "-q", "-b", "dev");
+      git(app, "remote", "add", "origin", "git@github.com:spideryarn/reading2.git");
+      git(app, "commit", "-q", "--allow-empty", "-m", "one");
+      symlinkSync(path.join(ROOT, "node_modules"), path.join(app, "node_modules"));
+      const receipt = path.join(dir, "receipt");
+      const run = (appCode: string) => {
+        writeFileSync(path.join(app, "scripts", "feedback-unswept.ts"), appCode);
+        return spawnSync(path.join(ROOT, "node_modules/.bin/tsx"), [path.join(ROOT, "scripts/overseer-feedback.ts")], {
+          encoding: "utf8",
+          env: { PATH: process.env["PATH"], HOME: dir, OVERSEER_QUEUE_DIR: dir, SPIDERYARN_APP_DIR: app, OVERSEER_FEEDBACK_RECEIPT: receipt },
+        });
+      };
+      expect(run('console.error("no database"); process.exitCode = 2').status).toBe(2);
+      expect(existsSync(receipt)).toBe(false);
+      const ran = run(`console.log(${JSON.stringify(JSON.stringify(printed([row("spya-aaaaaa")])))})`);
+      expect(ran).toMatchObject({ status: 0, stderr: "" });
+      expect(readFileSync(receipt, "utf8")).toBe(`${ran.stdout.trim().split("\n").at(-1)}\n`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
