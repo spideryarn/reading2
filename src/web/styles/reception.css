@@ -472,18 +472,22 @@
   font: inherit;
   cursor: pointer;
 }
-/* **The crumb gives way, never the chips** (shot 08 of the same review: at
-   1280 *Where it sits › Ask your own question* clipped *Links 0*). The chips
-   keep their width beside a crumb; the crumb shrinks, its way back stays
-   whole, and the tool's name truncates with an ellipsis, as `.band-head h2`
-   does (mode-band.css). */
+/* **The crumb takes a second line when it does not fit beside the chips**,
+   whole. It is the only thing in a tool that says which tool it is, so it is
+   not dropped or cut on a phone. The chips never give way to it (shot 08 of
+   the same review: at 1280 *Links 0* was clipped); where they are wider than
+   the line itself they scroll inside their own bar, as every part-switcher
+   does. On one line the crumb had nowhere to go once the Digest chip arrived:
+   at 390px *Where it sits* ran under the (i) and the tool's name was gone
+   (2026-12-24). The name still truncates if a line alone is too short for it.
+   tests/sources-crumb-in-chrome.test.tsx. */
+.band-head:has(> .where-crumb) { flex-wrap: wrap; gap: 0.3rem 1.05rem; }
 .band-head:has(> .where-crumb) > .rcp-views { flex-shrink: 0; }
 .where-crumb {
   display: inline-flex;
   align-items: baseline;
   gap: 0.4rem;
   min-width: 0;
-  margin-left: 0.6rem;
   font-size: max(var(--text-min), 0.8rem);
   white-space: nowrap;
 }
