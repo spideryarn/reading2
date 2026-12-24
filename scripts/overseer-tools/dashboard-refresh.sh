@@ -19,6 +19,8 @@ LOG=$HOME/.overseer/dashboard-refresh.log
 INPUTS_FILE=tools/fleet/build-inputs.txt
 # An inherited GIT_DIR and the like would outrank the cd above. The credential helper is in ~/.gitconfig.
 for name in ${!GIT_@}; do unset "$name"; done
+# Then what tools/fleet/git-env.ts sets: a replacement ref would show another commit in place of the real one.
+export GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
 say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a "$LOG"; }
 
 if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
@@ -59,7 +61,8 @@ elif ! git cat-file -e "$last^{commit}" 2>/dev/null; then
   say "last-served state is not a commit ($last); treating as changed"
 else
   base=$last
-  if ! inputs=$(cat "$INPUTS_FILE") || [ -z "$inputs" ]; then
+  # The commit's own list: the working copy may be half-edited.
+  if ! inputs=$(git show "$head:$INPUTS_FILE") || [ -z "$inputs" ]; then
     say "SKIP: could not read what the dashboard is built from, $INPUTS_FILE"
     exit 1
   fi

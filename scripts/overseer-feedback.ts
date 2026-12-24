@@ -16,10 +16,11 @@
  * line there. scripts/overseer-tools/feedback-sweep-once.sh calls no sweep a success
  * without it.
  */
-import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { runAppCommand } from "../tools/fleet/app-command.js";
+import { writeAtomically } from "../tools/overseer/jsonl.js";
 import { feedbackCommand, queueEntries, renderFeedbackList } from "../tools/overseer/feedback-list.js";
 import { readQueue } from "../tools/overseer/idea-queue.js";
 
@@ -44,7 +45,8 @@ async function main(): Promise<number> {
   const receipt = process.env["OVERSEER_FEEDBACK_RECEIPT"] ?? "";
   if (receipt !== "") {
     try {
-      writeFileSync(receipt, `${lines.at(-1)}\n`);
+      // Whole or not at all; the last word is what feedback-sweep-once.sh looks for.
+      writeAtomically(receipt, path.dirname(receipt), `${lines.at(-1)}\ncomplete\n`);
     } catch (cause) {
       // The list stands; the sweep will be reported failed, which is the safe side.
       console.error(`the list above was read, but its receipt could not be written: ${(cause as Error).message}`);

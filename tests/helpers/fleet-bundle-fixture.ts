@@ -51,7 +51,7 @@ export function writeFleetBundle(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, file.content);
   }
-  const manifest = buildFilesManifest(files);
+  const manifest = buildFilesManifest(files, FIXTURE_JS);
   writeManifest(distDir, manifest);
   return manifest;
 }

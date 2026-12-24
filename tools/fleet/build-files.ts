@@ -45,7 +45,8 @@ export type BuildFile = {
   sha256: string;
 };
 
-export type BuildFilesManifest = { schema: 1; files: BuildFile[] };
+/** `entry` is the script the build made for the page to start from, among `files`. */
+export type BuildFilesManifest = { schema: 2; entry: string; files: BuildFile[] };
 
 const sha256 = (content: Uint8Array): string => createHash("sha256").update(content).digest("hex");
 
@@ -55,6 +56,7 @@ const sha256 = (content: Uint8Array): string => createHash("sha256").update(cont
  */
 export function buildFilesManifest(
   emitted: Iterable<{ path: string; content: string | Uint8Array }>,
+  entry: string,
 ): BuildFilesManifest {
   const files: BuildFile[] = [];
   for (const { path: name, content } of emitted) {
@@ -62,7 +64,7 @@ export function buildFilesManifest(
     files.push({ path: name, bytes: bytes.byteLength, sha256: sha256(bytes) });
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { schema: 1, files };
+  return { schema: 2, entry, files };
 }
 
 function parseManifest(text: string): BuildFilesManifest | null {
@@ -74,7 +76,8 @@ function parseManifest(text: string): BuildFilesManifest | null {
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
   const record = parsed as Record<string, unknown>;
-  if (record["schema"] !== 1 || !Array.isArray(record["files"])) return null;
+  const start = record["entry"];
+  if (record["schema"] !== 2 || typeof start !== "string" || start === "" || !Array.isArray(record["files"])) return null;
   const files: BuildFile[] = [];
   for (const entry of record["files"] as unknown[]) {
     if (typeof entry !== "object" || entry === null) return null;
@@ -87,7 +90,7 @@ function parseManifest(text: string): BuildFilesManifest | null {
     if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash)) return null;
     files.push({ path: name, bytes, sha256: hash });
   }
-  return { schema: 1, files };
+  return { schema: 2, entry: start, files };
 }
 
 /** Every regular file, symlink or other non-directory under `dir`, relative to it. */
@@ -119,8 +122,8 @@ export function fleetBundleProblem(distDir: string, targetSha: string): string |
 }
 
 /** `src` or `href`, its value quoted either way or not at all. */
-const ATTRIBUTE = /\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
-const attributeValue = (match: RegExpMatchArray): string => match[1] ?? match[2] ?? match[3] ?? "";
+const ATTRIBUTE = /(?<![\w-])(src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const attributeValue = (match: RegExpMatchArray): string => match[2] ?? match[3] ?? match[4] ?? "";
 const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 
 /** Where a reference on the page points, as a path in the build; null for another origin, a `data:` URL, nonsense, or the page itself. */
@@ -137,7 +140,7 @@ export function moduleScripts(html: string): (string | null)[] {
     .map((tag) => tag[1] ?? "")
     .filter((attributes) => /\btype\s*=\s*["']?module\b/i.test(attributes))
     .map((attributes) => {
-      const src = [...attributes.matchAll(ATTRIBUTE)][0];
+      const src = [...attributes.matchAll(ATTRIBUTE)].find((one) => one[1]?.toLowerCase() === "src");
       return src === undefined ? null : pathInBuild(attributeValue(src));
     });
 }
@@ -172,6 +175,8 @@ function bundleProblem(distDir: string, targetSha: string): string | null {
     const asset = pathInBuild(attributeValue(attribute));
     if (asset !== null && !listed.has(asset)) return `${BUILD_ENTRY_FILE} loads ${asset}, which the build did not write`;
   }
+
+  if (modules[0] !== manifest.entry) return `${BUILD_ENTRY_FILE} loads ${modules[0]}, and the build's entry is ${manifest.entry}`;
 
   /* The other direction. The manifest claims to list every emitted file, and
      nothing else checks that claim: a file the build wrote without listing is a

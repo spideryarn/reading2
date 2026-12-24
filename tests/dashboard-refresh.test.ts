@@ -107,6 +107,23 @@ describe("the refresh", () => {
     expect(git(primary, "rev-parse", "HEAD")).toBe(sha);
   });
 
+  it("compares by the list in the commit, not a half-edited one in the working tree", () => {
+    writeFileSync(path.join(primary, LIST), "tools/fleet\n");
+    commit(other, "src/web/useDictation.ts", "two\n");
+    git(other, "push", "-q", "origin", "dev");
+    expect(refresh()).toMatchObject({ restarted: true, said: expect.stringContaining("restarting: build inputs changed") });
+  });
+
+  it("is not shown a replaced commit in place of the real one", () => {
+    const old = git(primary, "rev-parse", "HEAD");
+    const sha = commit(other, "src/web/useDictation.ts", "two\n");
+    git(other, "push", "-q", "origin", "dev");
+    git(primary, "fetch", "-q", "origin");
+    git(primary, "merge", "-q", "--ff-only", "origin/dev");
+    git(primary, "replace", sha, old);
+    expect(refresh()).toMatchObject({ restarted: true, said: expect.stringContaining("restarting: build inputs changed") });
+  });
+
   it("fails rather than guessing when the list cannot be read", () => {
     git(primary, "rm", "-q", LIST);
     git(primary, "commit", "-q", "-m", "no list");

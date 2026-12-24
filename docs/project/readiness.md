@@ -149,9 +149,15 @@ to move to their own repo and readiness stays here
 `scripts/admission-report.ts` answers the same way for the Admission view.
 
 - **No answer is shown as no answer.** A timeout, a non-zero exit, bad JSON, an unknown schema number, an
-  answer that contradicts itself (a store it could not read beside a verdict from it, or `ready` without the passing runs) or
-  an app that cannot be found each make the tab say "could not read …, because …". The last good
+  answer that contradicts itself (a store it could not read beside a verdict from it, or an answer about
+  another commit than the one asked about) or an app that cannot be found each make the tab say "could not read …, because …". The last good
   snapshot is dropped, not left up looking current. The watchdog reports `unknown` and exits 1.
+- **The app is the only judge of ready.** `readinessVerdict` decides, the document carries its answer
+  (schema 2: `ready`, `not-ready` or `unknown`, with the reason), and the control plane checks that the
+  document holds together and nothing about what counts as a pass. A rule about evidence goes in
+  `tools/readiness/readiness-verdict.ts`. One worth knowing: a test pass that vitest's own reporter
+  contradicts (never finished, narrowed, all skipped, red in some file) is unknown, and the loop tries
+  it again up to its limit for voids. A record with nothing from the reporter is believed.
 - **Changing the document?** If an older reader could misread it, bump `READINESS_REPORT_SCHEMA` in the
   command and in `readiness-wire.ts`. [`tests/app-commands.test.ts`](../../tests/app-commands.test.ts)
   runs the real commands through the dashboard's readers.

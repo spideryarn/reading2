@@ -4,7 +4,7 @@
  * are made by the app's own code, so the two cannot drift apart unseen.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -204,7 +204,8 @@ describe("overseer-feedback.ts", () => {
       expect(existsSync(receipt)).toBe(false);
       const ran = run(`console.log(${JSON.stringify(JSON.stringify(printed([row("spya-aaaaaa")])))})`);
       expect(ran).toMatchObject({ status: 0, stderr: "" });
-      expect(readFileSync(receipt, "utf8")).toBe(`${ran.stdout.trim().split("\n").at(-1)}\n`);
+      expect(readFileSync(receipt, "utf8")).toBe(`${ran.stdout.trim().split("\n").at(-1)}\ncomplete\n`);
+      expect(readdirSync(dir).filter((name) => name.startsWith("receipt"))).toEqual(["receipt"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

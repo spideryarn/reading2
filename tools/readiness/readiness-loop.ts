@@ -227,6 +227,7 @@ export function decideTick(input: TickInput): TickDecision {
     devSha: sha,
     caveat: input.dev.caveat,
     unreadable: input.history.unreadable.length,
+    nowMs: input.nowMs,
   });
   if (verdict.kind !== "unknown") {
     return {

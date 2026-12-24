@@ -18,26 +18,29 @@ LOG=$HOME/code/spideryarn2/logs/feedback-sweep-loop.log
 mkdir -p "$S" "$(dirname "$LOG")" || exit 1
 unset CLAUDE_CONFIG_DIR
 stamp=$(date -u +%H%M)
-# overseer-feedback.ts writes the list's last line here once it has read it. A directory of this
-# run's own, because the stamp repeats daily and two sweeps can start in one minute.
-receipts=$(mktemp -d "$S/fbsweep-$stamp.XXXXXX") || exit 1
+# overseer-feedback.ts writes the list's last line and "complete" here once it has read it. A
+# directory of this run's own, whose name the debrief and the log take too: the stamp repeats
+# daily and two sweeps can start in one minute.
+receipts=$(mktemp -d "$S/fbsweep-$stamp-XXXXXX") || exit 1
+run=$(basename "$receipts")
 trap 'rm -rf "$receipts"' EXIT
 export OVERSEER_FEEDBACK_RECEIPT=$receipts/listed
-echo "$(date -u +%FT%TZ) starting fbsweep-$stamp (run-claude, ambient login, --mcp)" | tee -a "$LOG"
+echo "$(date -u +%FT%TZ) starting $run (run-claude, ambient login, --mcp)" | tee -a "$LOG"
 ./node_modules/.bin/tsx scripts/run-claude.ts --model opus --effort high --access write --mcp --tools Read,Grep,Glob,Bash,Edit,Write,TodoWrite,mcp__sentry__search_issues,mcp__sentry__get_sentry_resource,mcp__sentry__search_events,mcp__sentry__update_issue --allow mcp__sentry__search_issues --allow mcp__sentry__get_sentry_resource --allow mcp__sentry__search_events --allow mcp__sentry__update_issue \
   --timeout-minutes 150 --prompt-file "$PROMPT" \
-  --output "$S/fbsweep-$stamp.md" --activity-log "$S/fbsweep-$stamp.activity.jsonl" >> "$LOG" 2>&1
+  --output "$S/$run.md" --activity-log "$S/$run.activity.jsonl" >> "$LOG" 2>&1
 rc=$?
 receipt_problem() {
-  if [ -f "$OVERSEER_FEEDBACK_RECEIPT" ] && grep -q '^unswept: [0-9]' "$OVERSEER_FEEDBACK_RECEIPT"; then return; fi
+  if [ -f "$OVERSEER_FEEDBACK_RECEIPT" ] && grep -q '^unswept: [0-9]' "$OVERSEER_FEEDBACK_RECEIPT" &&
+    [ "$(tail -n 1 "$OVERSEER_FEEDBACK_RECEIPT")" = complete ]; then return; fi
   if [ -e "$OVERSEER_FEEDBACK_RECEIPT" ]; then echo "what it left is not a feedback list's receipt, so writing that may have failed"
-  elif grep -q "its receipt could not be written" "$S/fbsweep-$stamp.activity.jsonl" 2>/dev/null; then echo "the list was read, but its receipt could not be written"
+  elif grep -q "its receipt could not be written" "$S/$run.activity.jsonl" 2>/dev/null; then echo "the list was read, but its receipt could not be written"
   else echo "the sweep never read the feedback list"; fi
 }
 problem=$(receipt_problem)
 if [ "$rc" -eq 0 ] && [ -n "$problem" ]; then
-  echo "$(date -u +%FT%TZ) fbsweep-$stamp FAILED: run-claude ended well, but $problem" | tee -a "$LOG"
+  echo "$(date -u +%FT%TZ) $run FAILED: run-claude ended well, but $problem" | tee -a "$LOG"
   rc=3
 fi
-echo "$(date -u +%FT%TZ) fbsweep-$stamp exit=$rc debrief=$S/fbsweep-$stamp.md" | tee -a "$LOG"
+echo "$(date -u +%FT%TZ) $run exit=$rc debrief=$S/$run.md" | tee -a "$LOG"
 exit "$rc"

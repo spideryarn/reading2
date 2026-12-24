@@ -141,6 +141,7 @@ export function collectReadiness(deps: ReadinessDeps): ReadinessSnapshot {
     readings,
     verdict: readinessVerdict({
       readings,
+      nowMs: at,
       devSha: dev.kind === "known" ? dev.devSha : null,
       caveat: dev.kind === "known" ? dev.caveat : "",
       /**

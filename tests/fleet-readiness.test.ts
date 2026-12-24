@@ -970,7 +970,7 @@ describe("what counts as evidence about dev", () => {
 
 describe("the readiness verdict", () => {
   const verdict = (readings: Reading[], over: Partial<Parameters<typeof readinessVerdict>[0]> = {}) =>
-    readinessVerdict({ readings, devSha: SHA_A, caveat: "…", unreadable: 0, ...over });
+    readinessVerdict({ readings, devSha: SHA_A, caveat: "…", unreadable: 0, nowMs: Date.now(), ...over });
 
   it("is green only when every required check passed on the SAME commit", () => {
     const ready = verdict([
@@ -1660,7 +1660,7 @@ describe("which test files failed", () => {
 
     it("does not change the verdict by being there", () => {
       const shape = (readings: Reading[]) => {
-        const v = readinessVerdict({ readings, devSha: SHA_A, caveat: "…", unreadable: 0 });
+        const v = readinessVerdict({ readings, devSha: SHA_A, caveat: "…", unreadable: 0, nowMs: Date.now() });
         return { kind: v.kind, sha: v.sha, evidence: v.evidence.map((e) => [e.check, e.state, e.why]) };
       };
       const typecheck = reading(finished({ check: "typecheck", runId: "tc" }));

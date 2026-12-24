@@ -13,7 +13,10 @@
 /** No git call may hold anything up for longer than this. */
 export const GIT_TIMEOUT_MS = 5_000;
 
-/** How to log in, and who is committing. None of them can change which repository is meant. */
+/**
+ * How to log in, who is committing, and two that only make git stricter. None of
+ * them can change which repository is meant.
+ */
 const KEPT = new Set([
   "GIT_SSH",
   "GIT_SSH_COMMAND",
@@ -23,9 +26,16 @@ const KEPT = new Set([
   "GIT_AUTHOR_EMAIL",
   "GIT_COMMITTER_NAME",
   "GIT_COMMITTER_EMAIL",
+  "GIT_TERMINAL_PROMPT",
+  "GIT_NO_REPLACE_OBJECTS",
 ]);
 
-/** For a child that may run git of its own: a session, a launcher. */
+/**
+ * For a child that may run git of its own: a session, a launcher. It is not given
+ * {@link gitEnv}'s settings, only left any it would have had. A session is a
+ * terminal a person attaches to: a prompt there can be answered, and showing
+ * replaced objects is git's ordinary behaviour, so both are its own to choose.
+ */
 export function withoutGitRedirects(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(source).filter(([name]) => !name.startsWith("GIT_") || KEPT.has(name)));
 }

@@ -118,11 +118,16 @@ function emitBuildFiles(): Plugin {
         if (options.dir === undefined) {
           throw new Error("vite.fleet.config.ts: the build has no output directory to write build-files.json into");
         }
+        const [entry, ...others] = Object.values(bundle).filter((file) => file.type === "chunk" && file.isEntry);
+        if (entry === undefined || others.length > 0) {
+          throw new Error("vite.fleet.config.ts: the page has one entry script, and the build made another number of them");
+        }
         const manifest = buildFilesManifest(
           Object.values(bundle).map((file) => ({
             path: file.fileName,
             content: file.type === "chunk" ? file.code : file.source,
           })),
+          entry.fileName,
         );
         const target = join(options.dir, BUILD_FILES_FILE);
         writeFileSync(`${target}.tmp`, `${JSON.stringify(manifest, null, 2)}\n`);

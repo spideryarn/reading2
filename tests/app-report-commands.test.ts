@@ -92,13 +92,15 @@ it("calls dev ready on two whole, clean passes, and on nothing that falls short 
     for (const one of records) store.store.put(one);
     const { snapshot } = JSON.parse(ask({ home }, "scripts/readiness-report.ts", "snapshot").stdout);
     const { streak } = JSON.parse(ask({ home }, "scripts/readiness-report.ts", "streak", "--dev-sha", sha).stdout);
-    return [snapshot.verdict.kind, streak.head.kind, String(streak.lastReady)];
+    return [snapshot.verdict.kind, String(streak.head?.kind), String(streak.lastReady)];
   };
   expect(verdicts([run("test"), run("typecheck")]), "both passed").toEqual(["ready", "ready", "null"]);
   expect(verdicts([run("test")]), "no typecheck").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([started(), run("typecheck")]), "only started").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { scope: "narrowed" }), run("typecheck")]), "narrowed").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { treeAtEnd: { ...tree, dirty: true } }), run("typecheck")]), "dirty at the end").toEqual(["unknown", "unknown", "null"]);
+  const inAnHour = new Date(Date.now() + 3_600_000).toISOString();
+  expect(verdicts([run("test", { at: inAnHour }), run("typecheck")]), "dated in the future").toEqual(["unknown", "undefined", "undefined"]);
   expect(verdicts([run("test", { testOutcome: { kind: "unusable", why: "never finalised" }, testOutcomeVersion: 3 }), run("typecheck")]), "teardown never ended").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { outcome: "fail", exit: 1 }), run("typecheck")]), "failed").toEqual(["not-ready", "not-ready", "null"]);
 }, 240_000);

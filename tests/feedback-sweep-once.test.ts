@@ -27,7 +27,7 @@ function sweep(name: string, runClaude: string) {
   return { status: ran.status, log: readFileSync(path.join(home, "code/spideryarn2/logs/feedback-sweep-loop.log"), "utf8") };
 }
 
-const LISTS = 'echo "unswept: 0 reports" > "$OVERSEER_FEEDBACK_RECEIPT"';
+const LISTS = `printf 'unswept: 0 reports, 0 addenda (since 2026-12-01)\\ncomplete\\n' > "$OVERSEER_FEEDBACK_RECEIPT"`;
 
 it("succeeds when the list was read", () => {
   expect(sweep("listed", LISTS).status).toBe(0);
@@ -42,6 +42,8 @@ it("fails, and says so, when run-claude ended well and the list was never read",
 it.each([
   ["empty, as a full disk leaves it", ': > "$OVERSEER_FEEDBACK_RECEIPT"'],
   ["a directory", 'mkdir "$OVERSEER_FEEDBACK_RECEIPT"'],
+  ["the start of a tally", 'printf "unswept: 1" > "$OVERSEER_FEEDBACK_RECEIPT"'],
+  ["a tally with nothing to say it was finished", 'echo "unswept: 0 reports, 0 addenda (since x)" > "$OVERSEER_FEEDBACK_RECEIPT"'],
   ["something else's words", 'echo yesterday > "$OVERSEER_FEEDBACK_RECEIPT"'],
 ])("fails, and does not say the list was never read, when the receipt is %s", (_name, leaves) => {
   const ran = sweep(`bad-${leaves.replace(/\W/g, "")}`, leaves);
@@ -57,14 +59,14 @@ it("says so when the list was read and only its receipt could not be written", (
   expect(ran.log).not.toContain("never read the feedback list");
 });
 
-it("gives each sweep a receipt of its own, two in one minute included", () => {
+it("gives each sweep a receipt, a debrief and a log of its own, two in one minute included", () => {
   const paths = [1, 2, 3].map(() => {
     const seen = path.join(dir, "seen");
     rmSync(path.join(dir, "again"), { recursive: true, force: true });
-    expect(sweep("again", `echo "$OVERSEER_FEEDBACK_RECEIPT" > '${seen}'; ${LISTS}`).status).toBe(0);
-    return readFileSync(seen, "utf8");
+    expect(sweep("again", `echo "$OVERSEER_FEEDBACK_RECEIPT" > '${seen}'; ${LISTS}; while [ "$1" != --output ]; do shift; done; echo "$2 $4" >> '${seen}'`).status).toBe(0);
+    return readFileSync(seen, "utf8").trim().split(/\s+/);
   });
-  expect(new Set(paths).size).toBe(3);
+  expect(new Set(paths.flat()).size).toBe(9);
 });
 
 it("keeps run-claude's own failure", () => {

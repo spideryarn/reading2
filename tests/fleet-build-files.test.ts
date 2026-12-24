@@ -37,7 +37,7 @@ function scratchDist(): string {
 }
 
 function without(manifest: BuildFilesManifest, name: string): BuildFilesManifest {
-  return { schema: 1, files: manifest.files.filter((file) => file.path !== name) };
+  return { ...manifest, files: manifest.files.filter((file) => file.path !== name) };
 }
 
 describe("buildFilesManifest", () => {
@@ -46,8 +46,9 @@ describe("buildFilesManifest", () => {
       { path: "b.txt", content: "é" },
       { path: "a.txt", content: "abc" },
       { path: "c.bin", content: new Uint8Array([0x61, 0x62, 0x63]) },
-    ])).toEqual({
-      schema: 1,
+    ], "b.txt")).toEqual({
+      schema: 2,
+      entry: "b.txt",
       files: [
         { path: "a.txt", bytes: 3, sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
         /* Two bytes, not one character: measured as the UTF-8 that is written. */
@@ -89,30 +90,31 @@ describe("fleetBundleProblem", () => {
     ],
     [
       "a manifest of another schema",
-      (dist, manifest) => writeManifest(dist, { schema: 2, files: manifest.files }),
+      (dist, manifest) => writeManifest(dist, { ...manifest, schema: 1 }),
       /is not a build-files manifest$/,
     ],
+    ["a manifest that names no entry", (dist, { entry: _entry, ...rest }) => writeManifest(dist, rest), /is not a build-files manifest$/],
     ["a manifest that is JSON null", (dist) => writeManifest(dist, null), /is not a build-files manifest$/],
     [
       "a manifest with an entry that is not an object",
-      (dist, manifest) => writeManifest(dist, { schema: 1, files: [...manifest.files, null] }),
+      (dist, manifest) => writeManifest(dist, { ...manifest, files: [...manifest.files, null] }),
       /is not a build-files manifest$/,
     ],
     [
       "a manifest with an entry that has no path",
-      (dist, manifest) => writeManifest(dist, { schema: 1, files: [...manifest.files, { ...manifest.files[0], path: "" }] }),
+      (dist, manifest) => writeManifest(dist, { ...manifest, files: [...manifest.files, { ...manifest.files[0], path: "" }] }),
       /is not a build-files manifest$/,
     ],
     [
       "a manifest whose lengths are strings",
       (dist, manifest) =>
-        writeManifest(dist, { schema: 1, files: manifest.files.map((file) => ({ ...file, bytes: String(file.bytes) })) }),
+        writeManifest(dist, { ...manifest, files: manifest.files.map((file) => ({ ...file, bytes: String(file.bytes) })) }),
       /is not a build-files manifest$/,
     ],
     [
       "a manifest whose hashes are not lowercase hex",
       (dist, manifest) =>
-        writeManifest(dist, { schema: 1, files: manifest.files.map((file) => ({ ...file, sha256: file.sha256.toUpperCase() })) }),
+        writeManifest(dist, { ...manifest, files: manifest.files.map((file) => ({ ...file, sha256: file.sha256.toUpperCase() })) }),
       /is not a build-files manifest$/,
     ],
     [
@@ -169,9 +171,9 @@ describe("fleetBundleProblem", () => {
       "a listed path that climbs out of the directory",
       (dist, manifest) => {
         writeFileSync(path.join(path.dirname(dist), "outside.txt"), "abc");
-        const [outside] = buildFilesManifest([{ path: "../outside.txt", content: "abc" }]).files;
+        const [outside] = buildFilesManifest([{ path: "../outside.txt", content: "abc" }], "x.js").files;
         if (outside === undefined) throw new Error("fixture");
-        writeManifest(dist, { schema: 1, files: [...manifest.files, outside] });
+        writeManifest(dist, { ...manifest, files: [...manifest.files, outside] });
       },
       /lists \.\.\/outside\.txt, which is outside /,
     ],
@@ -179,9 +181,9 @@ describe("fleetBundleProblem", () => {
       "a listed absolute path",
       (dist, manifest) => {
         const target = path.join(dist, FIXTURE_JS);
-        const [absolute] = buildFilesManifest([{ path: target, content: readFileSync(target) }]).files;
+        const [absolute] = buildFilesManifest([{ path: target, content: readFileSync(target) }], "x.js").files;
         if (absolute === undefined) throw new Error("fixture");
-        writeManifest(dist, { schema: 1, files: [...manifest.files, absolute] });
+        writeManifest(dist, { ...manifest, files: [...manifest.files, absolute] });
       },
       /index-AbCd1234\.js, which is outside /,
     ],
@@ -245,6 +247,10 @@ describe("fleetBundleProblem", () => {
     ["two", MODULE(`./${FIXTURE_JS}`) + MODULE(`./${FIXTURE_JS}?again`), "index.html loads 2 module scripts, and a built page loads one"],
     ["an inline one", '<script type="module">boot()</script>', "index.html's module script is not a file of its own"],
     ["one from somewhere else", MODULE("https://cdn.example/index-AbCd1234.js"), "index.html's module script is not a file of its own"],
+    ["its stylesheet as the script", MODULE(`./${FIXTURE_CSS}`), `index.html loads ${FIXTURE_CSS}, and the build's entry is ${FIXTURE_JS}`],
+    ["itself as the script", MODULE("./index.html"), `index.html loads index.html, and the build's entry is ${FIXTURE_JS}`],
+    ["a script with href for src", `<script type="module" href="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
+    ["a script with only data-src", `<script type="module" data-src="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
     ["a missing stylesheet", `${MODULE(`./${FIXTURE_JS}`)}<link rel=stylesheet href=css/gone.css>`, "index.html loads css/gone.css, which the build did not write"],
   ])("refuses a page with %s", (_name, body, why) => {
     const dist = scratchDist();
@@ -268,9 +274,9 @@ describe("fleetBundleProblem", () => {
   test("turns a check that cannot be carried out into a reason, never a throw", () => {
     const dist = scratchDist();
     const manifest = writeFleetBundle(dist, CLEAN);
-    const [unstatable] = buildFilesManifest([{ path: "assets/bad\u0000name.js", content: "x" }]).files;
+    const [unstatable] = buildFilesManifest([{ path: "assets/bad\u0000name.js", content: "x" }], "x.js").files;
     if (unstatable === undefined) throw new Error("fixture");
-    writeManifest(dist, { schema: 1, files: [...manifest.files, unstatable] });
+    writeManifest(dist, { ...manifest, files: [...manifest.files, unstatable] });
 
     expect(fleetBundleProblem(dist, SHA)).toMatch(/dist could not be checked: /);
   });

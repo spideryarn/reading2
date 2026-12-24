@@ -72,7 +72,7 @@ export function testEvidenceFor(opts: {
   envLocalSha256: string | null;
 }): TestEvidence {
   const { sha, readings, unreadable, nowMs, runnerCwd, envLocalSha256 } = opts;
-  const verdict = readinessVerdict({ readings, devSha: sha, caveat: "", unreadable });
+  const verdict = readinessVerdict({ readings, devSha: sha, caveat: "", unreadable, nowMs });
   if (verdict.kind === "unknown") return { kind: "run", why: whyUnknown(verdict.why, readings, sha) };
   if (verdict.kind === "not-ready") {
     return {

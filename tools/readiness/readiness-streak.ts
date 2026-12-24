@@ -6,16 +6,13 @@
  */
 import { primaryCheckout } from "./readiness-git.js";
 import { openReadinessStoreForRead, type ReadOnlyStore } from "./readiness-store.js";
-import { readinessVerdict } from "./readiness-verdict.js";
+import { impossibleTime, readinessVerdict } from "./readiness-verdict.js";
 import { readinessRunnerPath, type Reading } from "./readiness.js";
 
 const HOUR = 60 * 60_000;
 
 /** How far back to look for observed failures. The store's retention is 7 days. */
 export const READINESS_WINDOW_MS = 72 * HOUR;
-
-/** How far ahead of this clock a record may be before it is not believed. */
-const FUTURE_SLACK_MS = 5 * 60_000;
 
 /** What the readiness loop's records say about dev, or why they could not be read. */
 export type ReadinessStreak =
@@ -59,12 +56,12 @@ export type HeadReadiness =
  * verdict. Sticky failures, whole-check decomposition and unfinished runs keep
  * exactly readinessVerdict's semantics.
  */
-function replay(ordered: readonly Reading[], sha: string, visit: (verdict: ReturnType<typeof readinessVerdict>, atMs: number) => void): void {
+function replay(ordered: readonly Reading[], sha: string, nowMs: number, visit: (verdict: ReturnType<typeof readinessVerdict>, atMs: number) => void): void {
   for (let end = 0; end < ordered.length; ) {
     const atMs = ordered[end]?.atMs ?? 0;
     do end += 1;
     while (end < ordered.length && ordered[end]?.atMs === atMs);
-    visit(readinessVerdict({ readings: ordered.slice(0, end), devSha: sha, caveat: "", unreadable: 0 }), atMs);
+    visit(readinessVerdict({ readings: ordered.slice(0, end), devSha: sha, caveat: "", unreadable: 0, nowMs }), atMs);
   }
 }
 
@@ -89,25 +86,24 @@ export function readinessStreak(
   if (readings.length === 0) {
     return { kind: "unknown", why: `the readiness loop recorded nothing in the last ${Math.round(windowMs / HOUR)} hours` };
   }
-  // A read can race a finishing run; the pacer's clock slack covers that.
-  if (readings.some((r) => !Number.isFinite(r.atMs) || r.atMs > nowMs + FUTURE_SLACK_MS)) {
-    return { kind: "unknown", why: "the readiness loop has a record with an invalid or future observation time" };
-  }
+  // Asked here too, because it undoes the history below as well as the head.
+  const impossible = impossibleTime(readings, nowMs);
+  if (impossible !== null) return { kind: "unknown", why: impossible };
   const ordered = readings.filter((r) => r.atMs >= nowMs - windowMs).sort((a, b) => a.atMs - b.atMs);
 
   let head: HeadReadiness;
-  const now = readinessVerdict({ readings: ordered, devSha, caveat: "", unreadable: 0 });
+  const now = readinessVerdict({ readings: ordered, devSha, caveat: "", unreadable: 0, nowMs });
   if (now.kind === "ready") head = { kind: "ready", sha: now.sha };
   else if (now.kind === "unknown") head = { kind: "unknown", sha: devSha, why: now.why };
   else {
     let sinceMs: number | null = null;
-    replay(ordered, devSha, (verdict, atMs) => {
+    replay(ordered, devSha, nowMs, (verdict, atMs) => {
       sinceMs = verdict.kind === "not-ready" ? (sinceMs ?? Math.min(atMs, nowMs)) : null;
     });
     head = { kind: "not-ready", sha: now.sha, why: now.failing.map((e) => `${e.check}: ${e.why}`).join("; "), sinceMs: sinceMs ?? nowMs };
   }
 
-  return { kind: "known", head, lastReady: head.kind === "ready" ? null : lastReadyInterval(ordered) };
+  return { kind: "known", head, lastReady: head.kind === "ready" ? null : lastReadyInterval(ordered, nowMs) };
 }
 
 const shaOf = (r: Reading): string | null => (r.record.treeAtStart.kind === "known" ? r.record.treeAtStart.sha : null);
@@ -122,7 +118,7 @@ const shaOf = (r: Reading): string | null => (r.record.treeAtStart.kind === "kno
  * no later evidence either way ends at the newest reading: it was still ready
  * then, and nothing says for how much longer.
  */
-function lastReadyInterval(ordered: readonly Reading[]): ReadyInterval | null {
+function lastReadyInterval(ordered: readonly Reading[], nowMs: number): ReadyInterval | null {
   const bySha = new Map<string, Reading[]>();
   for (const r of ordered) {
     const sha = shaOf(r);
@@ -134,7 +130,7 @@ function lastReadyInterval(ordered: readonly Reading[]): ReadyInterval | null {
   for (const [sha, list] of bySha) {
     let fromMs: number | null = null;
     let end: Omit<ReadyInterval, "sha"> | null = null;
-    replay(list, sha, (verdict, atMs) => {
+    replay(list, sha, nowMs, (verdict, atMs) => {
       if (verdict.kind === "ready") {
         if (fromMs === null) fromMs = atMs;
         end = null;

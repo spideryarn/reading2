@@ -59,6 +59,8 @@ export type VerdictInput = {
    * different hat. GPT Sol's P1.6.
    */
   unreadable: number;
+  /** The reader's clock, for {@link impossibleTime}. */
+  nowMs: number;
   /** Which checks must pass. Injected so a test can narrow it. */
   required?: readonly CheckKind[];
 };
@@ -421,6 +423,19 @@ function reduceTimeline(events: readonly Event[]): Event | null {
   return settled;
 }
 
+/** How far ahead of the reader's clock a record may be before it is not believed. A read can race a finishing run. */
+const FUTURE_SLACK_MS = 5 * 60_000;
+
+/**
+ * Why these records' times cannot be put in order, or null. Newest wins here, so
+ * one dated in the future outranks every real result until its time comes. Only
+ * the wrapper's records: a reconstructed one cannot vote.
+ */
+export function impossibleTime(readings: readonly Reading[], nowMs: number): string | null {
+  const bad = readings.find((r) => r.record.source === "wrapper" && (!Number.isFinite(r.atMs) || r.atMs > nowMs + FUTURE_SLACK_MS));
+  return bad === undefined ? null : `readiness run ${bad.record.runId} has an invalid or future observation time`;
+}
+
 export function readinessVerdict(input: VerdictInput): Verdict {
   const required = input.required ?? REQUIRED_CHECKS;
 
@@ -435,6 +450,9 @@ export function readinessVerdict(input: VerdictInput): Verdict {
         "the current state, which is the one thing this tab must never do",
     };
   }
+
+  const impossible = impossibleTime(input.readings, input.nowMs);
+  if (impossible !== null) return { kind: "unknown", sha: input.devSha, evidence: [], why: impossible };
 
   if (input.devSha === null) {
     return {
