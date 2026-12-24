@@ -35,8 +35,10 @@ commit caused the failure: the suite grew over hundreds of them, and the last st
 
 ## The fix
 
-Shipped: on a quiet box the check takes half the machine, as the deploy's own suite has since
+Implemented: on a quiet box the loop asks for half the machine, as the deploy's own suite has since
 2026-10-10. The timeout is unchanged, and its comment now says what to do when runs come near it.
+This is a mitigation awaiting the plan's timed full-check result and a loop restart; it has not
+yet established that readiness checks finish within the timeout.
 
 Right for the long term: the box back at its old speed, which is Greg's to decide, and per-worker
 databases for the serial lane, which is the part more workers cannot shorten.

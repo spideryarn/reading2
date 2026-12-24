@@ -1,7 +1,8 @@
 # The readiness check takes half a quiet box
 
 The readiness loop's full check has produced no verdict since 2026-11-17: every run hits the loop's
-two-hour timeout. This makes the check short enough to finish again, and says what is left.
+two-hour timeout. This asks for more workers on a quiet box, aiming to make the check finish again,
+and says what is left. The timing check under **Done when** still has to establish that it does.
 
 ## What happened, and how we know
 

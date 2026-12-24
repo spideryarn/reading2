@@ -95,8 +95,9 @@ then throws while processing its outcome still earns the same rest.
 **On a quiet box the check takes half the machine** (8 workers) rather than the crowded-box 2, since
 2026-12-23: no deploy running, and `load1 + 8` within the cores, by
 `quietBoxWorkers` in the same file. The loop's log has a `workers:` line for each run. A run that
-outlasts `CHECK_TIMEOUT_MS`, two hours, is stopped and recorded void, so **a string of voids at
-120 minutes means the check got slower, not that a test hung**: that went unread for five weeks in
+outlasts `CHECK_TIMEOUT_MS`, two hours, is stopped and reads as void. **Repeated voids at
+120 minutes mean the check keeps reaching its timeout; inspect the logs to distinguish slow
+progress from a hang.** The evidence for a sustained slowdown in this incident is in
 [261223a](../postmortems/261223a-a-fixed-timeout-over-a-duration-nobody-was-watching-grow.md).
 
 Since 2026-10-08 a `test` or `check` record also carries **`testOutcome`**: vitest's own verdict on
