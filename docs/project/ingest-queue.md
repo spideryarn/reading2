@@ -2662,8 +2662,26 @@ So the box meant to say *here is what is happening now* was, on any shelf more t
 a column of every import that had ever gone wrong — sitting above the shelf, which is the actual
 point of the page.
 
+**One shut row per article, since 2026-12-24.** An import queues a job per main mode, so the box had
+become a dozen cards for one article, each headed by its slug:
+
+> I think perhaps maybe there's a default collapsed view that just shows a summary of this. […] can
+> you include something like the URL or the article title or something better than that weird
+> identifier? […] if we're doing a bunch of things for the same article, maybe we could group them
+> together.
+>
+> — Greg, 2026-11-24 (`spya-cxn87p`)
+
+The row is the article's name and one line (*Writing the glossary · 14s · 10 waiting · 1 failed*),
+and opens to the cards. The name is the shelf's title, else a job's own, else the address, else the
+file name, else the slug. The words are [`src/web/job-groups.ts`](../../src/web/job-groups.ts), over
+`displayJob`. **A shut row says whatever needs the reader**: the failure count, a stalled tab, a slow
+step, a Stop that came too late; add to that list when a card gains a sentence that matters. There
+is no "3 of 12", because a finished job leaves after eight seconds and the total is not known.
+[261224d](../plans/261224d-the-add-box-groups-its-jobs-by-article.md).
+
 **The line is when the tab was opened**, and everything past it is folded behind one chevron:
-`n earlier imports`. That is `TAB_OPENED_AT` and `earlier` in
+`Earlier work on n articles`. That is `TAB_OPENED_AT` and `earlier` in
 [`AddArticle.tsx`](../../src/web/AddArticle.tsx).
 
 Three things about it are worth writing down.

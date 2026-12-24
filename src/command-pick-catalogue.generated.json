@@ -2609,6 +2609,64 @@
   ]
  },
  {
+  "id": "action:text-size-bigger",
+  "label": "Bigger text",
+  "description": "Make all the text one step bigger on this device.",
+  "aliases": [
+   "bigger font",
+   "larger text",
+   "larger font",
+   "increase text size",
+   "increase font size",
+   "make the text bigger",
+   "zoom in",
+   "text size",
+   "font size",
+   "zoom",
+   "text zoom",
+   "type size"
+  ],
+  "kind": "action",
+  "generates": false,
+  "contexts": [
+   "owner-article",
+   "owner-article-experimental-off",
+   "owner-article-archived",
+   "reader-on-someone-elses-article",
+   "owner-metadata",
+   "no-article"
+  ]
+ },
+ {
+  "id": "action:text-size-smaller",
+  "label": "Smaller text",
+  "description": "Make all the text one step smaller on this device.",
+  "aliases": [
+   "smaller font",
+   "decrease text size",
+   "decrease font size",
+   "reduce text size",
+   "reduce font size",
+   "make the text smaller",
+   "zoom out",
+   "text size",
+   "font size",
+   "zoom",
+   "text zoom",
+   "type size"
+  ],
+  "kind": "action",
+  "generates": false,
+  "contexts": [
+   "owner-article",
+   "owner-article-experimental-off",
+   "owner-article-archived",
+   "reader-on-someone-elses-article",
+   "owner-metadata",
+   "no-article"
+  ]
+ },
+ {
   "id": "action:experimental",
   "label": "Turn experimental features on",
   "description": "Show the modes and features still being built, too.",

@@ -310,7 +310,8 @@ its header says what else the platform's modal gives for free, and what it does 
 **Since 2026-10-19 a reader can make everything bigger** — `/profile` → Settings → Text size:
 Default, Large, Larger, Largest, which set `<html>`'s `font-size` to 100 / 112.5 / 125 / 137.5%
 ([`styles/reading-comfort.css`](../../src/web/styles/reading-comfort.css),
-[`reading-comfort.ts`](../../src/web/reading-comfort.ts)). Greg asked for it on an iPad home-screen
+[`reading-comfort.ts`](../../src/web/reading-comfort.ts)). Since 2026-12-24 the command bar steps the
+same setting from inside an article (*Bigger text* and *Smaller text*). Greg asked for it on an iPad home-screen
 app, where there is no browser zoom:
 
 > If I had to guess, I suppose I would imagine that we'd want to change all of the text sizes
