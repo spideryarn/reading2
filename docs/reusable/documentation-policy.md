@@ -132,7 +132,11 @@ it, and nobody reviews it or notices when it goes stale.
   [`.claude/hooks/push-doc-hint.sh`](../../.claude/hooks/push-doc-hint.sh) names the docs that
   mention a file you changed and that you did not touch. It never blocks.
 - **Update the docs in the same piece of work.** If you changed what something does, the doc is part
-  of the change, not a follow-up. **Removing a feature most of all**: grep the docs for its names and
+  of the change, not a follow-up. **Updating the plan doesn't count.** Before calling the work done,
+  check the docs that say what is true now: the product vision, the top-level signpost file and the
+  area's own doc. What they need is the intent, and a signpost to the single source of truth, not an
+  account of how the thing works, which an agent can read in the code
+  ([above](#what-an-agent-facing-reference-doc-holds)). **Removing a feature most of all**: grep the docs for its names and
   fix every hit in the same change. A removal done as "a line here and there" leaves the reference
   docs describing the thing that is gone, in the present tense, for weeks.
 - **Found a lesson in a postmortem or review that should stop the next repetition?** Use
