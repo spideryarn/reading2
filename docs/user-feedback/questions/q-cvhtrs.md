@@ -1,7 +1,7 @@
 ---
 id: q-cvhtrs
 report: none
-status: open
+status: answered
 asked: 2026-12-24
 title: May the readiness agent switch to a second worktree? It is stuck on that prompt
 refs: session fix-readiness-slow · docs/project/readiness.md · docs/project/worktrees.md
@@ -22,3 +22,7 @@ What it is stuck on: one of the slow tests (tests/table-selectors-are-scoped.tes
 What waits meanwhile: the faster test, the change to the regular test run, and the restart that puts it into use. Deploys do not wait for this.
 
 What would decide it: nothing much. The folder is /var/tmp/spideryarn-worktrees/table-selectors-linear, made by the agent tonight, next to the other agents' folders.
+
+Closed 2026-12-24 by the Overseer, without a written reply from Greg: the prompt is gone from the
+agent's window and the agent says it no longer needs an answer. The faster test landed another way
+(a96bd7617), and the change to the test run is being carried to dev by the Overseer-repo move.
