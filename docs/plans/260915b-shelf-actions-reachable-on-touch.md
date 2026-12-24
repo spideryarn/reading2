@@ -157,7 +157,7 @@ glyphs do not say what they are, and a list of words does.
   no touchscreen, where `any-pointer` is `fine`.
 - **Radix `DropdownMenu`**, from the `radix-ui` package the app already imports `RadioGroup`,
   `Toggle` and `Slot` from — so no new dependency, and the shadcn + Radix exception
-  ([vision.md § Principles](../project/vision.md#principles)) already covers it. What it brings is
+  ([vision.md § Principles](../project/product-vision.md#principles)) already covers it. What it brings is
   the part that is easy to get wrong by hand: outside-tap and Escape dismissal, focus into the list
   and back to the trigger, arrow keys, a portal so the list is not under the stretched link, and
   collision handling at the screen's edge. The gutter's "…" is a *disclosure* rather than a menu on

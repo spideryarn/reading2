@@ -3,7 +3,7 @@
 Make a Spideryarn version of something a person wrote, send it to them privately, and ask what it
 gets wrong. Two experiments use this, and an admin tool is being built to make it cheap.
 
-Up: [marketing-overview.md](marketing-overview.md) · [vision.md](vision.md)
+Up: [marketing-overview.md](marketing-overview.md) · [product-vision.md](product-vision.md)
 
 ## First experiment: five old contacts, their own papers — *trying, from 2026-10-09*
 

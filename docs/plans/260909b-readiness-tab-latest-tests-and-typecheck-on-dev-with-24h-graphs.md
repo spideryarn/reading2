@@ -121,7 +121,7 @@ A waiting lock around append-plus-repair-plus-rotation would also be correct. Pe
 over it because it is **smaller**: it removes the torn-line repair, the rotation race, the
 double-rotation overwrite, the reader-mid-rotation race, the orphaned-lock deadlock and the
 open-fd-through-a-rename hazard *as a class*, rather than defending against each. Fewer parts
-touching each other — [vision.md § Principles](../project/vision.md#principles).
+touching each other — [vision.md § Principles](../project/product-vision.md#principles).
 
 Its costs, weighed:
 

@@ -9,7 +9,7 @@ Up: [design-css-overview.md](design-css-overview.md)
 ## Intent and sources
 
 The icon is a faceless orange yarn spider absorbed in a book: a curious reading companion,
-consistent with the [product vision](vision.md). Its intended eight limbs are four free rear
+consistent with the [product vision](product-vision.md). Its intended eight limbs are four free rear
 strands, two book supports and two crossed lower strands; the hollow oval is the body. The knot
 and pose suggest character without eyes, eyebrows or fingers. Overlap deliberately leaves some
 attachments to the imagination. The [design investigation](../investigations/261024a-spideryarn-logo-character-intent-and-selection.md)

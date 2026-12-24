@@ -67,7 +67,7 @@ Earlier, on the shape of the thing:
 
 Greg's row model got the important thing right: **a row is anchored to a block id**, never to a
 character offset, a CSS selector, or a scroll position. That is the whole
-[provenance principle](vision.md#principles), and everything below keeps it.
+[provenance principle](product-vision.md#principles), and everything below keeps it.
 
 Two things it doesn't carry, both of which we need:
 
@@ -501,7 +501,7 @@ The cost is real and worth stating. 116 labelled leaf rows at ~12 words is about
 ToC against 8,275 words of article — roughly a sixth of the piece**. That is why the sidebar keeps
 paragraph rows **collapsed by default**, showing the heading outline until the reader expands a
 section. An always-visible flat list of every paragraph is unusable, and it is also the thing
-[vision.md](vision.md#anti-goals) warns about: a summary satisfying enough to read *instead of* the
+[product-vision.md](product-vision.md#anti-goals) warns about: a summary satisfying enough to read *instead of* the
 article.
 
 ## Every block gets a leaf; not every leaf gets a row
@@ -1323,7 +1323,7 @@ error from the model's job.
 
 The prompt's rules inherit from
 [granularity-zoom.md § Generation](granularity-zoom.md#generation) and
-[vision.md § Principles](vision.md#principles).
+[product-vision.md § Principles](product-vision.md#principles).
 
 **The live prompt is [`SYSTEM`](../../src/structure.ts) and it is not copied here.** `tests/structure-whole-document-request-parity.test.ts` pins the real bytes, so that is
 the one to read and the one that fires when they move.

@@ -242,7 +242,7 @@ From Greg's 1S, added: **open with a brief plain-language orientation to what th
 doing** — one or two sentences, not a summary of the piece — and **reach for one analogy or small
 worked example where it does more than another restatement**.
 
-From [vision.md](../project/vision.md), the constraint on both: the answer sends the reader back into
+From [vision.md](../project/product-vision.md), the constraint on both: the answer sends the reader back into
 the passage better equipped. It does not stand in for it. `SYSTEM` already says this
 (*"make deep reading cheaper, not optional"*) and the addendum must not quietly undo it by asking for
 something the reader can read instead of the paragraph.

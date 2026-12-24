@@ -17,17 +17,17 @@
  * stops that: it asserts the wiring that makes the file on disk the file that
  * boots.
  *
- * Deliberately has NO dependencies — not even a YAML parser. It parses the one
- * structure we control. The important consequence is the guards at the bottom:
- * if this script extracts nothing, that is a FAILURE, not a pass. A preflight
- * that quietly checks zero things is worse than none, because you trust it.
- * That guard has already caught a bug in this file: a regex that terminated at
- * the first blank line inside provision.sh and silently found zero checks.
+ * The YAML is read with a real parser, in cloud-init-config.ts. Until
+ * 2026-12-24 this script had none, on purpose, and picked lines out by pattern:
+ * it passed a file that was not YAML at all, which a new server would have
+ * ignored entirely. provision.sh is still read by pattern, so the guards at the
+ * bottom matter: if this script extracts nothing, that is a FAILURE, not a pass.
  */
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readCloudInit, renderCloudInit } from "./cloud-init-config.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILE = process.argv[2] ?? path.join(REPO, "infra/hetzner/cloud-init.yaml");
@@ -117,10 +117,8 @@ const REQUIRED_CHECKS = [
   // stops it pointing into a worktree that `git worktree remove` will delete.
   "overseer starts at boot",
   "overseer ExecStart is in the primary checkout",
-  // The dashboard's unit is installed and deliberately NOT enabled — its owner
-  // asked to read it before it is switched on, and the page is up under a tmux
-  // job meanwhile — so there is no boot check to require here. These two are
-  // the ones that would be expensive to discover on the day it is enabled.
+  // The dashboard is enabled too: the repeating jobs deliver through it.
+  "fleet dashboard enabled",
   "fleet dashboard ExecStart is in the primary checkout",
   "fleet dashboard does not name FLEET_ACT_ENABLED",
 ];
@@ -174,9 +172,10 @@ for (const m of raw.matchAll(/(?<!\$)\$\{([^}]*)\}/g)) {
 note(`${interpolations} interpolations, all declared`);
 
 // 2. Render as Terraform will.
-let rendered = raw;
-for (const [k, v] of Object.entries(TEMPLATE_VARS)) rendered = rendered.replaceAll("${" + k + "}", v);
-rendered = rendered.replaceAll("$${", "${"); // the escape Terraform consumes
+const rendered = renderCloudInit(raw, TEMPLATE_VARS);
+const cloudInit = readCloudInit(rendered, TEMPLATE_VARS.username ?? "");
+for (const p of cloudInit.problems) fail(`cloud-init.yaml: ${p}`);
+if (cloudInit.problems.length === 0) note("✓ cloud-init.yaml is valid YAML, with the user, files and commands we rely on");
 
 // 1b. SIZE. `user_data` goes to the Hetzner API as one field with a hard cap,
 //     and Terraform stores only a hash of it — so a config that is too big
@@ -216,40 +215,12 @@ const bashOk = (script: string, label: string) => {
   return r.status === 0;
 };
 
-// 3. Pull each `content: |` block out of write_files and syntax-check the ones
-//    that are scripts. A line scan, not a regex: the regex version terminated
-//    at the first blank line inside a script body and silently found nothing.
-type Block = { path: string; body: string };
-const blocks: Block[] = [];
-{
-  const lines = rendered.split("\n");
-  let cur: { path: string; indent: number; body: string[] } | null = null;
-  for (const line of lines) {
-    const pathM = /^( +)- path: (\S+)\s*$/.exec(line);
-    if (pathM) {
-      if (cur) blocks.push({ path: cur.path, body: cur.body.join("\n") });
-      cur = { path: pathM[2] ?? "", indent: (pathM[1] ?? "").length, body: [] };
-      continue;
-    }
-    if (!cur) continue;
-    // A line at or left of the list indent ends the block (e.g. `runcmd:`).
-    if (line.trim() !== "" && line.search(/\S/) <= cur.indent) {
-      blocks.push({ path: cur.path, body: cur.body.join("\n") });
-      cur = null;
-      continue;
-    }
-    // Skip the entry's own keys; keep the content body.
-    if (/^\s+(permissions|content|owner|encoding|defer|append):/.test(line)) continue;
-    cur.body.push(line.slice(cur.indent + 4));
-  }
-  if (cur) blocks.push({ path: cur.path, body: cur.body.join("\n") });
-}
-
+// 3. Syntax-check each file cloud-init writes that is a script.
 let embeddedScripts = 0;
-for (const b of blocks) {
-  if (!b.body.trimStart().startsWith("#!")) continue;
+for (const b of cloudInit.files) {
+  if (!b.content.startsWith("#!")) continue;
   embeddedScripts++;
-  if (bashOk(b.body, `${b.path} syntax`)) note(`✓ ${b.path} parses`);
+  if (bashOk(b.content, `${b.path} syntax`)) note(`✓ ${b.path} parses`);
 }
 
 // 4. provision.sh, read straight from disk. `bash -n` on the whole file, then
@@ -350,21 +321,19 @@ for (const required of REQUIRED_CHECKS) {
 
 // 5. runcmd. A bare pipeline here exits with the LAST command's status, which
 //    is how a failed provision reported success for an entire afternoon.
-const runcmd = [...rendered.matchAll(/^ {2}- (bash .*)$/gm)].map((m) => m[1] ?? "");
-for (const c of runcmd) {
+for (const c of cloudInit.runcmd) {
   bashOk(c, "runcmd");
   if (/\|/.test(c) && !/pipefail/.test(c)) {
     fail(`runcmd pipes without pipefail, so the pipeline's status is the LAST command's: ${c.slice(0, 60)}`);
   }
 }
-note(`${runcmd.length} runcmd entries checked`);
+note(`${cloudInit.runcmd.length} runcmd entries checked`);
 
 // 6. The guards that make the rest mean anything. Each one is "the parser
 //    found less than it must have", not "the box has less than it should" —
 //    they catch this file drifting away from the files it reads.
-if (embeddedScripts < 1) fail(`extracted ${embeddedScripts} embedded scripts from the YAML — the block parser has drifted, so nothing in section 3 was really checked`);
+if (embeddedScripts < 1) fail(`extracted ${embeddedScripts} embedded scripts from the YAML, so nothing in section 3 was really checked`);
 if (checkLines.length < 10) fail(`found only ${checkLines.length} check lines in provision.sh — the parser has drifted from the file, so nothing in section 4 was really checked`);
-if (runcmd.length < 1) fail(`found ${runcmd.length} runcmd entries — parser drift`);
 if (interpolations < 5) fail(`only found ${interpolations} interpolations — parser drift`);
 
 console.log(problems.length === 0 ? "\n✓ cloud-init preflight passed" : `\n✗ ${problems.length} problem(s)`);

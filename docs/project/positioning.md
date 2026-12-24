@@ -7,7 +7,7 @@ this doc is the part of it that has been decided. The copy itself does not live 
 [`src/web/LandingPage.tsx`](../../src/web/LandingPage.tsx) and, when there is one, the marketing
 site.
 
-**Everything here is downstream of [vision.md](vision.md).** A sentence of copy that breaks one of
+**Everything here is downstream of [product-vision.md](product-vision.md).** A sentence of copy that breaks one of
 its principles is wrong even if it converts.
 
 ## The name
@@ -45,7 +45,7 @@ material is kept for a page of their own:
 
 The 2025 tagline file's first line, *"Spideryarn — to help us read more deeply & efficiently"*, is
 still the shape of the promise. Depth is the headline; efficiency is allowed, in the sense
-[vision.md § Principles](vision.md#principles) gives it — less time on the parts you didn't need —
+[product-vision.md § Principles](product-vision.md#principles) gives it — less time on the parts you didn't need —
 and never as a number. *"Review papers 3x faster"*, from the 2025 guidelines, is the kind of line
 that does not come back.
 
@@ -69,7 +69,7 @@ shipped is Free / Reader / Researcher, paid by individuals first and institution
 
 Chat and live conversation appear **far down, framed as "ask in place"** — after zoom, glossary,
 search and remember, named for what the reader does, never in the headline. The reason is the
-anti-goal in [vision.md § Anti-goals](vision.md#anti-goals) and the defence in
+anti-goal in [product-vision.md § Anti-goals](product-vision.md#anti-goals) and the defence in
 [chat-tools.md](chat-tools.md): the article never leaves the screen and every claim links back.
 
 ## Evidence, and where it goes
@@ -147,4 +147,4 @@ on the pages go.
 
 ---
 
-Up: [vision.md](vision.md)
+Up: [product-vision.md](product-vision.md)

@@ -12,7 +12,7 @@
  * Every other row shows where its stop is — the section path, read from the
  * tree — and not its cue. At Most there can be thirty rows, and thirty
  * generated lines would be a summary a reader could read *instead of* the
- * paper, which is vision.md's anti-goal exactly. The cue names what to look
+ * paper, which is product-vision.md's anti-goal exactly. The cue names what to look
  * for, never what the passage found (src/skim.ts), and one at a time. An
  * old route has a role instead, and that is drawn in its place.
  *

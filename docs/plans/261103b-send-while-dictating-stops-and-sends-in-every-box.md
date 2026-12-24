@@ -70,7 +70,7 @@ wire `submit`.
 | Command bar (Enter) | yes, Enter only | a click on a *row* while dictating stays refused: it names an action other than the words |
 | Search mode | yes | already did; moves onto `submit` |
 | Candidates' scope, Referee's new criterion, Skim's purpose | yes | already take the double press |
-| Illustrated's note (Repaint) | **no** | a paid repaint on words the reader has not seen; the double press there already waits on Greg's yes (`qi-wd4mg6p6`) — asked again as a question |
+| Illustrated's note (Repaint) | **no** | a paid repaint on words the reader has not seen; the double press there already waits on Greg's yes (`qi-wd4mg6p6`) — asked again as a question; **yes since 2026-12-20**, built in [261223b](261223b-paint-again-while-dictating-stops-the-microphone-and-repaints.md) |
 | Comment's own note | no | it has no Send: it saves itself when the words land |
 | Profile boxes, the add page's two | no | no Send; they save themselves, and the add page holds its exits while busy |
 

@@ -100,7 +100,7 @@ The three axes fought, and the shortlist says where. Twice the fight was worth l
 
 > Logo animations that we have, that we show when loading an article are really fun. Let's generate
 > a bunch more. Perhaps try prompting the agents from a couple of different directions and also get
-> some input from GPT-Sol. Take into account the vision.md and the different modes and, you know,
+> some input from GPT-Sol. Take into account the product-vision.md and the different modes and, you know,
 > what we're trying to do here, and then really have fun with it.
 >
 > — Greg, 2026-10-09 (report spya-axbxr8)

@@ -936,4 +936,4 @@ verification notes kept alongside the baseline capture.
 - [../reusable/css-sticky-containing-block.md](../reusable/css-sticky-containing-block.md) — the sticky bug this can re-introduce
 - [../reusable/silent-success.md](../reusable/silent-success.md) — the shape of nearly every risk above
 - [../reusable/third-party-library-selection.md](../reusable/third-party-library-selection.md) — the process the tooltip and icon decisions followed
-- [vision.md § Principles](../project/vision.md#principles) — none of this changes what the view is for
+- [vision.md § Principles](../project/product-vision.md#principles) — none of this changes what the view is for

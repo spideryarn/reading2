@@ -1,6 +1,6 @@
 # Glossary — the terms a piece uses, and two bugs worth knowing about
 
-[vision.md](../vision.md#where-this-goes-after-granularity-zoom) lists an **author's glossary** —
+[product-vision.md](../product-vision.md#where-this-goes-after-granularity-zoom) lists an **author's glossary** —
 "the terms this piece uses in a non-obvious way, defined from the piece itself" — as a feature we
 expect to build. They built one. Two of its problems are the interesting part.
 
@@ -127,7 +127,7 @@ findable in the prose at all, and **`url`** validated as a URL rather than trust
 
 **Make it on-demand, not auto-injected.** The inline dotted-underline-plus-icon treatment is the
 part most likely to feel like clutter, and it is a small violation of
-[principle 5](../vision.md#principles) — the prose acquires marks the author didn't write, on the
+[principle 5](../product-vision.md#principles) — the prose acquires marks the author didn't write, on the
 model's initiative rather than the reader's.
 
 We already have the better mechanism: [comments.md](../comments.md). The reader selects a term and
@@ -141,7 +141,7 @@ before reading it. Show the list; don't mark up the prose.
 
 **Drop the difficulty and centrality scores**, or at least don't sort by them silently. "Here are the
 important terms, ranked by how important we think they are" is the model doing the reader's
-prioritising for them, which is the thing [vision.md](../vision.md) is against.
+prioritising for them, which is the thing [product-vision.md](../product-vision.md) is against.
 
 ## What we actually built
 

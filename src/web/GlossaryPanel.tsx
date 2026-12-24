@@ -23,7 +23,7 @@
  * from put a dotted underline and a small book icon on every term, inline, on
  * every article, always. That is the prose acquiring marks the author did not
  * write, at the model's suggestion rather than the reader's — a small violation
- * of [principle 5](../../docs/project/vision.md#principles), and the thing our
+ * of [principle 5](../../docs/project/product-vision.md#principles), and the thing our
  * own review of their feature said to drop
  * (docs/project/original-version/glossary.md § What we'd do differently).
  *

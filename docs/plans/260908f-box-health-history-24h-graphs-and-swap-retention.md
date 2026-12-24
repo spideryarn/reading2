@@ -198,7 +198,7 @@ itself in a way nobody will be able to see.
 
 **Inline SVG, nothing new in `package.json`.** Four small charts on a 390px screen is a `<polyline>`
 and a scale function. A chart library is the first dependency this tool would take and
-[vision.md § Principles](../project/vision.md#principles) says check before adding a third exception
+[vision.md § Principles](../project/product-vision.md#principles) says check before adding a third exception
 to "prefer boring".
 
 **Gzip the history response.** ~1,200 × 869 bytes ≈ 1 MB, on a phone, over Tailscale. `zlib` is a

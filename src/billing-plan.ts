@@ -797,7 +797,7 @@ function paidTiming(plan: Extract<ReaderPlan, { kind: "paid" }>, ends: string | 
   if (plan.endsAt !== null) {
     /* **Says the date, and then says what does not change.** The promise this
        product makes is that reading what you have already added is never gated
-       (docs/project/vision.md), so a cancelling reader most needs the second
+       (docs/project/product-vision.md), so a cancelling reader most needs the second
        sentence. */
     return (
       `Your plan ends on ${ends ?? "the end of the period"}, and the account then goes ` +

@@ -174,7 +174,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * (`raw_sources` row and all); the arrived file is kept beside it, under the
  * hash `article_revisions.raw_sha256` already records and the extension
  * `raw_filename` already carries — so it is findable with no new column, and
- * kept because a reader's file is theirs (vision.md, principle 6).
+ * kept because a reader's file is theirs (product-vision.md, principle 6).
  * docs/plans/261011j-upload-text-markdown-and-word-files.md.
  */
 export type StoredKind = DocumentKind | AssetExt | ConvertedFormat;

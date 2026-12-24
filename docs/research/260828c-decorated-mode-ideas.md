@@ -25,7 +25,7 @@ it. `experiments/decorated/verify.mjs` checks the first half of that against the
 checks itself against a deliberately damaged copy.
 
 **The soft constraint, which is the one that actually decides things:** a decoration must not become
-a way of *not* reading. This is [vision.md](../project/vision.md) restated as a UI rule. It knocked
+a way of *not* reading. This is [vision.md](../project/product-vision.md) restated as a UI rule. It knocked
 out more ideas below than ugliness did.
 
 ## Where the ideas came from

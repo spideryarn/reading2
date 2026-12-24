@@ -29,7 +29,7 @@ And the one that decided the architecture:
 
 ## Why this is the app's own idea, and not another chatbot
 
-[vision.md § Anti-goals](../project/vision.md#anti-goals) opens by naming *"a chatbot with the
+[vision.md § Anti-goals](../project/product-vision.md#anti-goals) opens by naming *"a chatbot with the
 article stuffed in the context window"*, and [260826a-chat-mode.md § Say the awkward thing
 first](260826a-chat-mode.md#say-the-awkward-thing-first) is a long apology for building one anyway. Review
 mode does not need that apology, and it is worth saying why up front, because it is also the reason
@@ -899,4 +899,4 @@ it in the word "necessary" — so it has been replaced with one the piece genuin
 - [chat-tools.md](../project/chat-tools.md) — the tools, and the rule about not claiming one
 - [dictation.md](../project/dictation.md) — the mic
 - [prompt-caching.md](../project/prompt-caching.md) — the breakpoint this plan is careful about
-- [vision.md](../project/vision.md) — *recall*, which is the nearest thing already written down
+- [vision.md](../project/product-vision.md) — *recall*, which is the nearest thing already written down

@@ -52,7 +52,7 @@ lines of `switch` and a template literal. What it would have cost was a shared f
 moment.
 
 There is a second, weaker reason that would not have decided it alone but points the same way:
-[vision.md § Principles](../project/vision.md#principles) says prefer boring and prefer fewer parts
+[vision.md § Principles](../project/product-vision.md#principles) says prefer boring and prefer fewer parts
 touching each other. A personal tool with no dependencies is easier to reason about than one with
 two.
 

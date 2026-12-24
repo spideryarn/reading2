@@ -8,7 +8,7 @@ July 2025) and this rebuild (August 2026 onwards). Where Greg said it himself, h
 and dated; the rest is synthesis and is marked as such.
 
 **What this is not.** Not copy. Not a site map. Not decided — the final section lists the questions
-only Greg can answer, and the answers will be folded into [vision.md](../project/vision.md).
+only Greg can answer, and the answers will be folded into [vision.md](../project/product-vision.md).
 
 **Where the raw material came from.** Five subagent trawls over the old repo's marketing folder,
 reference docs, planning docs, captured conversations and shipped UI, plus this repo's `docs/project/`
@@ -17,7 +17,7 @@ and `docs/research/`. The single most valuable old-repo sources: `docs/reference
 (Greg thinking aloud with a marketing-persona AI), `docs/marketing/MARKETING_BRAND_MESSAGING_GUIDELINES.md`,
 `docs/marketing/TAGLINES.md` — all four copied verbatim, with a guess at who wrote each, into
 [260902k-old-version-materials/](260902k-old-version-materials/README.md), since the old repo
-exists only on Greg's Mac. In this repo: [vision.md](../project/vision.md),
+exists only on Greg's Mac. In this repo: [vision.md](../project/product-vision.md),
 [granularity-zoom.md](../project/granularity-zoom.md), [open-questions.md](../project/open-questions.md),
 [original-version/overview.md](../project/original-version/overview.md), the current
 [`LandingPage.tsx`](../../src/web/LandingPage.tsx), and the
@@ -117,7 +117,7 @@ and none of it is "finish faster":
 >
 > — Greg, `VISION_PRODUCT_STRATEGY.md`
 
-The principle that follows is in [vision.md](../project/vision.md): *"We are not trying to minimise
+The principle that follows is in [vision.md](../project/product-vision.md): *"We are not trying to minimise
 reading time. We're trying to minimise time spent on the parts the reader didn't need, so there's
 more left for the parts they did."*
 
@@ -147,7 +147,7 @@ respect:
 
 Greg's brief gives the product its verbs (2026-08-24): *"you could sort of scan through things
 quickly if you just want to kind of get a vague sense of the landscape … or you could burrow
-deeply."* [vision.md](../project/vision.md) turns that into five: **scan, descend, stay oriented,
+deeply."* [vision.md](../project/product-vision.md) turns that into five: **scan, descend, stay oriented,
 interrogate, internalise.** Every feature that has been built sits under one of them. The list below
 is the feature set as of 2026-09-02, each with its reader-facing purpose; the docs under
 [reading-view-overview.md](../project/reading-view-overview.md) have the detail.
@@ -274,7 +274,7 @@ cheaper and the thinking parts left to them.
 
 ## 6. Principles that bind the copy as much as the code
 
-From [vision.md § Principles](../project/vision.md#principles), and they are the three commitments on
+From [vision.md § Principles](../project/product-vision.md#principles), and they are the three commitments on
 the current landing page. Any sentence of marketing that breaks one is wrong even if it converts.
 
 1. **The text is the destination, not the source material.** Summaries route you into the prose.
@@ -295,7 +295,7 @@ Because they mean subtly different things"*).
 
 ## 7. Anti-goals — what it will not be, and what the copy must never promise
 
-From [vision.md § Anti-goals](../project/vision.md#anti-goals), unchanged since day one:
+From [vision.md § Anti-goals](../project/product-vision.md#anti-goals), unchanged since day one:
 
 - **A chatbot with the article stuffed in the context window.** Chat exists, and the defence is
   that the article never leaves the screen and every claim carries a link back. The copy should
@@ -504,4 +504,4 @@ words, three are not.
 
 ---
 
-Up: [docs/research](.) · Owner-to-be: [vision.md](../project/vision.md)
+Up: [docs/research](.) · Owner-to-be: [vision.md](../project/product-vision.md)

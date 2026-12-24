@@ -5,7 +5,7 @@ copy was being written, with: *"please store/excerpt them and/or update existing
 incorporate if helpful."* Stored here in full because the phrasing carries the intent, and
 excerpted into [positioning.md](../project/positioning.md), the
 [interview guide](260902k-spideryarn-reading-interview-guide.md) and, subject to approval,
-[vision.md](../project/vision.md).
+[vision.md](../project/product-vision.md).
 
 They answer the question the brief left open: **what is the principle that holds the line between
 augmenting and automating?** His answer, in one sentence from the notes: *"what will help the human
@@ -102,14 +102,14 @@ Each of these is a thing a doc or a feature could own. None is decided by this f
 1. **The principle.** *What will help the human best form their own rich updated internal
    representations?* This is the sentence [open-questions.md § Q6](../project/open-questions.md#q6)
    was missing: it is both the tiebreak and the thing a success measure would have to measure.
-   Candidate home: [vision.md § Intent](../project/vision.md#intent).
+   Candidate home: [vision.md § Intent](../project/product-vision.md#intent).
 2. **The forklift.** The gym versus the forklift truck: *"if you buy the forklift truck that lifts
    the weights, then you atrophy."* The 2025 vision doc's atrophy risk, now with its image. The
    strongest line the site does not yet use.
 3. **The edge.** *"difficult enough that they have to work, but not so difficult that they give up
    or fail"* — flow, and his PhD. Makes "make things easier where we can, but not too easy" a
    design rule with a direction: **easier on the parts that are not the point.** Matches
-   [vision.md § Principles 3](../project/vision.md#principles), effort in the right places.
+   [vision.md § Principles 3](../project/product-vision.md#principles), effort in the right places.
 4. **A model of the reader.** Where they are and what they know, built passively where possible.
    Today's crude version is the two text boxes of
    [reader-profile.md](../project/reader-profile.md). The signals he lists: time on a paragraph,
@@ -118,7 +118,7 @@ Each of these is a thing a doc or a feature could own. None is decided by this f
 5. **The glossary as instrument.** Ubiquitous and always visible *because* its use is information.
    Already true of the underlines ([glossary.md](../project/glossary.md)); the logging is not built.
 6. **A "?" on each paragraph.** The reader says "I'm struggling here". This is the **confusion
-   signal** already listed in [vision.md § Where this goes](../project/vision.md#where-this-goes-after-granularity-zoom)
+   signal** already listed in [vision.md § Where this goes](../project/product-vision.md#where-this-goes-after-granularity-zoom)
    — *"the highest-value input we can get"* — with the reason it is high-value now written down.
 7. **A difficulty map before knowing anything about the reader.** Which paragraphs are hard, as a
    data structure rather than a mode, that other modes read from. Not built. The original app had a

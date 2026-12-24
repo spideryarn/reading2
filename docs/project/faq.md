@@ -3,7 +3,7 @@
 A mode in the band between the spine and the prose. It lists the questions a careful first-time
 reader would put to the piece *while reading it* — the objection it anticipates, the move that needs
 clarifying, how one part bears on another — and under each, **the passages where the piece itself
-responds**. It is [vision.md](vision.md)'s *interrogate*, worked out in advance: every row leads back
+responds**. It is [product-vision.md](product-vision.md)'s *interrogate*, worked out in advance: every row leads back
 into the prose. Asked for by an admin through the Feedback button on 2026-09-12
 (SPIDERYARN-READING2-3A):
 

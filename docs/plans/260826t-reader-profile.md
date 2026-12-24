@@ -573,7 +573,7 @@ the reader believes is complete.
   "deliberately not borrowing" list already: *"a reader who wants bigger text has a browser zoom."*
 - **A difficulty score**, for the reason [260825e-metadata-page.md](260825e-metadata-page.md#reading-difficulty-the-one-we-are-deliberately-not-taking)
   gives: a document-level verdict does the reader's judging for them, which is what
-  [vision.md](../project/vision.md) is against.
+  [vision.md](../project/product-vision.md) is against.
 - **Streaks, or anything that counts at you.** The original's homepage had none and there is nothing
   to inherit. This is a reading tool.
 

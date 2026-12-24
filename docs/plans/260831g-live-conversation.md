@@ -94,7 +94,7 @@ rules are actively wrong here, and they are the three that shape every answer:
 
 What is carried over deliberately, because it is the product rather than the format: the reader is
 here to read better, not to be read to. A voice that summarises the article for you has replaced the
-reading, which is the one thing [vision.md](../project/vision.md) says this app is not for.
+reading, which is the one thing [vision.md](../project/product-vision.md) says this app is not for.
 
 `tests/live.test.ts` asserts the live prompt is **not** the chat one, so reaching for it later fails
 rather than quietly producing a companion that reads ids aloud.
@@ -343,5 +343,5 @@ Each of these is a hole rather than a to-do, and none of them may be skipped bef
 ## See also
 
 [dictation.md](../project/dictation.md) · [ai-gateway.md](../project/ai-gateway.md) ·
-[chat-tools.md](../project/chat-tools.md) · [vision.md](../project/vision.md) ·
+[chat-tools.md](../project/chat-tools.md) · [vision.md](../project/product-vision.md) ·
 [browser-testing.md](../project/browser-testing.md)

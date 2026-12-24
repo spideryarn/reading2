@@ -57,7 +57,7 @@ mode band and the citation contract those tools answer to.
 
 **Chat is a named anti-goal in this repo, and it was refused twice in writing before it was built.**
 
-[vision.md § Anti-goals](../project/vision.md#anti-goals) opens with:
+[vision.md § Anti-goals](../project/product-vision.md#anti-goals) opens with:
 
 > A chatbot with the article stuffed in the context window.
 
@@ -154,7 +154,7 @@ started, move focus to the input box"* — and only then, because focus in a tex
 
 The empty conversation is not blank. It carries five suggestions, and **the filter on them is that
 every one sends the reader back into the article.** The obvious suggestion — *summarise this* — is
-deliberately absent and should stay absent: it is [the anti-goal](../project/vision.md#anti-goals) in
+deliberately absent and should stay absent: it is [the anti-goal](../project/product-vision.md#anti-goals) in
 a single click, and a chat that opens by offering to replace the reading is not the feature argued
 for at the top of this file.
 
@@ -182,7 +182,7 @@ ids rather than on the brackets, so a model that forgets the punctuation still g
 block ids in an answer and `unknownIds` counts the invented ones. `unknownIds` alone was supposed to
 expose prompt drift, and it cannot expose the most obvious kind: a model that stops citing
 altogether invents nothing and scores perfectly. A run of answers with `citedBlocks: 0` is chat
-quietly becoming the uncited chatbot [vision.md](../project/vision.md#anti-goals) refuses — the one
+quietly becoming the uncited chatbot [vision.md](../project/product-vision.md#anti-goals) refuses — the one
 failure this whole design exists to prevent, and it was the one the logging could not see. Caught by
 a cross-family review, not by us; see below.
 
@@ -533,7 +533,7 @@ reasoned about but not once watched to work. Worth a human eyeball in an ordinar
   the reason is this document's own argument. Chat here is defensible *because* it is grounded in
   one article and every claim carries a block id back into it; a panel that accepts arbitrary files
   is a general chatbot that happens to be next to an article, which is the
-  [anti-goal](../project/vision.md#anti-goals) stated plainly. It is also not cheap — upload
+  [anti-goal](../project/product-vision.md#anti-goals) stated plainly. It is also not cheap — upload
   storage, size caps, a security pass on a new untrusted input. Worth revisiting for a *specific*
   need (a screenshot of a chart the article refers to); not worth it as a general capability.
   OpenRouter would carry image content blocks, so the model end is not the obstacle.
@@ -1112,7 +1112,7 @@ time, because `navigator.clipboard.writeText()` does not resolve in an automatio
 
 - [260828p-chat-client-architecture.md](260828p-chat-client-architecture.md) — why `useChat` grew eleven refs, what
   shape it should end up in, and the one step of it that is built
-- [vision.md § Anti-goals](../project/vision.md#anti-goals) — the objection this feature has to answer
+- [vision.md § Anti-goals](../project/product-vision.md#anti-goals) — the objection this feature has to answer
 - [original-version/search-and-chat.md](../project/original-version/search-and-chat.md) — their chat, and what went wrong with it
 - [comments.md](../project/comments.md) — select a passage and ask about *that*; the older, narrower feature
 - [260825c-bottom-bar.md](260825c-bottom-bar.md) — the bar the Chat button lives in, and the two kinds of button it used to have

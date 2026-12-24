@@ -40,7 +40,7 @@ was rhetoric dressed as evidence.
 
 - *Review* stays ambiguous next to a tool whose whole subject is peer review. The collision is weaker
   than feared, not absent.
-- *Remember* matches what the product is for — [vision.md](../project/vision.md)'s "internalise and
+- *Remember* matches what the product is for — [vision.md](../project/product-vision.md)'s "internalise and
   interrogate" — where *Review* describes the mechanism.
 - It works as an umbrella over the two sub-modes that now live under it, **Recall** and **Quiz**.
 

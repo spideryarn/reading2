@@ -312,7 +312,7 @@ recorded run?*, so a job due while the box was down simply runs on the next tick
 crontab additionally strips the environment so `node` and `tsx` are not on its `PATH`.
 
 **The trade-off, named at the point of choosing** per
-[vision.md § Simpler first](vision.md#simpler-first): interval scheduling drifts across restarts — a
+[principles.md § Simpler first](principles.md#5-simpler-first): interval scheduling drifts across restarts — a
 "three-hourly" job is measured from its last actual run, not from a wall-clock boundary — and cannot
 express "9am on weekdays". Nothing in the job list needs either.
 
@@ -352,7 +352,7 @@ That absence is why the store is stage one rather than scaffolding. What it must
   put to Greg is not asked twice.
 
 **JSONL first, SQLite when a query needs an index** — Greg's "start simple", and naming the
-trade-off at the point of choosing, per [vision.md § Simpler first](vision.md#simpler-first).
+trade-off at the point of choosing, per [principles.md § Simpler first](principles.md#5-simpler-first).
 Append-only is crash-safe by construction, adds nothing to `package.json`, and a human can grep it.
 The thing that would force the change is a read that has to scan history to answer a page load. And
 **record events, not samples**: a row when something changes plus a heartbeat per tick, rather than a

@@ -32,7 +32,7 @@ commits ahead of `dev`, and `gjd-remote ls` says `idle` for both "finished and p
 1. **Trawl** — four parallel audits: the Sentry queue, the feedback notes' deferrals, the plans'
    unfinished stages, the worktrees and sessions. (Findings below.)
 2. **Judge** — Fable on which of the deferred product work is worth doing at all, GPT Sol on the
-   engineering-shaped items. The bar is [vision.md](../project/vision.md), not "the request was
+   engineering-shaped items. The bar is [vision.md](../project/product-vision.md), not "the request was
    harmless".
 3. **Dispatch** — one `gjd-remote` session per item, `--wait` staggered across 3–8h so no more than
    about three run at once, and so two agents never land on the same files in the same wave.

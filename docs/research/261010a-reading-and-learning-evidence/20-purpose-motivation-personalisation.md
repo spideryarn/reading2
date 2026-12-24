@@ -85,7 +85,7 @@ How it works: a single off-by-default setting shows only the polished features (
 **Untested**: whether readers who choose their own modes learn more or less than those on a default route.
 
 ### Dependence on AI assistance (vision.md's "augments, not replaces")
-How it works: the stated aim is that the AI helps without doing the reader's thinking ([vision.md](../../project/vision.md)).
+How it works: the stated aim is that the AI helps without doing the reader's thinking ([vision.md](../../project/product-vision.md)).
 **Supports**: Bastani et al. is the closest direct evidence that an unguarded helper harms later performance and that a guardrailed one largely does not, which matches the brief.
 **Untested**: that effect in reading tasks or with expert adults.
 

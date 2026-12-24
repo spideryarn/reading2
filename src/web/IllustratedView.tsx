@@ -338,14 +338,27 @@ interface SteerNote {
   /** Over the cap: refused by the server, so not sent. */
   tooLong: boolean;
   /**
-   * **No paint while the microphone is involved, or with a note the server
-   * would refuse** — `armed` and `readOnly` both, which is the guard
-   * dictation.md says everybody forgets the second half of.
+   * **No first paint while the microphone is involved, or with a note the
+   * server would refuse** — `armed` and `readOnly` both, which is the guard
+   * dictation.md says everybody forgets the second half of. *Paint again* does
+   * not read this: it stops the microphone and waits for the words instead
+   * (`paintAgain`).
    */
   blocked: boolean;
+  /**
+   * **The Paint again press**: at once on an idle box; while dictating, stop
+   * the microphone and paint once the words are in.
+   */
+  paintAgain(): void;
 }
 
-function useSteerNote(slug: string, painted: string | undefined): SteerNote {
+/** A paint is running, starting, or finished and not yet read. */
+function paintInHand(view: UseIllustrated): boolean {
+  return view.job !== null || view.starting || view.rewriting;
+}
+
+function useSteerNote(slug: string, view: UseIllustrated): SteerNote {
+  const painted = view.illustrated?.note;
   const [note, setNote] = useState(painted ?? "");
   const touched = useRef(false);
   useEffect(() => {
@@ -357,16 +370,33 @@ function useSteerNote(slug: string, painted: string | undefined): SteerNote {
   }, []);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const transcribe = useReaderTranscriber();
-  const dictate = useDictationField({
+  const tooLong = note.trim().length > MAX_ILLUSTRATION_NOTE_CHARS;
+  /**
+   * **Paint again's own action, and it spends money**, so everything its button
+   * refuses is refused here too: pressed while dictating, it runs only once the
+   * words are in, by when they may be too long or another tab may be painting.
+   * `false` makes the strip say nothing was painted. Words that never come do
+   * not reach it at all (useDictationField.ts § `submit`).
+   */
+  const repaint = (): boolean => {
+    if (tooLong || dictate.busy || view.illustrated === null || paintInHand(view)) return false;
+    void view.regenerate(note);
+    return true;
+  };
+  const dictate: UseDictationField = useDictationField({
     value: note,
     onChange: change,
+    onDone: repaint,
+    /* Greg's "A" to q-eqajp0: a press on Paint again is a clear "go"; a double
+       press on Stop is not, and starts no paid run. Plan 261223b. */
+    doubleStop: false,
+    doneKey: slug,
     box,
     context: { kind: "article", slug },
     transcribe,
     report: dictationReporter("illustrated"),
     keep: keepDictation(`illustrated:${slug}`),
   });
-  const tooLong = note.trim().length > MAX_ILLUSTRATION_NOTE_CHARS;
   return {
     note,
     change,
@@ -374,6 +404,7 @@ function useSteerNote(slug: string, painted: string | undefined): SteerNote {
     dictate,
     tooLong,
     blocked: tooLong || dictate.busy,
+    paintAgain: dictate.submit,
   };
 }
 
@@ -396,10 +427,21 @@ function SteerBox({ steer }: { steer: SteerNote }) {
           placeholder="Say it or type it — fewer scenes and bigger lettering, a map rather than a manuscript…"
         />
         {dictate.dictation.supported && (
-          <DictationButton dictation={dictate.dictation} toggle={dictate.toggle} />
+          <DictationButton
+            dictation={dictate.dictation}
+            toggle={dictate.toggle}
+            sendingAfter={dictate.sendingAfter}
+            doubleStop={dictate.doubleStop}
+            done="paint"
+          />
         )}
       </div>
-      <DictationStrip dictation={dictate.dictation} />
+      <DictationStrip
+        dictation={dictate.dictation}
+        sendingAfter={dictate.sendingAfter}
+        unsent={dictate.unsent}
+        done="paint"
+      />
       {steer.tooLong ? (
         <p className="ill-steer-how ill-steer-long" role="alert">
           That is {steer.note.trim().length} characters; the note can be at most{" "}
@@ -433,9 +475,11 @@ function YourNote({ note }: { note: string | undefined }) {
  * **Held from the press until the new painting has been read** (`rewriting`,
  * rewrite-hold.ts): the job leaving the list is not the painting arriving, and
  * a press in between is a second run of the dearest job there is.
+ *
+ * **Live while dictating**: the press stops the microphone, waits for the words
+ * and paints with them, or paints nothing if they do not come (q-eqajp0).
  */
 function PaintAgain({ view, steer }: { view: UseIllustrated; steer: SteerNote }) {
-  const busy = view.job !== null || view.starting || view.rewriting;
   return (
     <div className="ill-run">
       {view.profileChanged && <p className="ill-empty-why">{SKETCH_THEN_PAINT_WORK}</p>}
@@ -443,8 +487,8 @@ function PaintAgain({ view, steer }: { view: UseIllustrated; steer: SteerNote })
         type="button"
         variant="outline"
         size="sm"
-        disabled={steer.blocked || busy}
-        onClick={() => void view.regenerate(steer.note)}
+        disabled={steer.tooLong || paintInHand(view)}
+        onClick={steer.paintAgain}
       >
         <Brush size={13} />
         {view.profileChanged ? "Draw the Sketch, then paint again" : "Paint again"}
@@ -456,7 +500,7 @@ function PaintAgain({ view, steer }: { view: UseIllustrated; steer: SteerNote })
 export function IllustratedView({ slug, blocks, onJump }: Props) {
   const view = useIllustrated(slug, blocks);
   const { illustrated } = view;
-  const steer = useSteerNote(slug, illustrated?.note);
+  const steer = useSteerNote(slug, view);
   /* The stale sentence's × (plan 261010a): this painting, by its identity. */
   const staleNotice = useStaleNotice({ slug, mode: "illustrated", identities: view.stale ? view.identity : null });
 

@@ -34,7 +34,7 @@
  *
  *   POST /api/jobs { slug, steps: ["simple"], force: ["simple"] }
  *
- * ## Why it is on the right side of vision.md's anti-goal
+ * ## Why it is on the right side of product-vision.md's anti-goal
  *
  * It is the feature closest to *"trying to replace the words with quick and
  * easy summaries"*, so three things are enforced here rather than hoped for in

@@ -42,7 +42,7 @@ proposal for Greg's decision.
 
 ## Read this before taking a stage
 
-- [Vision](../project/vision.md): augment understanding; generated material should bring the reader
+- [Vision](../project/product-vision.md): augment understanding; generated material should bring the reader
   back to the article. This plan adds no automatic summaries, completion scores or engagement goals.
 - [The sweep method](../reusable/improve-the-codebase.md): verify nominations, count actual
   instances, distinguish a defect from an unproved hypothesis, and prefer deleting a mechanism.

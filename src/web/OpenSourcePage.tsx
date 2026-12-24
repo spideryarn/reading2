@@ -92,7 +92,7 @@ export function OpenSourcePage() {
           keeps a plan saying what was decided and what simpler thing was passed over; every bug
           worth understanding gets a write-up naming the class it belongs to. Those are in{" "}
           <Repo path="/tree/main/docs">the docs folder</Repo>, alongside{" "}
-          <Repo path="/blob/main/docs/project/vision.md">the vision doc</Repo>, which says what this
+          <Repo path="/blob/main/docs/project/product-vision.md">the vision doc</Repo>, which says what this
           is for and — more usefully — what it is deliberately not.
         </p>
 

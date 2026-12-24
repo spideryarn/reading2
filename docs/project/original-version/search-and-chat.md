@@ -46,11 +46,11 @@ churn about *where the threads live*, none of it about whether the chat was any 
 That absence is itself the finding. There is no doc anywhere in that repo assessing whether the chat
 pane helped anyone read better. A year of work, several persistence rewrites, and no evidence.
 
-**This is our named anti-goal.** [vision.md § Anti-goals](../vision.md#anti-goals) opens with "a
+**This is our named anti-goal.** [product-vision.md § Anti-goals](../product-vision.md#anti-goals) opens with "a
 chatbot with the article stuffed in the context window", and this is what that looks like when it is
 built well: a good implementation of the wrong thing. A chat box beside an article invites the
 reader to ask the document questions **instead of** reading it, which is precisely the substitution
-[vision.md](../vision.md) exists to refuse.
+[product-vision.md](../product-vision.md) exists to refuse.
 
 ### What we do instead, and why it's different
 
@@ -88,7 +88,7 @@ See [highlighting.md § Built](highlighting.md#built-2026-08-26-and-how-much-of-
 
 - [../search.md](../search.md) — what got built from this
 - [overview.md](overview.md) — the map to that codebase
-- [../vision.md#anti-goals](../vision.md#anti-goals) — why chat is the one to be suspicious of
+- [../product-vision.md#anti-goals](../product-vision.md#anti-goals) — why chat is the one to be suspicious of
 - [../comments.md](../comments.md) — what we built instead, and how it is scoped
 - [highlighting.md](highlighting.md) — the semantic endpoint, and the overlapping-marks problem all three share
 

@@ -23,7 +23,7 @@ than anything already captured in the brief — not "an augmented reader" but a 
 
 > # Spideryarn Reading: AI-Powered Scientific Literature Companion
 
-And its closing line reaches for exactly the "faster" framing [vision.md](../../project/vision.md)
+And its closing line reaches for exactly the "faster" framing [vision.md](../../project/product-vision.md)
 and the intent brief both warn off:
 
 > To become the essential reading companion for scientists, reducing the time from paper to

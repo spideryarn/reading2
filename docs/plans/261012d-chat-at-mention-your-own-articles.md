@@ -94,7 +94,7 @@ Greg asked whether a third-party library would make this easier or better
 (`src/web/TagEditor.tsx`: `role="combobox"`, a `listbox`, `aria-activedescendant`) and
 `@floating-ui/react` for placement. The picker is one component. **Ariakit is the named fallback**
 if phones or screen readers prove flaky. Prefer boring
-([vision.md § Principles](../project/vision.md#principles)).
+([vision.md § Principles](../project/product-vision.md#principles)).
 
 ## Design
 

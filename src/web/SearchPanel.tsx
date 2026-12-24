@@ -27,7 +27,7 @@
  *
  * Every row is an **index into the article**: press it and the page goes there.
  * That is the same contract chat's citation chips hold, and it is what keeps
- * this on the augment side of the line in docs/project/vision.md — the panel
+ * this on the augment side of the line in docs/project/product-vision.md — the panel
  * points at the prose, it does not stand in for it. Hence the two snippet
  * lengths rather than one: enough in the row to recognise a passage, enough on
  * hover to judge it, and never enough to save you the trip.

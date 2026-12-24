@@ -103,7 +103,7 @@ that on-demand cannot reach, because there is no request they could hang off:
 
 **If it is built, the boring option is a Vercel cron** hitting an authenticated route — one entry in
 `vercel.json`, no new infrastructure, and it runs where the code already runs. That fits
-[vision.md § Principles](vision.md#principles) better than a worker or a queue, and it should be
+[product-vision.md § Principles](product-vision.md#principles) better than a worker or a queue, and it should be
 weighed before anything with more parts. The two things to decide with it are what stops two
 invocations doing the same work at once — [ingest-queue.md](ingest-queue.md)'s claim-and-lease
 pattern already answers that shape, so copy it rather than inventing a second one — and how a run
@@ -128,11 +128,11 @@ wrong place to touch that from. The row that says the box *"should not become it
 [hetzner-remote-server-box.md](hetzner-remote-server-box.md) is unchanged by any of this.
 
 **The box's own chores are plain systemd timers**, since 2026-10-10: box health, the worktree
-sweep, the dashboard refresh, and (once Greg enables it) the feedback sweep. Current intervals:
+sweep, the dashboard refresh, and the feedback sweep. Current intervals:
 [hetzner-remote-server-box.md § The repeating jobs, on timers](hetzner-remote-server-box.md#the-repeating-jobs-on-timers).
 The first three are about the fleet and the box, never a reader's data. The feedback sweep is an
-operator workflow over reports readers chose to send; it remains disabled until Greg approves the
-paid, clock-driven work.
+operator workflow over reports readers chose to send. It is paid, clock-driven work, so provisioning
+never enables it; Greg did, on 2026-10-10.
 
 ## See also
 

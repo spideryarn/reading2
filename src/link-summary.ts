@@ -19,7 +19,7 @@
  *
  * ## The framing is the feature, and a generic gist is the failure
  *
- * Fable argued against a model call here at all, on vision.md's *"augments
+ * Fable argued against a model call here at all, on product-vision.md's *"augments
  * rather than replaces"*: once the page is fetched, the destination's own
  * opening paragraph is free, honest, and **a door rather than a wall**. That
  * argument is right about the thing it names. A generic gist of a linked paper
