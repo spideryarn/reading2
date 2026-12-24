@@ -443,3 +443,51 @@ describe("the guide's unsent words across a mode change", () => {
     expect(param("thread")).toBe(storedGuide.id);
   });
 });
+
+/* Plan 261224b: the greeting says Back brings the reader back to it. */
+describe("coming back to a guide nothing was sent to", () => {
+  const begun = async (): Promise<string> => {
+    await mount("?mode=chat&guide=1");
+    await vi.waitFor(() => expect(param("guide")).toBeNull());
+    const id = guides()[0]?.id as string;
+    await leave();
+    return id;
+  };
+
+  it.each([
+    ["Back, to the address it had", (id: string) => `?mode=chat&thread=${id}`],
+    ["the Chat button, with no conversation in the address", () => "?mode=chat"],
+  ])("opens the same guide again: %s", async (_how, search) => {
+    const id = await begun();
+    await mount(search(id));
+    expect(panel?.threadId).toBe(id);
+    expect(guides().map((t) => t.id)).toEqual([id]);
+    expect(threads().filter((t) => t.kind === "chat"), "no blank chat in its place").toHaveLength(0);
+    expect(posts).toHaveLength(0);
+  });
+
+  it("does not take over from a chat the address names", async () => {
+    stored = [CHAT];
+    await begun();
+    await mount(`?mode=chat&thread=${CHAT.id}`);
+    expect(panel?.threadId).toBe(CHAT.id);
+  });
+
+  it("leaves the reader on the list if that is where they last were", async () => {
+    stored = [CHAT];
+    await mount("?mode=chat&guide=1");
+    await vi.waitFor(() => expect(param("guide")).toBeNull());
+    await act(async () => prop<(id: string | null) => void>("onThread")(null));
+    await settleChat();
+    await leave();
+    await mount("?mode=chat");
+    expect(panel?.threadId).toBeNull();
+  });
+
+  it("does not begin again one that was submitted to and is not listed yet", async () => {
+    const id = await begun();
+    chatDraftsFor(SLUG).submitted(id);
+    await mount(`?mode=chat&thread=${id}`);
+    expect(guides()).toHaveLength(0);
+  });
+});

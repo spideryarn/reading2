@@ -364,6 +364,7 @@ const NOT_ROUTE_ROOTS = new Map<string, string>([
     "lazy for its 210 KB of NDJSON, not because it is administrator-only — a reader's page",
   ],
   ["src/web/help/HelpPage.tsx", "lazy because it is prose read when stuck — a reader's page"],
+  ["src/web/GuideAnswers.tsx", "the guide's tour draws a few Help pages, and Help's renderer brings them all"],
   ["temml", "maths rendering, fetched when an article has TeX (src/web/maths.ts)"],
   ["temml/dist/Temml-Local.css", "temml's stylesheet, beside it"],
 ]);

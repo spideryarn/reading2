@@ -28,7 +28,7 @@ describe("guideGreeting", () => {
   it("asks only why, with a way past it, when no reason is stored, About you or not", () => {
     for (const profile of [null, "A cognitive neuroscientist who studies memory"]) {
       const g = guideGreeting({ state: "ready", purpose: null, purposeFailed: false, profile }, "A Piece");
-      expect(text(g)).toContain("Why are you reading it? A few words is plenty.");
+      expect(text(g)).toContain("Why are you reading it? Tell me in a few words below, and I'll suggest where to start.");
       expect(text(g)).toContain("Or just ask me something about it.");
       expect(text(g)).not.toMatch(/about yourself|About you|still right/);
       expect(g?.paragraphs.flat().some((r) => r.voice === "reader")).toBe(false);

@@ -84,8 +84,8 @@ export function guideGreeting(read: PurposeRead, title: string | undefined): Gre
      uses it silently. */
   return {
     paragraphs: [
-      [...hello, ours(" Why are you reading it? A few words is plenty.")],
-      [ours("I'll suggest where to start. Or just ask me something about it.")],
+      [...hello, ours(" The article is yours to read; I'm here to help.")],
+      [ours("Why are you reading it? Tell me in a few words below, and I'll suggest where to start. Or just ask me something about it.")],
     ],
     invitesProfile: false,
   };

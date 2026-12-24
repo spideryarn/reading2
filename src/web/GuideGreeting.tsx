@@ -25,13 +25,18 @@
  * The words are the app's, set in the app's face; the title is the author's
  * and the quoted lines are the reader's, each in its own (docs/project/fonts.md).
  */
-import { Compass } from "lucide-react";
+import { ArrowLeft, ChevronDown, Compass, Ellipsis } from "lucide-react";
+import { useState } from "react";
+import type { Mode } from "../modes.js";
+import { ModeCards, useOpenableModes } from "./GuideModes.js";
+import { GuideTour } from "./GuideTour.js";
 import { Link } from "./Link.js";
 import type { Greeting, GreetingRun } from "./guide-greeting.js";
+import { MODE_ICON } from "./mode-icons.js";
 import { PROFILE_HREF } from "./router.js";
 
 /**
- * **Three ways in, while the guide is empty** — plan
+ * **Two questions to press, while the guide is empty** — plan
  * docs/plans/261009u-the-guide-offers-next-steps-as-buttons-and-a-press-to-start-an-action.md.
  * Greg, 2026-10-09 (`spya-pqaftb`): *"other buttons could include help me
  * clarify my intent, suggest some tools or modes … frame this in terms of user
@@ -47,13 +52,65 @@ import { PROFILE_HREF } from "./router.js";
  * *What is this piece about?* replaced *How could I read this well?* in plan
  * docs/plans/261019p-guide-chat-plainer.md: it is what a newcomer asks first
  * (Greg, `spya-yt2v73`), and the guide answers it with one sentence of
- * orientation and Summary as a map, never the argument.
+ * orientation and Summary as a map, never the argument. It is first because
+ * every naive reader shown the greeting pressed it first
+ * (docs/investigations/261224a). *Help me work out what I want from this* went
+ * in plan 261224b: Greg, *"maybe we only need one or two"* (`spya-byavx3`), and
+ * the greeting has just asked that question itself.
  */
-export const GUIDE_STARTS = [
-  "Where should I start?",
-  "What is this piece about?",
-  "Help me work out what I want from this",
-] as const;
+export const GUIDE_STARTS = ["What is this piece about?", "Where should I start?"] as const;
+
+/** The modes the greeting puts forward, as big buttons (GuideModes.tsx). */
+export const GUIDE_MODES: readonly Mode[] = ["structure", "summary", "glossary", "learn"];
+
+/**
+ * The way out of all of it, as a button: *"what do I press to just read the
+ * article?"* came back in every round, and on a phone the guide covers it.
+ */
+const JUST_READ: readonly Mode[] = ["plain"];
+
+/**
+ * **What a newcomer needs to be told once**, each a line with its own picture
+ * rather than a paragraph (Greg: *"lots of small snippets with visual
+ * elements"*, `spya-byavx3`). The icons are the bar's own, *…* for More,
+ * where Glossary is.
+ *
+ * The last is a promise the page has to keep: a guide nothing was sent to is
+ * begun again when the reader comes back (ConversationModes.tsx, plan 261224b).
+ */
+function Hints() {
+  return (
+    <ul className="guide-hints">
+      <li>
+        <span className="guide-hint-icons" aria-hidden="true">
+          <MODE_ICON.structure size={13} />
+          <MODE_ICON.summary size={13} />
+          <Ellipsis size={13} />
+        </span>
+        <span>All of these, and more, are in the bar at the bottom.</span>
+      </li>
+      <li>
+        <span className="guide-hint-icons" aria-hidden="true">
+          <ArrowLeft size={13} />
+        </span>
+        <span>After opening one, your browser’s Back button brings you back here.</span>
+      </li>
+    </ul>
+  );
+}
+
+function HowItWorks() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="chat-suggest-btn guide-how" aria-expanded={open} onClick={() => setOpen(!open)}>
+        How Spideryarn works
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && <GuideTour />}
+    </>
+  );
+}
 
 function Run({ run }: { run: GreetingRun }) {
   if (run.voice === "title") return <span className="guide-greeting-title">{run.text}</span>;
@@ -67,10 +124,11 @@ export function GuideGreeting({
   onAsk,
 }: {
   greeting: Greeting;
-  /** The conversation is still empty, so the three ways in are drawn. */
+  /** The conversation is still empty, so the questions to press are drawn. */
   starts: boolean;
   onAsk(question: string): void;
 }) {
+  const openable = useOpenableModes(GUIDE_MODES);
   return (
     <div className="chat-suggest guide-greeting" role="note" aria-label="The guide's greeting">
       <div className="guide-greeting-bubble">
@@ -92,7 +150,7 @@ export function GuideGreeting({
         </div>
       </div>
       {starts && (
-        <ul>
+        <ul className="guide-starts">
           {GUIDE_STARTS.map((start) => (
             <li key={start}>
               <button type="button" className="chat-suggest-btn" onClick={() => onAsk(start)}>
@@ -102,6 +160,15 @@ export function GuideGreeting({
           ))}
         </ul>
       )}
+      {openable.length > 0 && (
+        <>
+          <p className="guide-tour-head">Or open one of these</p>
+          <ModeCards modes={GUIDE_MODES} />
+          <ModeCards modes={JUST_READ} as="list" />
+          <Hints />
+        </>
+      )}
+      <HowItWorks />
     </div>
   );
 }
