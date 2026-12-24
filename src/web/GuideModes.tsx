@@ -61,7 +61,7 @@ export function ModeCards({ modes, as = "cards" }: { modes: readonly Mode[]; as?
   const shown = useOpenableModes(modes);
   if (commands === null || shown.length === 0) return null;
   return (
-    <TooltipGroup>
+    <TooltipGroup delay={{ open: 300, close: 120 }} timeoutMs={400}>
       <ul className={as === "list" ? "guide-modes guide-modes-list" : "guide-modes"}>
         {shown.map((mode) => (
           <li key={mode}>
