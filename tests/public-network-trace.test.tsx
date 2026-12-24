@@ -642,6 +642,10 @@ if (!(globalThis as { CSS?: unknown }).CSS) {
   (globalThis as { CSS?: unknown }).CSS = { escape: (s: string) => s };
 }
 
+/* No `localStorage`, on any Node: 26 has none without a flag, and 24 leaves
+   jsdom's, which carries one case's remembered view into the next. */
+Object.defineProperty(window, "localStorage", { configurable: true, value: undefined });
+
 beforeEach(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   trace.length = 0;
@@ -847,6 +851,21 @@ async function modeAfterPress(before: string): Promise<string> {
     });
   }
   return modeInUrl();
+}
+
+/**
+ * Wait until the address says `margin` is `want`: the same throttle as above.
+ * Called before the request checks, so they also see what the wait let through.
+ * docs/postmortems/261025a-a-fixed-wait-raced-the-address-throttle.md
+ */
+async function marginSettles(want: string | null): Promise<void> {
+  const margin = () => new URLSearchParams(location.search).get("margin");
+  for (const until = Date.now() + 5_000; margin() !== want && Date.now() < until; ) {
+    await act(async () => {
+      await new Promise((go) => setTimeout(go, 10));
+    });
+  }
+  expect(margin(), "the address after pressing Marginalia").toBe(want);
 }
 
 /**
@@ -2232,9 +2251,9 @@ describe("a signed-out browser on a shared document", () => {
         expect(closed?.getAttribute("aria-pressed")).toBe("false");
         await act(async () => (closed as HTMLButtonElement).click());
         await settle();
+        await marginSettles("1");
         expect(outsidePublic(), "after turning marginalia on").toEqual([]);
         expect(trace.filter((r) => r.method !== "GET"), "after turning marginalia on").toEqual([]);
-        expect(new URLSearchParams(location.search).get("margin")).toBe("1");
         const toggle = host.querySelector<HTMLButtonElement>(".dock-modes [aria-pressed]");
         expect(toggle?.getAttribute("aria-label"), "the notes' toggle must stay drawn").toBe(
           MODE_LABEL.marginalia,
@@ -2246,9 +2265,9 @@ describe("a signed-out browser on a shared document", () => {
         ).not.toBeNull();
         await act(async () => (toggle as HTMLButtonElement).click());
         await settle();
+        await marginSettles(null);
         expect(outsidePublic(), "after pressing marginalia").toEqual([]);
         expect(trace.filter((r) => r.method !== "GET"), "after pressing marginalia").toEqual([]);
-        expect(new URLSearchParams(location.search).get("margin")).toBeNull();
         pressed.push(mode);
         continue;
       }
@@ -3247,10 +3266,10 @@ describe("a signed-in reader who does not own it", () => {
     for (const want of ["1", null]) {
       await act(async () => (toggle as HTMLButtonElement).click());
       await settle();
+      await marginSettles(want);
       const extra = outsidePublic().filter((r) => r.url !== "/api/jobs");
       expect(extra, `after pressing Marginalia to ${want}`).toEqual([]);
       expect(trace.filter((r) => r.method !== "GET")).toEqual([]);
-      expect(new URLSearchParams(location.search).get("margin")).toBe(want);
     }
     pressed.push("marginalia");
 
