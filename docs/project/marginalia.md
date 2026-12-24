@@ -334,7 +334,8 @@ Plan [261029c](../plans/261029c-ideas-off-by-default-and-quiz-in-the-margin.md).
   marginalia mode to the learn mode"*; plan
   [261029i](../plans/261029i-quiz-answered-in-the-margin-with-voice-and-a-quiet-green.md)). A press
   opens a small answer box under the question, with the microphone first and *Open in Quiz* (the
-  old press, `openQuizAt`) at the end of its row; the mark streams in under it. A microphone on
+  old press, `openQuizAt`) at the end of its row; the mark streams in under it, and *Show a
+  reference answer* sits last, shut until pressed (2026-12-24, Greg's `spya-z9qkzq`). A microphone on
   the question line opens the box listening, in one press. An answered question is ticked and sits
   on a pale green ground; deeper when the check said right, faded with a clock once it is due to
   be recalled (a day after a wrong, a week or more after a right), when its box opens empty. [quiz.md § Answered in the margin](quiz.md#answered-in-the-margin-and-a-quiet-green)

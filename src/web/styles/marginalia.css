@@ -644,7 +644,18 @@ p.marg-shut {
   outline-offset: 2px;
 }
 .marg-quiz-answer .quiz-reply { margin: 0; }
+/* The band's reference answer at the margin's size; the box's gap spaces it. */
+.marg-quiz-answer .quiz-reveal { margin: 0; }
+.marg-quiz-answer .quiz-disclose { font-size: max(var(--text-min), 0.75rem); text-align: left; }
+.marg-quiz-answer .quiz-disclose:focus-visible {
+  outline: 2px solid var(--highlight-text);
+  outline-offset: 2px;
+}
+.marg-quiz-answer .quiz-reference-text { font-size: inherit; line-height: inherit; }
+/* Outweigh the margin note's paragraph reset above. */
+.marg-quiz-answer .quiz-evidence { margin: 0.45rem 0 0; }
 @media (any-pointer: coarse) {
   .marg-quiz-talk { width: 40px; height: 40px; }
   .marg-quiz-more { min-height: 40px; display: inline-flex; align-items: center; }
+  .marg-quiz-answer .quiz-disclose { min-height: 40px; }
 }
