@@ -796,36 +796,17 @@ export const GATE_FIXTURES = [
 ] as const;
 
 /**
- * **Builds the test gate needs that the deploy does not ship**, each run as a
- * gate of its own after `npm run build`.
+ * **Every npm script that has to have run before the app's suite can be green**, in
+ * the order to run them. The deploy gate, `npm run check`, worktree setup
+ * (scripts/worktree-builds.ts) and the evidence a deploy accepts
+ * (scripts/deploy-evidence.ts) all want these.
  *
- * `npm run build` is Vercel's recipe and stays exactly that; the fleet
- * dashboard is box tooling, never deployed, so it does not belong in it. But
- * its tests read the built client, and the gate runs them in a fresh worktree
- * where nothing has been built — so without this, three fleet tests were red
- * at every commit and the test gate could not pass anywhere (2026-09-29). A
- * separate gate rather than part of `build`, so a failure names the tooling
- * rather than reading as a product build that will not ship.
- *
- * tests/deploy-checks.test.ts reads the suite's own "run `npm run build…`"
- * hints and fails when one names a script missing from here.
+ * Until 2026-12-24 it also held `build:fleet`, for three tests of the fleet
+ * dashboard. Those are the control plane's, and `npm run test:control-plane`
+ * builds that client itself. tests/deploy-checks.test.ts reads the app suite's own
+ * "run `npm run build…`" hints and fails when one names a script missing here.
  */
-export const GATE_TOOLING_BUILDS: readonly { gate: string; script: string }[] = [
-  { gate: "fleet client build", script: "build:fleet" },
-];
-
-/**
- * **Every npm script that has to have run before the suite can be green**, in
- * the order to run them: the product build, then the tooling builds above.
- *
- * Setup (scripts/worktree-builds.ts) reads this list. The deploy gate and
- * `npm run check` run the product build separately and read
- * GATE_TOOLING_BUILDS above for the rest. Until 2026-10-06 only the deploy
- * gate built both, so `check` was red on a clean checkout for three fleet
- * files and every fresh worktree started with five red files.
- * docs/plans/261006g-fresh-worktree-builds-once-so-five-reds-stop.md.
- */
-export const SUITE_BUILDS: readonly string[] = ["build", ...GATE_TOOLING_BUILDS.map((b) => b.script)];
+export const SUITE_BUILDS: readonly string[] = ["build"];
 
 export function missingGateFixtures(exists: (relPath: string) => boolean): string[] {
   return GATE_FIXTURES.filter((rel) => !exists(rel));

@@ -60,12 +60,7 @@ export type HealthReadings = Pick<HealthReport, "load" | "memory" | "swap" | "di
 
 export type TickHistory = Pick<StoreRead, "readings" | "unreadable">;
 
-/**
- * The preparation a diff can decide. The fleet client is deliberately not
- * here: its bundle compiles the commit's own sha in, so every commit is an
- * input to it and no list of paths can say when it is stale. It is asked
- * directly instead — `PreparationState.fleetBuiltFor`.
- */
+/** The preparation a diff can decide. */
 export type PreparationNeeds = {
   dependencies: boolean;
   migrations: boolean;
@@ -77,11 +72,6 @@ export type PreparationState = {
       explicit caveat. Null means no preparation has completed in this run. */
   preparedFor: string | null;
   needs: PreparationNeeds;
-  /** The sha and manifest **this process** last built and saw pass its
-      postcondition. Null until then, so a bundle already on disk when the loop
-      starts is never reused however well it is stamped: a stamp found on disk
-      says what a build observed, not what it read (tools/fleet/build-files.ts). */
-  fleetBuiltFor: { sha: string; manifest: string } | null;
 };
 
 /** `null` means the changed paths could not be classified, not that none changed. */
@@ -122,7 +112,6 @@ export function initialPreparationState(): PreparationState {
   return {
     preparedFor: null,
     needs: { dependencies: true, migrations: true },
-    fleetBuiltFor: null,
   };
 }
 

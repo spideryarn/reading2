@@ -155,8 +155,11 @@ cites is then the best account of it.
 
 ### Where the tests are
 
-All in `tests/`, flat, named for the module: `fleet-*.test.ts` and `fleet-*.test.tsx` (150 files on
-2026-10-07), `overseer-*.test.ts` (72), plus `readiness-*.test.ts` and `codex-usage.test.ts`. Ways
+**`npm run test:control-plane` runs them, and `npm test` does not**: run it before you push a change to this
+area ([testing.md § Two suites](testing.md#two-suites)). All in `tests/`, flat, named for the module: `fleet-*.test.ts` and `fleet-*.test.tsx` (150 files on
+2026-10-07), `overseer-*.test.ts` (72), plus `codex-usage.test.ts` and others listed in
+[`control-plane-tests.json`](../../tests/control-plane-tests.json). `readiness-*.test.ts` and
+`fleet-readiness*.test.ts` (bar `-route`) are the app's, and in `npm test`. Ways
 in: [`fleet-collect.test.ts`](../../tests/fleet-collect.test.ts),
 [`fleet-server-process.test.ts`](../../tests/fleet-server-process.test.ts),
 [`fleet-web.test.tsx`](../../tests/fleet-web.test.tsx),

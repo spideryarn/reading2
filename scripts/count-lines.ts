@@ -100,6 +100,7 @@ const CONFIG_FILES = new Set([
   "vite.api.config.ts",
   "vite.config.ts",
   "vitest.config.ts",
+  "vitest.control-plane.config.ts",
 ]);
 
 /**

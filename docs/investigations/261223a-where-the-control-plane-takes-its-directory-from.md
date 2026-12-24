@@ -38,12 +38,13 @@ remain, for 1d and 1e:
 
 | App file | Takes |
 |---|---|
-| `scripts/readiness-loop.ts` | `tools/fleet/` `build-files`, `build-stamp`, `health`; `tools/overseer/lock` |
+| `scripts/readiness-loop.ts` | `tools/fleet/health`; `tools/overseer/lock` |
 | `tools/readiness/readiness-loop.ts` | `computeVerdict` from `tools/fleet/health.ts` |
 | `tools/readiness/readiness-store.ts` | `writeAtomically` from `tools/overseer/jsonl.ts` |
 
 `scripts/attention-eval.ts` and `scripts/feedback-unswept.ts` import `tools/overseer/` too, and need an
-owner. `scripts/claude-accounts.ts` and `tools/fleet/git-env.ts` hold small copies of
+owner. Slice 1d's list, both directions with owners proposed, is
+[261224a](261224a-what-crosses-between-the-app-and-the-control-plane.md). `scripts/claude-accounts.ts` and `tools/fleet/git-env.ts` hold small copies of
 `tools/readiness/readiness-git.ts`, on purpose.
 
 ## Tool

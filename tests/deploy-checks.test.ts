@@ -29,7 +29,6 @@ import {
   findSecretsInBundle,
   GATE_FIXTURE_ROOT,
   GATE_FIXTURES,
-  GATE_TOOLING_BUILDS,
   SUITE_BUILDS,
   judgeClientBuild,
   judgeDeployments,
@@ -55,6 +54,7 @@ import {
   type VercelDeployment,
   postApplyProblems,
 } from "../scripts/deploy-checks.js";
+import { readControlPlaneTests } from "../scripts/test-suites.js";
 import { sslDecisionFor } from "../src/db/ssl.js";
 
 describe("what the command line asked for", () => {
@@ -1464,7 +1464,7 @@ describe("failingTestsFromReport", () => {
 /* What the gate builds before it tests                                */
 /* ------------------------------------------------------------------ */
 
-describe("GATE_TOOLING_BUILDS", () => {
+describe("SUITE_BUILDS", () => {
   const repo = path.resolve(import.meta.dirname, "..");
 
   function requestedBuilds(source: string): string[] {
@@ -1499,33 +1499,41 @@ describe("GATE_TOOLING_BUILDS", () => {
   });
 
   /* The suite says what it needs built in its own failure messages — "run
-     `npm run build:fleet` first" — so read the demand from there rather than
-     from a list somebody has to remember. The gate's worktree is a fresh
-     checkout: a build the suite asks for that the gate never runs is a set of
-     reds no commit can fix. On 2026-09-29 that was three fleet tests, and the
-     deploy's test gate could not go green anywhere. */
-  it("runs every build the test suite asks for", () => {
+     `npm run build` first" — so read the demand from there rather than from a
+     list somebody has to remember. The gate's worktree is a fresh checkout: a
+     build the suite asks for that the gate never runs is a set of reds no commit
+     can fix. The control plane's tests, and helpers only they name, are not this
+     suite's: `test:control-plane` makes their build. */
+  it("runs every build the app's test suite asks for", () => {
     const self = path.join(repo, "tests", "deploy-checks.test.ts");
+    const controlPlane = new Set(readControlPlaneTests(repo));
     const asked = new Set<string>();
-    for (const rel of readdirSync(path.join(repo, "tests"), { recursive: true, encoding: "utf8" })) {
-      const file = path.join(repo, "tests", rel);
-      if (file === self || !/\.(ts|tsx)$/.test(rel)) continue;
-      const source = readFileSync(file, "utf8");
+    const askedElsewhere = new Set<string>();
+    const sources = readdirSync(path.join(repo, "tests"), { recursive: true, encoding: "utf8" })
+      .filter((rel) => /\.(ts|tsx)$/.test(rel) && path.join(repo, "tests", rel) !== self)
+      .map((rel) => ({ rel: `tests/${rel}`, source: readFileSync(path.join(repo, "tests", rel), "utf8") }));
+    const isTest = (rel: string) => /\.test\.tsx?$/.test(rel);
+    const appTests = sources.filter(({ rel }) => isTest(rel) && !controlPlane.has(rel));
+    for (const { rel, source } of sources) {
       if (!source.includes("npm run build")) continue;
-      for (const script of requestedBuilds(source)) asked.add(script);
+      const name = path.basename(rel).replace(/\.tsx?$/, "");
+      const ours = isTest(rel) ? !controlPlane.has(rel) : appTests.some((t) => t.source.includes(name));
+      for (const script of requestedBuilds(source)) (ours ? asked : askedElsewhere).add(script);
     }
     /* A control: the scan must find the hints it is known to have, or an empty
        set passes this test by finding nothing. */
     expect(asked).toContain("build");
-    expect(asked).toContain("build:fleet");
+    expect(askedElsewhere).toContain("build:fleet");
 
     const run = new Set<string>(SUITE_BUILDS);
     expect([...asked].filter((s) => !run.has(s))).toEqual([]);
+    const scripts = JSON.parse(readFileSync(path.join(repo, "package.json"), "utf8")).scripts as Record<string, string>;
+    expect([...askedElsewhere].filter((s) => !run.has(s) && !scripts["test:control-plane"]?.includes(`${s} `))).toEqual([]);
   });
 
   it("names only scripts package.json has", () => {
     const scripts = JSON.parse(readFileSync(path.join(repo, "package.json"), "utf8")).scripts as Record<string, string>;
-    expect(GATE_TOOLING_BUILDS.filter((b) => !Object.hasOwn(scripts, b.script))).toEqual([]);
+    expect(SUITE_BUILDS.filter((script) => !Object.hasOwn(scripts, script))).toEqual([]);
   });
 });
 

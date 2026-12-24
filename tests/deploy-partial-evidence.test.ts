@@ -158,7 +158,7 @@ const run = (sha: string, outcome: FullRun["outcome"], over: Partial<FullRun> = 
 const red = (...failed: string[]): FullRun["outcome"] => ({ kind: "red-in-files", failed: failed as [string, ...string[]], files: 1800 });
 const green: FullRun["outcome"] = { kind: "pass", files: 1800 };
 
-function evidence(runs: FullRun[], changed: Record<string, string[] | null> = {}, gone: string[] = []) {
+function evidence(runs: FullRun[], changed: Record<string, string[] | null> = {}, gone: string[] = [], controlPlaneTests: string[] = []) {
   return partialEvidenceFor({
     sha: Y,
     runs,
@@ -167,6 +167,7 @@ function evidence(runs: FullRun[], changed: Record<string, string[] | null> = {}
     ancestors,
     changedSince: (x) => (x in changed ? (changed[x] ?? null) : []),
     existsAtCandidate: (p) => !gone.includes(p),
+    controlPlaneTests,
   });
 }
 
@@ -179,6 +180,23 @@ describe("partialEvidenceFor", () => {
       expect(e.from.sha).toBe(C);
       expect(e.sentence).toMatch(/cccccccc/);
     }
+  });
+
+  it("a control-plane test changed since is not this gate's to rerun", () => {
+    /* `npm test` does not have it, so naming it would be a rerun that never ran it. */
+    const e = evidence([run(C, green)], { [C]: ["tests/fleet-x.test.ts", "tests/new.test.ts"] }, [], ["tests/fleet-x.test.ts"]);
+    expect(e).toMatchObject({ kind: "rerun", files: ["tests/new.test.ts"] });
+  });
+
+  it("a run from before the suites were split does not answer for a commit after it", () => {
+    const split = ["package.json", "scripts/test-suites.ts", "tests/control-plane-tests.json", "vitest.config.ts", "vitest.control-plane.config.ts"];
+    const e = evidence([run(C, green)], { [C]: split });
+    expect(e.kind).toBe("run");
+    if (e.kind === "run") expect(e.why).toMatch(/harness changed.*test-suites/);
+  });
+
+  it("a file moving from one suite to the other means the whole suite, though the file itself did not change", () => {
+    expect(evidence([run(C, green)], { [C]: ["tests/control-plane-tests.json"] }).kind).toBe("run");
   });
 
   it("a green run on the commit itself leaves nothing to rerun", () => {
@@ -267,6 +285,8 @@ describe("isTestInfrastructure", () => {
     ["tests/helpers/seed.ts", true],
     ["tests/store-migration-registry.ts", true],
     ["scripts/vitest-outcome-reporter.ts", true],
+    ["scripts/test-suites.ts", true],
+    ["tests/control-plane-tests.json", true],
     ["scripts/db-test-create.ts", true],
     ["scripts/release-lock.ts", true],
     ["scripts/lockfile.ts", true],
@@ -316,7 +336,7 @@ describe("partialEvidenceFor's limits", () => {
     const e = partialEvidenceFor({
       sha: Y, runs: [run(B, green), run(C, green)], nowMs: NOW,
       isAncestor: (a, b) => a === b || b === Y,
-      ancestors, changedSince: () => [], existsAtCandidate: () => true,
+      ancestors, changedSince: () => [], existsAtCandidate: () => true, controlPlaneTests: [],
     });
     expect(e.kind).toBe("run");
   });
@@ -361,7 +381,7 @@ describe("partialEvidenceFor's limits", () => {
 const RUNNER = readinessRunnerPath("/home/greg/code/spideryarn2");
 const ENV = "e".repeat(64);
 const steps = (test: "clean" | "failed") =>
-  ["typecheck", "build", "build:fleet", "build:tooling", "test"].map((name) => ({
+  ["typecheck", "build", "test"].map((name) => ({
     name,
     gate: "unknown" as const,
     verdict: name === "test" ? test : ("clean" as const),

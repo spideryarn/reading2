@@ -3,6 +3,7 @@ import type { InlineConfig } from "vitest/node";
 import { defaultExclude, defineConfig } from "vitest/config";
 
 import { recordRefusal } from "./admission-journal.js";
+import { CONTROL_PLANE_LIST, filesOfTheOtherSuite, readControlPlaneTests } from "./scripts/test-suites.js";
 import { TEST_OUTCOME_FILE_ENV } from "./scripts/vitest-outcome-reporter.js";
 import { TEST_LANES, type TestLane } from "./tests/store-migration-registry.js";
 import { ACCOUNT_ROUTING_VARIABLES } from "./tests/helpers/account-neutral-env.js";
@@ -52,8 +53,11 @@ import {
  * redirect that silently does not happen is the failure this whole stage is
  * about, and a suite that reports success having quietly run against the shared
  * database looks exactly like one that worked.
+ *
+ * **The control plane's tests are not here.** They are a suite of their own,
+ * `npm run test:control-plane`, whose config imports the exports below.
  */
-const ALIAS = {
+export const ALIAS = {
   // Repeated from vite.config.ts on purpose: vitest loads this file INSTEAD of
   // that one, so an alias declared only there is invisible here, and a test
   // importing `@/…` fails to resolve while the dev server is perfectly happy.
@@ -66,6 +70,21 @@ function filesIn(lane: TestLane): string[] {
     .filter(([, l]) => l === lane)
     .map(([file]) => file)
     .sort();
+}
+
+/** The control plane's test files: excluded here, and all that vitest.control-plane.config.ts runs. */
+export const CONTROL_PLANE: readonly string[] = (() => {
+  const list = readControlPlaneTests(fileURLToPath(new URL(".", import.meta.url)));
+  if (list === null) throw new Error(`${CONTROL_PLANE_LIST} is missing, so the two suites cannot be told apart`);
+  return list;
+})();
+
+const elsewhere = filesOfTheOtherSuite(process.argv, CONTROL_PLANE);
+if (elsewhere.length > 0) {
+  throw new Error(
+    `not in this suite: ${elsewhere.join(" ")}. The control plane's tests run with \`npm run test:control-plane -- <files>\` ` +
+      "and the app's with `npm test -- <files>` (docs/project/testing.md § Two suites).",
+  );
 }
 
 const PRIVATE = filesIn("private-postgres");
@@ -176,14 +195,14 @@ for (const name of ACCOUNT_ROUTING_VARIABLES) delete process.env[name];
    children inherit it. tests/run-temp-root.test.ts checks from inside a worker. Plan 261009a. */
 makeRunTempRoot();
 
-const PARALLEL_WORKERS = workersForThisRun();
+export const PARALLEL_WORKERS = workersForThisRun();
 
 /**
  * What every project shares. Split out so the three differ **only** in the ways
  * they are supposed to: which files, which setup, and whether they are
  * serialised.
  */
-const COMMON = {
+export const COMMON = {
   environment: "node",
   /* **Vitest's default, written down because something now depends on it.**
      `src/process-state.ts` keeps the job queue's locks on `globalThis` so that
@@ -243,6 +262,9 @@ const COMMON = {
  */
 const NO_PROVIDER_CALLS = "./tests/setup/no-provider-calls.ts";
 
+/** The setup of a lane with no database and no storage. The control plane's suite uses it too. */
+export const UNIT_SETUP = [NO_PROVIDER_CALLS, "./tests/setup/unit-no-database.ts"];
+
 const OUTCOME_REPORTER = "./scripts/vitest-outcome-reporter.ts";
 
 export default defineConfig({
@@ -274,11 +296,11 @@ export default defineConfig({
              never collected — it did not fail, it was not found, which is the
              worst way for a test file to be absent. */
           include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
-          /* The two database lanes, subtracted. `defaultExclude` is spread back
+          /* The two database lanes and the control plane's suite, subtracted. `defaultExclude` is spread back
              in because naming `exclude` at all replaces vitest's own list, and
              dropping it would collect `node_modules` and `dist`. */
-          exclude: [...defaultExclude, ...PRIVATE, ...SHARED],
-          setupFiles: [NO_PROVIDER_CALLS, "./tests/setup/unit-no-database.ts"],
+          exclude: [...defaultExclude, ...PRIVATE, ...SHARED, ...CONTROL_PLANE],
+          setupFiles: UNIT_SETUP,
         },
       },
       {

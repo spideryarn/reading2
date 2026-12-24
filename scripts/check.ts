@@ -47,8 +47,6 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { GATE_TOOLING_BUILDS } from "./deploy-checks.js";
-
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FAST = process.argv.includes("--fast");
 const OFFLINE = process.argv.includes("--offline");
@@ -104,16 +102,6 @@ const STEPS: Step[] = [
     gate: true,
     argv: ["run", "--silent", "build"],
   },
-  /**
-   * What the suite reads that `build` does not make — today the fleet
-   * dashboard's client, which three fleet test files start a server against.
-   * Without these the test gate below was red in any checkout where nobody had
-   * run `build:fleet` by hand (queue entry qi-nwqfadjz, 2026-09-09): the
-   * `api-dist` failure written up on `build`, one build along. The list is the
-   * deploy gate's, so the two cannot drift, and tests/check-steps.test.ts holds
-   * the order. `--fast` keeps them: about 3 s, and the test gate reads them.
-   */
-  ...GATE_TOOLING_BUILDS.map((b): Step => ({ name: b.script, gate: true, argv: ["run", "--silent", b.script] })),
   {
     // Needs a database, whatever the flags say — see the header. Below `build`,
     // for the reason written on it.
@@ -383,6 +371,11 @@ if (OFFLINE) {
       "`npm run check` before quoting any of this as evidence.",
   );
 }
+
+/* Not a step above: the readiness loop runs this command, and the control plane's
+   tests are not evidence about the app. Said here so that nobody reads a green
+   check as having run them. docs/project/testing.md § Two suites. */
+console.log("\nNot run here: the control plane's tests. `npm run test:control-plane` runs them.");
 
 if (gateFailed) {
   console.error("\nA gate failed. That means something is newly wrong.");

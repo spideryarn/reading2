@@ -1,13 +1,10 @@
 /**
  * **`npm run check` builds everything the suite reads before it runs the suite.**
  *
- * Five test files read build output and fail, rather than skip, when it is
- * missing. `check` ran `npm run build` above its test gate and never
- * `build:fleet`, so three of them were red in any checkout where nobody had run
- * that by hand (queue entry qi-nwqfadjz, found by the readiness runner on
- * 2026-09-09). The deploy gate already had the list, `GATE_TOOLING_BUILDS`;
- * this holds `check` to the same one, and to the order, which is the half that
- * went wrong the first time (`build` below `test`, 2026-09-03).
+ * Some test files read build output and fail, rather than skip, when it is
+ * missing. This holds `check` to the deploy gate's own list, `SUITE_BUILDS`,
+ * and to the order, which is the half that went wrong the first time (`build`
+ * below `test`, 2026-09-03).
  *
  * It asks the script itself, with `--list`, rather than reading its source:
  * what is printed is what the loop would run.
@@ -20,7 +17,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { GATE_TOOLING_BUILDS } from "../scripts/deploy-checks.js";
+import { SUITE_BUILDS } from "../scripts/deploy-checks.js";
 
 const REPO = path.resolve(import.meta.dirname, "..");
 
@@ -67,11 +64,12 @@ describe("npm run check -- --list", () => {
       const test = steps.indexOf("test");
       expect(test).toBeGreaterThan(0);
 
-      const builds = ["build", ...GATE_TOOLING_BUILDS.map((b) => b.script)];
-      const at = builds.map((name) => steps.indexOf(name));
-      expect(at.every((i) => i > 0 && i < test), `${builds.join(", ")} in ${steps.join(", ")}`).toBe(true);
-      // And in the order the deploy gate runs them: `build`, then the tooling.
+      const at = SUITE_BUILDS.map((name) => steps.indexOf(name));
+      expect(at.every((i) => i > 0 && i < test), `${SUITE_BUILDS.join(", ")} in ${steps.join(", ")}`).toBe(true);
       expect(at).toEqual([...at].sort((a, b) => a - b));
+      /* The control plane's half must not come back into the app's gate: the
+         readiness loop runs this command. */
+      expect(steps.filter((name) => /fleet|control-plane/.test(name))).toEqual([]);
     });
   }
 });

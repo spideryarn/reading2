@@ -22,6 +22,7 @@ Up: [code-quality-overview.md](code-quality-overview.md)
 - [§ Run the suite in tmux](#run-the-suite-in-tmux-because-a-killed-run-and-a-passing-run-look-the-same) — `scripts/tmux-job.ts`, and a log with no `Test Files` line
 - [§ `.env.local` is loaded into tests](#envlocal-is-loaded-into-tests) — secrets scrubbed, `SPIDERYARN_OWNER_ID`, `runAsOwner`
 - [§ A nuqs write outlives the test that started it](#a-nuqs-write-outlives-the-test-that-started-it) — green tests, red run
+- [§ Two suites](#two-suites) — `npm test` is the app's; the control plane's tests have their own command
 - [§ Nothing under `tests/` may call a paid provider](#nothing-under-tests-may-call-a-paid-provider) — the fetch guard and its opt-out
 - [§ Mocks and fixtures that manufacture green](#mocks-and-fixtures-that-manufacture-green) — a test of a race that tests its own mock
 - [§ A suite that cannot run, and how to make it say so](#a-suite-that-cannot-run-and-how-to-make-it-say-so) — why a skip printed nothing (history), and `process.stderr.write`
@@ -39,9 +40,38 @@ npm run test:watch # while working
 ```
 
 **`npm test` needs a build first, and does not make one**: several files read `dist/` or
-`api-dist/` and fail, naming the command, when it is missing — `npm run build`, then
-`npm run build:fleet` for the fleet tests. `npm run worktree:setup` and `npm run check` both build;
-a bare `npm test` in a fresh clone does not.
+`api-dist/` and fail, naming the command, `npm run build`, when it is missing.
+`npm run worktree:setup` and `npm run check` both build; a bare `npm test` in a fresh clone does not.
+
+## Two suites
+
+`npm test` runs the app's tests. **The control plane's run separately**: the fleet dashboard, the
+Overseer, gjd-remote, the agent wrappers and the box.
+
+```bash
+npm run test:control-plane                             # builds the dashboard's client, then runs them all
+npm run test:control-plane -- tests/fleet-child.test.ts
+```
+
+Since 2026-12-24, because that code is moving to its own repo
+([the plan](../plans/261223a-pull-the-overseer-fleet-dashboard-and-gjd-remote-into-their-own-repo.md),
+slice 1d) and the app's readiness and deploys should not wait on it.
+
+- **Who runs it: whoever changes that code, before pushing.** `npm run check`, the readiness loop and
+  the deploy gate do not, and **nothing runs it on a timer**, so a red here is found only by somebody
+  running it. `npm run check` says so each time. After the move, that repo's own checks take over.
+- **Which suite a test is in**: [`tests/control-plane-tests.json`](../../tests/control-plane-tests.json)
+  lists the control plane's; every other test file is the app's. A new test of control-plane code goes on
+  the list.
+- **What holds the line**: [`tests/test-suites.test.ts`](../../tests/test-suites.test.ts) fails when a
+  test imports the other side's code, or an app test names a control-plane path, without an entry there
+  saying why. It cannot see a path built from pieces.
+- **Naming a file of the other suite is refused**, not skipped: vitest ignores a filter that matches
+  nothing when another one matches.
+- **It is admitted like any other run.**
+  [`vitest.control-plane.config.ts`](../../vitest.control-plane.config.ts) imports `vitest.config.ts`, so
+  it takes the same memory check, worker cap, temp directory and provider guard. It has one lane and no
+  database.
 
 Run [`npm run typecheck`](typechecking.md) alongside it before committing. The two catch different
 things and neither is a substitute for the other — vitest never looks at the types, and `tsc` never

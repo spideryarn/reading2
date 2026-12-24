@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "test": "vitest run",
+    "test:control-plane": "npm run --silent build:fleet && vitest run --config vitest.control-plane.config.ts",
     "brand:generate": "tsx scripts/generate-brand-assets.ts",
     "brand:og": "tsx scripts/make-og-card.ts",
     "brand:animation-preview": "tsx scripts/preview-logo-animation.ts",

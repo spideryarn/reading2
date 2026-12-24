@@ -40,8 +40,6 @@ const row = (name: string, verdict: CheckStep["verdict"]): CheckStep => ({ name,
 const CLEAN_ROWS = [
   row("typecheck", "clean"),
   row("build", "clean"),
-  row("build:fleet", "clean"),
-  row("build:tooling", "clean"),
   row("test", "clean"),
   row("cycles", "clean"),
 ];
@@ -254,14 +252,19 @@ describe("testEvidenceFor — when the deploy may skip running the suite", () =>
     const staleBundle = check({
       outcome: "fail",
       exit: 1,
-      counts: { kind: "check", steps: [row("typecheck", "clean"), row("build", "failed"), row("build:fleet", "clean"), row("test", "clean")] },
+      counts: { kind: "check", steps: [row("typecheck", "clean"), row("build", "failed"), row("test", "clean")] },
     });
     expectRun(evidence(read(staleBundle)), /`build` was failed/);
   });
 
-  it("runs the suite when a tooling build's row is missing", () => {
-    const noFleet = check({ counts: { kind: "check", steps: CLEAN_ROWS.filter((r) => r.name !== "build:fleet") } });
-    expectRun(evidence(read(noFleet)), /no `build:fleet` row/);
+  it("runs the suite when a build's row is missing", () => {
+    const noBuild = check({ counts: { kind: "check", steps: CLEAN_ROWS.filter((r) => r.name !== "build") } });
+    expectRun(evidence(read(noBuild)), /no `build` row/);
+  });
+
+  it("does not ask for the fleet dashboard's build, which left the app's suite on 2026-12-24", () => {
+    expect(CLEAN_ROWS.map((r) => r.name)).not.toContain("build:fleet");
+    expect(evidence(read(check())).kind).toBe("reuse");
   });
 
   it("reuses a check that failed only on a gate the deploy does not run", () => {

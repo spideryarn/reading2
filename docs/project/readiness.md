@@ -100,6 +100,12 @@ switches on with `SPIDERYARN_TEST_OUTCOME_FILE`. A later deploy reruns only thos
 Unlike `failedTestFiles` it does not come from matching text, and the tab does not read it. The
 wrapper is spawned from the runner checkout at the commit under test, so this needed no restart.
 
+**Since 2026-12-24 the suite is the app's alone**
+([testing.md § Two suites](testing.md#two-suites)), so readiness says nothing about the fleet dashboard,
+the Overseer or gjd-remote, and the loop no longer builds the dashboard's client. A record from before
+says what it always did, about its own commit, whose suite had both halves. A loop still running the
+older code does an unneeded build and its records are sound; restart it before `build:fleet` is deleted.
+
 ## Which test files failed
 
 A failed run's record names the test files that failed, and the tab has a **Failing test files**
@@ -214,7 +220,7 @@ to stop guessing (2026-10-06,
   touched a hand-kept list of paths, and the list had already missed one. The runner now builds it
   once per commit itself, remembers that build's manifest, never reuses a bundle it found on disk,
   and checks the result against `build-files.json` — every file the build wrote, with its hash —
-  and the stamp's sha.
+  and the stamp's sha. (Gone since 2026-12-24, with the tests that needed the build.)
 - **One environment variable pinned at a time.** `--dry-run=false` answered one inherited npm
   setting; `ignore_scripts` and `script_shell` did the same damage. The runner's children now start
   with every `npm_config_*` variable removed. A setting in a user-level npmrc is still not covered,

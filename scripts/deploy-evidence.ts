@@ -268,6 +268,8 @@ const TEST_INFRASTRUCTURE = [
   "tsconfig.json",
   "tsconfig.base.json",
   "scripts/vitest-outcome-reporter.ts",
+  /* Which files are the app's suite. The list itself is under tests/, so it counts already. */
+  "scripts/test-suites.ts",
   /* vitest-admission.ts imports these to see a deploy's lock (plan 261010j). */
   "scripts/release-lock.ts",
   "scripts/lockfile.ts",
@@ -279,7 +281,7 @@ export function isTestInfrastructure(p: string): boolean {
   return TEST_INFRASTRUCTURE.includes(p) || (p.startsWith("tests/") && !isTestFile(p));
 }
 
-/** A file vitest would collect: the include pattern in `vitest.config.ts`. */
+/** A test file of either suite: the include pattern in `vitest.config.ts`. */
 export function isTestFile(p: string): boolean {
   return /^tests\/.+\.test\.tsx?$/.test(p);
 }
@@ -317,8 +319,10 @@ export function partialEvidenceFor(opts: {
   changedSince: (x: string) => string[] | null;
   /** Does the candidate have this path? */
   existsAtCandidate: (p: string) => boolean;
+  /** The candidate's list of tests its app suite does not have (scripts/test-suites.ts). */
+  controlPlaneTests: readonly string[];
 }): PartialEvidence {
-  const { sha, runs, nowMs, isAncestor, ancestors, changedSince, existsAtCandidate } = opts;
+  const { sha, runs, nowMs, isAncestor, ancestors, changedSince, existsAtCandidate, controlPlaneTests } = opts;
   const related: FullRun[] = [];
   for (const r of runs) {
     const contains = isAncestor(r.sha, sha);
@@ -408,7 +412,8 @@ export function partialEvidenceFor(opts: {
   const failed = chosen.outcome.kind === "red-in-files" ? chosen.outcome.failed : [];
   const missing = failed.filter((p) => !existsAtCandidate(p) && !changed.includes(p));
   if (missing.length > 0) return refuse(`failed files are missing without a committed deletion: ${missing.join(" ")}`);
-  const files = [...new Set([...failed, ...changed.filter(isTestFile)])].filter(existsAtCandidate).sort();
+  const inThisSuite = (p: string) => isTestFile(p) && !controlPlaneTests.includes(p);
+  const files = [...new Set([...failed, ...changed.filter(inThisSuite)])].filter(existsAtCandidate).sort();
   if (files.length > RERUN_FILES_MAX) {
     return refuse(`${files.length} files to rerun — more than ${RERUN_FILES_MAX}, so the suite in all but name`);
   }

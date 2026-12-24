@@ -325,6 +325,13 @@ a red that belongs to no file — an unhandled error, a failing teardown, a run 
 whole suite — cannot be rerun in part; and a change to the harness since (anything under `tests/`
 that is not a test, `vitest.config.ts`, the lockfile …) means the whole suite.
 
+**The gate is the app's suite, not the control plane's**, since 2026-12-24
+([testing.md § Two suites](testing.md#two-suites)). The candidate's own
+`tests/control-plane-tests.json` says which files that leaves out, and a candidate from before it existed
+is still built and tested whole. **No run from before the split answers for a commit after it**: the
+split changed `vitest.config.ts`, so the first such deploy runs the whole suite unless the readiness loop
+has already passed that exact commit. Adding a file to that list has the same effect.
+
 A run still going does not count as the nearest; it only blocks runs on its own commit. If the partial
 gate selects a settled run and then refuses it, its reason also names one run still going on a
 descendant of that commit which the candidate contains, if there is one. That run may stand in

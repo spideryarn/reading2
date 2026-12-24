@@ -47,6 +47,7 @@
        than restating them — one manifest, one verdict per file. The tests
        project checks that file too; a file in two projects is fine. */
     "vitest.config.ts",
+    "vitest.control-plane.config.ts",
     /* `vitest.spike.config.ts` was here, and was deleted with stage T-D on
        2026-09-04 along with tests/setup/spike-db.ts: the private-postgres
        project and tests/setup/private-db*.ts are what replaced them. */

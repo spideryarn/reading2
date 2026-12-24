@@ -5,7 +5,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -49,7 +49,6 @@ import {
 import {
   advanceRunner,
   CHECK_TIMEOUT_MS,
-  ensureFleetClient,
   localDatabaseEnv,
   prepareRunner,
   readinessCheckEnv,
@@ -70,9 +69,6 @@ import {
   runnerChildEnv,
   stampTree,
 } from "../tools/readiness/readiness-git.js";
-import { BUILD_FILES_FILE, fleetBundleProblem } from "../tools/fleet/build-files.js";
-import { BUILD_STAMP_FILE } from "../tools/fleet/build-stamp.js";
-import { FIXTURE_FONT, FIXTURE_JS, writeFleetBundle, type FixtureStamp } from "./helpers/fleet-bundle-fixture.js";
 
 const scratchDirectories: string[] = [];
 
@@ -242,7 +238,6 @@ function preparedAt(
   return {
     preparedFor: sha,
     needs: { dependencies: false, migrations: false, ...needs },
-    fleetBuiltFor: { sha, manifest: "fixture manifest" },
   };
 }
 
@@ -267,38 +262,6 @@ function withEnv<T>(extra: Record<string, string>, action: () => T): T {
 const npmConfigNames = (env: NodeJS.ProcessEnv): string[] =>
   Object.keys(env).filter((name) => name.toLowerCase().startsWith("npm_config_"));
 
-function fleetDist(runner: string): string {
-  return path.join(runner, "tools", "fleet", "web", "dist");
-}
-
-type SeenAtBuild = { entry: boolean; stamp: boolean; manifest: boolean };
-
-/**
- * A stand-in for `npm run build:fleet` that **records what was on disk at the
- * moment it was called**, then does whatever `write` says and exits as told.
- * Looking before writing is what makes the pre-build removal testable: a fake
- * that simply overwrites cannot tell whether the old files were cleared first.
- */
-function fakeFleetBuild(
-  runner: string,
-  write: (dist: string, attempt: number) => void,
-  exit: (attempt: number) => Partial<FakeCommandResult> = () => ({}),
-): { exec: typeof runCommand; seen: SeenAtBuild[] } {
-  const dist = fleetDist(runner);
-  const seen: SeenAtBuild[] = [];
-  const exec: typeof runCommand = (cwd, command, args) => {
-    expect({ cwd, command, args }).toEqual({ cwd: runner, command: "npm", args: ["run", "build:fleet"] });
-    seen.push({
-      entry: existsSync(path.join(dist, "index.html")),
-      stamp: existsSync(path.join(dist, BUILD_STAMP_FILE)),
-      manifest: existsSync(path.join(dist, BUILD_FILES_FILE)),
-    });
-    write(dist, seen.length);
-    return commandResult(exit(seen.length));
-  };
-  return { exec, seen };
-}
-
 /** The real `runCommand`, with a note of each git subcommand it was asked for. */
 function gitSpy(): { exec: typeof runCommand; subcommands: () => string[] } {
   const asked: string[] = [];
@@ -310,10 +273,6 @@ function gitSpy(): { exec: typeof runCommand; subcommands: () => string[] } {
     subcommands: () => [...asked],
   };
 }
-
-const NOTHING_THERE: SeenAtBuild ={ entry: false, stamp: false, manifest: false };
-
-const cleanBundle = (sha: string): FixtureStamp => ({ kind: "known", sha, dirty: false });
 
 function scratchRunner(name: string): string {
   const runner = mkdtempSync(path.join(tmpdir(), `readiness-${name}-`));
@@ -362,7 +321,6 @@ function realNpmCiDeps(sourceEnv: NodeJS.ProcessEnv): PreparationDeps {
 
 function preparationFakes(over: Partial<PreparationDeps> = {}): {
   calls: Array<{ command: string; args: readonly string[] }>;
-  builds: ReturnType<typeof vi.fn<PreparationDeps["buildFleetClient"]>>;
   deps: PreparationDeps;
 } {
   const calls: Array<{ command: string; args: readonly string[] }> = [];
@@ -371,13 +329,10 @@ function preparationFakes(over: Partial<PreparationDeps> = {}): {
     calls.push({ command, args: [...args] });
     return execImpl(cwd, command, args, sourceEnv);
   });
-  const builds = vi.fn<PreparationDeps["buildFleetClient"]>(over.buildFleetClient);
   return {
     calls,
-    builds,
     deps: {
       exec,
-      buildFleetClient: builds,
       databaseEnv: over.databaseEnv ?? (() => ({})),
       stamp: over.stamp ?? (() => clean(SHA_B)),
     },
@@ -597,7 +552,6 @@ describe("runner preparation follows the checked-out state", () => {
     expect(initialPreparationState()).toEqual({
       preparedFor: null,
       needs: { dependencies: true, migrations: true },
-      fleetBuiltFor: null,
     });
   });
 
@@ -640,8 +594,7 @@ describe("runner preparation follows the checked-out state", () => {
     prepareRunner("/runner", state, SHA_B, deps);
 
     /* Spelt out, so that a name dropped from the shared constant is noticed
-       here as well as by the classifier's own cases above. No fleet path is on
-       it: the bundle is asked which commit it is, not guessed from a diff. */
+       here as well as by the classifier's own cases above. */
     expect(calls[0]).toEqual({
       command: "git",
       args: [
@@ -702,24 +655,24 @@ describe("runner preparation follows the checked-out state", () => {
   it("keeps successful partial work pending when a later preparation step fails", () => {
     const state = preparedAt(SHA_A);
     let installAttempts = 0;
-    let buildAttempts = 0;
+    let migrateAttempts = 0;
     let target = SHA_B;
     const { deps } = preparationFakes({
       exec: (_cwd, command, args) => {
         if (command === "git" && args[0] === "diff") {
-          return commandResult({ stdout: target === SHA_B ? "package-lock.json\n" : "" });
+          return commandResult({ stdout: target === SHA_B ? "package-lock.json\ndrizzle/0053_new_table.sql\n" : "" });
         }
         if (command === "npm" && args[0] === "ci") installAttempts += 1;
+        if (command === "npm" && args[1] === "db:migrate") {
+          migrateAttempts += 1;
+          if (migrateAttempts === 1) return commandResult({ status: 1, stderr: "migration failed" });
+        }
         return commandResult();
-      },
-      buildFleetClient: () => {
-        buildAttempts += 1;
-        if (buildAttempts === 1) throw new Error("fleet build failed");
       },
       stamp: () => clean(target),
     });
 
-    expect(() => prepareRunner("/runner", state, SHA_B, deps)).toThrow(/fleet build failed/);
+    expect(() => prepareRunner("/runner", state, SHA_B, deps)).toThrow(/migration failed/);
     expect(state.preparedFor).toBe(SHA_A);
     expect(state.needs.dependencies).toBe(true);
 
@@ -731,7 +684,7 @@ describe("runner preparation follows the checked-out state", () => {
 
   it("narrows successful classification to the preparation its paths need", () => {
     const state = preparedAt(SHA_A);
-    const { calls, builds, deps } = preparationFakes({
+    const { calls, deps } = preparationFakes({
       exec: (_cwd, command, args) =>
         command === "git" && args[0] === "diff"
           ? commandResult({ stdout: "drizzle/0053_new_table.sql\n" })
@@ -742,22 +695,19 @@ describe("runner preparation follows the checked-out state", () => {
 
     expect(calls.some((call) => call.command === "npm" && call.args[0] === "ci")).toBe(false);
     expect(calls).toContainEqual({ command: "npm", args: ["run", "db:migrate"] });
-    expect(builds).toHaveBeenCalledWith("/runner", SHA_B, state);
     expect(state.preparedFor).toBe(SHA_B);
   });
 
   it("does not change preparation without a validated target", () => {
     const state = preparedAt(SHA_A, { dependencies: true });
-    const { calls, builds, deps } = preparationFakes();
+    const { calls, deps } = preparationFakes();
 
     prepareRunner("/runner", state, null, deps);
 
     expect(calls).toEqual([]);
-    expect(builds).not.toHaveBeenCalled();
     expect(state).toEqual({
       preparedFor: SHA_A,
       needs: { dependencies: true, migrations: false },
-      fleetBuiltFor: { sha: SHA_A, manifest: "fixture manifest" },
     });
   });
 
@@ -798,223 +748,6 @@ describe("runner preparation follows the checked-out state", () => {
   });
 });
 
-describe("the fleet client is built by this process, for this commit, and checked", () => {
-  it("clears the entry, the stamp and the manifest before it builds", () => {
-    const runner = scratchRunner("fleet-clear");
-    writeFleetBundle(fleetDist(runner), cleanBundle(SHA_A));
-    const state = preparedAt(SHA_A);
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-
-    /* Three separate facts, so that leaving any one of the three in place is
-       its own failure. */
-    expect(build.seen).toHaveLength(1);
-    expect(build.seen[0]?.entry, "index.html was still there when the build started").toBe(false);
-    expect(build.seen[0]?.stamp, "build-stamp.json was still there when the build started").toBe(false);
-    expect(build.seen[0]?.manifest, "build-files.json was still there when the build started").toBe(false);
-    expect(state.fleetBuiltFor?.sha).toBe(SHA_B);
-  });
-
-  it("does not reuse a bundle it found on disk at start, however well stamped", () => {
-    const runner = scratchRunner("fleet-found");
-    writeFleetBundle(fleetDist(runner), cleanBundle(SHA_B));
-    expect(fleetBundleProblem(fleetDist(runner), SHA_B)).toBeNull();
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-
-    expect(build.seen).toEqual([NOTHING_THERE]);
-    expect(state.fleetBuiltFor?.sha).toBe(SHA_B);
-  });
-
-  it("builds once per commit: a second look at an intact bundle builds nothing", () => {
-    const runner = scratchRunner("fleet-once");
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-
-    expect(build.seen).toHaveLength(1);
-  });
-
-  it("does not reuse a different whole bundle substituted at the same commit", () => {
-    const runner = scratchRunner("fleet-replaced");
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-    const original = readFileSync(path.join(fleetDist(runner), BUILD_FILES_FILE), "utf8");
-
-    // A hand-run build can consume an untracked source and still stamp clean.
-    // Removing that source afterwards leaves another valid bundle at this SHA.
-    writeFleetBundle(fleetDist(runner), cleanBundle(SHA_B), { entry: "<!doctype html><p>different build</p>\n" });
-    expect(fleetBundleProblem(fleetDist(runner), SHA_B)).toBeNull();
-    expect(readFileSync(path.join(fleetDist(runner), BUILD_FILES_FILE), "utf8")).not.toBe(original);
-
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-
-    expect(build.seen).toHaveLength(2);
-    expect(readFileSync(path.join(fleetDist(runner), BUILD_FILES_FILE), "utf8")).toBe(original);
-  });
-
-  it.each([
-    ["dirty", { ...clean(SHA_B), dirty: true }],
-    ["unknown", { kind: "unknown", why: "git status timed out" }],
-    ["at another sha", clean(SHA_A)],
-  ] as const)("rebuilds after the post-build tree was %s, even if it is later clean at the target", (_name, stamp) => {
-    const runner = scratchRunner("fleet-unproven-tree");
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-    const { deps } = preparationFakes({
-      buildFleetClient: (cwd, target, preparation) => ensureFleetClient(cwd, target, preparation, build.exec),
-      stamp: () => stamp,
-    });
-
-    expect(() => prepareRunner(runner, state, SHA_B, deps)).toThrow(/preparation.*not latched/);
-    expect(state.preparedFor).toBeNull();
-    expect(state.fleetBuiltFor).toBeNull();
-    prepareRunner(runner, state, SHA_B, { ...deps, stamp: () => clean(SHA_B) });
-
-    expect(build.seen).toHaveLength(2);
-    expect(state.preparedFor).toBe(SHA_B);
-  });
-
-  it("checks the tree after rebuilding an already prepared commit", () => {
-    const runner = scratchRunner("fleet-rebuild-tree");
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-    const { deps } = preparationFakes({
-      buildFleetClient: (cwd, target, preparation) => ensureFleetClient(cwd, target, preparation, build.exec),
-    });
-    prepareRunner(runner, state, SHA_B, deps);
-    rmSync(path.join(fleetDist(runner), FIXTURE_FONT));
-
-    expect(() => prepareRunner(runner, state, SHA_B, {
-      ...deps, stamp: () => ({ ...clean(SHA_B), dirty: true }),
-    })).toThrow(/preparation.*not latched/);
-    expect(state.preparedFor).toBeNull();
-    expect(state.fleetBuiltFor).toBeNull();
-
-    prepareRunner(runner, state, SHA_B, deps);
-    expect(build.seen).toHaveLength(3);
-  });
-
-  it("rebuilds a bundle it built itself once a file of it has gone", () => {
-    const runner = scratchRunner("fleet-gone");
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-
-    rmSync(path.join(fleetDist(runner), FIXTURE_FONT));
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-
-    expect(build.seen).toHaveLength(2);
-    expect(fleetBundleProblem(fleetDist(runner), SHA_B)).toBeNull();
-  });
-
-  /* The case the path list could never get right (GPT Sol's R724-01): the
-     commit changed nothing the diff is asked about, and the bundle on disk is
-     a perfectly good build — of the previous commit. Through `prepareRunner`,
-     because that is where a diff used to decide this. */
-  it("rebuilds for a new commit even when the diff between the two is empty", () => {
-    const runner = scratchRunner("fleet-a-to-b");
-    writeFleetBundle(fleetDist(runner), cleanBundle(SHA_A));
-    const state = preparedAt(SHA_A);
-    const build = fakeFleetBuild(runner, (dist) => writeFleetBundle(dist, cleanBundle(SHA_B)));
-    const { calls, deps } = preparationFakes({
-      buildFleetClient: (cwd, target, preparation) => ensureFleetClient(cwd, target, preparation, build.exec),
-    });
-
-    prepareRunner(runner, state, SHA_B, deps);
-
-    expect(calls.map((call) => `${call.command} ${call.args[0]}`)).toEqual(["git diff"]);
-    expect(build.seen).toEqual([NOTHING_THERE]);
-    expect(state).toEqual({
-      preparedFor: SHA_B,
-      needs: { dependencies: false, migrations: false },
-      fleetBuiltFor: { sha: SHA_B, manifest: readFileSync(path.join(fleetDist(runner), BUILD_FILES_FILE), "utf8") },
-    });
-  });
-
-  /* A build that exits 0 is not a build that worked. Each of these writes
-     something different and wrong, and none may be latched. The predicates
-     themselves are taken apart one at a time in fleet-build-files.test.ts;
-     these show the runner asks. */
-  it.each<[string, (dist: string) => void, RegExp]>([
-    ["nothing at all", () => undefined, /no build-files\.json/],
-    [
-      "an index.html and nothing else",
-      (dist) => {
-        mkdirSync(dist, { recursive: true });
-        writeFileSync(path.join(dist, "index.html"), "<!doctype html>\n");
-      },
-      /no build-files\.json/,
-    ],
-    [
-      "a whole bundle with an empty index.html",
-      (dist) => {
-        writeFleetBundle(dist, cleanBundle(SHA_B));
-        truncateSync(path.join(dist, "index.html"), 0);
-      },
-      /index\.html is 0 bytes/,
-    ],
-    [
-      "a whole bundle with truncated JavaScript",
-      (dist) => {
-        writeFleetBundle(dist, cleanBundle(SHA_B));
-        truncateSync(path.join(dist, FIXTURE_JS), 10);
-      },
-      /is 10 bytes/,
-    ],
-    ["a whole bundle stamped for another commit", (dist) => writeFleetBundle(dist, cleanBundle(SHA_C)), /was built at 5{40}, not 4{40}/],
-    [
-      "a whole bundle stamped dirty",
-      (dist) => writeFleetBundle(dist, { kind: "known", sha: SHA_B, dirty: true }),
-      /uncommitted changes/,
-    ],
-  ])("refuses a build that exits 0 having written %s", (_name, write, expected) => {
-    const runner = scratchRunner("fleet-hollow");
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(runner, write);
-
-    expect(() => ensureFleetClient(runner, SHA_B, state, build.exec)).toThrow(expected);
-    expect(() => ensureFleetClient(runner, SHA_B, state, build.exec)).toThrow(/build:fleet exited 0/);
-
-    expect(build.seen).toHaveLength(2);
-    expect(state.fleetBuiltFor).toBeNull();
-  });
-
-  it("forgets what it built when the next build fails, and trusts nothing that build left", () => {
-    const runner = scratchRunner("fleet-partial");
-    const dist = fleetDist(runner);
-    const state = initialPreparationState();
-    const build = fakeFleetBuild(
-      runner,
-      (target, attempt) => {
-        /* The failed attempt leaves a complete, valid-looking bundle behind:
-           the worst thing a failed build can leave. */
-        writeFleetBundle(target, cleanBundle(attempt === 1 ? SHA_A : SHA_B));
-      },
-      (attempt) => (attempt === 2 ? { status: 1, stderr: "vite failed" } : {}),
-    );
-    ensureFleetClient(runner, SHA_A, state, build.exec);
-    expect(state.fleetBuiltFor?.sha).toBe(SHA_A);
-
-    expect(() => ensureFleetClient(runner, SHA_B, state, build.exec)).toThrow(/vite failed/);
-
-    expect(state.fleetBuiltFor).toBeNull();
-    expect(existsSync(path.join(dist, "index.html"))).toBe(false);
-    expect(existsSync(path.join(dist, BUILD_STAMP_FILE))).toBe(false);
-    expect(existsSync(path.join(dist, BUILD_FILES_FILE))).toBe(false);
-
-    ensureFleetClient(runner, SHA_B, state, build.exec);
-    expect(build.seen).toEqual([NOTHING_THERE, NOTHING_THERE, NOTHING_THERE]);
-    expect(state.fleetBuiltFor?.sha).toBe(SHA_B);
-  });
-});
-
 describe("runner preparation latches only what it prepared", () => {
   it("keeps pending needs when this call did not run dependency or migration preparation", () => {
     const state = preparedAt(SHA_B, { dependencies: true, migrations: true });
@@ -1028,12 +761,11 @@ describe("runner preparation latches only what it prepared", () => {
 
   it("skips classification when preparation is already latched to the target", () => {
     const state = preparedAt(SHA_B);
-    const { calls, builds, deps } = preparationFakes();
+    const { calls, deps } = preparationFakes();
 
     prepareRunner("/runner", state, SHA_B, deps);
 
     expect(calls.some((call) => call.command === "git" && call.args[0] === "diff")).toBe(false);
-    expect(builds).toHaveBeenCalledWith("/runner", SHA_B, state);
   });
 
   it("distinguishes an unknown classification from no changed paths", () => {

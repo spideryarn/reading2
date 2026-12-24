@@ -318,22 +318,17 @@ weaker test and proves nothing.
 `api-dist/vercel.js` is missing until `npm run build` runs, which `tests/cold-start-lazy-imports.test.ts`
 and `tests/pdf-bundle-trace.test.ts` both say out loud rather than skipping. The bare-run half was not
 re-measured, so the 95 above is still the 2026-09-01 figure and the two numbers are no longer a pair.
-**And a second cause since** (seen 2026-09-29, not counted): the fleet tests that read the built
-dashboard client — `fleet-composed-access`, `fleet-decisions-route`, `fleet-reports-route` — are red
-until `npm run build:fleet` runs, and say so.
-**Since 2026-10-06 `worktree:setup` runs both builds itself**, so successful builds remove the
-missing-output failures from those five files. Every session had been reporting the same five, and
-noise that size hides a real red. It costs
-about 19 s and 16 MB (measured at load 17: `build` 16.5 s, `build:fleet` 2.7 s). The list is
-`SUITE_BUILDS` (`scripts/deploy-checks.ts`): `build` followed by `GATE_TOOLING_BUILDS`, the extra
-builds the deploy gate and `npm run check` also run. A build that fails is printed as `FAIL` and
-setup carries on, so a broken trunk still gives you a tree
+**Since 2026-10-06 `worktree:setup` runs that build itself**, because every session had been reporting
+the same missing-output reds, and noise that size hides a real one. It costs about 17 s. The list is
+`SUITE_BUILDS` (`scripts/deploy-checks.ts`), which the deploy gate and `npm run check` also run. A build
+that fails is printed as `FAIL` and setup carries on, so a broken trunk still gives you a tree
 to fix it in. **The output is only as new as that build**: a bare `npm test` does not rebuild, and
-`npm run check` does. The five files still fail with no build —
-[the plan](../plans/261006g-fresh-worktree-builds-once-so-five-reds-stop.md) has the run that shows it.
-The line vitest reports for the fleet ones is `process.exit unexpectedly called with "2"`, with a
+`npm run check` does.
+**The fleet dashboard's client is not built here** since 2026-12-24: `npm run test:control-plane` builds
+it for the tests that read it ([testing.md § Two suites](testing.md#two-suites)). Run one of those
+some other way with no build and vitest reports `process.exit unexpectedly called with "2"`, with a
 stack into `tools/fleet/server.ts`, which reads as a wiring failure; the sentence naming the build
-is on stderr above it (2026-09-09, in a docs-only diff). A third red in a loaded full run is no
+is on stderr above it. Another red in a loaded full run is no
 missing build at all: `tests/fetch.test.ts` holds a wall-clock budget of 400 ms, measured at about
 478 ms under load ~40 on 2026-09-08, and passes alone.
 The suite has grown 477 → 786 files in six days, which is why a bare count ages badly; what did not

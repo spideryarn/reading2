@@ -75,8 +75,6 @@ import {
   type PreparationState,
   type TickDecision,
 } from "../tools/readiness/readiness-loop.js";
-import { BUILD_ENTRY_FILE, BUILD_FILES_FILE, fleetBundleProblem } from "../tools/fleet/build-files.js";
-import { BUILD_STAMP_FILE } from "../tools/fleet/build-stamp.js";
 import {
   GIT_TIMEOUT_MS,
   runnerChildEnv,
@@ -546,132 +544,8 @@ export function preparationEnv(runner: string, sha: string): NodeJS.ProcessEnv {
   return { [READINESS_PREPARATION_ENV]: JSON.stringify(preparation) };
 }
 
-/**
- * **Build the fleet client for the runner's bare test check, and abort
- * preparation if that build fails.**
- *
- * `tests/fleet-decisions-route.test.ts` imports `tools/fleet/server.ts`, and
- * that module refuses at startup unless `tools/fleet/web/dist/index.html`
- * exists. `check`'s build step is `build:client && build:api` — `build:fleet` is
- * in neither. So the test failed in any checkout where nobody happened to run
- * that by hand, which a machine-made worktree never does. Measured on
- * 2026-09-09: it failed in this runner's first recorded check and passed
- * immediately after `npm run build:fleet`.
- *
- * (This paragraph used to say the test *read* `dist`. It does not, and the
- * difference matters to anyone trying to fix it: nothing rebuilds when the
- * built content is stale, because nothing reads the content at all — an
- * `index.html` from any past build satisfies it. GPT Sol's F8, 2026-09-09.)
- *
- * That is the same class `scripts/check.ts`'s own header says it fixed once for
- * `api-dist` — *"npm run check was red on a clean checkout for everybody who had
- * not happened to run the API build by hand"* — recurring for the fleet client.
- * **The real repair is a step in `check.ts`**, so that every checkout gets it
- * rather than only this one, and since 2026-10-06 it has one: `check` runs
- * every `GATE_TOOLING_BUILDS` script above its test gate
- * (docs/plans/261006g-fresh-worktree-builds-once-so-five-reds-stop.md). This
- * stays for the two things that step does not do: scripts/readiness-run.ts's
- * `test` check runs a bare `npm test`, which builds nothing, and a build that
- * fails here aborts the tick instead of being recorded as a red check. When
- * preparation needs a fleet rebuild and then runs `check`, the client is built
- * twice. Creating the runner also runs setup's builds first.
- *
- * The output is gitignored (`dist/`, unanchored), so it does not dirty the tree
- * the record is about — verified, not assumed. A failed build aborts this tick
- * and remains pending for the next one; running the known-broken prerequisite
- * into the suite would manufacture the permanent false red this exists to
- * prevent.
- *
- * ## When it builds: once per commit, by this process, and never on trust
- *
- * Until 2026-10-06 a rebuild was decided by whether the diff between two shas
- * touched a hand-kept list of paths, and the build was believed if
- * `index.html` existed afterwards. Both could say yes with nothing behind it
- * (GPT Sol's R724-01 and R724-03): the list had already missed a real input,
- * `src/dictation-limits.ts`, and an empty file exists. And no list could have
- * been complete, because the build compiles the commit's own sha into the
- * bundle — every commit is an input.
- *
- * So the question is put to the artefact and to this process's own memory, and
- * a build is skipped only when both answer:
- *
- *  1. **this process built these files for this sha** (`fleetBuiltFor`, which
- *     retains the manifest as well as the sha). A bundle found
- *     on disk is not reused, however well it is stamped: its stamp is what some
- *     build observed about HEAD, not what that build read, and a hand-run build
- *     can consume an untracked file and still stamp itself clean (P3R-01);
- *  2. **it is still whole** — `fleetBundleProblem` re-hashes every file the
- *     build said it wrote, and reads the stamp.
- *
- * Otherwise the manifest, the stamp and the entry are removed first, so that
- * nothing an earlier build left can stand in for this one; and after an exit 0
- * the same check is the postcondition. `fleetBuiltFor` is set only once that
- * has passed. The cost is one build per new dev sha, about four seconds beside
- * a 26-minute check.
- */
-export function ensureFleetClient(
-  runner: string,
-  target: string,
-  preparation: Pick<PreparationState, "fleetBuiltFor">,
-  exec: typeof runCommand = runCommand,
-): void {
-  const dist = path.join(runner, "tools", "fleet", "web", "dist");
-  const previous = preparation.fleetBuiltFor;
-  preparation.fleetBuiltFor = null;
-  if (previous?.sha === target && fleetBundleProblem(dist, target, previous.manifest) === null) {
-    preparation.fleetBuiltFor = previous;
-    return;
-  }
-
-  /* From here until the postcondition passes, this process has built nothing
-     it can vouch for. Said first, so that no way out of this function — a
-     removal that throws included — leaves the old claim standing. */
-  removeFleetBundleMarkers(dist);
-  const built = exec(runner, "npm", ["run", "build:fleet"]);
-  if (!commandSucceeded(built)) {
-    let cleanup = "";
-    try {
-      /* A failed build can still have written every file. Nothing it left may
-         be what the next tick, or the suite, finds. */
-      removeFleetBundleMarkers(dist);
-    } catch (error) {
-      cleanup = `; what it left behind could not be removed: ${(error as Error).message}`;
-    }
-    throw new Error(`building the fleet client prerequisite failed: ${usefulOutput(built)}${cleanup}`);
-  }
-  const problem = fleetBundleProblem(dist, target);
-  if (problem !== null) {
-    throw new Error(`build:fleet exited 0 but the bundle in ${dist} is not a whole build of ${target}: ${problem}`);
-  }
-  const manifest = readFileSync(path.join(dist, BUILD_FILES_FILE), "utf8");
-  // Check the exact manifest being remembered against disk before publishing
-  // build memory. A later whole replacement must rebuild too.
-  const changed = fleetBundleProblem(dist, target, manifest);
-  if (changed !== null) {
-    throw new Error(`the fleet bundle changed while its build was being recorded: ${changed}`);
-  }
-  preparation.fleetBuiltFor = { sha: target, manifest };
-}
-
-/**
- * Removes the three files that let a bundle be believed: the manifest that says
- * the build finished, the stamp that says which commit, and the entry the
- * server looks for. The manifest goes first, so that a removal interrupted half
- * way leaves a bundle that is refused rather than one that is merely older.
- *
- * `rmSync` without `recursive`, deliberately: a directory at one of these paths
- * is not something a build made, and it throws rather than being quietly
- * deleted.
- */
-function removeFleetBundleMarkers(dist: string): void {
-  for (const name of [BUILD_FILES_FILE, BUILD_STAMP_FILE, BUILD_ENTRY_FILE]) {
-    rmSync(path.join(dist, name), { force: true });
-  }
-}
-
 export type PreparationDeps = {
   exec: (cwd: string, command: string, args: readonly string[], sourceEnv?: NodeJS.ProcessEnv) => CommandResult;
-  buildFleetClient: (runner: string, target: string, preparation: Pick<PreparationState, "fleetBuiltFor">) => void;
   databaseEnv: (runner: string) => NodeJS.ProcessEnv;
   /** A sha only names the prepared files when the clean tree is still there. */
   stamp: (cwd: string) => TreeStamp;
@@ -707,7 +581,6 @@ function latchPreparation(
     return;
   }
   preparation.preparedFor = null;
-  preparation.fleetBuiltFor = null;
   const found = tree.kind === "unknown"
     ? `the tree could not be stamped: ${tree.why}`
     : `the tree was at ${tree.sha}${tree.dirty ? " and dirty" : ""}`;
@@ -723,7 +596,6 @@ export function prepareRunner(
   deps: PreparationDeps = {
     exec: (cwd, command, args, sourceEnv) =>
       runCommand(cwd, command, args, COMMAND_TIMEOUT_MS, sourceEnv),
-    buildFleetClient: ensureFleetClient,
     databaseEnv: runnerLocalDatabaseEnv,
     stamp: stampTree,
   },
@@ -757,10 +629,7 @@ export function prepareRunner(
     }
   }
 
-  deps.buildFleetClient(runner, target, preparation);
-
-  // The fleet bundle can need rebuilding even at an already-prepared sha.
-  // Its config-load stamp cannot vouch for source edits during compilation.
+  // Asked even at an already-prepared sha: the tree may have been edited since.
   latchPreparation(preparation, target, deps.stamp(runner));
   /* Keep every classified need pending until the whole attempt latches.
      Otherwise B can install successfully, fail later, then leave its

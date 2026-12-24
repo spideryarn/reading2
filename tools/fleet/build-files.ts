@@ -21,10 +21,10 @@
  * a hand-run build can consume an untracked source file, stamp itself
  * `{sha, dirty: false}`, and survive that file's removal (GPT Sol's P3R-01,
  * 2026-10-06). The manifest proves the files are the ones that build wrote; it
- * cannot prove what that build read. So the readiness runner never reuses a
- * bundle it did not build itself — `scripts/readiness-loop.ts` §
- * `ensureFleetClient` — and this function is its postcondition and its
- * "is it still there" check, not a licence to skip a build.
+ * cannot prove what that build read. So it is not a licence to skip a build.
+ *
+ * Its one caller was the readiness runner, which stopped building this client on
+ * 2026-12-24 (plan 261223a, slice 1d). Only tests call it now.
  */
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";

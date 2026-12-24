@@ -72,7 +72,6 @@ import {
   failingTestsFromReport,
   findSecretsInBundle,
   GATE_FIXTURE_ROOT,
-  GATE_TOOLING_BUILDS,
   judgeClientBuild,
   judgeDeployments,
   stagedTooLong,
@@ -100,6 +99,7 @@ import {
 } from "./deploy-checks.js";
 import { storageBucketProblems } from "./storage-buckets.js";
 import { agreeingWithExit, rerunVerdict, testOutcomeFrom, TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
+import { readControlPlaneTests } from "./test-suites.js";
 import { TEST_OUTCOME_FILE_ENV } from "./vitest-outcome-reporter.js";
 import { deployTestWorkers } from "../vitest-admission.js";
 import {
@@ -487,9 +487,10 @@ function recordDeployRun(rec: DeployRunRecord | DeployRunStartedRecord): boolean
 /**
  * **May `sha`'s test gate rerun only some files?** — `partialEvidenceFor`
  * over the deploy's own runs and the readiness loop's, asked at the gate so a
- * run that finished meanwhile counts. `existsAt` answers for the candidate.
+ * run that finished meanwhile counts. `existsAt` and `controlPlaneTests` answer
+ * for the candidate.
  */
-function partialEvidenceAt(sha: string, existsAt: (p: string) => boolean): PartialEvidence {
+function partialEvidenceAt(sha: string, existsAt: (p: string) => boolean, controlPlaneTests: readonly string[]): PartialEvidence {
   const nowMs = Date.now();
   const own = deployFullRuns();
   if ("why" in own) return { kind: "run", why: own.why };
@@ -518,6 +519,7 @@ function partialEvidenceAt(sha: string, existsAt: (p: string) => boolean): Parti
       return r.code === 0 ? r.out.split("\0").filter(Boolean) : null;
     },
     existsAtCandidate: existsAt,
+    controlPlaneTests,
   });
 }
 
@@ -1087,11 +1089,13 @@ function gatesAt(sha: string): void {
     }
     gate("build", built.code === 0, () => explainBuildFailure(built.out));
 
-    /* What the tests need built beyond what ships. After `unmask()`, because
-       these are not Vercel builds and the pruning is about Vercel's upload. */
-    for (const b of GATE_TOOLING_BUILDS) {
-      const r = run("npm", ["run", "--silent", b.script], { cwd: wt, env: BUILD_ENV });
-      gate(b.gate, r.code === 0, () => tail(r.out, 20));
+    /* **The candidate says which tests its own suite has.** One from before the
+       control plane's tests left it (2026-12-24) still runs them all, and three
+       of them read the dashboard's built client. */
+    const controlPlaneTests = readControlPlaneTests(wt);
+    if (controlPlaneTests === null) {
+      const r = run("npm", ["run", "--silent", "build:fleet"], { cwd: wt, env: BUILD_ENV });
+      gate("fleet client build", r.code === 0, () => tail(r.out, 20));
     }
 
     /* Only the tests need the personal state, so only they get it. */
@@ -1164,7 +1168,7 @@ function gatesAt(sha: string): void {
     const evidence = testEvidenceAt(sha);
     /* Both stores decide before any shortcut: a newer deploy red must block
        an older readiness green, even on this exact commit. */
-    const partial = partialEvidenceAt(sha, (p) => existsSync(path.join(wt, p)));
+    const partial = partialEvidenceAt(sha, (p) => existsSync(path.join(wt, p)), controlPlaneTests ?? []);
     if (evidence.kind === "reuse" && partial.kind === "rerun" && partial.from.source === "readiness" &&
         partial.from.id === evidence.record.runId && partial.from.sha === sha && partial.files.length === 0) {
       testEvidenceNote = `test: ${evidence.sentence}`;

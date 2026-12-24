@@ -2,18 +2,17 @@
  * **Build what the test suite reads, so a fresh worktree's first `npm test`
  * is not red for a reason that is nobody's.**
  *
- * Five test files read build output — `api-dist/vercel.js`, and the fleet
- * dashboard's client under `tools/fleet/web/dist/` — and fail loudly rather
- * than skip when it is missing, which is right. A new worktree has neither, so
- * until 2026-10-06 every agent's first run had the same five reds and every
+ * Some test files read build output (`api-dist/vercel.js`) and fail loudly
+ * rather than skip when it is missing, which is right. A new worktree has none,
+ * so until 2026-10-06 every agent's first run had the same reds and every
  * session reported them, and noise that size hides a real red.
- * `npm run worktree:setup` now runs this once: about 19 s, 16 MB.
+ * `npm run worktree:setup` now runs this once: about 17 s. The fleet
+ * dashboard's client is not here: `npm run test:control-plane` builds it.
  *
  * The list is `SUITE_BUILDS`, shared with the deploy gate and `npm run check`.
  *
  * **A failed build is reported, not fatal, and does not stop the others.** A
- * trunk whose build is broken must not stop an agent getting a tree to fix it
- * in, and a broken product build should not cost the fleet tests theirs.
+ * trunk whose build is broken must not stop an agent getting a tree to fix it in.
  *
  * **What this does not do is keep the build current.** The output is as old as
  * the last build, so a change to what the API bundle imports is not seen by a
