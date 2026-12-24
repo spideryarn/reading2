@@ -36,7 +36,7 @@
  * mark stands in the box's place and reopens it. The paragraph button is
  * untouched: it still waits in the composer and stores no origin.
  */
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
 import { MessagesSquare, Sprout } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -107,6 +107,19 @@ export function summaryLevelOrigin(
 /** The owner's empty state, before the press has started anything. */
 export const SIMPLE_NONE_OWNER = "Nobody has asked for a plain-words version of this one yet.";
 
+/**
+ * **The button under the last paragraph, on each length, and where it goes** —
+ * Greg, 2026-11-24 (spya-aga3yj): somebody who reads Brief to the end and wants
+ * more may never have noticed the control at the top. It says that control's
+ * own words, so it also points at it. Both lengths are stored together or not
+ * at all, so the other one is always there to read.
+ * docs/plans/261224e-a-button-under-the-summary-to-the-other-length.md.
+ */
+export const SIMPLE_OTHER_LENGTH: Record<SimpleLevel, { to: SimpleLevel; label: string }> = {
+  brief: { to: "fuller", label: "Want more detail? Read Fuller" },
+  fuller: { to: "brief", label: "Want it shorter? Read Brief" },
+};
+
 /** On Fuller, while Brief can already be read and Fuller cannot. */
 export const SIMPLE_FULLER_PENDING = "Brief is ready. Fuller is still being written.";
 
@@ -129,6 +142,7 @@ export function SimplePanel({
   level,
   onJump,
   onAskChat,
+  onOtherLength,
 }: {
   access: SimpleAccess;
   /** Which level to draw. The band's control offers Brief and Fuller; old rows may also retain the removed middle level (plan 261004f). */
@@ -142,8 +156,29 @@ export function SimplePanel({
    * no chat. docs/plans/261004a-ask-about-a-summary-paragraph-in-chat.md.
    */
   onAskChat?: ((paragraphText: string) => void) | undefined;
+  /**
+   * **Show the other length**: the band's own press, the same one its control
+   * at the top makes. Absent, no button is drawn. For a visitor too: both
+   * lengths came with the page.
+   */
+  onOtherLength?: ((next: SimpleLevel) => void) | undefined;
 }) {
   useRenderCount("SimplePanel");
+  /* **A press on the button at the foot starts the other length at its top.**
+     The two share this scroller, so without it the reader lands at the foot of
+     words they have not read. Focus goes to the paragraphs, so the next Tab is
+     their first link. After the new length is drawn, and only for that button:
+     the control at the top, Back and Forward leave the scroll alone. */
+  const scroller = useRef<HTMLDivElement>(null);
+  const paras = useRef<HTMLDivElement>(null);
+  const fromFoot = useRef<SimpleLevel | null>(null);
+  useLayoutEffect(() => {
+    const pressed = fromFoot.current;
+    fromFoot.current = null;
+    if (pressed !== level) return;
+    paras.current?.focus({ preventScroll: true });
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [level]);
   const owner = access.kind === "owner" ? access.owner : null;
   /* The owner's alone: the visitor's arm must have nothing to press. */
   const askChat = access.kind === "owner" ? onAskChat : undefined;
@@ -204,7 +239,7 @@ export function SimplePanel({
     );
 
   return (
-    <div className="summ-scroll simple-scroll">
+    <div ref={scroller} className="summ-scroll simple-scroll">
       {owner?.error && <ReadError error={owner.error} onRetry={owner.retryRead} />}
       {owner?.status === "loading" && !early && <BandWaiting className="summ-quiet">Looking for the plain-words version…</BandWaiting>}
       {owner && early && (
@@ -240,7 +275,7 @@ export function SimplePanel({
             This describes an older version of the article.
           </StaleNotice>
           <TooltipGroup delay={{ open: 350, close: 120 }} timeoutMs={500}>
-            <div className="simple-paras">
+            <div ref={paras} className="simple-paras" tabIndex={-1}>
               {/* Keyed on the words: the list is replaced whole on a re-run and
                   never reordered, and two identical paragraphs would be a
                   write-time bug rather than a state to draw. */}
@@ -249,6 +284,23 @@ export function SimplePanel({
               ))}
             </div>
           </TooltipGroup>
+          {/* Here and not under `EarlyBrief`: only a stored summary is sure to
+              have the other length, and so only here is a press sure not to
+              start a model call. */}
+          {onOtherLength && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="simple-other-length"
+              onClick={() => {
+                fromFoot.current = SIMPLE_OTHER_LENGTH[level].to;
+                onOtherLength(SIMPLE_OTHER_LENGTH[level].to);
+              }}
+            >
+              {SIMPLE_OTHER_LENGTH[level].label}
+            </Button>
+          )}
           {owner?.simple && levelChats !== null && (
             <LevelAsk summary={owner.simple} level={level} chats={levelChats} />
           )}

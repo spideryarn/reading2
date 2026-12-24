@@ -145,7 +145,7 @@ vi.mock("../src/web/useJobs.js", async () => {
   };
 });
 
-const { SIMPLE_FULLER_NOT_WRITTEN, SIMPLE_FULLER_PENDING, SIMPLE_NONE_OWNER, SIMPLE_NONE_VISITOR, SimplePanel } = await import(
+const { SIMPLE_OTHER_LENGTH, SIMPLE_FULLER_NOT_WRITTEN, SIMPLE_FULLER_PENDING, SIMPLE_NONE_OWNER, SIMPLE_NONE_VISITOR, SimplePanel } = await import(
   "../src/web/SimplePanel.js"
 );
 const { BlockLinkProvider } = await import("../src/web/BlockLinkCard.js");
@@ -985,6 +985,103 @@ describe("Summary's band, arriving on an old link", () => {
     await band("owner");
     expect(host.querySelector("input[type=range]"), "the slider is gone").toBeNull();
     expect(host.querySelector(".summ-controls")?.textContent).toBe("BriefFullerThread");
+  });
+});
+
+/* ------------------------------------------- the button to the other length -- */
+
+/**
+ * **Under the last paragraph, a button to the other length** — Greg,
+ * 2026-11-24 (spya-aga3yj): *"when they get to the bottom and they want more
+ * information"*. docs/plans/261224e-a-button-under-the-summary-to-the-other-length.md.
+ */
+describe("the button to the other length", () => {
+  const button = (): HTMLButtonElement | null => host.querySelector("button.simple-other-length");
+
+  async function mount(which: "owner" | "visitor", search = "?mode=summary"): Promise<void> {
+    const { NuqsAdapter } = await import("nuqs/adapters/react");
+    history.replaceState(null, "", `/read/a-piece${search}`);
+    const inner =
+      which === "owner"
+        ? createElement(SummaryBand, { slug: "a-piece", article: ARTICLE, onJump: () => {} })
+        : createElement(VisitorSummaryBand, {
+            slug: "a-piece",
+            simple: { levels: artefact().levels },
+            thread: undefined,
+            article: ARTICLE,
+            onJump: () => {},
+          });
+    await act(async () => root.render(createElement(NuqsAdapter, null, inner)));
+    await settle();
+  }
+
+  /** nuqs writes the address late: unwaited, it lands in a later test and moves its view. */
+  async function addressSays(summary: string | null): Promise<void> {
+    await vi.waitFor(() => expect(new URLSearchParams(location.search).get("summary")).toBe(summary));
+  }
+
+  it.each(["owner", "visitor"] as const)(
+    "goes to Fuller and back, each from its top, and asks the model nothing (%s)",
+    async (which) => {
+      artefactStatus = 200;
+      await mount(which);
+      for (const [from, to, words] of [
+        ["brief", "Fuller", FULLER_TEXT],
+        ["fuller", "Brief", WHAT],
+      ] as const) {
+        expect(button()?.textContent).toBe(SIMPLE_OTHER_LENGTH[from].label);
+        /* After the last paragraph, not above them. */
+        const last = [...host.querySelectorAll(".simple-para")].at(-1) as Element;
+        expect(last.compareDocumentPosition(button() as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const scroller = host.querySelector(".simple-scroll") as HTMLElement;
+        scroller.scrollTop = 400;
+        await act(async () => button()?.click());
+        await settle();
+        expect(chosen()).toBe(to);
+        expect(text()).toContain(words);
+        expect(scroller.scrollTop, "the new length starts at its top").toBe(0);
+        expect(document.activeElement).toBe(host.querySelector(".simple-paras"));
+      }
+      await addressSays(null);
+      expect(posts).toEqual([]);
+    },
+  );
+
+  it("leaves the top control's own press where the reader was", async () => {
+    artefactStatus = 200;
+    await mount("owner");
+    const scroller = host.querySelector(".simple-scroll") as HTMLElement;
+    scroller.scrollTop = 400;
+    await pressSegment("Fuller");
+    await settle();
+    expect(chosen()).toBe("Fuller");
+    expect(scroller.scrollTop).toBe(400);
+    await addressSays("fuller");
+  });
+
+  it("is not there with nothing stored, on the early Brief, or after a failed first write", async () => {
+    const onOtherLength = () => {};
+    const failed = { message: "It stopped.", retryable: true, retry: null };
+    const none = { status: "none", simple: null } as const;
+    for (const over of [
+      none,
+      { ...none, preview: artefact().levels.brief, starting: true },
+      { ...none, preview: artefact().levels.brief, failed },
+    ]) {
+      await act(async () =>
+        root.render(
+          <SimplePanel access={{ kind: "owner", owner: owner(over) }} level="brief" onJump={() => {}} onOtherLength={onOtherLength} />,
+        ),
+      );
+      expect(button()).toBeNull();
+    }
+    /* A failed rewrite keeps both stored lengths, so it keeps the button. */
+    await act(async () =>
+      root.render(
+        <SimplePanel access={{ kind: "owner", owner: owner({ failed }) }} level="brief" onJump={() => {}} onOtherLength={onOtherLength} />,
+      ),
+    );
+    expect(button()).not.toBeNull();
   });
 });
 
