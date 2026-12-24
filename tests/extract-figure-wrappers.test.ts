@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readability } from "@mozilla/readability";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { readArticle } from "../src/extract.js";
 import { removePlatformFurniture } from "../src/furniture.js";
@@ -38,7 +38,9 @@ import {
   withProtectionDisabled,
 } from "../src/protect.js";
 
-beforeAll(loadMathsRenderer);
+/* At the top level, not in a `beforeAll`: a hook is timed, and early in a full
+   run this import can wait longer than that behind every other file's. */
+await loadMathsRenderer();
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures/figure-wrappers");
 const load = (name: string) => readFile(path.join(DIR, name), "utf8");

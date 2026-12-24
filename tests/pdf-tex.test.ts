@@ -14,7 +14,7 @@
  * subscript glued to its base (`Yt+1`) and the stacked fraction split over
  * lines, exactly as the real text layer holds them.
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Pass0, PdfRecord } from "../src/pdf.js";
 import { check } from "../src/pdf-score.js";
 import { structuralIssues } from "../src/pdf-integrity.js";
@@ -24,7 +24,9 @@ import { loadMathsRenderer } from "../src/maths-server.js";
 
 /* temml, loaded the one way there is (src/maths-server.ts): without it every
    formula is refused, as in a stage that forgot to load it. */
-beforeAll(loadMathsRenderer);
+/* At the top level, not in a `beforeAll`: a hook is timed, and early in a full
+   run this import can wait longer than that behind every other file's. */
+await loadMathsRenderer();
 
 const PAGE = [
   "Mutual information [12] can measure the dependence in the spiking between two neurons:",
