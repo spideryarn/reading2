@@ -457,9 +457,9 @@ export async function ownedArticleIdentity(
  * we commit**, and answer its id, or the tagged 400 / 404 `articleIdForOwned`
  * throws.
  *
- * A serialising lock held by four stores that keep runs, threads or briefs per
- * article: chat, searches, referee criteria and Skim briefs all read the
- * current state and then write a new one, and two requests doing that at once
+ * A serialising lock held by five stores that keep runs, threads, briefs or
+ * terms per article: chat, searches, referee criteria, Skim briefs and added
+ * glossary terms all read the current state and then write a new one, and two requests doing that at once
  * would otherwise both win.
  *
  * **The owner is in the locking statement, not looked up before it.** An

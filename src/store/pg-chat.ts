@@ -75,7 +75,7 @@ import {
   withTurn,
 } from "../chat.js";
 import { getDb } from "../db/client.js";
-import { chatMessages, chatThreads } from "../db/schema.js";
+import { articles, chatMessages, chatThreads } from "../db/schema.js";
 import { log } from "../log.js";
 import { currentOwnerId } from "../owner.js";
 import type {
@@ -443,12 +443,16 @@ export async function citeCheckConflictOf(
 }
 
 async function citeCheckHolder(articleId: string, origin: CiteCheckOrigin): Promise<string | null> {
+  /* The failed transaction has released its article lock. Check ownership in
+     this read too: its old id can now belong to the transfer's recipient. */
   const [row] = await getDb()
     .select({ id: chatThreads.id })
     .from(chatThreads)
+    .innerJoin(articles, eq(articles.id, chatThreads.articleId))
     .where(
       and(
         eq(chatThreads.articleId, articleId),
+        eq(articles.ownerId, currentOwnerId()),
         eq(chatThreads.originMode, "cite-check"),
         eq(chatThreads.originItemId, origin.itemId),
         eq(chatThreads.originBlockId, origin.blockId),

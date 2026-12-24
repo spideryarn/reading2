@@ -73,7 +73,8 @@ import {
   transferArticle,
   transferBetween,
 } from "../src/store/pg-article-transfer.js";
-import { pgChatStore } from "../src/store/pg-chat.js";
+import { CITE_CHECK_INDEX, citeCheckConflictOf, pgChatStore } from "../src/store/pg-chat.js";
+import { pgGlossaryLookupStore } from "../src/store/pg-lookups.js";
 import { pgRefereeCriteriaStore } from "../src/store/pg-referee-criteria.js";
 import { pgSearchStore } from "../src/store/pg-searches.js";
 import { pgShelfStore } from "../src/store/pg-shelf.js";
@@ -404,6 +405,8 @@ async function conversation(slug: string, status: "done" | "error" | "pending" =
   return { threadId: thread.id, user, reply, attempt };
 }
 
+const LOOKUP = { answer: "A plant", citations: [], searches: 1, model: "test", at: "2026-12-24T00:00:00.000Z" };
+
 /**
  * **Every write that takes `lockArticleRow`**: each makes what it needs as the
  * old owner, then returns the write to race.
@@ -452,6 +455,9 @@ const LOCKED_WRITES: readonly (readonly [string, (slug: string) => Promise<() =>
   ["search begin", async (slug) => () => pgSearchStore.begin(slug, "feedfacefeedface", "my private search", "meaning")],
   ["criterion begin", async (slug) => () =>
     pgRefereeCriteriaStore.begin(slug, "feedfacefeedface", "my private criterion", { kind: "single" })],
+  /* This article has no glossary, so a write that gets past the lock answers "no-glossary". */
+  ["glossary addTerm", async (slug) => () =>
+    pgGlossaryLookupStore.addTerm(slug, { name: "moss", quote: "moss", lookup: LOOKUP })],
 ];
 
 /* --------------------------------------------------------------- the move -- */
@@ -489,6 +495,26 @@ describe("transferArticle — the move", () => {
     );
     expect(answer).toMatchObject({ status: 404 });
     expect(await countOn("skim_briefs", a.id)).toBe(0);
+  });
+
+  it("does not return the recipient's cite-check thread from the post-rollback conflict lookup", async () => {
+    const a = await seed("cite-check-conflict-transfer");
+    const origin = { mode: "cite-check", itemId: mintId(), blockId: a.block, quote: "A cited work" } as const;
+    const conflict = Object.assign(new Error("duplicate"), { code: "23505", constraint: CITE_CHECK_INDEX });
+    const start = () => pgChatStore.begin(a.slug, { threadId: mintId(), question: "Does it?", origin });
+    const original = await runAsOwner(ALICE as OwnerId, start);
+    expect(await runAsOwner(ALICE as OwnerId, () => citeCheckConflictOf(conflict, a.id, origin)))
+      .toMatchObject({ threadId: original.thread.id });
+
+    expect(await transferBetween({ articleId: a.id, from: ALICE, to: BOB, actor: ADMIN }))
+      .toMatchObject({ kind: "transferred" });
+    const recipient = await runAsOwner(BOB as OwnerId, start);
+
+    /* The failed transaction's article id still names this article, but it no
+       longer authorises Alice's error handler to read Bob's replacement. */
+    expect(await runAsOwner(ALICE as OwnerId, () => citeCheckConflictOf(conflict, a.id, origin))).toBeNull();
+    expect(await runAsOwner(BOB as OwnerId, () => citeCheckConflictOf(conflict, a.id, origin)))
+      .toMatchObject({ threadId: recipient.thread.id });
   });
 
   /* Only the owner changes here, and the rows stay, so a write that got past

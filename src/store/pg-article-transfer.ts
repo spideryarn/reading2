@@ -52,10 +52,10 @@
  *
  * ## What is not fenced (recorded, D2 residual)
  *
- * An old owner's write that takes no article lock, but resolved the article id
- * before this commits and inserts after it, lands on the new owner's article. It
- * needs the old owner to be writing to it in the milliseconds the press runs;
- * any later request of theirs gets a 404. The writes under `lockArticleRow`
+ * An old owner's write that does not re-check ownership under the article lock,
+ * but resolved the article id before this commits and inserts after it, lands on
+ * the new owner's article. It needs the old owner to be writing to it in the
+ * milliseconds the press runs; any later request of theirs gets a 404. The writes under `lockArticleRow`
  * (src/store/pg.ts) re-check the owner and are refused; fencing the rest is
  * queued, not built.
  */
