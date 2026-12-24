@@ -48,6 +48,7 @@ const PUBLISHER_FORMULA = ".katex, .mwe-math-element";
  */
 export function canonicaliseMaths(doc: Document): number {
   let converted = 0;
+  const links = linkCounts(doc);
   for (const math of [...doc.querySelectorAll("math")]) {
     /* Replacing an outer formula can detach a nested candidate that was already
        copied into this snapshot. It is no longer a formula in the document. */
@@ -59,7 +60,7 @@ export function canonicaliseMaths(doc: Document): number {
     const display =
       math.getAttribute("display") === "block" ||
       wrapper.matches(".katex-display, .mwe-math-element-block");
-    if (replace(wrapper, tex, display)) converted++;
+    if (replace(wrapper, tex, display, links)) converted++;
   }
   for (const script of [...doc.querySelectorAll("script[type]")]) {
     const type = script.getAttribute("type")?.trim() ?? "";
@@ -69,12 +70,13 @@ export function canonicaliseMaths(doc: Document): number {
     const preview = script.previousElementSibling;
     if (
       preview?.classList.contains("MathJax_Preview") &&
-      (preview.matches("a") || preview.querySelector("a") !== null || isLinkTarget(preview))
+      (preview.matches("a") || preview.querySelector("a") !== null || isLinkTarget(preview, links))
     ) {
       continue;
     }
-    if (!replace(script, script.textContent ?? "", display)) continue;
+    if (!replace(script, script.textContent ?? "", display, links)) continue;
     converted++;
+    /* It holds no `<a>`, by the test above, so `links` stays right. */
     if (preview?.classList.contains("MathJax_Preview")) preview.remove();
   }
   return converted;
@@ -167,35 +169,56 @@ function onlyElement(el: Element, child: Element): boolean {
  * delete the link's target — stage 3 repoints fragment links to our ids by the
  * author's id (src/blocks.ts § retargetAnchors) — so it is left alone (K3).
  */
-export function isLinkTarget(el: Element): boolean {
-  const ids = [el, ...el.querySelectorAll("[id], [name]")]
+function isLinkTarget(el: Element, links: ReadonlyMap<string, number>): boolean {
+  return [el, ...el.querySelectorAll("[id], [name]")]
     .flatMap((node) => [node.getAttribute("id"), node.getAttribute("name")])
-    .filter((id): id is string => !!id);
-  if (!ids.length) return false;
-  const targets = fragmentTargets(el.ownerDocument);
-  return ids.some((id) => targets.has(id));
+    .some((id) => !!id && links.has(id));
+}
+
+/** The fragment each link in `root` points at, percent-decoded, one entry per link. */
+function linkedFragments(root: Document | Element): string[] {
+  return [...root.querySelectorAll('a[href^="#"]')].map((a) => {
+    const fragment = (a.getAttribute("href") ?? "").slice(1);
+    try {
+      return decodeURIComponent(fragment);
+    } catch {
+      return fragment;
+    }
+  });
 }
 
 /**
- * Every fragment a link in the page points at, percent-decoded. Exported for
- * src/latexml.ts, whose rewrites ask it of many elements on one page and keep
- * the linked ids rather than only declining.
+ * Every fragment a link in the page points at. Exported for src/latexml.ts,
+ * whose rewrites ask it of many elements on one page and keep the linked ids
+ * rather than only declining.
  */
 export function fragmentTargets(doc: Document): Set<string> {
-  return new Set(
-    [...doc.querySelectorAll('a[href^="#"]')].map((a) => {
-      const fragment = (a.getAttribute("href") ?? "").slice(1);
-      try {
-        return decodeURIComponent(fragment);
-      } catch {
-        return fragment;
-      }
-    }),
-  );
+  return new Set(linkedFragments(doc));
+}
+
+/**
+ * How many links point at each fragment, counted once: asking the page again
+ * for every formula was a third of a long page's import. **Counts, not a set**,
+ * because a formula can hold the last link to a later one, and replacing it
+ * takes that link away: `forgetLinks`.
+ */
+function linkCounts(doc: Document): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const fragment of linkedFragments(doc)) counts.set(fragment, (counts.get(fragment) ?? 0) + 1);
+  return counts;
+}
+
+/** Take the links inside `el`, which is about to leave the page, out of `links`. */
+function forgetLinks(el: Element, links: Map<string, number>): void {
+  for (const fragment of linkedFragments(el)) {
+    const left = (links.get(fragment) ?? 0) - 1;
+    if (left > 0) links.set(fragment, left);
+    else links.delete(fragment);
+  }
 }
 
 /** Swap `el` for `\(tex\)` / `\[tex\]`, if the reading view would draw it. */
-function replace(el: Element, raw: string, display: boolean): boolean {
+function replace(el: Element, raw: string, display: boolean, links: Map<string, number>): boolean {
   /* The parent, not `el`: a MathJax `<script>` is itself in the skip list. */
   if (el.parentElement?.closest(SKIP)) return false;
   /* A MathJax source nested in another publisher's formula is part of that
@@ -203,7 +226,7 @@ function replace(el: Element, raw: string, display: boolean): boolean {
   if (el.tagName.toLowerCase() === "script" && el.parentElement?.closest(PUBLISHER_FORMULA)) {
     return false;
   }
-  if (isLinkTarget(el)) return false;
+  if (isLinkTarget(el, links)) return false;
   const tex = withoutStyleWrapper(raw.trim());
   const [open, close] = display ? ["\\[", "\\]"] : ["\\(", "\\)"];
   /* The reading view ends a span at the first closer it meets, escaped or not
@@ -211,6 +234,7 @@ function replace(el: Element, raw: string, display: boolean): boolean {
      spacing, `\\[0.4em]`, holds no closer and is fine. */
   if (!tex || tex.includes(close)) return false;
   if (!texWouldDraw(tex, display)) return false;
+  forgetLinks(el, links);
   el.replaceWith(el.ownerDocument.createTextNode(`${open}${tex}${close}`));
   return true;
 }

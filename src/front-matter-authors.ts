@@ -181,8 +181,19 @@ function elementsHiddenByStyleRules(doc: Document): Set<Element> {
     }
   }
   const view = doc.defaultView;
-  if (!view) return candidates;
-  for (const el of [...candidates]) if (!styleHides(view.getComputedStyle(el))) candidates.delete(el);
+  const sheet = doc.styleSheets[0];
+  if (!view || !sheet || candidates.size === 0) return candidates;
+  /* JSDOM resolves an element's text colour before it answers for any property,
+     and an unset colour is inherited, so each candidate cost its parent's whole
+     cascade too: about half this pass on RFC 9110, with its 2,048 hidden link
+     marks. Colour decides none of the properties `styleHides` reads, so every
+     element is given one while they are asked. */
+  const at = sheet.insertRule("* { color: #000 !important; color-scheme: normal !important }", sheet.cssRules.length);
+  try {
+    for (const el of [...candidates]) if (!styleHides(view.getComputedStyle(el))) candidates.delete(el);
+  } finally {
+    sheet.deleteRule(at);
+  }
   return candidates;
 }
 
