@@ -55,9 +55,11 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { fleetBundleProblem } from "../tools/fleet/build-files.js";
 import {
   type Check,
   DIST_INDEX,
@@ -116,6 +118,10 @@ export type Io = {
   now(): number;
   sleep(ms: number): Promise<void>;
   out(line: string): void;
+  /** A directory that is gone when `use` returns. */
+  withScratch<T>(use: (dir: string) => T): T;
+  /** Why the bundle in `dir` is not a whole build of `sha`, or null. */
+  bundleProblem(dir: string, sha: string): string | null;
 };
 
 export const realIo: Io = {
@@ -149,6 +155,15 @@ export const realIo: Io = {
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   out: (line) => console.log(line),
+  withScratch(use) {
+    const dir = mkdtempSync(path.join(tmpdir(), "fleet-staged-"));
+    try {
+      return use(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  bundleProblem: fleetBundleProblem,
 };
 
 /* ------------------------------------------------------------------ *
@@ -317,7 +332,8 @@ const HELP = [
   "fleet-restart — restart the fleet dashboard, with the checks that make it safe",
   "",
   "  npx tsx scripts/fleet-restart.ts check                   preconditions only; never restarts",
-  "  npx tsx scripts/fleet-restart.ts restart                 preconditions, restart, then verify",
+  "  npx tsx scripts/fleet-restart.ts restart                 preconditions, a trial build of the client,",
+  "                                                           restart, then verify",
   "  npx tsx scripts/fleet-restart.ts restart --discard-queue restart even with steering items",
   "                                                           queued, printing every one it discards",
   "",
@@ -441,6 +457,16 @@ export async function main(argv: string[], io: Io = realIo): Promise<number> {
     return EXIT_OK;
   }
 
+  // **The new client is built and checked while the old one is still serving.** The
+  // unit builds again as it starts, but by then the working dashboard has been
+  // stopped, and a client that will not build leaves nothing up.
+  const staged = git.ok ? stagedBuildProblem(io, facts.workDir, git.head) : git.why;
+  if (staged !== null) {
+    io.out("");
+    io.out(`REFUSED — nothing was restarted. The new client is not fit to serve: ${staged}`);
+    return EXIT_REFUSED;
+  }
+
   /* --- the one thing this script is for --- */
 
   // **THE SECOND LOOK, WITH NOTHING BETWEEN IT AND THE `sudo`.** The queue is a
@@ -468,11 +494,26 @@ export async function main(argv: string[], io: Io = realIo): Promise<number> {
   // having already stopped the old process, and returning here would leave the
   // operator with a non-zero exit and no idea whether anything is serving. GPT
   // Sol, 2026-09-09.
-  const checks = await verify(io, { before: facts, port: port.port, builtIndex, overseerBefore });
+  const checks = await verify(io, { before: facts, port: port.port, builtIndex, overseerBefore, head: git.ok ? git.head : "" });
   io.out("");
   for (const line of renderReport(`fleet-restart restart — ${UNIT}, after`, checks)) io.out(line);
   if (failed) return EXIT_RESTART_FAILED;
   return checks.some(blocks) ? EXIT_UNVERIFIED : EXIT_OK;
+}
+
+/** Build the client somewhere nothing is served from. Why it is not whole, or null. */
+function stagedBuildProblem(io: Io, workDir: string, head: string): string | null {
+  return io.withScratch((dir) => {
+    const built = io.run(["npm", "run", "build:fleet", "--", "--outDir", dir], workDir);
+    if (built.status !== 0) return `npm run build:fleet failed: ${built.stderr.replace(/\s+/g, " ").trim().slice(-600) || `exit ${built.status}`}`;
+    return io.bundleProblem(dir, head);
+  });
+}
+
+/** The same question of the bundle on disk now, which the unit built as it started. */
+function judgeBundleFiles(problem: string | null): Check {
+  const name = "bundle files";
+  return problem === null ? { name, verdict: "pass", detail: "every file the build wrote is there, whole" } : { name, verdict: "fail", detail: problem };
 }
 
 /** The second queue read's verdict, printed here so the caller stays one decision wide. */
@@ -493,7 +534,7 @@ async function somethingArrived(io: Io, port: number): Promise<boolean> {
  * when `ExecStart` is forked, so the first connection refused after it is the
  * expected state and not a failure — see `WAIT_MS`.
  */
-async function verify(io: Io, ctx: { before: UnitFacts; port: number; builtIndex: string; overseerBefore: string | null }): Promise<Check[]> {
+async function verify(io: Io, ctx: { before: UnitFacts; port: number; builtIndex: string; overseerBefore: string | null; head: string }): Promise<Check[]> {
   const deadline = io.now() + WAIT_MS;
   let after = ctx.before;
   let http = await io.http(`http://127.0.0.1:${ctx.port}/`, 5_000);
@@ -553,6 +594,7 @@ async function verify(io: Io, ctx: { before: UnitFacts; port: number; builtIndex
       : judgeListener(listeners, ctx.port, readCgroupPids(io, after.controlGroup)),
     judgeHttp(http.status, http.why, ctx.port),
     judgeBundle(bundleRef(io.readFile(ctx.builtIndex) ?? ""), bundleRef(http.body)),
+    judgeBundleFiles(io.bundleProblem(path.dirname(ctx.builtIndex), ctx.head)),
     judgeOverseerClaim(ctx.overseerBefore, claim.line, claim.waitedMs),
     resultLine(after, settled.ok),
   ];

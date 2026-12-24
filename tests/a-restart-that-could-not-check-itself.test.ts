@@ -757,10 +757,18 @@ type World = {
   ssStatus?: number;
   /** From this `systemctl show` call onwards (1-based), the command fails. */
   showFailsAfter?: number;
+  /** Non-zero makes the staged build fail. */
+  buildStatus?: number;
+  /** What is wrong with the bundle in the staging directory, and with the one served after the restart. */
+  stagedProblem?: string;
+  servedProblem?: string;
 };
 
-function fakeIo(world: World): { io: Io; argv: string[][]; lines: string[] } {
+const STAGING = "/scratch/staged";
+
+function fakeIo(world: World): { io: Io; argv: string[][]; lines: string[]; asked: string[][] } {
   const argv: string[][] = [];
+  const asked: string[][] = [];
   const lines: string[] = [];
   const shows = [...world.show];
   const claims = [...(world.claimLines ?? ["overseer    Overseer: Overseer"])];
@@ -782,6 +790,7 @@ function fakeIo(world: World): { io: Io; argv: string[][]; lines: string[] } {
       if (head === "git" && rest[2] === "rev-parse") return { status: 0, stdout: `${rest[3]}-sha\n`, stderr: "" };
       if (head === "git" && rest[2] === "rev-list") return { status: 0, stdout: `${world.gitCounts ?? "0\t0"}\n`, stderr: "" };
       if (head === "git" && rest[2] === "status") return { status: 0, stdout: ((rest.includes("src") ? world.dirtySrc : world.dirtyFleet) ?? []).join("\n"), stderr: "" };
+      if (head === "npm") return { status: world.buildStatus ?? 0, stdout: "", stderr: world.buildStatus ? "Could not resolve ./gone.tsx" : "" };
       if (head?.endsWith("tsx")) return { status: 0, stdout: `${claims.length > 1 ? (claims.shift() as string) : (claims[0] as string)}\n`, stderr: "" };
       return { status: 0, stdout: "", stderr: "" };
     },
@@ -796,8 +805,13 @@ function fakeIo(world: World): { io: Io; argv: string[][]; lines: string[] } {
       clock += ms;
     },
     out: (line) => lines.push(line),
+    withScratch: (use) => use(STAGING),
+    bundleProblem: (dir, sha) => {
+      asked.push([dir, sha]);
+      return (dir === STAGING ? world.stagedProblem : world.servedProblem) ?? null;
+    },
   };
-  return { io, argv, lines };
+  return { io, argv, lines, asked };
 }
 
 const SHOW_AFTER = SHOW_OK.replace("MainPID=4095037", "MainPID=4200000");
@@ -824,6 +838,33 @@ describe("the real main against a fake world", () => {
     const sudo = argv.filter((a) => a[0] === "sudo");
     expect(sudo).toEqual([["sudo", "-n", "systemctl", "restart", UNIT]]);
     expect(argv.some((a) => a.includes("kill") || a.includes("pkill"))).toBe(false);
+  });
+
+  it("builds into a scratch directory and checks that before it stops anything", async () => {
+    const { io, argv, asked, lines } = fakeIo({ show: [SHOW_OK, SHOW_AFTER] });
+    expect(await main(["restart"], io)).toBe(EXIT_OK);
+    const build = argv.findIndex((a) => a[0] === "npm");
+    expect(argv[build]).toEqual(["npm", "run", "build:fleet", "--", "--outDir", STAGING]);
+    expect(build).toBeLessThan(argv.findIndex((a) => a[0] === "sudo"));
+    expect(asked).toEqual([[STAGING, "HEAD-sha"], ["/home/greg/code/spideryarn2/tools/fleet/web/dist", "HEAD-sha"]]);
+    expect(lines.join("\n")).toContain("bundle files");
+  });
+
+  it.each<[string, Partial<World>, string]>([
+    ["will not build", { buildStatus: 1 }, "Could not resolve ./gone.tsx"],
+    ["is missing a file", { stagedProblem: "assets/index-x.js is missing" }, "assets/index-x.js is missing"],
+  ])("leaves the running dashboard up when the new client %s", async (_name, over, why) => {
+    const { io, argv, lines } = fakeIo({ show: [SHOW_OK], ...over });
+    expect(await main(["restart"], io)).toBe(EXIT_REFUSED);
+    expect(argv.some((a) => a[0] === "sudo")).toBe(false);
+    expect(lines.join("\n")).toContain("REFUSED — nothing was restarted");
+    expect(lines.join("\n")).toContain(why);
+  });
+
+  it("does not call a restart good when the bundle now on disk is not whole", async () => {
+    const { io, lines } = fakeIo({ show: [SHOW_OK, SHOW_AFTER], servedProblem: "assets/index-x.js is missing" });
+    expect(await main(["restart"], io)).toBe(EXIT_UNVERIFIED);
+    expect(lines.join("\n")).toContain("assets/index-x.js is missing");
   });
 
   /** The property that makes `check` safe to run from anywhere, at any time. */

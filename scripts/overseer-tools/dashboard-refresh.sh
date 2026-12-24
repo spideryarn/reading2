@@ -3,7 +3,8 @@
 # what it is built from has changed since the commit it last served. Greg, 2026-09-09: "make sure that
 # the webserver gets restarted every so often (hourly? or use your judgment) ... ideally deterministic."
 # The restart itself is scripts/fleet-restart.ts, which refuses over a non-empty steering queue and
-# runs its own nine checks; this wrapper only decides WHETHER there is anything new to serve.
+# runs its own checks, and refuses while the old page is still up if the new client does not build
+# whole (it does not start the new server or run the tests first); this wrapper only decides WHETHER there is anything new to serve.
 #
 # Run by dashboard-refresh.timer since 2026-10-10 (plan 261010d), not a tmux loop. EXIT 1 ON
 # EVERY FAILURE, never a quiet 0: systemd then marks the unit failed, and box-health tells the
