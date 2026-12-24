@@ -13,7 +13,7 @@
  *
  * Not here: where the panel lands on screen. That is the browser check's.
  */
-import { act } from "react";
+import { act, cloneElement, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -387,20 +387,20 @@ describe("a citation check that was still starting when it was pressed", () => {
   /** Long enough for the band's own address writes, and any the press makes, to land. */
   const settled = () => act(async () => void (await new Promise((r) => setTimeout(r, 300))));
 
+  function articleView(slug = "reading-harness") {
+    const view = readingHarnessView(readingHarnessOwner(), true, {
+      search: "mode=learn",
+      onUrlUpdate: (e) => urls.push(e.queryString),
+    });
+    return createElement(StrictMode, null, cloneElement(view, {}, cloneElement(view.props.children, { slug })));
+  }
+
   /** Press *Does it say that?*, let `leave` happen, then the check names its thread or gives up. */
-  async function pressThen(leave: () => void, after: { open: string } | { start: true }): Promise<string[]> {
-    await act(async () =>
-      root.render(
-        readingHarnessView(readingHarnessOwner(), true, {
-          /* From Learn, both endings write the address: the thread, or the move to Chat. */
-          search: "mode=learn",
-          onUrlUpdate: (e) => urls.push(e.queryString),
-        }),
-      ),
-    );
+  async function pressThen(leave: () => void | Promise<void>, after: { open: string } | { start: true }): Promise<string[]> {
+    await act(async () => root.render(articleView()));
     await settled();
     await act(async () => cite.onCheck?.(WORK, BLOCK));
-    act(leave);
+    await leave();
     await settled();
     urls.length = 0;
     await act(async () => cite.settle(after));
@@ -416,7 +416,16 @@ describe("a citation check that was still starting when it was pressed", () => {
       expect((await pressThen(() => {}, after)).length).toBeGreaterThan(0);
     });
     it(`does not open ${ending} once the reader has left the article`, async () => {
-      expect(await pressThen(() => root.render(null), after)).toEqual([]);
+      expect(await pressThen(() => act(() => root.render(null)), after)).toEqual([]);
+    });
+    it(`does not open ${ending} after changing articles without unmounting Reader`, async () => {
+      expect(await pressThen(() => act(() => root.render(articleView("another-piece"))), after)).toEqual([]);
+    });
+    it(`does not open ${ending} after leaving and returning to the same article`, async () => {
+      expect(await pressThen(async () => {
+        await act(async () => root.render(articleView("another-piece")));
+        await act(async () => root.render(articleView()));
+      }, after)).toEqual([]);
     });
   }
 });
