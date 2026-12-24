@@ -183,13 +183,17 @@ function stubFetch(): void {
 const opened: [string, string][] = [];
 let withBand = false;
 let latestRead: QuizRead | null = null;
+const jumped: string[] = [];
+const jump = (id: BlockId) => {
+  jumped.push(id);
+};
 
 function Margin({ read }: { read: QuizRead }) {
   const { quiz, kept, noteMark, refresh, claimMark } = read;
   const ctx = useMemo<MarginQuiz | null>(
     () =>
       quiz
-        ? { slug: SLUG, quiz, stale: false, kept, noteMark, refresh, claimMark, blocks: BLOCKS, onJump: () => {} }
+        ? { slug: SLUG, quiz, stale: false, kept, noteMark, refresh, claimMark, blocks: BLOCKS, onJump: jump }
         : null,
     [quiz, kept, noteMark, refresh, claimMark],
   );
@@ -256,6 +260,12 @@ function answerButton(scope: Element): HTMLButtonElement {
   if (!b) throw new Error("no Answer button");
   return b as HTMLButtonElement;
 }
+const reference = () => margin().querySelector(".quiz-reference-text")?.textContent ?? null;
+function button(scope: Element, words: string): HTMLButtonElement {
+  const b = [...scope.querySelectorAll("button")].find((x) => x.textContent === words);
+  if (!b) throw new Error(`no ${words}`);
+  return b as HTMLButtonElement;
+}
 function visibleText(scope: Element): string {
   const visible = scope.cloneNode(true) as Element;
   visible.querySelectorAll(".sr-only").forEach((node) => {
@@ -267,6 +277,7 @@ function visibleText(scope: Element): string {
 beforeEach(() => {
   Object.assign(server, { batchId: "spya-batch1", attempts: [], verdict: undefined, doneSchedule: "computed", marks: [], hold: false, release: [], clock: Date.now() });
   opened.length = 0;
+  jumped.length = 0;
   withBand = false;
   dictationBusy = false;
   dictationSupported = false;
@@ -737,4 +748,62 @@ describe("right, and time to recall it again", () => {
       );
     },
   );
+});
+
+/**
+ * > provide an option to display a reference answer inline in Marginalia mode
+ * > without having to open Quiz mode
+ *
+ * — Greg, 2026-12-20 (spya-z9qkzq, #754)
+ */
+describe("a reference answer in the margin", () => {
+  it("is not there until asked for, and leaves the draft alone", async () => {
+    await paint();
+    expect(margin().textContent).not.toContain("Reference 1.");
+    await click(line(1));
+    expect(margin().textContent, "opening the box must not give the answer away").not.toContain("Reference 1.");
+    type(box()!, "Half an answer");
+
+    await click(button(item(1), "Show a reference answer"));
+    expect(reference()).toBe("Reference 1.");
+    expect(box()?.value).toBe("Half an answer");
+    expect(server.marks).toEqual([]);
+    expect(opened, "nothing opens Quiz").toEqual([]);
+
+    await click(button(item(1), "Hide the reference answer"));
+    expect(reference()).toBeNull();
+    expect(box()?.value).toBe("Half an answer");
+  });
+
+  it("is shut again for the next question, and for the same one reopened", async () => {
+    await paint();
+    await click(line(1));
+    await click(button(item(1), "Show a reference answer"));
+    await click(line(2));
+    expect(box()?.closest(".marg-quiz-item")).toBe(item(2));
+    expect(reference()).toBeNull();
+
+    await click(button(item(2), "Show a reference answer"));
+    expect(reference()).toBe("Reference 2.");
+    await click(line(2));
+    await click(line(2));
+    expect(box()).not.toBeNull();
+    expect(reference()).toBeNull();
+  });
+
+  it("stays under the mark, and its passage jumps the prose", async () => {
+    await paint();
+    await click(line(1));
+    await click(button(item(1), "Show a reference answer"));
+    type(box()!, "Mine.");
+    await click(answerButton(margin()));
+    expect(reply()).toBe("A mark of “Mine.”.");
+    expect(reference()).toBe("Reference 1.");
+    const mark = margin().querySelector(".quiz-reply")!;
+    const ref = margin().querySelector(".quiz-reference")!;
+    expect(mark.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await click(ref.querySelector(".quiz-evidence button, .quiz-evidence a")!);
+    expect(jumped).toEqual([BLOCK]);
+  });
 });
