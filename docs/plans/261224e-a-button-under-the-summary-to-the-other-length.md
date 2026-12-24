@@ -65,3 +65,16 @@ window and a phone width; `summaries.md` updated.
   `simple`, and `useAutoRun` consumes that and returns unless nothing is stored. So the button must
   stay inside the stored branch. Its three findings (say *first* write; check Tab and scroll in a real
   browser and move them after the new length is drawn; *Planned*, not *Built*) are all taken above.
+- **Code, GPT Sol, 2026-12-24, on `1af1c25d9`: APPROVE**, no findings, no edits. It turned the scroll
+  reset off and saw both tests go red.
+
+## What landed
+
+As planned, in one stage. In a real Chrome on the local stack, 1400px wide, 732 to 960px and a 390px
+phone: the button fits the narrowest band (287px); Enter on it shows the other length at its top,
+in both directions; the next Tab is the first link; Back returns; no job was posted. The visitor's
+view was tested in jsdom only, and Safari and a real phone not at all.
+
+One test, *Brief, before Fuller is written › draws Brief's paragraphs*, failed once in a loaded
+19-file run and in none of the runs since, three of them under load. The cause was not found. The new tests
+now wait for their address writes to land, as a precaution, not a proven fix.
