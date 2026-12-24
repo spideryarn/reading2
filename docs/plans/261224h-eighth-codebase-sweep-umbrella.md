@@ -120,7 +120,9 @@ unlocked writes stay queued.
 
 `npm run test:which` prints, for the files changed against `origin/dev` or for files named, three
 lists: suites that import, mock or name the file; suites within two imports of it; and guards that
-read its folder as text. `-- --run` runs the first two; the third is for reading. Measured on the night's misses:
+read its folder as text. `-- --run` runs all three. Code review removed the builder's exclusion of
+the third list: that list includes known affected guards, including one of the night's misses.
+Measured on the night's misses:
 
 | Commit | Missed suite | Found as |
 |---|---|---|

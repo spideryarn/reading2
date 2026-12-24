@@ -26,6 +26,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDictationField } from "./helpers/dictation-field-fake.js";
 import {
   COMMAND_PICK_PATH,
   COULD_NOT_TELL,
@@ -54,10 +55,11 @@ vi.mock("../src/web/lib/supabase.js", () => ({
 }));
 
 /** The microphone, as booleans — and the box's `onChange`, which is how a dictation's words arrive. */
-const mic: { supported: boolean; armed: boolean; transcribing: boolean; say: (text: string) => void } = {
+const mic: { supported: boolean; armed: boolean; transcribing: boolean; toggles: number; say: (text: string) => void } = {
   supported: true,
   armed: false,
   transcribing: false,
+  toggles: 0,
   say: () => {},
 };
 vi.mock("../src/web/useDictationField.js", async () => {
@@ -66,7 +68,14 @@ vi.mock("../src/web/useDictationField.js", async () => {
     useDictationField: (options: { onDone?(): unknown; onChange: (text: string) => void }) => {
       mic.say = options.onChange;
       const { supported, armed, transcribing } = mic;
-      return fakeDictationField(options, { supported, armed, transcribing });
+      return fakeDictationField(options, {
+        supported,
+        armed,
+        transcribing,
+        toggle: () => {
+          mic.toggles += 1;
+        },
+      });
     },
   };
 });
@@ -129,6 +138,7 @@ beforeEach(() => {
   }
   mic.armed = false;
   mic.transcribing = false;
+  mic.toggles = 0;
   openedModes = [];
   openedTerms = [];
   asked = [];
@@ -346,14 +356,54 @@ describe("asking", () => {
     expect(asked.map((a) => a.body.sentence)).toEqual(["um show me what is new on the site"]);
   });
 
-  it("asks nothing while the microphone is still on", async () => {
-    mic.armed = true;
+  it("stops the microphone on Enter and waits for the words before asking", async () => {
     reading();
     openBar();
+    mic.armed = true;
     type(SENTENCE);
     press("Enter");
+    expect(mic.toggles).toBe(1);
     await settle();
     expect(asked).toEqual([]);
+  });
+});
+
+describe("the shared dictation fake's immediate send intent", () => {
+  it.each(["submit", "finishThenDone"] as const)("%s stops an armed microphone and holds the send", (action) => {
+    const onDone = vi.fn();
+    const toggle = vi.fn();
+    const field = fakeDictationField({ onDone, doubleStop: false }, { armed: true, toggle });
+    field[action]();
+    expect(toggle).toHaveBeenCalledOnce();
+    expect(field.sendingAfter).toBe(true);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(fakeDictationField().sendingAfter).toBe(false);
+  });
+
+  it.each([{ transcribing: true }, { armed: true, endsAt: 0 }])("holds a send without toggling after Stop: %j", (dictation) => {
+    const onDone = vi.fn();
+    const toggle = vi.fn();
+    const field = fakeDictationField({ onDone }, { ...dictation, toggle });
+    field.submit();
+    expect(field.sendingAfter).toBe(true);
+    expect(toggle).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("only idle submit runs onDone, and a box without onDone has no send intent", () => {
+    const onDone = vi.fn();
+    const idle = fakeDictationField({ onDone });
+    idle.finishThenDone();
+    expect(onDone).not.toHaveBeenCalled();
+    idle.submit();
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(idle.sendingAfter).toBe(false);
+    const toggle = vi.fn();
+    const withoutDone = fakeDictationField({}, { armed: true, toggle });
+    withoutDone.submit();
+    withoutDone.finishThenDone();
+    expect(toggle).not.toHaveBeenCalled();
+    expect(withoutDone.sendingAfter).toBe(false);
   });
 });
 

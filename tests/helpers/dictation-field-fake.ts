@@ -26,14 +26,15 @@ interface Options {
 /**
  * Idle, on a browser with no microphone. `readOnly` and `busy` follow
  * `transcribing` and `armed`, and an idle `submit` runs the box's `onDone`, as
- * in the real hook. While busy `submit` does nothing: a suite about what
- * happens then should use the real one.
+ * in the real hook. A busy `submit` or `finishThenDone` records the send intent
+ * and stops an armed microphone. This does not deliver a transcript or send
+ * after one: a suite about that lifecycle should use the real hook.
  */
 export function fakeDictationField(options: Options = {}, dictation: Partial<UseDictation> = {}): UseDictationField {
   const armed = dictation.armed ?? false;
   const transcribing = dictation.transcribing ?? false;
   const busy = armed || transcribing;
-  return {
+  const field: UseDictationField = {
     dictation: {
       supported: false,
       phase: transcribing ? "transcribing" : armed ? "listening" : "idle",
@@ -64,12 +65,21 @@ export function fakeDictationField(options: Options = {}, dictation: Partial<Use
     readOnly: transcribing,
     busy,
     toggle: () => {},
-    finishThenDone: () => {},
+    finishThenDone: () => {
+      const d = field.dictation;
+      if (!options.onDone || (!d.armed && !d.transcribing)) return;
+      field.sendingAfter = true;
+      const capped = d.endsAt !== null && Date.now() >= d.endsAt;
+      if (d.armed && !capped) d.toggle();
+    },
     submit: () => {
-      if (!busy) options.onDone?.();
+      field.unsent = false;
+      if (field.dictation.armed || field.dictation.transcribing) field.finishThenDone();
+      else options.onDone?.();
     },
     sendingAfter: false,
     unsent: false,
     doubleStop: options.onDone !== undefined && options.doubleStop !== false,
   };
+  return field;
 }

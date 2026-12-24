@@ -3,7 +3,7 @@
  *
  *   npm run test:which                      # everything changed since origin/dev, committed or not
  *   npm run test:which -- src/web/foo.ts    # these files instead
- *   npm run test:which -- --run             # run lists 1 and 2 as well
+ *   npm run test:which -- --run             # run all three lists as well
  *
  * It says what to run **first**. It is not a proof that the rest pass:
  * docs/project/testing.md § Which suites does my change touch.
@@ -19,7 +19,7 @@ export interface Which {
   direct: string[];
   /** Suites that import something in between which imports, or (a test helper) names, a changed file. */
   near: string[];
-  /** Suites that name a folder holding a changed file, themselves or through a helper. */
+  /** Suites that name a folder or variable path holding a changed file, themselves or through a helper. */
   folder: string[];
   /** For each changed file, how many suites it alone puts in `direct` and `near`. */
   reach: Map<string, number>;
@@ -67,6 +67,12 @@ const LISTS_A_FOLDER = /readdir|\bglob(Sync)?\(|ls-files|opendir/;
 function pathsNamed(file: string, text: string): Set<string> {
   const named = new Set<string>();
   const listsFolders = LISTS_A_FOLDER.test(text);
+  // A variable fixture name still tells us which folder the suite reads.
+  for (const m of text.matchAll(/`([\w@.*/[\]-]+\/)\$\{/g)) {
+    const prefix = m[1]!.replace(/\/+$/, "");
+    if (/^[./]*$/.test(prefix)) continue;
+    named.add(prefix.startsWith(".") ? path.posix.join(path.posix.dirname(file), prefix) : prefix);
+  }
   /* The second pass reads `path.join(ROOT, "src", "web")` as one path. */
   for (const source of [text, text.replace(/["'`]\s*,\s*["'`]/g, "/")]) {
     for (const m of source.matchAll(/["'`]([\w@.*/[\]-]+)["'`]/g)) {
@@ -144,23 +150,27 @@ export function changedFiles(root: string): string[] {
   ].sort();
 }
 
-function main(argv: string[]): number {
+export function main(argv: string[], root = ROOT): number {
   const unknown = argv.filter((a) => a.startsWith("-") && a !== "--run");
   if (unknown.length > 0) {
     console.error(`Unknown option ${unknown.join(" ")}. Usage: npm run test:which -- [--run] [files…]`);
     return 2;
   }
-  const tree = [...new Set(paths(git(ROOT, "ls-files", "-co", "--exclude-standard", "-z")))];
-  const named = argv.filter((a) => a !== "--run").map((a) => path.relative(ROOT, path.resolve(a)));
-  const changed = named.length === 0 ? changedFiles(ROOT) : named.flatMap((file) => {
-    const full = path.join(ROOT, file);
+  const named = argv.filter((a) => a !== "--run").map((a) => path.relative(root, path.resolve(a)));
+  if (named.some((f) => f === ".." || f.startsWith(`..${path.sep}`) || path.isAbsolute(f))) {
+    console.error("Files must be inside the repository.");
+    return 2;
+  }
+  const tree = [...new Set(paths(git(root, "ls-files", "-co", "--exclude-standard", "-z")))];
+  const changed = named.length === 0 ? changedFiles(root) : named.flatMap((file) => {
+    const full = path.join(root, file);
     if (!existsSync(full)) console.log(`${file} is not on disk: looking for whoever still names it.`);
-    else if (statSync(full).isDirectory()) return tree.filter((f) => f.startsWith(`${file}/`));
+    else if (statSync(full).isDirectory()) return tree.filter((f) => file === "" || f.startsWith(`${file}/`));
     return [file];
   });
   const files = new Map<string, string>();
   for (const file of tree) {
-    if (isCode(file) && existsSync(path.join(ROOT, file))) files.set(file, readFileSync(path.join(ROOT, file), "utf8"));
+    if (isCode(file) && existsSync(path.join(root, file))) files.set(file, readFileSync(path.join(root, file), "utf8"));
   }
   const { direct, near, folder, reach } = whichSuites(files, changed);
 
@@ -169,22 +179,25 @@ function main(argv: string[]): number {
     console.log(`\n${title}: ${suites.length}\n${suites.map((s) => `  ${s}`).join("\n")}`);
   list("1. Changed tests, and suites that import, mock or name a changed file", direct);
   list("2. Suites within two imports of one", near);
-  list("3. Suites that read a folder holding one as text (not run by --run)", folder);
+  list("3. Suites that read a folder or variable path holding one as text", folder);
   for (const [file, count] of reach) {
     if (count > 100) console.log(`\n${file} is imported so widely that it alone brings in ${count} of these.`);
   }
 
   const command = (suites: string[]): string => `npx vitest run ${suites.join(" ")}`;
   if (direct.length > 0) console.log(`\nList 1:\n${command(direct)}`);
-  const both = [...direct, ...near];
-  if (near.length > 0) console.log(`\nLists 1 and 2:\n${command(both)}`);
+  const selected = [...direct, ...near, ...folder];
+  if (near.length + folder.length > 0) console.log(`\nAll three lists:\n${command(selected)}`);
   console.log("\nThis is what to run first, not a proof that the other suites pass.");
 
-  if (both.length === 0) console.log("NO SUITE SELECTED in lists 1 and 2, so there is nothing to run and nothing was tested.");
+  if (selected.length === 0) console.log("NO SUITE SELECTED, so there is nothing to run and nothing was tested.");
   if (!argv.includes("--run")) return 0;
-  if (both.length === 0) return 2;
-  const run = spawnSync("npx", ["vitest", "run", ...both], { cwd: ROOT, stdio: "inherit" });
-  if (run.error) console.error(`vitest did not start: ${run.error.message}`);
+  if (selected.length === 0) return 2;
+  const run = spawnSync("npx", ["vitest", "run", ...selected], { cwd: root, stdio: "inherit" });
+  if (run.error) {
+    console.error(`vitest did not complete: ${run.error.message}`);
+    return 1;
+  }
   return run.status ?? 1;
 }
 

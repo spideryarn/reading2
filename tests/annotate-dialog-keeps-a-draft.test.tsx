@@ -401,8 +401,8 @@ describe("every other way out stores a draft that has something in it", () => {
     expect(saved[0]).toMatchObject({ anchor: A, body: WORDS, ask: false, leaving: false });
   });
 
-  it("stores the field as it stands while the microphone is armed, though Save itself refuses", () => {
-    /* D4, arbitrated: Save refuses mid-dictation because better words are about
+  it("stores the field as it stands while the microphone is armed, though Save defers until the words land", () => {
+    /* Save defers mid-dictation because better words are about
        to arrive. At a flush the box is going away and nothing better will, so
        the words the reader could see are stored. */
     mount();
