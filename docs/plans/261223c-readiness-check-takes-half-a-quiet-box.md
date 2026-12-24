@@ -71,3 +71,14 @@ inside two hours, timed against the killed runs.
 GPT Sol, 2026-12-23, READY ([answer](261223c-plan-review-sol.md)). F1 (over-certain wording) and F3
 (the overlap window) are corrected above. F2, that the loop's own preparation could make a quiet box
 look busy, was right in principle, and is why the load is now read first.
+
+## Code review
+
+GPT Sol, 2026-12-24, READY, no P0 or P1 ([answer](261223c-code-review-sol.md)); six earlier attempts
+ended at a model-capacity error with no verdict. It ran the real wrapper with stubbed commands: 8
+reached vitest's config, and the private lane stayed at 1.
+
+- F4, the load can be minutes old at launch: accepted. A second reading would mostly see the loop's own
+  builds. The box-health gate and memory admission still run after preparation.
+- F5, the timing is unproved: the run below.
+- F6, the wiring test reads source: accepted. The loop logs a `workers:` line for every run.
