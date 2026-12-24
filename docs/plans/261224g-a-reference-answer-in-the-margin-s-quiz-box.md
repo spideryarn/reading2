@@ -61,4 +61,7 @@ different block, were not tried; the tests cover marking.
 Seen, not fixed: with classic (always-visible) scrollbars, between about 620 and 1000px wide, the
 whole margin column runs 5 to 7px past the page's right edge and clips. It affects question text and
 the column's header as well, so it is not this control's; that it predates this change was not
-proved against an older build.
+proved against an older build. **Fixed the same day**, and narrower than
+this says: that check's Chrome had hidden scrollbars, not classic ones. Beside classic scrollbars
+only an article too short to scroll was clipped
+([261224j](../postmortems/261224j-an-empty-scrollbar-gutter-counted-as-page.md)).

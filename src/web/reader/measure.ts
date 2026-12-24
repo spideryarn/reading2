@@ -79,7 +79,8 @@ export function usableWidth(): number {
 }
 
 /**
- * **The width the reading view is laid out in: the root's `clientWidth`.**
+ * **The width the reading view is laid out in: the root's `clientWidth`**, less
+ * an empty scrollbar gutter.
  *
  * It was `layoutViewportWidth` until 2026-10-02, which is `innerWidth` on a
  * desktop, and on a desktop with a classic scrollbar — a Mac with a mouse
@@ -100,12 +101,24 @@ export function usableWidth(): number {
  * **The iOS zoom case is unchanged**, because there the root's `clientWidth`
  * *is* the layout viewport, which is what `layoutViewportWidth` picked anyway.
  *
- * jsdom lays nothing out and answers 0 for the root; `layoutViewportWidth` is
+ * **Or the width the root is laid out at, where that is less**, since
+ * 2026-12-24. `scrollbar-gutter: stable` keeps a classic scrollbar's 15px on a
+ * page too short to scroll, or while a dialog locks scrolling, and `clientWidth`
+ * counts that empty room as page. That can hand a short article 15px it does
+ * not have; `.reader` clips anything that runs past its right edge.
+ * `offsetWidth` ignores transforms and visual viewport scale, and both widths
+ * are integer CSS pixels. This assumes the app's auto-width, undecorated root;
+ * an explicit root width or CSS zoom would change its layout box too.
+ * docs/postmortems/261224j-an-empty-scrollbar-gutter-counted-as-page.md;
+ * tests/browser-scrollbars-in-chrome.test.ts.
+ *
+ * jsdom lays nothing out and answers 0 for both; `layoutViewportWidth` is
  * the stand-in there, and no browser gives a standards-mode root a width of 0.
  */
 export function pageWidth(): number {
-  const root = document.documentElement.clientWidth;
-  return root > 0 ? root : layoutViewportWidth();
+  const { clientWidth, offsetWidth } = document.documentElement;
+  if (clientWidth <= 0) return layoutViewportWidth();
+  return offsetWidth > 0 ? Math.min(clientWidth, offsetWidth) : clientWidth;
 }
 
 /**

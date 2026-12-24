@@ -49,13 +49,18 @@ than widening the document, and the line above stays 0 over the top of it. `.rea
 (r => r.scrollWidth - r.clientWidth)(document.querySelector(".reader"))  // must be 0 at rest
 ```
 
-**Run it beside a classic scrollbar, or it cannot fail on a desktop.** Headless Chrome, the box's
-Playwright and a trackpad Mac all have overlay scrollbars that take no width, and a box sized with
-`100vw` or `innerWidth` overflows only where the scrollbar does take width — a Mac with a mouse, or
-*Show scroll bars: Always*. Every article did that by 15px until 2026-10-02 and no check saw it.
-In Playwright, launch with `ignoreDefaultArgs: ["--hide-scrollbars"]` and confirm
-`innerWidth - clientWidth` is about 15 first. The reading view lays out for the root's
-`clientWidth` (`pageWidth` in `reader/measure.ts`) and its bars read it as `--page-w`; a
+**Run it beside a classic scrollbar, or it cannot fail on a desktop.** Overlay scrollbars take no
+width, and a box sized with `100vw` or `innerWidth` overflows only where the scrollbar does take
+width — a Mac with a mouse, or *Show scroll bars: Always*. Every article did that by 15px until
+2026-10-02 and no check saw it. In Playwright, launch with `launchChrome()` or `signedInBrowser()`
+([`scripts/browser-sign-in.ts`](../../scripts/browser-sign-in.ts)), which have classic scrollbars on
+the box unless asked for `"overlay"`, and confirm `innerWidth - clientWidth` is 15 first.
+**Check a page too short to scroll as well**: the scrollbar's room is kept but empty there, and
+`clientWidth` counts it as page —
+[postmortem 261224j](../postmortems/261224j-an-empty-scrollbar-gutter-counted-as-page.md).
+The reading view lays out for the root's
+smaller positive `clientWidth` or `offsetWidth` (`pageWidth` in `reader/measure.ts`),
+so an empty gutter is excluded too, and its bars read it as `--page-w`; a
 page-wide box sized from `100vw` is the bug —
 [postmortem 261002a](../postmortems/261002a-the-reading-view-laid-out-for-the-width-under-the-scrollbar.md).
 

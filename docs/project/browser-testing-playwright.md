@@ -25,7 +25,8 @@ has the whole story, including the 651MB of stale cache that a rebuild will not 
 import { chromium } from "playwright-core";       // a pinned devDependency of this repo
 
 /* `--hide-scrollbars` off: classic 15px scrollbars, like a Mac with a mouse. With
-   them hidden a box sized from `100vw` cannot overflow here — postmortem 261002a. */
+   it on, `clientWidth` overstates the page by 15px — postmortem 261224j.
+   `launchChrome()` in scripts/browser-sign-in.ts does this for you. */
 const browser = await chromium.launch({
   headless: true,
   executablePath: "/usr/bin/google-chrome-stable",
