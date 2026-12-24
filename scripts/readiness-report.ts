@@ -24,7 +24,7 @@ import { parseArgs } from "node:util";
 
 import { isMain } from "../src/is-main.js";
 import { collectReadiness, WINDOW_HOURS, type ReadinessSnapshot } from "../tools/readiness/readiness-collect.js";
-import { readinessStoreState, type StoreState } from "../tools/readiness/readiness-store.js";
+import { openReadinessStoreForRead, storeStateOf, type ReadOnlyStore, type StoreState } from "../tools/readiness/readiness-store.js";
 import { READINESS_WINDOW_MS, readReadinessStreak, type ReadinessStreak } from "../tools/readiness/readiness-streak.js";
 import { NOT_RELEASE_PATHS } from "./changelog/release-paths.js";
 
@@ -52,20 +52,33 @@ export type ReadinessStreakReport = {
 
 const USAGE = "usage: readiness-report.ts snapshot | streak --dev-sha <40 hex>";
 
-export function readinessReport(argv: readonly string[], checkout: string): ReadinessSnapshotReport | ReadinessStreakReport {
+/** The store is opened once and handed on, so the document cannot call it unreadable and quote it too. */
+export function readinessReport(
+  argv: readonly string[],
+  checkout: string,
+  openStore: () => ReadOnlyStore = openReadinessStoreForRead,
+): ReadinessSnapshotReport | ReadinessStreakReport {
   const { positionals, values } = parseArgs({ args: [...argv], allowPositionals: true, options: { "dev-sha": { type: "string" } } });
   const devSha = values["dev-sha"];
   if (positionals.length === 1 && positionals[0] === "snapshot" && devSha === undefined) {
-    return { schema: READINESS_REPORT_SCHEMA, kind: "readiness-snapshot", store: readinessStoreState(), windowHours: WINDOW_HOURS, snapshot: collectReadiness({ primary: checkout }) };
+    const store = openStore();
+    return {
+      schema: READINESS_REPORT_SCHEMA,
+      kind: "readiness-snapshot",
+      store: storeStateOf(store),
+      windowHours: WINDOW_HOURS,
+      snapshot: collectReadiness({ primary: checkout, store }),
+    };
   }
   if (positionals.length === 1 && positionals[0] === "streak" && devSha !== undefined && /^[0-9a-f]{40}$/.test(devSha)) {
+    const store = openStore();
     return {
       schema: READINESS_REPORT_SCHEMA,
       kind: "readiness-streak",
       devSha,
-      store: readinessStoreState(),
+      store: storeStateOf(store),
       windowMs: READINESS_WINDOW_MS,
-      streak: readReadinessStreak(checkout, devSha, Date.now()),
+      streak: readReadinessStreak(checkout, devSha, Date.now(), store),
       notReleasePaths: NOT_RELEASE_PATHS,
     };
   }

@@ -409,7 +409,6 @@ export function openReadinessStoreForRead(dir: string = readinessDirFromEnv()): 
 /** Whether anything has ever been recorded, for a report: "nothing yet" and "could not look" are different answers. */
 export type StoreState = { kind: "open" | "absent"; dir: string } | { kind: "refused"; why: string };
 
-export function readinessStoreState(): StoreState {
-  const store = openReadinessStoreForRead();
+export function storeStateOf(store: ReadOnlyStore): StoreState {
   return store.kind === "refused" ? store : { kind: store.kind, dir: store.dir };
 }

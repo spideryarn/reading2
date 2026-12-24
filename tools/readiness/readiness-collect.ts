@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 
 import { checkoutRoots, scanLogs, scriptBodiesFor, type ScanResult } from "./readiness-backfill.js";
 import { snapshotDev, type DevSnapshot } from "./readiness-git.js";
-import { openReadinessStoreForRead } from "./readiness-store.js";
+import { openReadinessStoreForRead, type ReadOnlyStore } from "./readiness-store.js";
 import { readinessVerdict, type Verdict } from "./readiness-verdict.js";
 import type { Reading } from "./readiness.js";
 
@@ -94,6 +94,8 @@ export type ReadinessDeps = {
   /** The other place worktrees live; null for none. Unset means the box's own, scripts/worktree-roots.ts — so a test sets it, or it scans real trees. */
   externalRoot?: string | null | undefined;
   dir?: string | undefined;
+  /** Already opened, by a caller that reports on the store as well. Wins over `dir`. */
+  store?: ReadOnlyStore | undefined;
   nowMs?: number | undefined;
   /** Injected by tests, so a scan can be driven without a tmux server. */
   liveSessions?: (() => LiveSessions) | undefined;
@@ -105,7 +107,7 @@ export function collectReadiness(deps: ReadinessDeps): ReadinessSnapshot {
 
   /* The store first, because its run ids are what stop the scan
      reconstructing a weaker duplicate of every wrapper run. */
-  const store = openReadinessStoreForRead(deps.dir);
+  const store = deps.store ?? openReadinessStoreForRead(deps.dir);
   const held = store.kind === "open" ? store.read({ sinceMs, nowMs: at }) : null;
   const knownRunIds = new Set((held?.readings ?? []).map((r) => r.record.runId));
 

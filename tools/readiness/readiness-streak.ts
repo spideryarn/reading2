@@ -5,8 +5,8 @@
  * the watchdog's (scripts/overseer-watchdog-checks.ts).
  */
 import { primaryCheckout } from "./readiness-git.js";
-import { openReadinessStoreForRead } from "./readiness-store.js";
-import { readinessVerdict } from "./readiness-verdict.js";
+import { openReadinessStoreForRead, type ReadOnlyStore } from "./readiness-store.js";
+import { readinessVerdict, type Evidence } from "./readiness-verdict.js";
 import { readinessRunnerPath, type Reading } from "./readiness.js";
 
 const HOUR = 60 * 60_000;
@@ -35,7 +35,8 @@ export type ReadinessStreak =
 export type ReadyInterval = { sha: string; untilMs: number; how: "failed" | "moved" | "last-seen" };
 
 export type HeadReadiness =
-  | { kind: "ready" }
+  /** With the runs behind it, so a reader can hold the claim against them. */
+  | { kind: "ready"; sha: string; evidence: Evidence[] }
   /**
    * `sinceMs` is the first observation in the head's ongoing red interval: a
    * lower bound, since the store has no record of when origin/dev moved.
@@ -92,7 +93,7 @@ export function readinessStreak(
 
   let head: HeadReadiness;
   const now = readinessVerdict({ readings: ordered, devSha, caveat: "", unreadable: 0 });
-  if (now.kind === "ready") head = { kind: "ready" };
+  if (now.kind === "ready") head = { kind: "ready", sha: now.sha, evidence: now.evidence };
   else if (now.kind === "unknown") head = { kind: "unsettled", why: now.why };
   else {
     let sinceMs: number | null = null;
@@ -150,8 +151,7 @@ function lastReadyInterval(ordered: readonly Reading[]): ReadyInterval | null {
 }
 
 /** The store's own reader over the window. Writes nothing. `checkout` is any checkout of this repo. */
-export function readReadinessStreak(checkout: string, devSha: string, nowMs: number, windowMs: number = READINESS_WINDOW_MS): ReadinessStreak {
-  const store = openReadinessStoreForRead();
+export function readReadinessStreak(checkout: string, devSha: string, nowMs: number, store: ReadOnlyStore = openReadinessStoreForRead(), windowMs: number = READINESS_WINDOW_MS): ReadinessStreak {
   if (store.kind === "absent") return { kind: "unknown", why: `there is no readiness store at ${store.dir}, so nothing has ever been recorded` };
   if (store.kind === "refused") return { kind: "unknown", why: store.why };
   const read = store.read({ sinceMs: nowMs - windowMs, nowMs });

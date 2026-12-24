@@ -217,7 +217,9 @@ describe("readinessStreak", () => {
     readinessStreak({ readings, unreadable }, sha, NOW, WINDOW, LOOP_CWD);
 
   it("is ready when dev's head has passed both required checks", () => {
-    expect(streakOf(green(SHA_A, NOW - HOUR), SHA_A)).toEqual({ kind: "known", head: { kind: "ready" }, lastReady: null });
+    const passed = green(SHA_A, NOW - HOUR);
+    const evidence = passed.map(({ record }) => ({ check: record.check, state: "pass", record, why: "passed on this commit" }));
+    expect(streakOf(passed, SHA_A)).toEqual({ kind: "known", head: { kind: "ready", sha: SHA_A, evidence }, lastReady: null });
   });
 
   it("bounds the head's red time by its own evidence, and says when dev last had a ready commit", () => {
@@ -306,7 +308,7 @@ const knownTrunk = (oldestAgoMs: number | null, undeployed = 3, bookkeeping = 0)
   bookkeeping,
   oldestUndeployed: oldestAgoMs === null ? null : { sha: SHA_B, committedAtMs: NOW - oldestAgoMs },
 });
-const ready: ReadinessStreak = { kind: "known", head: { kind: "ready" }, lastReady: null };
+const ready: ReadinessStreak = { kind: "known", head: { kind: "ready", sha: SHA_A, evidence: [] }, lastReady: null };
 
 describe("assessDeployLag", () => {
   it("is ok when production has everything on dev", () => {

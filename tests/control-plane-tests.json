@@ -106,6 +106,7 @@
   "tests/fleet-readiness-panel.test.ts",
   "tests/fleet-readiness-poll.test.tsx",
   "tests/fleet-readiness-route.test.ts",
+  "tests/fleet-readiness-wire.test.ts",
   "tests/fleet-receipt-guards.test.ts",
   "tests/fleet-receipt-journal.test.ts",
   "tests/fleet-receipt-list.test.tsx",

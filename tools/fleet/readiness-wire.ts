@@ -12,6 +12,10 @@
  * bytes in one go at a version both sides name, so a bad field means the two
  * disagree, and a reading that was quietly dropped could be the newest failure.
  * Fields the page does not use are passed on unchecked.
+ *
+ * **And an answer that contradicts itself is refused whole**: a store it could
+ * not read beside a verdict from that store, or `ready` without the commit and
+ * the passing runs that make it so.
  */
 import type { Parsed } from "./parsed.js";
 
@@ -45,7 +49,7 @@ export type RunRecord =
 
 export type Reading = { record: RunRecord; state: "pass" | "fail" | "void" | "running"; atMs: number; why: string | null };
 
-export type Evidence = { check: string; state: Reading["state"] | "missing"; why: string };
+export type Evidence = { check: string; state: Reading["state"] | "missing"; why: string; record: RunRecord | null };
 
 export type Verdict =
   | { kind: "ready"; sha: string; evidence: Evidence[]; caveat: string }
@@ -93,7 +97,9 @@ export type SnapshotReport = { store: StoreState; windowHours: number; snapshot:
 
 /** How long dev has been undeployable. The app's `tools/readiness/readiness-streak.ts` says what each field means. */
 export type ReadyInterval = { sha: string; untilMs: number; how: "failed" | "moved" | "last-seen" };
-export type HeadReadiness = { kind: "ready" } | { kind: "red"; why: string; sinceMs: number } | { kind: "unsettled"; why: string };
+export type HeadReadiness =
+  | { kind: "ready"; sha: string; evidence: Evidence[] }
+  | { kind: "red"; why: string; sinceMs: number } | { kind: "unsettled"; why: string };
 export type ReadinessStreak = { kind: "unknown"; why: string } | { kind: "known"; head: HeadReadiness; lastReady: ReadyInterval | null };
 
 export type StreakReport = { store: StoreState; windowMs: number; streak: ReadinessStreak; notReleasePaths: string[] };
@@ -159,7 +165,7 @@ const isState = (v: unknown): boolean => v === "pass" || v === "fail" || v === "
 const isReading = (v: unknown): boolean =>
   isRecord(v) && isState(v["state"]) && isNumber(v["atMs"]) && orNull(v["why"], isString) && isRun(v["record"]);
 const isEvidence = (v: unknown): boolean =>
-  isRecord(v) && isString(v["check"]) && (isState(v["state"]) || v["state"] === "missing") && isString(v["why"]);
+  isRecord(v) && isString(v["check"]) && (isState(v["state"]) || v["state"] === "missing") && isString(v["why"]) && orNull(v["record"], isRun);
 
 function isVerdict(v: unknown): boolean {
   if (!isRecord(v) || !isListOf(v["evidence"], isEvidence)) return false;
@@ -226,6 +232,37 @@ function document(raw: unknown, kind: string): Parsed<Fields> {
 
 const unusable = (field: string): { ok: false; why: string } => ({ ok: false, why: `the app's answer had an unreadable ${field}` });
 
+/** Passing runs of `sha`, at least one, and nothing else. */
+const showsReady = (evidence: readonly Evidence[], sha: string): boolean =>
+  evidence.length > 0 &&
+  evidence.every(({ state, record }) => state === "pass" && record !== null && record.treeAtStart.kind === "known" && record.treeAtStart.sha === sha);
+
+/** What a snapshot says twice and differently, or null. */
+function snapshotContradiction({ store, snapshot }: SnapshotReport): string | null {
+  const { verdict, dev, diagnostics, readings } = snapshot;
+  const judged = verdict.kind !== "unknown";
+  if ((store.kind === "refused") !== (diagnostics.storeRefused !== null)) return "it says both that the store was refused and that it was not";
+  if (store.kind !== "open" && (judged || readings.some((r) => r.record.source === "wrapper"))) return `the store was ${store.kind}, and it reports what was in it`;
+  if (judged && diagnostics.unreadableRecords.length > 0) return `${verdict.kind}, with records it could not read`;
+  if (verdict.sha !== (dev.kind === "known" ? dev.devSha : null)) return "its verdict is not about the dev commit it names";
+  if (verdict.kind === "ready" && !showsReady(verdict.evidence, verdict.sha)) return "ready, without passing runs of that commit to show for it";
+  if (verdict.kind === "not-ready" && !(verdict.failing.length > 0 && verdict.failing.every((e) => e.state === "fail"))) return "not ready, with nothing failing";
+  return null;
+}
+
+function streakContradiction({ store, streak }: StreakReport, devSha: string): string | null {
+  if (streak.kind === "unknown") return null;
+  if (store.kind !== "open") return `the store was ${store.kind}, and it reports what was in it`;
+  const { head, lastReady } = streak;
+  if (head.kind !== "ready") return null;
+  if (head.sha !== devSha) return `ready, but about ${head.sha}`;
+  if (!showsReady(head.evidence, devSha)) return "ready, without passing runs of that commit to show for it";
+  return lastReady === null ? null : "ready, and also ready no longer";
+}
+
+const settled = <T>(value: T, contradiction: string | null): Parsed<T> =>
+  contradiction === null ? { ok: true, value } : { ok: false, why: `the app's answer contradicts itself: ${contradiction}` };
+
 export function parseSnapshotReport(raw: unknown): Parsed<SnapshotReport> {
   const doc = document(raw, "readiness-snapshot");
   if (!doc.ok) return doc;
@@ -241,7 +278,8 @@ export function parseSnapshotReport(raw: unknown): Parsed<SnapshotReport> {
     ["snapshot.diagnostics", isDiagnostics(snapshot["diagnostics"])],
   ]);
   if (bad !== null) return unusable(bad);
-  return { ok: true, value: { store, windowHours, snapshot } as unknown as SnapshotReport };
+  const report = { store, windowHours, snapshot } as unknown as SnapshotReport;
+  return settled(report, snapshotContradiction(report));
 }
 
 function isStreak(v: unknown): boolean {
@@ -250,7 +288,7 @@ function isStreak(v: unknown): boolean {
   const { head, lastReady } = v;
   if (v["kind"] !== "known" || !isRecord(head)) return false;
   const headGood =
-    head["kind"] === "ready" ||
+    (head["kind"] === "ready" && isSha(head["sha"]) && isListOf(head["evidence"], isEvidence)) ||
     (head["kind"] === "red" && isString(head["why"]) && isNumber(head["sinceMs"])) ||
     (head["kind"] === "unsettled" && isString(head["why"]));
   const interval = (i: unknown): boolean =>
@@ -272,5 +310,6 @@ export function parseStreakReport(raw: unknown, devSha: string): Parsed<StreakRe
     ["notReleasePaths", isListOf(notReleasePaths, (p) => isString(p) && p !== "") && notReleasePaths.length > 0],
   ]);
   if (bad !== null) return unusable(bad);
-  return { ok: true, value: { store, windowMs, streak, notReleasePaths } as unknown as StreakReport };
+  const report = { store, windowMs, streak, notReleasePaths } as unknown as StreakReport;
+  return settled(report, streakContradiction(report, devSha));
 }

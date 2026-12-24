@@ -183,6 +183,14 @@ describe("the real commands, through the tool's readers", () => {
     });
   }, 60_000);
 
+  it("says ready, with runs its reader accepts as evidence, when dev has passed", async () => {
+    const passed = { outcome: "pass", exit: 0, failedTestFiles: null } as const;
+    record(finished(passed));
+    record(finished({ ...passed, runId: "aabbccddeef0", check: "typecheck", counts: { kind: "typecheck", projects: null, errors: null } }));
+    expect(await ask(readinessSnapshotCommand)).toMatchObject({ ok: true, value: { snapshot: { verdict: { kind: "ready", sha: SHA } } } });
+    expect(await ask(readinessStreakCommand(SHA))).toMatchObject({ ok: true, value: { streak: { kind: "known", head: { kind: "ready", sha: SHA } } } });
+  }, 60_000);
+
   it("prints no document and exits non-zero for a question it does not know", async () => {
     const answer = await ask({ ...readinessSnapshotCommand, args: ["snapshoot"] });
     expect(answer).toMatchObject({ ok: false, why: expect.stringContaining("usage: readiness-report.ts") });
@@ -399,7 +407,7 @@ describe("the watchdog's deploy check, asking the app", () => {
       askStreak: async () => ({
         ok: true,
         tookMs: 1,
-        value: { store: { kind: "open", dir: "/s" }, windowMs: HOUR, streak: { kind: "known", head: { kind: "ready" }, lastReady: null }, notReleasePaths: ["notes/shipped.json"] },
+        value: { store: { kind: "open", dir: "/s" }, windowMs: HOUR, streak: { kind: "known", head: { kind: "ready", sha: SHA, evidence: [] }, lastReady: null }, notReleasePaths: ["notes/shipped.json"] },
       }),
     });
     expect(check).toMatchObject({ state: "ok", detail: expect.stringContaining("1 changelog bookkeeping") });

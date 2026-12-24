@@ -148,7 +148,8 @@ to move to their own repo and readiness stays here
 ([the plan](../plans/261223a-pull-the-overseer-fleet-dashboard-and-gjd-remote-into-their-own-repo.md), D5).
 `scripts/admission-report.ts` answers the same way for the Admission view.
 
-- **No answer is shown as no answer.** A timeout, a non-zero exit, bad JSON, an unknown schema number or
+- **No answer is shown as no answer.** A timeout, a non-zero exit, bad JSON, an unknown schema number, an
+  answer that contradicts itself (a store it could not read beside a verdict from it, or `ready` without the passing runs) or
   an app that cannot be found each make the tab say "could not read …, because …". The last good
   snapshot is dropped, not left up looking current. The watchdog reports `unknown` and exits 1.
 - **Changing the document?** If an older reader could misread it, bump `READINESS_REPORT_SCHEMA` in the
