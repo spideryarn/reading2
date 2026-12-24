@@ -589,7 +589,7 @@ describe("POST /api/transcribe, continued", () => {
        injecting a fake here would test the test. It never reaches a provider,
        and `tests/setup/provider-guard.ts` is what says so. One limiter across
        the three presses, because the point is that press 2 is not refused. */
-    const realTranscribe: TranscribeDeps["transcribe"] = (args) => transcribeForFleet(args);
+    const realTranscribe: TranscribeDeps["transcribe"] = (args) => transcribeForFleet({ ...args, apiKey: KEY });
     const limiter = fleetTranscribeLimiter();
     const body = JSON.stringify({ audio: tiny, format: "webm", context: { kind: "session", sessionId: "free-exit" } });
     for (const expected of [200, 200, 200]) {

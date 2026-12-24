@@ -197,7 +197,11 @@ describe("the real commands, through the tool's readers", () => {
     expect(recordRefusal(input, { dir })).toBe(true);
     // Far over the cap, so a reader that still pruned would show.
     const [name] = readdirSync(dir) as [string];
-    for (let i = 0; i < 300; i += 1) cpSync(path.join(dir, name), path.join(dir, name.replace(/\.\d{3}Z/, `.${String(i).padStart(3, "0")}Z`)));
+    for (let i = 0; i < 300; i += 1) {
+      const copy = name.replace(/\.\d{3}Z/, `.${String(i).padStart(3, "0")}Z`);
+      // The original's own millisecond may be one of these, and cpSync refuses a file onto itself.
+      if (copy !== name) cpSync(path.join(dir, name), path.join(dir, copy));
+    }
     const before = onDisk(dir);
     expect(before.length).toBeGreaterThan(256);
     const answer = await ask(admissionCommand);
