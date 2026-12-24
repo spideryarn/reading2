@@ -3272,6 +3272,18 @@ export function Reader({
     },
     [mode, showBand, openClaimChat],
   );
+  /* **One visit to this article's reading view.** A press below can wait on a
+     check that ends after the reader has left, and opening or starting its chat
+     then would write into the address of whatever is open by now. The check
+     itself carries on and is stored. */
+  const visit = useRef<object | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `slug` is the trigger — another article is another visit
+  useEffect(() => {
+    visit.current = {};
+    return () => {
+      visit.current = null;
+    };
+  }, [slug]);
   /**
    * ***Does it say that?* on a citation's card, routed through the card's
    * own check** (plan 261024m, § After GPT Sol's review, last bullet). A chat
@@ -3290,7 +3302,9 @@ export function Reader({
         return;
       }
       if ("wait" in decided) {
+        const pressedIn = visit.current;
         void decided.wait.then((after) => {
+          if (pressedIn === null || visit.current !== pressedIn) return;
           if ("open" in after) openThreadInChat(after.open);
           else if ("start" in after) startCiteCheckChat(work, blockId);
         });

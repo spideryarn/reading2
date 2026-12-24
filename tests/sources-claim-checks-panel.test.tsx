@@ -266,6 +266,34 @@ describe("Check", () => {
     expect(checkButton()?.querySelector(".spin")).toBeNull();
   });
 
+  it("says a failed re-read of the checks, with Try again, whatever the list is doing", () => {
+    let rereads = 0;
+    const failed = {
+      error: "The checks could not be read.",
+      refresh: async () => {
+        rereads += 1;
+      },
+    };
+    const lists: Partial<UseSourcesClaims>[] = [
+      {},
+      { stale: true },
+      { claimList: claimListOf([]) },
+      { status: "none", claimList: null },
+      { status: "error", claimList: null, error: "The list could not be read." },
+    ];
+    for (const list of lists) {
+      paint({ status: "ready", ...failed }, list);
+      const said = [...host.querySelectorAll(".rcp-check-error")].filter((p) => p.textContent?.includes(failed.error));
+      expect(said, JSON.stringify(list.status ?? list.stale)).toHaveLength(1);
+      const before = rereads;
+      act(() => said[0]?.querySelector("button")?.click());
+      expect(rereads).toBe(before + 1);
+    }
+    /* Read again and it worked: nothing left to say. */
+    paint({ status: "ready" });
+    expect(host.querySelector(".rcp-check-error")).toBeNull();
+  });
+
   it("is not offered on a stale list: no boxes, no Check", () => {
     paint({}, { stale: true });
     expect(ticks()).toHaveLength(0);

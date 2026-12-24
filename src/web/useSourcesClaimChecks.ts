@@ -14,7 +14,8 @@
  * `sending` is set by the press and cleared only once the `done` frame has
  * been read into `checks`, or the press failed — so there is no frame of the
  * panel between the two where the button looks pressable over a check that is
- * still out. A check pending from **another tab** holds it too (the panel asks
+ * still out. `sending` is a render behind the press, so `out` is the lock: a
+ * second call while one is out sends nothing. A check pending from **another tab** holds it too (the panel asks
  * `checks`), and while one is out this tab reads again every
  * `PENDING_POLL_MS`, so the other tab's answer arrives here without a reload.
  *
@@ -52,7 +53,8 @@ export interface UseSourcesClaimChecks {
   /**
    * Press Check. One web search; the caller has already decided it may.
    * True when the stored answer was read, so the panel can clear what was
-   * picked; false when the press failed and the picks should stay.
+   * picked; false when the press failed, or one was already out, and the
+   * picks should stay.
    */
   check(request: SourcesClaimCheckRequest): Promise<boolean>;
   /** Read again. Never spends. */
@@ -151,6 +153,8 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
       current.current = "";
     };
   }, [slug]);
+  /** The check this tab has out on this article: its own object, so an older one cannot release it. */
+  const out = useRef<object | null>(null);
   const checksNow = useRef(checks);
   checksNow.current = checks;
   const url = `/api/sources-claims/${encodeURIComponent(slug)}/checks`;
@@ -197,6 +201,8 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
   useEffect(() => {
     setStatus("loading");
     setChecks([]);
+    setError(null);
+    out.current = null;
     setSending(false);
     setPressError(null);
     void refresh();
@@ -229,6 +235,9 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
 
   const check = useCallback(
     async (request: SourcesClaimCheckRequest): Promise<boolean> => {
+      if (out.current !== null) return false;
+      const press = {};
+      out.current = press;
       const mine = slug;
       const before = new Set(checksNow.current.map((stored) => stored.id));
       let accepted = false;
@@ -275,7 +284,10 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
         void refresh();
         return false;
       } finally {
-        if (current.current === mine) setSending(false);
+        if (out.current === press) {
+          out.current = null;
+          setSending(false);
+        }
       }
     },
     [slug, url, refresh, refreshChecks, applyFrame],

@@ -279,6 +279,8 @@ export function SourcesBand({
             status: bibliography.status,
             works,
             listing: bibliography.job !== null || bibliography.starting,
+            error: bibliography.error,
+            retryRead: bibliography.retryRead,
           }}
           articleYear={articleYear}
           chats={{

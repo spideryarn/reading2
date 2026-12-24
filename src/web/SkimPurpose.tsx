@@ -217,7 +217,7 @@ export function PurposeLine({ owner, bannerUp, picking }: Props) {
         picking?.setDraft(null, "edit", undefined);
         setEditing(false);
       } : null}
-      saving={busy && !planningElsewhere}
+      saving={saving || (picking?.busy(null, "edit") ?? false)}
       error={error}
       onBusyChange={setDictating}
       /* With no purpose said the box is all there is of the line, so the
@@ -508,6 +508,7 @@ function PurposeAsk({
   micOff: boolean;
   /** *Cancel*, when the box is open over a saved purpose. */
   cancel: (() => void) | null;
+  /** The words are being saved: they hold still, since success clears the draft. */
   saving: boolean;
   error: string | null;
   onBusyChange: (busy: boolean) => void;
@@ -558,12 +559,14 @@ function PurposeAsk({
     dictate.toggle();
   };
   const retry = (): void => {
+    /* Its words would land in a draft the save is about to clear. */
+    if (saving) return;
     /* A kept recording's Retry enters transcription and has the same
        same-batch unmount race as a first microphone press. */
     claim();
     dictate.dictation.retry();
   };
-  const heldDictation = { ...dictate.dictation, retry };
+  const heldDictation = { ...dictate.dictation, retry, canRetry: dictate.dictation.canRetry && !saving };
   /* A layout effect, so `PurposeLine` has the settled phase before a passive
      effect or a later press reads it. */
   useLayoutEffect(() => {
@@ -606,7 +609,7 @@ function PurposeAsk({
         maxLength={MAX_PURPOSE_CHARS}
         placeholder="e.g. how they handled missing data"
         value={draft}
-        readOnly={dictate.readOnly}
+        readOnly={saving || dictate.readOnly}
         onChange={(e) => setDraft(e.target.value)}
       />
       <DictationStrip dictation={heldDictation} sendingAfter={dictate.sendingAfter} unsent={dictate.unsent} />

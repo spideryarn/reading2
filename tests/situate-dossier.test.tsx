@@ -273,7 +273,7 @@ function panel(
     head: sourcesHead({ view: "where", onView: () => {}, ownerSlug: "a-piece" }),
     situate: situateOwner,
     citers: { result: { kind: "no-doi" }, retry: () => {}, topic: undefined, askTopic: () => {}, retryTopic: () => {} },
-    before: { status: "none", works: null, listing: false },
+    before: { status: "none", works: null, listing: false, error: null, retryRead: async () => {} },
     articleYear,
     chats: {
       summaries,

@@ -2763,6 +2763,18 @@ function OwnerListedClaims({
   const findings = (claimId: string) => drawn.listed.get(claimId) ?? null;
   const onDig = picking && !busy ? dig : null;
 
+  /* The checks' own read failed, the first or a later one. Quieter than the
+     list's `ReadError`: the list is still right, only what was checked may be
+     missing. Said whatever the list is doing, so outside the form. */
+  const checksFailed = checks?.error ? (
+    <p className="gloss-quiet rcp-check-error">
+      {checks.error}{" "}
+      <button type="button" className="gloss-btn" onClick={() => void checks.refresh()}>
+        Try again
+      </button>
+    </p>
+  ) : null;
+
   return (
     <div className="rcp-listed-wrap">
       {list.error && <ReadError error={list.error} onRetry={list.retryRead} />}
@@ -2773,6 +2785,7 @@ function OwnerListedClaims({
           {run(SOURCES_CLAIMS_LIST_RUN)}
         </div>
       )}
+      {claims === null && checksFailed}
       {claims !== null && (
         <>
           <StaleNotice notice={staleNotice} action={run(SOURCES_CLAIMS_LIST_AGAIN, true)}>
@@ -2842,19 +2855,9 @@ function OwnerListedClaims({
               </div>
               {searching && <p className="gloss-quiet rcp-check-pending">{SOURCES_CLAIM_CHECK_PENDING}</p>}
               {checks?.pressError && <p className="rcp-check-error">{checks.pressError}</p>}
-              {/* The checks' own read failed. Quieter than the list's
-                  `ReadError`: the list above is still right, only what was
-                  checked is missing. */}
-              {checks?.status === "error" && checks.error && (
-                <p className="gloss-quiet rcp-check-error">
-                  {checks.error}{" "}
-                  <button type="button" className="gloss-btn" onClick={() => void checks.refresh()}>
-                    Try again
-                  </button>
-                </p>
-              )}
             </form>
           )}
+          {checksFailed}
           {drawn.own.map((group) => (
             <CheckedClaim key={group.key} group={group} onJump={onJump} onDig={onDig} />
           ))}

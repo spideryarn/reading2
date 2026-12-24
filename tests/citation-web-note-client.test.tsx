@@ -60,6 +60,7 @@ let posts = 0;
 let reply: "stream" | { status: number; body: unknown } = "stream";
 let push: ((event: string, data: unknown) => void) | null = null;
 let end: (() => void) | null = null;
+let getFails = false;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -83,6 +84,7 @@ vi.mock("../src/web/lib/api.js", async () => {
       }
       if (input === `/api/bibliography/${SLUG}`) {
         gets++;
+        if (getFails) return json({ error: "The list could not be read." }, 500);
         return json({ bibliography: artefact(listed), stale: false, outdated: false });
       }
       throw new Error(`the test made an unexpected request: ${input}`);
@@ -125,6 +127,7 @@ beforeEach(() => {
   gets = 0;
   posts = 0;
   reply = "stream";
+  getFails = false;
   push = null;
   end = null;
   hook = null;
@@ -197,6 +200,29 @@ describe("the prose card's Open in Sources on a row with no note", () => {
     await flush();
     expect(posts).toBe(1);
     expect(opened).toEqual([ID, ID, ID]);
+  });
+
+  it("never puts the note on another work that took the id while the search ran", async () => {
+    await open();
+    await act(async () => pressCard());
+    await flush();
+    listed = { ...WORK, title: "Another work", authors: "Somebody Else", year: "1950" };
+    await act(async () => hook?.refresh());
+    await flush();
+    expect(hook?.bibliography?.citations[0]?.authors).toBe("Somebody Else");
+
+    /* With the read after it failing, nothing corrects a note put on here. */
+    getFails = true;
+    const before = gets;
+    await act(async () => {
+      push?.("done", { outcome: "note", webNote: WEB_NOTE });
+      end?.();
+    });
+    await flush();
+    expect(gets).toBeGreaterThan(before);
+    expect(hook?.bibliography?.citations[0]?.webNote).toBeUndefined();
+    expect(hook?.error).not.toBeNull();
+    expect(hook?.webNoting).toBeNull();
   });
 
   it("says the row's found-none line when the search found nothing", async () => {

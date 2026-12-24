@@ -52,11 +52,20 @@ const moved: SourcesView[] = [];
 const openedWorks: string[] = [];
 /** Each press of *About "keyword"* that asked for the keyword view (`askTopic`). */
 let topicAsks = 0;
+let rereads = 0;
+/** Bibliography's read, with nothing wrong. */
+const READ = {
+  error: null,
+  retryRead: async () => {
+    rereads += 1;
+  },
+};
 
 beforeEach(() => {
   moved.length = 0;
   openedWorks.length = 0;
   topicAsks = 0;
+  rereads = 0;
   resetActivations();
   host = document.createElement("div");
   document.body.append(host);
@@ -118,7 +127,7 @@ function draw({
   citers = FOUND,
   topic = undefined,
   experiments = false,
-  before = { status: "ready", works: [work("w1", "Leaned on", 0.9), work("w2", "Less so", 0.2), work("w3", "Unrated")], listing: false },
+  before = { status: "ready", works: [work("w1", "Leaned on", 0.9), work("w2", "Less so", 0.2), work("w3", "Unrated")], listing: false, ...READ },
 }: {
   year?: number | null;
   citers?: CitersResult | null;
@@ -303,7 +312,7 @@ describe("What it builds on", () => {
       year: "1994",
       relevance: 0.9,
     } as CitedWork;
-    draw({ before: { status: "ready", works: [putnam, kirsh], listing: false } });
+    draw({ before: { status: "ready", works: [putnam, kirsh], listing: false, ...READ } });
     const rows = [...host.querySelectorAll<HTMLButtonElement>(".where-before .where-work")];
     expect(rows.map((r) => (r.textContent ?? "").replace(/\s+/g, " ").trim())).toEqual([
       expect.stringMatching(/^Epistemic actions in Tetris\s*Kirsh.*1994$/),
@@ -317,7 +326,7 @@ describe("What it builds on", () => {
 
   it("does not mistake a real one-word title for an author-year label", () => {
     const titledPutnam = { id: "w10", title: "Putnam", authors: "Putnam", year: "1975", relevance: 0.8 } as CitedWork;
-    draw({ before: { status: "ready", works: [titledPutnam], listing: false } });
+    draw({ before: { status: "ready", works: [titledPutnam], listing: false, ...READ } });
     const row = host.querySelector<HTMLButtonElement>(".where-before .where-work");
     expect(titleIsOnlyByline("Putnam", "Putnam", "1975")).toBe(false);
     expect(row?.querySelector(".where-work-title")?.textContent).toBe("Putnam");
@@ -329,6 +338,7 @@ describe("What it builds on", () => {
       before: {
         status: "ready",
         listing: false,
+        ...READ,
         works: [
           { ...work("w1", "Has a DOI", 0.9), url: "https://doi.org/10.1/x", linkFrom: "doi" } as CitedWork,
           { ...work("w2", "Only a search", 0.8), url: "https://scholar.google.com/scholar?q=x", linkFrom: "search" } as CitedWork,
@@ -342,10 +352,30 @@ describe("What it builds on", () => {
   });
 
   it("says why there are no rows", () => {
-    draw({ before: { status: "none", works: null, listing: false } });
+    draw({ before: { status: "none", works: null, listing: false, ...READ } });
     expect(host.querySelector(".where-before")?.textContent).toContain(WHERE_BEFORE_NONE);
-    draw({ before: { status: "ready", works: [work("w3", "Unrated")], listing: false } });
+    draw({ before: { status: "ready", works: [work("w3", "Unrated")], listing: false, ...READ } });
     expect(host.querySelector(".where-before")?.textContent).toContain(WHERE_BEFORE_UNRATED);
+  });
+
+  it("says a failed read failed, not that nothing was listed, and reads again on Try again", () => {
+    draw({ before: { status: "error", works: null, listing: false, ...READ, error: "The list could not be read." } });
+    const part = host.querySelector(".where-before");
+    expect(part?.textContent).toContain("The list could not be read.");
+    expect(part?.textContent).not.toContain(WHERE_BEFORE_NONE);
+    act(() => button("Try again")?.click());
+    expect(rereads).toBe(1);
+  });
+
+  it("says a failed re-read failed over the works it still has", () => {
+    draw({
+      before: { status: "ready", works: [work("w1", "Leaned on", 0.9)], listing: false, ...READ, error: "The list could not be read." },
+    });
+    const part = host.querySelector(".where-before");
+    expect(part?.textContent).toContain("The list could not be read.");
+    expect(part?.querySelectorAll(".where-work")).toHaveLength(1);
+    act(() => button("Try again")?.click());
+    expect(rereads).toBe(1);
   });
 });
 
