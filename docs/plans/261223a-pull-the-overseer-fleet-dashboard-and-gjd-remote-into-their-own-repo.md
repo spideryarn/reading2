@@ -313,6 +313,10 @@ dry-run push from the box both work.
   and restarts. So push it when somebody is awake to see the first restart, not overnight.
 - **Follow-up, older than this work:** a readiness record that starts in the future but finishes in the past
   still counts as evidence.
+- **Stage 2 is built** on `stage-2-import` in the private repo, from `77f097939`: one exact copy, which
+  `scripts/check-import.sh` proves, then the edits. Its tests ask the app how much memory they may use.
+- **Before Stage 4 deletes anything here:** the readiness streak, `collectReadiness` and part of the admission
+  report are tested only in files that leave with the control plane. Move those tests into the app's suite first.
 - **Check at Stage 3:** that a session launched the real way, through the box's existing tmux server, can
   still push to GitHub, since launches now drop inherited git settings; that the primary is on `dev` before
   the first dashboard refresh; and that the readiness loop is restarted, between checks, onto the new code.
