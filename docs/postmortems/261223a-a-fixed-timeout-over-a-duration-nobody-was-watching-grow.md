@@ -1,6 +1,6 @@
 # A fixed timeout over a duration nobody was watching grow
 
-2026-12-23. The readiness loop gave no verdict on `dev` from 2026-11-17 to 2026-12-23. Every full
+2026-12-24. The readiness loop gave no verdict on `dev` from 2026-11-17 to 2026-12-24. Every full
 check was stopped at two hours. Work and evidence:
 [261223c](../plans/261223c-readiness-check-takes-half-a-quiet-box.md).
 
@@ -18,8 +18,15 @@ Two things, and either alone would have been survivable.
    inferred from the clock jump, not confirmed.
 
 **Why it lasted five weeks:** the loop records a timed-out run as `void`, meaning "no verdict, not a
-red". That is right for one run. Nothing counted them, so 111 in a row looked the same as one,
+red". That is right for one run. Nothing counted them, so 113 in a row looked the same as one,
 and the tab said "unknown", which is also what a new commit shows.
+
+**What the voids were hiding.** The killed runs were not green runs cut short. Of the 20 logs kept
+from 17 to 23 December, `brand-assets.test.ts` was red in 16 and `table-selectors-are-scoped.test.ts` in 13,
+each pushed over its 30-second limit by the slower box. Had any run finished, it would have said so.
+A void keeps no list of what had already failed. The second was not short of time at all: it
+recounted a stylesheet's lines from the top for every selector, 28 seconds of work that takes half a
+second done once. A longer limit would have kept that.
 
 ## The class
 
@@ -37,8 +44,7 @@ commit caused the failure: the suite grew over hundreds of them, and the last st
 
 Implemented: on a quiet box the loop asks for half the machine, as the deploy's own suite has since
 2026-10-10. The timeout is unchanged, and its comment now says what to do when runs come near it.
-This is a mitigation awaiting the plan's timed full-check result and a loop restart; it has not
-yet established that readiness checks finish within the timeout.
+Timed by hand at 69 minutes, against runs stopped at 120. The loop takes it up when it is restarted.
 
 Right for the long term: the box back at its old speed, which is Greg's to decide, and per-worker
 databases for the serial lane, which is the part more workers cannot shorten.
@@ -50,9 +56,10 @@ databases for the serial lane, which is the part more workers cannot shorten.
 2. **Tell the Overseer when several checks in a row end void**, across commits and days. Cheap, since
    the loop already counts voids per commit in a 24-hour window, and it would have caught this on 18
    November. **Not built**: it is a new alarm, outside this job, and proposed to the Overseer.
-3. **Warn when a passing check uses over three quarters of its timeout.** It would have fired in late
+3. **Name the failed files in a void too.** They are in the log when the run is stopped. Proposed with 2.
+4. **Warn when a passing check uses over three quarters of its timeout.** It would have fired in late
    October. Same alarm, same place, so it belongs with 2.
-4. Compute the timeout from recent runs: rejected. It would have grown in silence with the suite and
+5. Compute the timeout from recent runs: rejected. It would have grown in silence with the suite and
    hidden the slowdown.
-5. Raise the timeout: rejected for the same reason, and because a verdict three hours late is about
+6. Raise the timeout: rejected for the same reason, and because a verdict three hours late is about
    a commit nobody is on.
