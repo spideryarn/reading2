@@ -657,8 +657,8 @@ export function useBibliographyRead(slug: string): BibliographyRead {
    *
    * - **`done` means stored**, so the list is read again and the server
    *   attaches the note. Never put on the row here: a rerun can have given the
-   *   id to another work, and only the server compares the two. The press is
-   *   held until that read lands, or a second one could start in between.
+   *   id to another work, and only the server compares the two. The search
+   *   is over even if that read stalls; a repeat press is refused server-side.
    * - **A press answered for nothing** — the 409s — is quiet: a `searched`
    *   says the row's *found none* line again; the rest say nothing new.
    * - **A failure is transient**: nothing is stored, but its safe server copy
@@ -711,7 +711,7 @@ export function useBibliographyRead(slug: string): BibliographyRead {
           setWebNoteNone(id);
           return;
         }
-        await refresh();
+        void refresh();
       } catch (err) {
         if (!controller.signal.aborted && mine()) setWebNoteFailed({ id, message: describeFetchFailure(err as Error) });
       } finally {

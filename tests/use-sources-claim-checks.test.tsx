@@ -308,7 +308,10 @@ describe("one check at a time", () => {
     await act(async () => root.render(createElement(Harness)));
     await settle();
     const answers: ((check: SourcesClaimCheck) => void)[] = [];
-    wire.readAnswerStream.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const begins: ((check: SourcesClaimCheck) => void)[] = [];
+    wire.readAnswerStream.mockImplementation((_body: unknown, handlers: { begin(check: SourcesClaimCheck): void }) =>
+      new Promise((resolve) => { answers.push(resolve); begins.push(handlers.begin); }),
+    );
     let old!: Promise<boolean>;
     act(() => {
       old = hook.check({ claimIds: [TARGET.claimId] });
@@ -326,15 +329,90 @@ describe("one check at a time", () => {
     });
     await settle();
     expect(posts()).toBe(2);
+    act(() => begins[0]?.(stored("pending")));
+    expect(hook.checks).toEqual([]);
     await act(async () => {
       answers[0]?.(stored("done"));
-      await old;
+      expect(await old).toBe(false);
     });
+    expect(hook.checks).toEqual([]);
     expect(hook.sending).toBe(true);
     await act(async () => {
       answers[1]?.(storedAs("spya-next", "done"));
       await next;
     });
+    expect(hook.sending).toBe(false);
+  });
+
+  it("drops an abandoned refusal after leaving and returning to the same slug", async () => {
+    wire.apiFetch.mockResolvedValue({ ok: true, body: {}, jsonBody: { checks: [] } });
+    await act(async () => root.render(createElement(StrictMode, null, createElement(Harness))));
+    await settle();
+    let refuse!: (err: Error) => void;
+    wire.apiFetch.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    let old!: Promise<boolean>;
+    act(() => { old = hook.check({ claimIds: [TARGET.claimId] }); });
+    await act(async () => root.render(createElement(StrictMode, null, createElement(Harness, { slug: "another-piece" }))));
+    await act(async () => root.render(createElement(StrictMode, null, createElement(Harness))));
+    let finish!: (value: SourcesClaimCheck) => void;
+    wire.readAnswerStream.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    let next!: Promise<boolean>;
+    act(() => { next = hook.check({ claimIds: [TARGET.claimId] }); });
+    await settle();
+    await act(async () => {
+      refuse(new Error("old refusal"));
+      expect(await old).toBe(false);
+    });
+    expect(hook.pressError).toBeNull();
+    expect(hook.sending).toBe(true);
+    await act(async () => { finish(stored("done")); await next; });
+    expect(hook.sending).toBe(false);
+  });
+
+  it("does not resume abandoned recovery after leaving and returning to the same slug", async () => {
+    vi.useFakeTimers();
+    try {
+      wire.apiFetch.mockResolvedValue({ ok: true, body: {}, jsonBody: { checks: [] } });
+      await act(async () => root.render(createElement(Harness)));
+      wire.readAnswerStream.mockRejectedValueOnce(new Error("stream lost"));
+      let old!: Promise<boolean>;
+      act(() => { old = hook.check({ claimIds: [TARGET.claimId] }); });
+      await settle();
+      await act(async () => root.render(createElement(Harness, { slug: "another-piece" })));
+      await act(async () => root.render(createElement(Harness)));
+      const calls = wire.apiFetch.mock.calls.length;
+      await act(async () => { await vi.advanceTimersByTimeAsync(PENDING_POLL_MS); });
+      expect(wire.apiFetch.mock.calls).toHaveLength(calls);
+      expect(await old).toBe(false);
+      expect(hook.sending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["answer", "failure"])("drops an abandoned recovery read's %s after returning to the same slug", async (ending) => {
+    wire.apiFetch.mockResolvedValue({ ok: true, body: {}, jsonBody: { checks: [] } });
+    await act(async () => root.render(createElement(Harness)));
+    let answer!: (value: unknown) => void;
+    let fail!: (err: Error) => void;
+    wire.apiFetch.mockResolvedValueOnce({ ok: true, body: {} });
+    wire.apiFetch.mockImplementationOnce(() => new Promise((resolve, reject) => { answer = resolve; fail = reject; }));
+    wire.readAnswerStream.mockRejectedValueOnce(new Error("stream lost"));
+    let old!: Promise<boolean>;
+    act(() => { old = hook.check({ claimIds: [TARGET.claimId] }); });
+    await settle();
+    await act(async () => root.render(createElement(Harness, { slug: "another-piece" })));
+    // Keep the new opening read outstanding: an obsolete failure must not fill that gap.
+    wire.apiFetch.mockImplementationOnce(() => new Promise(() => {}));
+    await act(async () => root.render(createElement(Harness)));
+    await act(async () => {
+      if (ending === "answer") answer({ ok: true, body: {}, jsonBody: { checks: [stored("done")] } });
+      else fail(new Error("old read failed"));
+      expect(await old).toBe(false);
+    });
+    expect(hook.checks).toEqual([]);
+    expect(hook.error).toBeNull();
+    expect(hook.status).toBe("loading");
     expect(hook.sending).toBe(false);
   });
 
@@ -348,6 +426,22 @@ describe("one check at a time", () => {
     expect(hook.status).toBe("loading");
     expect(hook.error).toBeNull();
   });
+
+  it("keeps this article's read error through a rerender and clears it only when a read succeeds", async () => {
+    wire.apiFetch.mockResolvedValue({ ok: true, body: {}, jsonBody: { checks: [stored("done")] } });
+    await act(async () => root.render(createElement(Harness)));
+    wire.apiFetch.mockRejectedValueOnce(new Error("read failed"));
+    await act(async () => hook.refresh());
+    const error = hook.error;
+    expect(error).not.toBeNull();
+    expect(hook.status).toBe("ready");
+    expect(hook.checks).toEqual([stored("done")]);
+    await act(async () => root.render(createElement(Harness)));
+    expect(hook.error).toBe(error);
+    await act(async () => hook.refresh());
+    expect(hook.error).toBeNull();
+  });
+
 });
 
 describe("unmounting during a broken-stream recovery", () => {

@@ -5,11 +5,11 @@
  *
  * Pinned against a real SSE body: the prose card's *Open in Sources* on a row
  * with no note starts one request, and only one; the stages arrive in order;
- * `done` puts the note on the row and a re-read follows; a row that has a note
+ * `done` asks for the stored list, whose read attaches the note; a row that has a note
  * of either kind starts nothing; a 409 `searched` says the row's *found none*
  * line; and the card's press opens the row whatever happens to the search.
  */
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, StrictMode, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bibliography, BlockId, CitedWork } from "../src/types.js";
@@ -61,6 +61,7 @@ let reply: "stream" | { status: number; body: unknown } = "stream";
 let push: ((event: string, data: unknown) => void) | null = null;
 let end: (() => void) | null = null;
 let getFails = false;
+let getReply: Promise<Response> | null = null;
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -84,6 +85,7 @@ vi.mock("../src/web/lib/api.js", async () => {
       }
       if (input === `/api/bibliography/${SLUG}`) {
         gets++;
+        if (getReply) return getReply;
         if (getFails) return json({ error: "The list could not be read." }, 500);
         return json({ bibliography: artefact(listed), stale: false, outdated: false });
       }
@@ -128,6 +130,7 @@ beforeEach(() => {
   posts = 0;
   reply = "stream";
   getFails = false;
+  getReply = null;
   push = null;
   end = null;
   hook = null;
@@ -223,6 +226,29 @@ describe("the prose card's Open in Sources on a row with no note", () => {
     expect(hook?.bibliography?.citations[0]?.webNote).toBeUndefined();
     expect(hook?.error).not.toBeNull();
     expect(hook?.webNoting).toBeNull();
+  });
+
+  it.each([false, true])("releases a finished search while its re-read is stalled (StrictMode: %s)", async (strict) => {
+    await act(async () => root.render(strict ? createElement(StrictMode, null, createElement(Harness)) : createElement(Harness)));
+    await flush();
+    await act(async () => pressCard());
+    await flush();
+    expect(hook?.webNoting).toBe(ID);
+    let land!: (res: Response) => void;
+    getReply = new Promise((resolve) => { land = resolve; });
+    const before = gets;
+    await act(async () => {
+      push?.("done", { outcome: "note", webNote: WEB_NOTE });
+      end?.();
+    });
+    await flush();
+    expect(gets).toBeGreaterThan(before);
+    expect(hook?.webNoting).toBeNull();
+    expect(hook?.webNoteStage).toBeNull();
+    expect(hook?.bibliography?.citations[0]?.webNote).toBeUndefined();
+    await act(async () => land(json({ bibliography: artefact({ ...WORK, webNote: WEB_NOTE }), stale: false, outdated: false })));
+    await flush();
+    expect(hook?.bibliography?.citations[0]?.webNote).toEqual(WEB_NOTE);
   });
 
   it("says the row's found-none line when the search found nothing", async () => {
