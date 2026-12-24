@@ -263,6 +263,9 @@ Each is committed on its own, with a test seen to fail first where behaviour cha
   [What the app still imports from the tool](../investigations/261223a-where-the-control-plane-takes-its-directory-from.md#what-the-app-still-imports-from-the-tool)
   is for 1d and 1e.
 - **1d. The suite split** of D5: fleet tests and `build:fleet` leave the app's gate in one change.
+  *Built 2026-12-24*: `npm run test:control-plane` runs the files in `tests/control-plane-tests.json`, and
+  `npm test` the rest ([testing.md](../project/testing.md)). **Nothing runs the control plane's suite by
+  itself**: until cutover, whoever changes that code runs it, and the new repo must run it on every change.
 - **1e. The import guard**, both directions, then Astra's review of the whole stage.
 
 ## Before Stage 2
@@ -280,6 +283,24 @@ dry-run push from the box both work.
 - **The alarm of D8** comes early in Stage 3 rather than last, since its absence hid an outage for weeks.
 - **HealthySelf** has its own plan, in its repo: `docs/plans/261223b-feedback-loop-on-the-server.md`.
   The watcher on Greg's Mac stops before the server takes over that queue. Hello Zenno comes after it.
+
+## What the night of 2026-12-23 settled about the server
+
+- **A rebuild works again**, rehearsed on throwaway servers: empty volume, a second run, and a new server on
+  a used volume. Before that it could not have:
+  [the postmortem](../postmortems/261224a-a-rebuild-path-nobody-had-run-since-it-changed.md) and
+  [the audit](../investigations/261223b-hetzner-box-versus-provisioning-audit.md). On `dev` as `956e08b24`.
+- **Not rehearsed:** a run on the live, older box, where Docker and Node jump versions and restart things.
+  It belongs in Stage 3, in a quiet moment, along with the reboot pending since 11 December.
+- **The control plane's tests pass on Linux**, including the ones that start the real dashboard and the five
+  `gjd-remote-resume-overseer` tests that fail on macOS.
+- **The Hetzner account's shared-core limit** does not allow a second cx53 beside the box, so a cutover by
+  building a twin would need the limit raised first.
+- **To do on the box at Stage 3:** default model to `opus`; start `unattended-upgrades`; delete `/tmp/.x`;
+  clear the Hello Zenno memory files once
+  [its pull request](https://github.com/spideryarn/hellozenno/pull/1) is merged.
+- **Asked of Greg:** the old `gregmindstone` login, whether Tailscale's auto-update was their choice, and a
+  warning when the setup files have changed since a server was last built from them.
 
 **Order, settled unless Greg says otherwise: extraction first, HealthySelf after it.** Greg, 2026-12-23,
 as relayed by the session planning HealthySelf: *"I'm not in a huge rush re HealthySelf on the server -
