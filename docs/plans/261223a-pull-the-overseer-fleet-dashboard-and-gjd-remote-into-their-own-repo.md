@@ -255,7 +255,7 @@ Each is committed on its own, with a test seen to fail first where behaviour cha
   are listed.
 - **1c. App-side commands for readiness and admission**, used by the dashboard and the watchdog.
   *Built 2026-12-23*: `scripts/readiness-report.ts` and `scripts/admission-report.ts`, each printing one
-  document at schema 1; the app's readiness code is in `tools/readiness/`
+  versioned document (the readiness streak is at schema 2); the app's readiness code is in `tools/readiness/`
   ([readiness.md](../project/readiness.md#the-dashboard-asks-by-running-a-command)). The dashboard and
   watchdog import none of it, and show a command that fails as "could not read". Two changes a reader can
   see: a failed refresh now replaces the last snapshot, and the admission forecast is up to 30 seconds old
@@ -266,7 +266,17 @@ Each is committed on its own, with a test seen to fail first where behaviour cha
   *Built 2026-12-24*: `npm run test:control-plane` runs the files in `tests/control-plane-tests.json`, and
   `npm test` the rest ([testing.md](../project/testing.md)). **Nothing runs the control plane's suite by
   itself**: until cutover, whoever changes that code runs it, and the new repo must run it on every change.
-- **1e. The import guard**, both directions, then Astra's review of the whole stage.
+- **1e. The import guard**, both directions, then Astra's review of the whole stage. *Built 2026-12-24.*
+  The app reaches nothing of the control plane's; what still crosses the other way, and what Stage 2 does
+  about each, is [written down](../investigations/261224a-what-crosses-between-the-app-and-the-control-plane.md)
+  and held by `tests/test-suites.test.ts`.
+
+**What Astra's three reviews of Stage 1 changed.** The first design had the control plane check the app's
+readiness evidence for itself, and each review found another way for the two sets of rules to disagree. Now
+**the app's own verdict is the only judge**, and the control plane checks only that an answer is readable and
+about the commit it asked about. Launches need the app's primary checkout on `dev`; git commands no longer
+inherit settings that could point them at another repo; and the dashboard's new build is checked before the
+old dashboard is stopped.
 
 ## Before Stage 2
 
@@ -299,6 +309,9 @@ dry-run push from the box both work.
 - **To do on the box at Stage 3:** default model to `opus`; start `unattended-upgrades`; delete `/tmp/.x`;
   clear the Hello Zenno memory files once
   [its pull request](https://github.com/spideryarn/hellozenno/pull/1) is merged.
+- **Check at Stage 3:** that a session launched the real way, through the box's existing tmux server, can
+  still push to GitHub, since launches now drop inherited git settings; that the primary is on `dev` before
+  the first dashboard refresh; and that the readiness loop is restarted, between checks, onto the new code.
 - **Asked of Greg:** the old `gregmindstone` login, whether Tailscale's auto-update was their choice, and a
   warning when the setup files have changed since a server was last built from them.
 
