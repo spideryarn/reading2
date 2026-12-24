@@ -315,6 +315,14 @@ dry-run push from the box both work.
   still counts as evidence.
 - **Stage 2 is built** on `stage-2-import` in the private repo, from `77f097939`: one exact copy, which
   `scripts/check-import.sh` proves, then the edits. Its tests ask the app how much memory they may use.
+  **On that repo's `main` since 2026-12-24, at `e387312`**: GPT Astra said SHIP on its fourth review, and on
+  Linux 9,519 tests passed and none failed. Nothing runs from it yet.
+- **The cutover has been rehearsed** with `scripts/rehearse-cutover.sh` there, on a throwaway server: old, new,
+  old, new on one live state, with about two seconds each without a dashboard and a daemon. Astra then found
+  that several of its checks could pass wrongly, on the Overseer's claim and the scheduled jobs above all, and
+  that the switch could carry on past a failed step. **Do not cut over until those are fixed and it has passed again.**
+- **Before cutover, choose and fill the branch the box follows** in the private repo. The units follow `dev`,
+  which still holds the commit from before the import.
 - **Before Stage 4 deletes anything here:** the readiness streak, `collectReadiness` and part of the admission
   report are tested only in files that leave with the control plane. Move those tests into the app's suite first.
 - **Check at Stage 3:** that a session launched the real way, through the box's existing tmux server, can
