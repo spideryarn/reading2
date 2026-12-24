@@ -954,3 +954,73 @@ describe("the Client Challenge — negative controls on a real article, and the 
     expect((readArticle(html, null).refusal as ChallengePage).provider).toBe("client-challenge");
   });
 });
+
+/* ------------------------------------------------------------------
+ * LiteSpeed's and OpenReview's, 2026-12-24 (261224a § Stage 1). Both were on
+ * Greg's shelf as "not enough on the page that was fetched": under the floor,
+ * like the two above, so the counterfactual is the older refusal again.
+ * ------------------------------------------------------------------ */
+
+const LS_FORM = '<form id="lsrecaptcha-form" method="POST" action="/.lsrecap/recaptcha?">';
+const TURNSTILE_SCRIPT = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
+const TURNSTILE_WIDGET = 'data-callback="onSolve"';
+const LOGIN_LINK = 'href="/login?redirect=';
+
+describe("LiteSpeed's and OpenReview's checks", () => {
+  const litespeed = {
+    file: "fleursdumal_litespeed.html",
+    html: bytes("fleursdumal_litespeed.html"),
+    url: "https://fleursdumal.org/poem/191",
+    provider: "litespeed",
+  } as const;
+  const openreview = {
+    file: "openreview_challenge.html",
+    html: bytes("openreview_challenge.html"),
+    url: "https://openreview.net/challenge?redirect=%2Fpdf%3Fid%3DBZ5a1r-kVsf",
+    provider: "openreview",
+  } as const;
+
+  it.each([litespeed, openreview])("refuses $file as its own provider's, fetched or uploaded", async ({ html, url, provider }) => {
+    for (const u of [url, null]) {
+      for (const refusal of [
+        readArticle(html, u).refusal,
+        readArticleWithProvenance(html, u ?? "about:blank").refusal,
+        await thrownBy(html, u),
+      ]) {
+        expect(refusal).toBeInstanceOf(ChallengePage);
+        expect((refusal as ChallengePage).provider).toBe(provider);
+      }
+    }
+  });
+
+  it.each([
+    { name: "LiteSpeed's form posting elsewhere", from: litespeed, cut: "/.lsrecap/recaptcha?", put: "/subscribe" },
+    { name: "LiteSpeed's form under another id", from: litespeed, cut: 'form id="lsrecaptcha-form"', put: 'form id="contact"' },
+    { name: "OpenReview's less Turnstile's script", from: openreview, cut: TURNSTILE_SCRIPT, put: "" },
+    { name: "OpenReview's with another callback", from: openreview, cut: TURNSTILE_WIDGET, put: 'data-callback="onSent"' },
+    { name: "OpenReview's less the way past it", from: openreview, cut: LOGIN_LINK, put: 'href="/about?from=' },
+  ])("$name: not a bot check, and refused the old way", async ({ from, cut, put }) => {
+    expect(from.html.split(cut)).toHaveLength(2);
+    const html = from.html.replace(cut, put);
+    await expectNoChallenge(html, from.url);
+    expect(isAnOlderRefusal(await thrownBy(html, from.url))).toBe(true);
+  });
+
+  it.each([
+    {
+      name: "an article with Turnstile on its comment form and a link to sign in",
+      html: page({
+        head: TURNSTILE_SCRIPT,
+        body: `${PROSE}<form action="/comments"><div class="cf-turnstile" data-sitekey="0x4" data-callback="onSent"></div></form><p><a href="/login?redirect=%2Fpost">Sign in</a> to comment.</p>`,
+      }),
+    },
+    {
+      name: "an article that shows both checks' markup in a code sample",
+      html: page({
+        body: `${PROSE}<pre><code>${escaped(`${LS_FORM}</form>${TURNSTILE_SCRIPT}<div class="cf-turnstile" ${TURNSTILE_WIDGET}></div><a ${LOGIN_LINK}x">in</a>`)}</code></pre>`,
+      }),
+    },
+  ])("publishes $name", async ({ html }) => {
+    await expectPublished(html, "https://example.com/post");
+  });
+});

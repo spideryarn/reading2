@@ -1453,6 +1453,66 @@ describe("the transactional session", () => {
     expect(job?.draftRevisionId).toBeNull();
   });
 
+  /* ------------------------------------------ a failure that was made good -- */
+
+  /** Failed jobs already on the list when the arc below is written, each differing from it in one way. */
+  async function failedJob(slug: string, over: Partial<typeof jobsTable.$inferInsert>): Promise<string> {
+    const id = mintId();
+    await db().insert(jobsTable).values({
+      id,
+      ownerId: OWNER,
+      slug,
+      steps: stepsOf(["arc"]),
+      status: "error",
+      workKey: "made-good",
+      error: "it did not finish",
+      finishedAt: new Date(),
+      ...over,
+    });
+    return id;
+  }
+
+  /** Greg's `spya-g6gmf9` and `spya-vxzcxs`: an arc that failed, written nine hours later. Plan 261224a. */
+  mine("a success retires the earlier failure of the same work, and nothing else", async () => {
+    const slug = `${SLUG_PREFIX}made-good`;
+    const other = `${SLUG_PREFIX}made-good-other`;
+    const fixture = await publishArticle(slug, "the carried arc");
+    const same = await failedJob(slug, {});
+    const kept = {
+      "another request": await failedJob(slug, { workKey: "another-note" }),
+      "another article": await failedJob(other, {}),
+      cancelled: await failedJob(slug, { status: "cancelled" }),
+    };
+
+    const jobId = await queueJob(slug, ["arc"], true);
+    await db().update(jobsTable).set({ workKey: "made-good" }).where(eq(jobsTable.id, jobId));
+    const step = fakeArc(async () => ({
+      detail: "one entry",
+      parts: { arc: arcSaying(slug, fixture.blocks, "the new arc") },
+    }));
+    expect((await advanceWhenSlotFree(jobId, partsWith(step)))?.job.status).toBe("done");
+
+    expect((await jobRow(same))?.dismissedAt, "the failure it made good").toBeInstanceOf(Date);
+    expect((await jobRow(same))?.status, "stamped, not rewritten").toBe("error");
+    for (const [name, id] of Object.entries(kept)) {
+      expect((await jobRow(id))?.dismissedAt, name).toBeNull();
+    }
+    expect((await jobRow(jobId))?.dismissedAt, "the success itself").toBeNull();
+  });
+
+  mine("a second failure retires nothing", async () => {
+    const slug = `${SLUG_PREFIX}not-made-good`;
+    await publishArticle(slug, "the carried arc");
+    const same = await failedJob(slug, {});
+    const jobId = await queueJob(slug, ["arc"], true);
+    await db().update(jobsTable).set({ workKey: "made-good" }).where(eq(jobsTable.id, jobId));
+    const step = fakeArc(async () => {
+      throw new Error("the stage could not do it");
+    });
+    expect((await advanceWhenSlotFree(jobId, partsWith(step)))?.job.status).toBe("error");
+    expect((await jobRow(same))?.dismissedAt).toBeNull();
+  });
+
   /* --------------------------------------------------------- the lock order -- */
 
   /**
