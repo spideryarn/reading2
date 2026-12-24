@@ -47,8 +47,8 @@ live.
 
 ## Fisheye and Expanded
 
-Two views (and a third behind the experimental switch, [§ Hover](#hover-an-experiment)), chosen by
-chips in the band's head row and kept in `?structure=`
+Two views of the tree, a list of the article's figures ([§ Figures](#figures-a-list-of-them)), and
+one more behind the experimental switch ([§ Hover](#hover-an-experiment)), chosen by chips in the band's head row and kept in `?structure=`
 ([url-state.md](url-state.md)). **Fisheye**, the default, is everything below: the two faces, each
 opened up around where you are reading. **Expanded** is one list in every band width — every part
 and every section under it, at any depth, each with its gist, and each part's arc — and its list
@@ -114,6 +114,25 @@ iPad a band redrawn several times a second under a moving finger flickered. So, 
   when a bar does.
 
 `scripts/structure-scroll-trace.ts` counts the redraws in one scroll at an iPad's size, in WebKit.
+
+## Figures, a list of them
+
+> Add a submode to the structure mode for media that just provides a list of all of the figures and
+> tables.
+>
+> — Greg, 2026-11-24, spya-tkxu4g, in [261224f](../plans/261224f-structure-figures-submode.md)
+
+A chip, **Figures**, with its count (`?structure=figures`): every figure, table and media item in
+reading order, under the section it is in, in one scrolling list at every band width. A press jumps
+there. It is an index, where Skim's *Figures* ([skim.md](skim.md)) is a walk with a current stop, so
+← / → go on stepping sections here. It is called what Skim calls it because it is the same items,
+from the same [`src/figures.ts`](../../src/figures.ts), with no model call; "media" finds it in the
+command bar.
+
+The section being read is marked when it holds figures, and the list follows it. Figures the tree
+names no section for (a headings tree can hold blocks straight under its root) are listed with no
+heading. **An article with none is not offered the chip**; a link or the command bar can still open
+the view there, and it says so.
 
 ## Hover, an experiment
 
@@ -318,6 +337,7 @@ Each file's header comment says what it owns.
 - [`src/web/OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx) and
   [`src/web/outline.ts`](../../src/web/outline.ts) — the nested list, the narrow face, under its old
   name.
+- [`src/web/StructureFigures.tsx`](../../src/web/StructureFigures.tsx) — the Figures list.
 - [`src/web/useColumnContext.ts`](../../src/web/useColumnContext.ts) — which section the reader is
   in, Structure's "you are here" in both faces; the name is left over from the gist columns, and
   [column-context.md](column-context.md) is that history.
