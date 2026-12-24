@@ -1469,10 +1469,12 @@ from the pinned row above the list. What makes it a guide rather than a chat:
   [261224b](../plans/261224b-first-open-guide-modes-as-buttons-and-a-tour.md); Greg, `spya-byavx3`:
   *"new users are completely bewildered when they first open an article"*). Four modes as big
   buttons with sketches, *Just read it* (Plain), where the bar is, that Back returns here, and *How
-  Spideryarn works*, which opens the reader's own modes and a few answers in place. **None of its
-  words are its own**: they are `MODE_DOES` and `MODE_WHEN`
+  Spideryarn works*, which opens the reader's own modes and a few answers in place. **What it
+  says about a mode is not its own**: that is `MODE_DOES` and `MODE_WHEN`
   ([`help-mode-when.tsx`](../../src/web/help/help-mode-when.tsx)), the catalogue, and Help's
-  question pages, so a mode changed there is changed here. Why each piece is there, and what naive
+  question pages, so a mode changed there is changed here. The hints about the bar and Back, and the
+  tour's opening lines, are written in [`GuideGreeting.tsx`](../../src/web/GuideGreeting.tsx) and
+  [`GuideTour.tsx`](../../src/web/GuideTour.tsx). Why each piece is there, and what naive
   readers made of the ones that went, is in
   [261224a](../investigations/261224a-naive-readers-shown-the-opening-guide.md): read it before
   adding a line.
