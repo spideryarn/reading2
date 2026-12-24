@@ -70,3 +70,5 @@ draft as a reload veto would provide broader protection and is outside this revi
 Validation after the fixes: **369 tests passed across 15 files**, including real maths rendering,
 stale-shell, LazyPage and the eager-client graph. Browser reload timing remains a check for the
 environment that can run a browser.
+
+**Seen again, 2026-12-24:** review of the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found the article's address standing in for a visit in the claim checks, from `570156267`: leave and come back to the same article, and the abandoned check could still write its rows or its error. Each reply now belongs to its own press (`4bc84cc6d`).

@@ -107,3 +107,5 @@ lined the masthead's title up with the prose column, so the two copies now sit o
    ignored): rejected for now. It is the structural answer, and with the header gone there is
    nothing outside the article left to ignore. Worth doing the day a second thing is added to that
    page.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found our own markup read as the author's again (IMP-1). From `d5aafcd19`, the page we write from a Europe PMC paper opened with a paragraph of authors and had no description, so Readability took the names as the paper's blurb, on 27 of 27 live papers. The page now carries a description from the abstract (`c62422006`).

@@ -58,3 +58,5 @@ older failure over a newer job. Its code review closed the remaining gaps in the
 2. **Asking what the default branch says to whom.** *Not shared* is addressed to someone who is not
    the owner. A component that has just looked in the owner's own job list is the one place that
    knows it is talking to the owner, so its default should never have been that sentence.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found a chain stopped by a value that was present and wrong (IMP-4). `publicationDate` (`6e96ffac6`) believed any real day, so once `364587fc2` put the printed date behind it with `??`, a page declaring the year 1 or a day still to come hid the better sources. Both are now refused (`c62422006`).

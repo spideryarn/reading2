@@ -92,3 +92,5 @@ unchanged. Only this extra did not finish."*
    the one comparison it guards. Worth it if a second rule ever joins `nearby`.
 5. A shared "all dropped" helper for every step — rejected. Each step's rules and their order are
    its own, and the meaning of each drop is the decision; a helper would hide it.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found the guard missing altogether (SP4). Situate, from `8cf25115e` the next day, stored success when every finding the model proposed had been rejected. It now fails, and an honestly empty answer is still a success (`8c11e3b4f`).

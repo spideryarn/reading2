@@ -56,4 +56,6 @@ replacement, admission after band remount, and a reused read changing slug befor
    owns derived attachment checks, and a generation boundary suffices for these local terminal
    messages. Duplicating those checks would add a second authority without improving this fix.
 
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found the same work id trusted again (BROW-01). From `d4a69807c`, a finished web search put its note on whichever row now held the id, even if a rerun had given it to another work. The browser no longer attaches it; the server, which compares the works, does (`ec471443f`).
+
 Up: [postmortems.md](../project/postmortems.md)

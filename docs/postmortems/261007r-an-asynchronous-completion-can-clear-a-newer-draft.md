@@ -19,3 +19,5 @@ identity in a ref and clears the fields only when it still equals the draft that
 success sentence shows either way. `tests/admin-vouchers-page.test.tsx` § *keeps a draft typed
 while the create was in flight* was seen red (`expected '' to be 'second@example.test'`) before the
 fix, and a companion test pins that an untouched draft is still cleared.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found it in the boxes for added Skim briefs, from `48e9c58f1` (BROW-03): words typed while a brief was saving were cleared when it succeeded. The box now holds still while it saves (`ec471443f`).
