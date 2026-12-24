@@ -5,7 +5,8 @@
  * § Stage 1, GPT Sol's S5 (what is refused before parsing), S7 (the head) and
  * S8 (what the six real papers need). The fixtures are the six papers of the
  * 261017a sample that have a free copy, as Europe PMC served them on
- * 2026-10-18, whole: tests/fixtures/europe-pmc/.
+ * 2026-10-18, whole: tests/fixtures/europe-pmc/. `hand-written.xml` there is
+ * not a real paper: it holds shapes those six do not (plan 261224h, J1).
  */
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -229,6 +230,78 @@ describe("what the converter builds", () => {
     expect(() => jatsToHtml(article(`<p>${nested}</p>`), "PMC1")).toThrowError(
       expect.objectContaining({ reason: "too-large" }),
     );
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Shapes the six papers do not hold (plan 261224h, J1)
+ * ------------------------------------------------------------------ */
+
+describe("the hand-written paper", () => {
+  const html = jatsToHtml(xmlOf("hand-written"), "PMC1");
+  const page = new JSDOM(html).window.document;
+  const described = (front: string) =>
+    new JSDOM(jatsToHtml(article("<p>x</p>", front), "PMC1")).window.document
+      .querySelector('meta[name="description"]')
+      ?.getAttribute("content");
+
+  it("describes itself by its abstract's opening sentences, and stage 2 takes that as the excerpt", async () => {
+    /* Not the web summary, the picture's caption or a heading; the formula
+       once; whole sentences, and `E.` is not the end of one. */
+    const opening =
+      "Moss is often said to grow on the north side of walls, but the claim is seldom tested by anybody with a ruler. We measured moss cover on 412 walls in E. Anglia, with depth d2 recorded for each.";
+    const { meta } = await runExtract({ html, url: "https://europepmc.org/article/PMC/PMC1", slug: "x" });
+    expect(meta.excerpt).toBe(opening);
+  });
+
+  it("cuts an opening sentence that is too long at a word, and says so", () => {
+    const cut = described(`<abstract><p>${"moss ".repeat(200)}ends.</p></abstract>`);
+    expect(cut).toMatch(/^(moss )+moss…$/);
+    expect(cut?.length).toBeLessThanOrEqual(300);
+    expect(cut?.length).toBeGreaterThan(250);
+    expect(described(`<abstract><p>${"壁".repeat(900)}</p></abstract>`)).toBe(`${"壁".repeat(299)}…`);
+  });
+
+  it("does not take an initial or `et al.` for a sentence's end", () => {
+    const long = "and then a good deal more about the walls ".repeat(7);
+    expect(described(`<abstract><p>Short one. We follow Lee et al. The ${long}.</p></abstract>`)).toBe("Short one.");
+    expect(described(`<abstract><p>Short one. We went to E. Anglia ${long}.</p></abstract>`)).toBe("Short one.");
+  });
+
+  it("writes no description for a paper with no abstract", () => {
+    expect(described("")).toBeUndefined();
+  });
+
+  it("leaves registry numbers out of an affiliation, and a group's members out of its name", async () => {
+    const { meta } = await runExtract({ html, url: "https://europepmc.org/article/PMC/PMC1", slug: "x" });
+    expect(meta.authors).toEqual([
+      {
+        name: "Ada Example",
+        affiliations: ["Department of Bryology, University of Nowhere, Nowhere, UK", "Institute of Walls, Nowhere, UK"],
+      },
+      { name: "The Wall Survey Consortium", affiliations: [] },
+    ]);
+  });
+
+  it("gives each of a table's footnotes its own paragraph, its label first", () => {
+    const wrapper = page.getElementById("t1")?.parentElement;
+    expect([...(wrapper?.children ?? [])].slice(1).map((p) => `${p.localName}:${p.textContent}`)).toEqual([
+      "p:Cover is the mean of three readings.",
+      "p:CI = confidence interval.",
+      "p:a Serbia and Montenegro were visited twice.",
+      "p:Both visits are included.",
+      "p:b One wall fell down.",
+    ]);
+  });
+
+  it("does not split a paragraph around the footnote inside it", () => {
+    expect(page.getElementById("p1")?.textContent).toMatch(/^Walls stand.*for generations.*and it is printed.*without a source\.$/);
+  });
+
+  it("keeps every id of a reference, apart from the one before it", () => {
+    const words = (id: string) => page.getElementById(id)?.textContent;
+    expect(words("r1")).toMatch(/ 10\.5555\/damp\.2013 23746901 PMC7159289$/);
+    expect(words("r2")).toMatch(/ 10\.5555\/dry\.2014 23746902 \(PMC7159290\)$/);
   });
 });
 

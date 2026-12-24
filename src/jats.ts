@@ -34,10 +34,13 @@
  * Readability reads the date from `article:published_time` and the site from
  * `og:site_name`, and src/meta-authors.ts and src/article-registry.ts read
  * `citation_author` (with `citation_author_institution`) and `citation_doi`.
+ * Its excerpt comes from `description`, and without one it is the first
+ * paragraph of the page, which here is the authors' names.
  * So those are what the head carries, from the JATS's own front matter — not
  * from any later lookup.
  */
 
+import { headText } from "./html.js";
 import { jsdom } from "./jsdom-lazy.js";
 
 const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
@@ -199,6 +202,14 @@ function textOf(el: Element | undefined | null): string {
   return (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** `textOf`, leaving out every descendant with one of these names. */
+function textWithout(el: Element | undefined, ...names: string[]): string {
+  if (!el) return "";
+  const copy = el.cloneNode(true) as Element;
+  for (const name of names) for (const found of Array.from(copy.getElementsByTagName(name))) found.remove();
+  return textOf(copy);
+}
+
 function isJats(node: Node): node is Element {
   return node.nodeType === 1 && (node as Element).namespaceURI !== MATHML_NS;
 }
@@ -223,7 +234,6 @@ interface Front {
   authors: { name: string; affiliations: string[] }[];
   /** `YYYY-MM-DD` for `article:published_time`, when the JATS gives at least a month. */
   date: string | null;
-  year: string | null;
   journal: string;
   doi: string | null;
 }
@@ -241,7 +251,7 @@ function authorsOf(meta: Element, affs: Map<string, string>): Front["authors"] {
       const type = contrib.getAttribute("contrib-type") ?? groupType ?? "author";
       if (type !== "author") continue;
       const name = child(contrib, "name") ?? child(child(contrib, "name-alternatives") ?? contrib, "name");
-      const shown = name ? personName(name) : textOf(child(contrib, "collab"));
+      const shown = name ? personName(name) : textWithout(child(contrib, "collab"), "contrib-group");
       if (shown === "") continue;
       const affiliations = [
         ...children(contrib, "aff").map(affText),
@@ -256,11 +266,9 @@ function authorsOf(meta: Element, affs: Map<string, string>): Front["authors"] {
   return out;
 }
 
-/** An affiliation's words, without its label. */
+/** An affiliation's words, without its label or its registry numbers (ROR, GRID, ISNI). */
 function affText(aff: Element): string {
-  const copy = aff.cloneNode(true) as Element;
-  for (const label of children(copy, "label")) label.remove();
-  return textOf(copy).replace(/^[,;\s]+/, "");
+  return textWithout(aff, "label", "institution-id").replace(/^[,;\s]+/, "");
 }
 
 /** Every `aff` in the front matter, by id. */
@@ -277,7 +285,7 @@ function affiliations(meta: Element): Map<string, string> {
  * The publication date. S8: an electronic or print date before a collection's
  * year, which is often all a `collection` date gives.
  */
-function dateOf(meta: Element): { date: string | null; year: string | null } {
+function dateOf(meta: Element): string | null {
   const dates = children(meta, "pub-date");
   const rank = (d: Element): number => {
     const type = d.getAttribute("pub-type") ?? d.getAttribute("date-type") ?? "";
@@ -289,16 +297,15 @@ function dateOf(meta: Element): { date: string | null; year: string | null } {
     return 3;
   };
   const best = [...dates].sort((a, b) => rank(a) - rank(b))[0];
-  if (!best) return { date: null, year: null };
+  if (!best) return null;
   const year = textOf(child(best, "year"));
   const month = textOf(child(best, "month"));
   const day = textOf(child(best, "day"));
-  if (!/^\d{4}$/.test(year)) return { date: null, year: null };
-  if (!/^\d{1,2}$/.test(month)) return { date: null, year };
+  if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(month)) return null;
   /* A month with no day is given its first: `publicationDate` (src/extract.ts)
      reads a whole day or nothing, and the year is what the reading view uses. */
   const dd = /^\d{1,2}$/.test(day) ? day.padStart(2, "0") : "01";
-  return { date: `${year}-${month.padStart(2, "0")}-${dd}`, year };
+  return `${year}-${month.padStart(2, "0")}-${dd}`;
 }
 
 function frontOf(article: Element): Front {
@@ -316,7 +323,7 @@ function frontOf(article: Element): Front {
     title: textOf(titleGroup ? child(titleGroup, "article-title") : undefined),
     subtitle: textOf(titleGroup ? child(titleGroup, "subtitle") : undefined),
     authors: meta ? authorsOf(meta, affiliations(meta)) : [],
-    ...(meta ? dateOf(meta) : { date: null, year: null }),
+    date: meta ? dateOf(meta) : null,
     journal: journalTitle,
     doi: doi ? textOf(doi) || null : null,
   };
@@ -437,6 +444,8 @@ function renderInline(ctx: Ctx, node: Node, parent: Node): void {
     }
     case "pub-id": {
       const value = textOf(el);
+      /* Ids often stand side by side with nothing between them. */
+      if (el.previousSibling?.nodeType === 1 && /\S$/.test(parent.textContent ?? "")) append(parent, " ");
       if (el.getAttribute("pub-id-type") === "doi" && /^10\.\d{4,9}\/\S+$/.test(value)) {
         const out = make(ctx, "a");
         out.setAttribute("href", `https://doi.org/${encodeURI(value)}`);
@@ -713,8 +722,32 @@ function tableWrap(ctx: Ctx, el: Element, depth: number): HTMLElement {
   if (!foot) return out;
   const wrapper = make(ctx, "div");
   wrapper.appendChild(out);
-  renderFlow(ctx, Array.from(foot.childNodes), wrapper, depth);
+  for (const node of Array.from(foot.childNodes)) {
+    if (isJats(node) && node.localName === "fn") tableNote(ctx, node, wrapper, depth);
+    else renderFlow(ctx, [node], wrapper, depth);
+  }
   return wrapper;
+}
+
+/**
+ * One of a table's footnotes, in paragraphs of its own with its label first.
+ * `fn` is not in `BLOCKS`, because one inside a paragraph must not split it.
+ */
+function tableNote(ctx: Ctx, fn: Element, parent: Node, depth: number): void {
+  const label = child(fn, "label");
+  const before = parent.childNodes.length;
+  renderFlow(ctx, Array.from(fn.childNodes).filter((n) => n !== label), parent, depth);
+  if (!label || textOf(label) === "") return;
+  const first = parent.childNodes[before] as Element | undefined;
+  const mark = ctx.out.createDocumentFragment();
+  renderInline(ctx, label, mark);
+  append(mark, " ");
+  if (first?.localName === "p") first.insertBefore(mark, first.firstChild);
+  else {
+    const p = make(ctx, "p");
+    p.appendChild(mark);
+    parent.insertBefore(p, first ?? null);
+  }
 }
 
 /** A table, rebuilt cell by cell: rows, header and data cells, and their spans. */
@@ -984,6 +1017,40 @@ function meta(ctx: Ctx, head: HTMLElement, attr: "name" | "property", key: strin
   head.appendChild(m);
 }
 
+/** The most a description may hold, in characters: a few sentences, as a page's own usually is. */
+const MAX_DESCRIPTION = 300;
+
+/** Text the segmenter takes for a whole sentence and is not one: an initial (`E. coli`), `e.g.`, `et al.` */
+const NOT_AN_END = /(?<!\p{L})(?:\p{L}|al|vs|spp?)\.\s*$/u;
+
+/** A rendered abstract's opening sentences, as plain text; "" when it has no prose. */
+function descriptionOf(abstract: Element): string {
+  const words = Array.from(abstract.querySelectorAll("p"))
+    .filter((p) => p.closest("figure, table") === null)
+    .map((p) => {
+      const copy = p.cloneNode(true) as Element;
+      /* A formula's TeX repeats what is drawn, unless it is all there is. */
+      for (const tex of Array.from(copy.querySelectorAll("annotation"))) {
+        if (textOf(tex.closest("math")) !== textOf(tex)) tex.remove();
+      }
+      return textOf(copy);
+    })
+    .filter(Boolean)
+    .join(" ");
+  if (words.length <= MAX_DESCRIPTION) return words;
+  let end = 0;
+  for (const { index, segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(words)) {
+    const stop = index + segment.trimEnd().length;
+    if (stop > MAX_DESCRIPTION) break;
+    if (!NOT_AN_END.test(segment)) end = stop;
+  }
+  if (end > 0) return words.slice(0, end);
+  /* One long sentence: cut at a word, or anywhere in a script that has no spaces. */
+  const cut = headText(words, MAX_DESCRIPTION - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${space > 0 ? cut.slice(0, space) : cut}…`;
+}
+
 /**
  * **The page for one JATS article**: a whole HTML document as a string. Pure,
  * apart from the parser. Throws `JatsRefused` for anything it will not
@@ -1030,7 +1097,6 @@ export function jatsToHtml(xml: string, pmcid: string): string {
   }
   meta(ctx, head, "name", "citation_doi", front.doi ?? "");
   meta(ctx, head, "name", "citation_journal_title", front.journal);
-  meta(ctx, head, "name", "citation_publication_date", front.date ?? front.year ?? "");
   meta(ctx, head, "property", "og:site_name", front.journal);
   meta(ctx, head, "property", "article:published_time", front.date ?? "");
 
@@ -1053,6 +1119,7 @@ export function jatsToHtml(xml: string, pmcid: string): string {
 
   const articleMeta = article.getElementsByTagName("article-meta")[0];
   const abstracts = articleMeta ? children(articleMeta, "abstract") : [];
+  let description = "";
   /* A teaser repeats the abstract in a sentence; it is shown only when it is all there is. */
   const shown = abstracts.filter((a) => !["teaser", "web-summary"].includes(a.getAttribute("abstract-type") ?? ""));
   for (const abstract of shown.length > 0 ? shown : abstracts) {
@@ -1066,7 +1133,9 @@ export function jatsToHtml(xml: string, pmcid: string): string {
     }
     renderFlow(ctx, Array.from(abstract.childNodes).filter((n) => !(isJats(n) && n.localName === "title")), sec, 2);
     page.appendChild(sec);
+    description ||= descriptionOf(sec);
   }
+  meta(ctx, head, "name", "description", description);
 
   renderFlow(ctx, Array.from(body.childNodes), page, 1);
   /* Floats no paragraph cited, at the end of the body rather than nowhere. */

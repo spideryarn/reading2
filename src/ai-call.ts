@@ -584,7 +584,7 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
     provider: { order: ["anthropic"], require_parameters: true },
   },
   /* A reader's claim check is pass B's call on the claims they picked
-     (src/reception.ts § `generateClaimCheck`), so `debate`'s route exactly. */
+     (src/reception.ts § `generateClaimCheck`), so `reception`'s route exactly. */
   "sources-claim-check": {
     path: "/v1/chat/completions",
     wire: "chat",
@@ -691,7 +691,7 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
     wire: "chat",
     provider: { require_parameters: true },
   },
-  /* **Find one cited work's own page** (src/citation-find.ts). `debate`'s
+  /* **Find one cited work's own page** (src/citation-find.ts). `reception`'s
      policy and its reason: the request sends `openrouter:web_search`, and a
      fallback that silently dropped the tool leaves a model answering from
      memory. Here that is caught rather than shown — no annotation, nothing

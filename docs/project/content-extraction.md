@@ -942,7 +942,10 @@ fetch instant in UTC+14 (the earliest place a new day begins).
   it goes back beside `meta` (`ExtractResult.addressDay`), and the step applies it **after the
   registry below**, only when that left no day and no year.
 
-The markup still wins whenever it states a date.
+The markup still wins whenever it states a date we can believe: a real day, from 1500 on, and no
+later than the same UTC+14 day. The 1990 floor is not applied to it, because a newspaper's archive
+declares its older days truly. A refused one (`0001-01-01`, a day that has not come) counts as none
+stated, so the dateline, the registry and the address get their turn.
 
 > Why doesn't this show an estimated publication date? … it should be obvious from the publication
 > slug in the URL, for example, what the publication date is. So that should be part of our import
