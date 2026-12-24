@@ -80,6 +80,8 @@ already state**; it is a route through the pages for one kind of reader, with a 
   a `Record<HelpTopic, …>`, modes a `Record<Mode, …>`, the questions and the guides.
   [`help-markdown.tsx`](../../src/web/help/help-markdown.tsx) draws a file, and
   [`help-mode-when.tsx`](../../src/web/help/help-mode-when.tsx) is the "Which mode when" table.
+  **The opening guide in Chat shows some of this too**: that table's sentences, and the question
+  pages named in `TOUR_QUESTIONS` ([`GuideAnswers.tsx`](../../src/web/GuideAnswers.tsx)).
 - [`help-content.tsx`](../../src/web/help/help-content.tsx) — the groups that say the pages' order,
   and each page's title, line and words gathered into one shape; shared bits in
   [`help-parts.tsx`](../../src/web/help/help-parts.tsx).

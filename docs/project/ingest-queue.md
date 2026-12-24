@@ -2686,8 +2686,8 @@ a disclosure that hides a failure without mentioning it is
 Cancelled jobs are not counted — you stopped it, and you know you did.
 
 **A failure that a later run made good leaves the list**, since 2026-12-24
-(`retireMadeGoodIn`, [`src/store/pg-jobs.ts`](../../src/store/pg-jobs.ts)). When a job ends `done`,
-earlier failures with the same `work_key` are stamped as Dismiss stamps them. Greg, 2026-11-24
+(`retireMadeGoodIn`, [`src/store/pg-jobs.ts`](../../src/store/pg-jobs.ts)). When a job other than a
+reset ends `done`, earlier failures with the same `work_key` are stamped as Dismiss stamps them. Greg, 2026-11-24
 (spya-bnembp): *"What are all these failures?"* One of them was an arc that had since been written.
 [261224a](../plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md).
 
