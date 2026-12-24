@@ -88,18 +88,20 @@ export function StructureFigures({
   const here = focus ? placeOf(focus.id, index, tree).section : null;
 
   const scroller = useRef<HTMLDivElement>(null);
-  /* On a phone a band that has stepped aside is `display: none`, and comes back
-     at its old scroll with the reader somewhere else; so coming back is a
-     reason to follow again (OutlinePanel.tsx § follow-along). */
-  const [shown, setShown] = useState(true);
+  /* A new width rewraps the captions above the current group and can move it out
+     of view, and a phone band returns from `display: none` at its old scroll
+     with the reader somewhere else (OutlinePanel.tsx § follow-along): both are
+     reasons to follow again. **A new height is not**: a sliding bar changes it,
+     and would take a list the reader had scrolled by hand off them. */
+  const [size, setSize] = useState("");
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setShown(el.clientHeight > 0));
+    const ro = new ResizeObserver(() => setSize(`${el.clientWidth}:${el.clientHeight > 0}`));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useFollow(scroller, here, [shown, groups]);
+  useFollow(scroller, here, [size, groups]);
 
   return (
     <ModeSurface label="Structure" feature="struct-figs" mode="structure" head={head} ref={surfaceRef}>

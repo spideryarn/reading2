@@ -101,3 +101,13 @@ with touch (Chrome). Every row pressed landed on its figure and Back returned; t
 the list followed the article; on the phone a tap stepped the band aside and it came back at the right
 place; no console errors. With Hover also on, the four chips are 11px too wide for a phone and the
 chip row scrolls sideways, which it is built to do. Rows were then indented under their headings.
+
+## GPT Sol's code review
+
+[The review](261224f-structure-figures-submode-code-review-sol.md): two defects, fixed by the reviewer, and stale counts of the
+views corrected.
+
+1. The headings-tree notice crushed the chips in this view, whose band the wrapping rule did not name.
+2. A resize could rewrap captions and leave the current group off screen. Kept for a change of width
+   only: Sol's version also followed on a change of height, which a sliding bar causes, and would
+   have taken the list off a reader who had scrolled it by hand.

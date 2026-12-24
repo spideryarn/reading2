@@ -379,7 +379,7 @@ export function StructureBand({
    */
   const [view, setView] = useQueryState("structure", structureParam);
   /* **The stand-in line rides in the head row**, under the chips, so one place
-     puts it in all three presentations. Both faces measure their room from
+     puts it in every view. Both faces measure their room from
      where their rows actually start (OutlinePanel.tsx § `measure`,
      StructurePanel.tsx § `roomBelow`), so the columns, which never scroll,
      give up rows to it rather than overflowing.

@@ -19,6 +19,7 @@ import { StructureBand } from "../src/web/modes/structure/StructureMode.js";
 import { structureFrontier } from "../src/web/position.js";
 import { figureGroups, NO_FIGURES, StructureFigures } from "../src/web/StructureFigures.js";
 import { buildGeometry } from "../src/web/tree.js";
+import { readerCss } from "./helpers/stylesheets.js";
 
 const id = (n: number) => `spya-g${String(n).padStart(4, "0")}` as BlockId;
 type Kind = "p" | "picture" | "captioned" | "table" | "video";
@@ -181,6 +182,21 @@ describe("the band", () => {
     expect(host.textContent).not.toContain(NO_FIGURES);
     await vi.waitFor(() => expect(window.location.search).toBe(""));
   });
+
+  it("keeps a provisional-tree notice on its own line below the view chips", () => {
+    band({ ...WITH, tree: { ...WITH.tree, provisional: "headings" } }, "?structure=figures");
+    const head = host.querySelector<HTMLElement>(".band-head")!;
+    expect(head.querySelector(".struct-notice")).not.toBeNull();
+    /* jsdom cannot lay out flex rows. Check that the real header is covered by
+       the wrapping rule: a full-width notice in a nowrap row crushes the chips. */
+    const css = readerCss().replace(/\/\*[\s\S]*?\*\//g, "");
+    const wraps = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(
+      ([, selector, declarations]) =>
+        selector!.includes(".band-head") && /flex-wrap\s*:\s*wrap\s*[;}]/.test(`${declarations};`) &&
+        head.matches(selector!.trim()),
+    );
+    expect(wraps).toBe(true);
+  });
 });
 
 describe("figureGroups", () => {
@@ -215,13 +231,14 @@ describe("figureGroups", () => {
 });
 
 describe("where the reader is", () => {
+  const figures = figuresOf(WITH.blocks);
   function panel(focusRow: number, tree = WITH.tree) {
     act(() =>
       root.render(
         <StructureFigures
           surfaceRef={null}
           head={null}
-          figures={figuresOf(WITH.blocks)}
+          figures={figures}
           blocks={WITH.blocks}
           tree={tree}
           focusRow={focusRow}
@@ -240,6 +257,41 @@ describe("where the reader is", () => {
   it("marks nothing in a section without figures", () => {
     panel(5);
     expect(marked()).toEqual([]);
+  });
+
+  it("keeps the current group in view after a visible list resizes", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    panel(7);
+    const box = host.querySelector<HTMLElement>(".struct-figs-scroll")!;
+    const target = box.querySelector<HTMLElement>('[data-follow="n-s3"]')!;
+    let width = 300;
+    let height = 200;
+    let top = 100;
+    Object.defineProperty(box, "clientWidth", { configurable: true, get: () => width });
+    Object.defineProperty(box, "clientHeight", { configurable: true, get: () => height });
+    const rect = (from: number, to: number) => ({ top: from, bottom: to, height: to - from }) as DOMRect;
+    box.getBoundingClientRect = () => rect(0, height);
+    target.getBoundingClientRect = () => rect(top - box.scrollTop, top + 40 - box.scrollTop);
+    const resize = () => act(() => {
+      for (const o of observers) if (o.el === box) o.cb();
+    });
+    resize();
+    expect(box.scrollTop).toBe(0);
+
+    /* A narrower, shorter list rewraps the captions before this group. Its
+       section and data did not change, but its heading is now offscreen. */
+    width = 150;
+    height = 100;
+    top = 500;
+    resize();
+    expect(target.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
+
+    /* A bar sliding changes only the height, and leaves a list scrolled by hand alone. */
+    box.scrollTop = 0;
+    height = 140;
+    resize();
+    expect(box.scrollTop).toBe(0);
   });
 
   it("follows again when a hidden band comes back, and when the tree is replaced", () => {

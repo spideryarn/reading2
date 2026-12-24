@@ -662,7 +662,7 @@
   padding-right: var(--band-about-room);
 }
 
-/* **The Fisheye / Expanded toggle** (StructureMode.tsx § `StructureViewToggle`),
+/* **The view toggle** (StructureMode.tsx § `StructureViewToggle`),
    in the head row of both faces. It is the part-switcher every mode shares,
    `.summ-views` / `.summ-view-btn` (mode-band.css § the part-switcher), so
    nothing of its look is here; `.struct-views` / `.struct-view-btn` stay on it
@@ -674,7 +674,7 @@
 .mode-band.struct > .band-head { margin: -0.75rem -0.75rem 0.5rem; }
 
 /* **The structure-arriving line** (StructureArriving.tsx), under the toggle in
-   the same head row, in all three presentations: the row wraps (the rule
+   the same head row, in every view: the row wraps (the rule
    below, shared with `.struct-notice`) and the note takes a whole line of it.
 
    The sentence is `.struct-empty`, this band's own fixed-sentence style (the
@@ -710,12 +710,12 @@
 /* **The line a headings tree draws, and the owner's press under it**
    (StructureNotice.tsx), in the same head row as the chips and under them:
    the row wraps, and the line takes a whole row of it. Both faces, so the
-   rule names both bands. Our own sentence, so the band's own face. Soft ink
+   rule names every band. Our own sentence, so the band's own face. Soft ink
    and the mid tier: it is a caption on the whole list, not a row in it. The
    columns' rows are counted from where the grid starts, so the height this
    takes comes out of them rather than off the end of the band.
    docs/project/structure.md § When it is only the headings. */
-.mode-band:is(.struct, .outln) > .band-head { flex-wrap: wrap; }
+.mode-band:is(.struct, .outln, .struct-figs) > .band-head { flex-wrap: wrap; }
 .struct-notice {
   flex: 1 0 100%;
   min-width: 0;

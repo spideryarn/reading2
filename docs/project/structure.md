@@ -141,7 +141,7 @@ the view there, and it says so.
 >
 > — Greg, 2026-10-23, spya-kaxamm, in [261024k](../plans/261024k-structure-hover-submode.md)
 
-A third chip, **Hover** (`?structure=hover`), behind the experimental-features switch. It draws
+Another chip, **Hover** (`?structure=hover`), behind the experimental-features switch. It draws
 exactly what Fisheye draws. In the two columns, a mouse resting on a row (150ms,
 [`useHoverGlance.ts`](../../src/web/useHoverGlance.ts)) goes there, in either column, and no row
 has a card. The list face behaves as Fisheye, because it scrolls itself to follow the reader and
@@ -214,8 +214,8 @@ and shallow everywhere else.
 **The list has a floor, and scrolls rather than go below it** (since 2026-10-03,
 [261003k](../plans/261003k-structure-fisheye-list-always-shows-the-current-sections-and-summary-and-scrolls.md)).
 It always draws every part, the sections directly under the part you are in, and the available
-summary of the current one. Deeper subsections still need Expanded; that extension is
-[deferred in the plan](../plans/261003k-structure-fisheye-list-always-shows-the-current-sections-and-summary-and-scrolls.md#not-in-this-change).
+summary of the current one. In the section you are in it goes down to the
+sub-sections, where there are any ([§ Sub-sections](#sub-sections-where-the-article-has-them)).
 With room to spare it adds the part's arc and then the section's paragraphs. Without
 room for the floor it draws the floor anyway and the list scrolls, following the reader as
 Expanded does and keeping the whole of the current part's block in view when that fits. Before
@@ -254,8 +254,8 @@ fallback, is separate work.
 
 **The line.** *"These section names are the document's own headings and opening words. The fuller
 version, with a line on what each section says, could not be made."* ("And opening words", because
-a stretch with no heading of its own is named by its first words.) It is in the band's head row, under the Fisheye and Expanded
-chips, so it is in the columns, the list and Expanded alike. It shows exactly when the tree is
+a stretch with no heading of its own is named by its first words.) It is in the band's head row, under the view
+chips, so it is in every view. It shows exactly when the tree is
 marked `provisional: "headings"`, never because gists happen to be missing, and every reader sees
 it, a visitor included.
 
