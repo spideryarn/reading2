@@ -56,7 +56,8 @@ suites to run?*
 
 ## The clusters
 
-File sets are disjoint, so they can be built side by side in one worktree. Ease and value are 1–5.
+Built in two waves in one worktree: **S1, B1 and D1+D2** first, then **O1, P1 and T1**, because S1
+shares `pg.ts` with O1 and `pipeline.ts` with T1. Ease and value are 1–5.
 
 | # | Cluster | Tier | Ease | Value | Risk |
 |---|---|---|---:|---:|---|
@@ -134,7 +135,7 @@ proof**: the printed text says so. Pointed to from `worktrees.md` § The workflo
 
 ### D2 — one typed dictation double
 
-Of 1,162 `vi.mock` calls, 691 replace the module by hand and none is typed against it. The one that
+Of 1,162 `vi.mock` calls, 691 replace the module by hand and almost none is typed against it. The one that
 bit is `useDictationField`: 29 hand-written copies, several without `submit`, `unsent` or
 `doubleStop`. One helper, typed as returning `UseDictationField`, turns the next new member into a
 compile error in one place, and typecheck is the gate everybody runs. Convert the copies that are
@@ -159,9 +160,39 @@ built. The corpus is also most of the slowest test (`extract-protect`, 273 s in 
   finished migration, checked only for its own tidiness. `STORE_CONVERSIONS`, the lane map and the
   owner audit stay.
 - The 501 branch and `FEEDBACK_NOT_AVAILABLE`; `writeRawFiles` in `src/fetch.ts`; the
-  `schema === undefined` checks in `src/vercel-health.ts`; `--depth-0`; two retired feature names
-  still biasing dictation in `src/vocabulary.ts`; a false comment in `search.css`.
+  `schema === undefined` checks in `src/vercel-health.ts`; `--depth-0`; a false comment in
+  `search.css`.
 - `useBilling.ts` § `checkedSummary` accepts a plan kind it does not know (**C**; no server sends one).
+
+## What the review changed
+
+[GPT Sol, read-only](261224h-eighth-codebase-sweep-umbrella-review-sol.md): **ready with fixes**.
+All taken. These win over the clusters' text above; the review also names, for every item, the test
+that would pass a wrong fix.
+
+- **SP3.** Leave `sourceHash` alone. New dossiers record an optional `checkedYear`, compared only when
+  present, so no stored dossier becomes out of date. `Situate.year` is the planner's and will not do.
+  Every place that judges freshness hears of it: the queue, Metadata, the GET, and the projections in
+  `pg.ts`.
+- **SP5.** `citersWithin` moves into `situate.ts`; the other direction is an import cycle.
+- **SP6.** Pass `stillForced(step)` (`src/jobs.ts`), not the raw flag: a force already spent must
+  stay spent.
+- **BROW-02.** Guard both ends of the wait, `open` and `start`.
+- **BROW-03.** *Retry transcription* can also change the draft while it saves. Block both.
+- **BROW-04.** Hold the latch until a broken stream has been reconciled, and release only one's own.
+- **BROW-06.** The message also sits inside a form that a stale or failed list hides. Move it out.
+- **O1.** The premise holds: the transfer locks the row until it commits, and `pg-skim-briefs.ts`
+  § `lockOwnedArticle` is the pattern. All twelve callers answer the existing 404. The test needs two
+  real transactions.
+- **P1, maths.** A set computed once **changes output**: replacing a formula can remove a link to a
+  later one. The count of links has to follow the replacements.
+- **P1, hidden text.** Keep the computed style as the judge; add a fast path only where it is provably
+  the same, and compare the opening records as well as the final page.
+- **D1.** Must cover staged, untracked, deleted and renamed files, and the changed tests themselves.
+- **D2.** Each call gets fresh state, and an idle `submit` runs `onDone`.
+- **T1.** `fb-store` leaves `CODE_KINDS` too; `--depth-0` is also named in `SearchPanel.tsx`;
+  `writeRawFiles` goes with its test and three comments; a missing plan is refused as well as an
+  unknown one.
 
 ## Tier 3: named, not started
 
@@ -175,8 +206,9 @@ built. The corpus is also most of the slowest test (`extract-protect`, 273 s in 
    columns. *Recommend:* yes, regenerated against today's schema.
 2. **Should typecheck also refuse import cycles?** Six seconds more on each run; cycles have turned
    `dev` red once since October. *Recommend:* yes.
-3. **Dig deeper, on a cited work, has had no button since 2026-10-09.** *Recommend:* remove it, and
-   keep showing the answers people already have.
+
+Dig deeper's leftover server half, and two retired words that still bias dictation, are already
+with him in `q-vs5rct`.
 
 ## Considered and rejected
 
