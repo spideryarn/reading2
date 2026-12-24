@@ -220,7 +220,7 @@ const CODE_CROSSINGS: Record<string, { reaches: readonly string[]; why: string; 
   "scripts/run-claude.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
   "scripts/run-codex.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
   "scripts/subagent-cli.ts": { reaches: ["src/env.ts"], why: "the wrappers load .env.local before they look for a CLI", stage2: "copy, and give the new checkout its own .env.local" },
-  "tools/fleet/actions.ts": { reaches: ["scripts/worktree-check.ts", "scripts/worktree-remove.ts", "scripts/worktree-roots.ts"], why: `${WORKTREES.why}, and so is removing one safely`, stage2: `${WORKTREES.stage2}; the two commands already run from the worktree's own primary checkout` },
+  "tools/fleet/actions.ts": { reaches: ["scripts/worktree-check.ts", "scripts/worktree-remove.ts", "scripts/worktree-roots.ts"], why: `${WORKTREES.why}, and so is removing one safely`, stage2: `${WORKTREES.stage2}; the two commands are named and run from the app's primary checkout, which tests/fleet-remove-worktree-two-repos.test.ts proves with two repos` },
   "tools/fleet/collect.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
   "tools/fleet/routes-actions.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
   "tools/fleet/routes-transcribe.ts": { reaches: ["src/dictation-limits.ts"], ...DICTATION },

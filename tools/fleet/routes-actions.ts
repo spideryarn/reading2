@@ -52,9 +52,8 @@
 import { execFile } from "node:child_process";
 import { readlinkSync } from "node:fs";
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
+import { toolRoot, trustedAppCheckout, type AppTargetRefusal } from "./app-target.js";
 import { processProbeOwner, type ProbeOwner } from "./child.js";
 
 import {
@@ -1347,11 +1346,6 @@ export type ActionIo = {
   readBootIdentity(): BootIdentity;
 };
 
-/** The repo this file is in — `tools/fleet/` is two levels down from its root. */
-export function repoRoot(): string {
-  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-}
-
 /** How long a killed process group gets to die politely before SIGKILL. */
 const GRACE_MS = 5_000;
 
@@ -1551,14 +1545,17 @@ export type ActionDeps = {
    */
   yieldToLoop: () => Promise<void>;
   /**
-   * The checkout `worktree:sweep` and `gjd-remote` are run from, and the root
-   * every removable worktree must be under.
+   * The two checkouts a plan is run from: the app's primary, which registers the
+   * worktrees and has the scripts that check and remove one, and this tool's own,
+   * which has `gjd-remote`. They are one directory only while the tool lives in
+   * the app. The app's is read afresh for each plan, and may be refused.
    *
-   * DECIDED HERE, NOT SENT BY THE CLIENT. It is the one input to a plan that a
+   * DECIDED HERE, NOT SENT BY THE CLIENT. They are the inputs to a plan that a
    * browser has no business naming: `dir` and `branch` describe the row the
-   * person tapped, but the directory we run npm in is ours.
+   * person tapped, but the directories we run commands from are ours.
    */
-  primaryDir: () => string;
+  appPrimary: () => { readonly ok: true; readonly dir: string } | AppTargetRefusal;
+  toolDir: () => string;
 };
 
 export function realActionDeps(): ActionDeps {
@@ -1590,7 +1587,11 @@ export function realActionDeps(): ActionDeps {
     log: (line) => console.log(line),
     actEnabled: () => process.env["FLEET_ACT_ENABLED"] === "1",
     yieldToLoop: () => new Promise<void>((r) => setImmediate(r)),
-    primaryDir: () => repoRoot(),
+    appPrimary: () => {
+      const read = trustedAppCheckout();
+      return read.ok ? { ok: true, dir: read.target.dir } : read;
+    },
+    toolDir: toolRoot,
   };
 }
 
@@ -2024,9 +2025,9 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
   /**
    * Build the plan for a session-scoped enacted action.
    *
-   * The two plan functions get their `primaryDir` from us and everything else
-   * from the row the person tapped. `worktreeDir` gets one bound this file adds
-   * on top of `planRemoveWorktree`'s: an in-repo tree must be under THIS
+   * The two plan functions get their checkout from us and everything else from
+   * the row the person tapped. `worktreeDir` gets one bound this file adds on top
+   * of `planRemoveWorktree`'s: an in-repo tree must be under the APP's primary
    * checkout's `.claude/worktrees/`. `isUnderWorktreesDir` accepts that shape
    * anywhere on the filesystem, which is right for a general-purpose guard and
    * too loose for a route. Removal runs in the checked directory, so the
@@ -2037,16 +2038,18 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
    * first step, which asks git — scripts/worktree-roots.ts has the list.
    */
   function planFor(req: SessionActionRequest, action: EnactedAction): { ok: true; plan: Plan } | { ok: false; code: ActionErrorCode; why: string } {
-    const primaryDir = deps.primaryDir();
     if (action.id === "remove-worktree") {
       if (req.worktreeDir === null || req.branch === null) {
         return { ok: false, code: "bad-request", why: "removing a worktree needs worktreeDir and branch, from the row you tapped" };
       }
+      const app = deps.appPrimary();
+      if (!app.ok) return { ok: false, code: "plan-refused", why: `not removing a worktree: ${app.why}` };
+      const primaryDir = app.dir;
       if (!isWorktreeOfCheckout(req.worktreeDir, primaryDir)) {
         return {
           ok: false,
           code: "plan-refused",
-          why: `'${req.worktreeDir}' is not a plain path under ${primaryDir.replace(/\/+$/, "")}/.claude/worktrees/ or ${externalWorktreeRoot()}/, and this server only removes worktrees of the checkout it is running from`,
+          why: `'${req.worktreeDir}' is not a plain path under ${primaryDir.replace(/\/+$/, "")}/.claude/worktrees/ or ${externalWorktreeRoot()}/, and this server only removes worktrees of the app's primary checkout`,
         };
       }
       const p = planRemoveWorktree(action, { dir: req.worktreeDir, branch: req.branch, primaryDir });
@@ -2056,7 +2059,7 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
       if (req.sessionName === null) {
         return { ok: false, code: "bad-request", why: "killing a session needs sessionName, from the row you tapped" };
       }
-      const p = planKillSession(action, { name: req.sessionName, sessionId: req.target.sessionId, primaryDir });
+      const p = planKillSession(action, { name: req.sessionName, sessionId: req.target.sessionId, toolDir: deps.toolDir() });
       return p.ok ? { ok: true, plan: p.plan } : { ok: false, code: PLAN_REFUSAL_CODE[p.rule], why: p.why };
     }
     // kill-test-suites and kill-safe-processes are box-scoped and never reach
@@ -3157,7 +3160,7 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
         });
         return;
       }
-      const planned = planKillProcesses(action, { pids: confirmable.map((c) => c.pid), cwd: deps.primaryDir() });
+      const planned = planKillProcesses(action, { pids: confirmable.map((c) => c.pid), cwd: deps.toolDir() });
       deps.log(`action box: DRY-RUN action=${action.id} candidates=${displayed.length} scanned=${settledScan.procs.length}`);
       respond(res, 200, {
         ok: true,
@@ -3251,7 +3254,7 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
       return;
     }
 
-    const built = planKillProcesses(action, { pids, cwd: deps.primaryDir() });
+    const built = planKillProcesses(action, { pids, cwd: deps.toolDir() });
     if (!built.ok) {
       refuseAfterDoor(res, held, PLAN_REFUSAL_CODE[built.rule], built.why, label);
       return;

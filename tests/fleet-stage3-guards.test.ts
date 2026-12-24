@@ -135,7 +135,8 @@ function boot(runId: string, disk: FrozenDisk = new FrozenDisk()): Boot {
     limiter: createRateLimiter({ minIntervalMs: 0, burstMax: 1_000, burstWindowMs: 1 }),
     log: () => {},
     actEnabled: () => true,
-    primaryDir: () => PRIMARY,
+    appPrimary: () => ({ ok: true, dir: PRIMARY }),
+    toolDir: () => PRIMARY,
     yieldToLoop: () => Promise.resolve(),
   });
   const broadcast = makeBroadcastRoutes({

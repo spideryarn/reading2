@@ -737,6 +737,9 @@ function looksLikeBranch(branch: string): boolean {
 /**
  * Remove a worktree: prove whose it is, check, then remove that directory.
  *
+ * `primaryDir` is the APP's primary checkout, which need not be the one this code
+ * is in: the registration, the check and the remover are all the app's.
+ *
  * **Steps 1 and 2 make three independent claims into one.** The page sends a
  * directory and a branch. Step 1 asks this repository's git whether the
  * directory is one of its registered worktrees — by the tree's root, exactly as
@@ -852,10 +855,10 @@ export function planRemoveWorktree(
  * before killing so the log records it, and matching by uuid is what makes
  * `gjd-remote log` able to say what was killed after `ls` has renamed it.
  */
-export function planKillSession(action: EnactedAction, input: { name: string; sessionId: string; primaryDir: string }): PlanResult {
+export function planKillSession(action: EnactedAction, input: { name: string; sessionId: string; toolDir: string }): PlanResult {
   if (action.id !== "kill-session") return planNo("bad-input", `planKillSession was given the '${action.id}' action`);
-  const primaryDir = normalizeDir(input.primaryDir);
-  if (!isAbsolutePosix(primaryDir)) return planNo("bad-input", `'${input.primaryDir}' is not an absolute path`);
+  const toolDir = normalizeDir(input.toolDir);
+  if (!isAbsolutePosix(toolDir)) return planNo("bad-input", `'${input.toolDir}' is not an absolute path`);
   if (!/^\$\d+$/.test(input.sessionId)) return planNo("bad-input", `'${input.sessionId}' is not a tmux session handle`);
   // tmux session names on this box are slugs and job stamps. A name with a
   // newline in it would break the line comparison below, and one starting with
@@ -871,13 +874,13 @@ export function planKillSession(action: EnactedAction, input: { name: string; se
       steps: [
         {
           argv: ["tmux", "list-sessions", "-F", "#{session_id} #{session_name}"],
-          cwd: primaryDir,
+          cwd: toolDir,
           why: "Does that name still mean that session? Names are reassigned when a session dies, and a kill on a recycled name is not an error you get to take back.",
           pass: { kind: "stdout-has-line", line: `${input.sessionId} ${input.name}` },
         },
         {
           argv: ["npx", "tsx", "scripts/gjd-remote.ts", "kill", input.name],
-          cwd: primaryDir,
+          cwd: toolDir,
           why: "gjd-remote's own kill, which records the Claude uuid in the log before the session goes.",
           pass: { kind: "exit-zero" },
         },

@@ -39,7 +39,9 @@ Four groups, all in `CODE_CROSSINGS`:
 - **Dictation** (D3): five dashboard files. `tests/fleet-imports.test.ts` has the full closure to copy.
 - **`scripts/worktree-roots.ts`**: four files. The app owns worktrees, and this is a small leaf, so a copy
   with a test against the app's is simplest. The dashboard also runs the app's `worktree-check.ts` and
-  `worktree-remove.ts`, already from the worktree's own primary checkout.
+  `worktree-remove.ts`. Until Stage 1's review it ran them from its own checkout, which was the app's only by
+  coincidence; now it asks `app-target.ts` for the app's primary.
+  `tests/fleet-remove-worktree-two-repos.test.ts` proves it with two repositories.
 - **The box's units**: `worktree-sweep.service`, and `provision.sh`, which writes it, run the app's
   `scripts/worktree-sweep-daily.ts`.
 - **Small copies**: `src/is-main.ts` (three wrappers), `src/env.ts` (`subagent-cli.ts`), and

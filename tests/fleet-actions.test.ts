@@ -582,7 +582,7 @@ describe("planKillSession", () => {
   const action = enactedNamed("kill-session");
 
   it("binds the name to the tmux handle before it kills anything by name", () => {
-    const out = planKillSession(action, { name: "arch-a5-mode-surface", sessionId: "$1643", primaryDir: PRIMARY });
+    const out = planKillSession(action, { name: "arch-a5-mode-surface", sessionId: "$1643", toolDir: PRIMARY });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     const [verify, kill] = out.plan.steps;
@@ -594,7 +594,7 @@ describe("planKillSession", () => {
   });
 
   it("does not grow a second way to kill a session", () => {
-    const out = planKillSession(action, { name: "x", sessionId: "$1", primaryDir: PRIMARY });
+    const out = planKillSession(action, { name: "x", sessionId: "$1", toolDir: PRIMARY });
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     const argvs = out.plan.steps.map((s) => s.argv.join(" "));
@@ -610,11 +610,11 @@ describe("planKillSession", () => {
       { name: "ok", sessionId: "1643" },
       { name: "ok", sessionId: "%1643" },
     ]) {
-      const out = planKillSession(action, { ...bad, primaryDir: PRIMARY });
+      const out = planKillSession(action, { ...bad, toolDir: PRIMARY });
       expect(out.ok, JSON.stringify(bad)).toBe(false);
       if (!out.ok) expect(out.rule).toBe("bad-input");
     }
-    expect(planKillSession(action, { name: "ok", sessionId: "$1", primaryDir: PRIMARY }).ok).toBe(true);
+    expect(planKillSession(action, { name: "ok", sessionId: "$1", toolDir: PRIMARY }).ok).toBe(true);
   });
 });
 

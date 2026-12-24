@@ -121,6 +121,7 @@
   "tests/fleet-recovery-wiring.test.ts",
   "tests/fleet-redact.test.ts",
   "tests/fleet-refresh.test.ts",
+  "tests/fleet-remove-worktree-two-repos.test.ts",
   "tests/fleet-rename-route.test.ts",
   "tests/fleet-reports-client.test.ts",
   "tests/fleet-reports-panel.test.tsx",

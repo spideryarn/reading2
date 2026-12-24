@@ -114,7 +114,8 @@ function world(receipts: ReceiptJournal = memoryReceiptJournal({ now: () => NOW,
     limiter: createRateLimiter({ minIntervalMs: 0, burstMax: 1_000, burstWindowMs: 1 }),
     log: () => {},
     actEnabled: () => false,
-    primaryDir: () => "/nonexistent/fixture-checkout",
+    appPrimary: () => ({ ok: true, dir: "/nonexistent/fixture-checkout" }),
+    toolDir: () => "/nonexistent/fixture-checkout",
   });
 
   async function request(url: string, body: unknown, options: { method?: string; origin?: string } = {}): Promise<Res> {

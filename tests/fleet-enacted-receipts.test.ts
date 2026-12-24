@@ -139,7 +139,8 @@ function boot(dir: string, runId: string, options: { disk?: FrozenDisk; box?: Fa
     limiter: createRateLimiter({ minIntervalMs: 0, burstMax: 1_000, burstWindowMs: 1 }),
     log: (line) => logs.push(line),
     actEnabled: () => true,
-    primaryDir: () => PRIMARY,
+    appPrimary: () => ({ ok: true, dir: PRIMARY }),
+    toolDir: () => PRIMARY,
     yieldToLoop: () => Promise.resolve(),
   });
   let crashed = false;

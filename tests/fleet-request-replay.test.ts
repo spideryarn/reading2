@@ -169,7 +169,8 @@ function world(
       limiter,
       log: () => {},
       actEnabled: () => false,
-      primaryDir: () => "/nonexistent/fixture-checkout",
+      appPrimary: () => ({ ok: true, dir: "/nonexistent/fixture-checkout" }),
+      toolDir: () => "/nonexistent/fixture-checkout",
     });
     handle = (req, res) => routes.handle(req, res);
   } else {
