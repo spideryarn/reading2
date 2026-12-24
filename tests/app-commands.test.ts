@@ -217,7 +217,8 @@ describe("the real commands, through the tool's readers", () => {
 let standIns = 0;
 /** An app whose tsx is `script`. */
 function standIn(script: string): AppTargetReading {
-  const dir = path.join(scratch, `stand-in-${(standIns += 1)}`);
+  standIns += 1;
+  const dir = path.join(scratch, `stand-in-${standIns}`);
   mkdirSync(path.join(dir, "node_modules", ".bin"), { recursive: true });
   writeFileSync(path.join(dir, "node_modules", ".bin", "tsx"), `#!/bin/sh\n${script}\n`);
   chmodSync(path.join(dir, "node_modules", ".bin", "tsx"), 0o755);
