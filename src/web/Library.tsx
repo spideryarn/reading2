@@ -298,7 +298,13 @@ export function Library({
      here only if the archive has been loaded; AddArticle falls back to its
      address. */
   const titles = useMemo(
-    () => new Map([...(articles ?? []), ...shelf.archivedVisible].map((a) => [a.slug, a.title])),
+    () =>
+      new Map(
+        [...(articles ?? []), ...shelf.archivedVisible].map((a) => [
+          a.slug,
+          { title: a.title, voice: articleTitleVoice(Boolean(a.titleOverridden)) },
+        ]),
+      ),
     [articles, shelf.archivedVisible],
   );
   /* Something wants the public listing: the Include public section, or the

@@ -12,6 +12,7 @@
  */
 import { displayJob, elapsedLabel, STOP_CAME_TOO_LATE } from "../job-state.js";
 import type { Job } from "../types.js";
+import type { Voice } from "./voice.js";
 
 const present = (text: string | undefined): string | undefined => text?.trim() || undefined;
 
@@ -43,9 +44,17 @@ export function articleName(job: Job, shelfTitle?: string): string {
   return nameOf([job], shelfTitle) ?? job.slug;
 }
 
+/** A title as the shelf shows it, and whose words it is (voice.ts § `articleTitleVoice`). */
+export interface ShelfTitle {
+  title: string;
+  voice: Voice;
+}
+
 export interface JobGroup {
   slug: string;
   name: string;
+  /** The shelf title's; `ui` for a name off a job, which does not say whose it is. */
+  voice: Voice;
   jobs: Job[];
 }
 
@@ -56,18 +65,22 @@ export interface JobGroup {
  * `titles` is the shelf's, by slug. It may lack an article (an archived one
  * whose list was not asked for), and then the jobs' own fields name it.
  */
-export function groupJobs(jobs: readonly Job[], titles: ReadonlyMap<string, string>): JobGroup[] {
+export function groupJobs(jobs: readonly Job[], titles: ReadonlyMap<string, ShelfTitle>): JobGroup[] {
   const bySlug = new Map<string, Job[]>();
   for (const job of jobs) {
     const held = bySlug.get(job.slug);
     if (held) held.push(job);
     else bySlug.set(job.slug, [job]);
   }
-  return [...bySlug].map(([slug, own]) => ({
-    slug,
-    name: nameOf(own, titles.get(slug)) ?? slug,
-    jobs: own,
-  }));
+  return [...bySlug].map(([slug, own]) => {
+    const shelf = titles.get(slug);
+    return {
+      slug,
+      name: nameOf(own, shelf?.title) ?? slug,
+      voice: present(shelf?.title) !== undefined && shelf ? shelf.voice : "ui",
+      jobs: own,
+    };
+  });
 }
 
 export interface GroupSummary {

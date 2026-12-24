@@ -78,3 +78,14 @@ two jobs does not shut it.
 Tests for the module and the drawn box, red first; the job-card suites and typecheck green; seen in
 a browser at desktop and 390px, light and dark; GPT Sol on the plan and the code; the ingest-queue
 doc and the note.
+
+## What happened
+
+GPT Sol's code review of 2d59a3bc7 had no findings. The browser check, with invented jobs, had two,
+both at 390px and both fixed: in a group a failed card's three buttons left the time 21px, so it
+printed over Retry (the header now wraps, buttons together); and a long address in an error scrolled
+the page sideways (older than this change). Also added after the review: the shelf's title takes its
+voice ([fonts.md](../project/fonts.md)). Sol looked at those three and had no findings.
+
+Left alone: the *Earlier work* toggle is 28px high, as every small control on the shelf is. An
+article can be in both lists, when some of its work ended before the tab was opened.

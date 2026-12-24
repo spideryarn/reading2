@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DRIVER_STALLED, KEEP_A_TAB_OPEN, RUNNING_A_WHILE, STOP_CAME_TOO_LATE } from "../src/job-state.js";
 import type { Job, JobStep } from "../src/types.js";
 import { AddArticle, JobCard } from "../src/web/AddArticle.js";
-import { articleName, groupJobs, summarise } from "../src/web/job-groups.js";
+import { articleName, groupJobs, summarise, type ShelfTitle } from "../src/web/job-groups.js";
 import type { UseJobs } from "../src/web/useJobs.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -78,7 +78,7 @@ describe("grouping", () => {
   it("puts one article's jobs together, in the order the list first reaches each", () => {
     const groups = groupJobs(
       [job("a", { slug: "x" }), job("b", { slug: "y" }), job("c", { slug: "x" })],
-      new Map([["y", "Why"]]),
+      new Map([["y", { title: "Why", voice: "author" }]]),
     );
     expect(groups.map((g) => [g.slug, g.name, g.jobs.map((j) => j.id)])).toEqual([
       ["x", "x", ["a", "c"]],
@@ -157,8 +157,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const TITLES = new Map([["working-with-ai-spya-k3m9qt", "Working with AI"]]);
-const draw = (queue: Partial<UseJobs>, titles: ReadonlyMap<string, string> = TITLES) =>
+const TITLES: ReadonlyMap<string, ShelfTitle> = new Map([
+  ["working-with-ai-spya-k3m9qt", { title: "Working with AI", voice: "reader" }],
+]);
+const draw = (queue: Partial<UseJobs>, titles: ReadonlyMap<string, ShelfTitle> = TITLES) =>
   act(() => root.render(<AddArticle queue={posed(queue)} titles={titles} />));
 const rows = () => [...host.querySelectorAll<HTMLButtonElement>("[data-job-group]")];
 const press = (el: HTMLElement | undefined) => act(() => el?.click());
@@ -180,6 +182,15 @@ describe("the box", () => {
     expect(text().match(/Stop/g)).toHaveLength(2);
     expect(text().match(/Working with AI/g), "the title is repeated on every card").toHaveLength(1);
     expect(host.querySelectorAll('a[href="https://example.org/essay"]')).toHaveLength(1);
+  });
+
+  it("puts a shelf title in its own voice, and any other name in the app's", () => {
+    draw({ jobs: [running("a"), running("b", { slug: "other", url: "https://example.org/essay" })] });
+    const names = rows().map((r) => [...r.querySelectorAll("span")].find((s) => s.className.includes("voice-")));
+    expect(names.map((n) => [n?.textContent, n?.className.match(/voice-\w+/)?.[0]])).toEqual([
+      ["Working with AI", "voice-reader"],
+      ["example.org/essay", "voice-ui"],
+    ]);
   });
 
   it("keeps an upload's file name once the article has a title", () => {

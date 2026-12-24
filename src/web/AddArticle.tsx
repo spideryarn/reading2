@@ -49,7 +49,7 @@ import { mintId } from "../ids.js";
 import { isWebUrl } from "../urls.js";
 import { useFeedbackOpen } from "./FeedbackButton.js";
 import { importProblemReport } from "./import-report.js";
-import { articleName, groupJobs, summarise, type JobGroup } from "./job-groups.js";
+import { articleName, groupJobs, summarise, type JobGroup, type ShelfTitle } from "./job-groups.js";
 import { media } from "./media.js";
 import { QuotaNotice } from "./QuotaNotice.js";
 import { exactly, relativeAgo } from "./relative-time.js";
@@ -59,6 +59,7 @@ import { layoutViewportWidth } from "./reader/measure.js";
 import { TipNote, Tooltip } from "./Tooltip.js";
 import { UploadPicker, type UploadSlots } from "./UploadPicker.js";
 import { useCopy } from "./useCopy.js";
+import { withVoice } from "./voice.js";
 import { useNow } from "./useNow.js";
 import type { Job, JobStep, StepProgress } from "../types.js";
 import type { UseJobs } from "./useJobs.js";
@@ -118,7 +119,7 @@ function faded(job: Job, now: number): boolean {
  */
 const TAB_OPENED_AT = Date.now();
 
-const NO_TITLES: ReadonlyMap<string, string> = new Map();
+const NO_TITLES: ReadonlyMap<string, ShelfTitle> = new Map();
 
 /**
  * A job that ended before `before` — history rather than news.
@@ -189,7 +190,7 @@ export function AddArticle({
 }: {
   queue: UseJobs;
   /** The shelf's titles by slug: a mode job has none of its own (job-groups.ts). */
-  titles?: ReadonlyMap<string, string>;
+  titles?: ReadonlyMap<string, ShelfTitle>;
   /** Whether to try for the focus on mount — the shelf's call, from its `?q=`. */
   focusOnArrival?: boolean;
 }) {
@@ -641,7 +642,7 @@ function JobGroupRow({
   open: boolean;
   onToggle: () => void;
 }) {
-  const { jobs, name } = group;
+  const { jobs, name, voice } = group;
   /* Its own clock, for `JobCard`'s reason: an unchanged poll re-renders nothing. */
   const now = useNow(jobs.some(isBusy) ? 1000 : 60_000);
   const { parts, notes } = summarise(jobs, now);
@@ -662,16 +663,19 @@ function JobGroupRow({
           className={`tw:mt-1 tw:shrink-0 tw:text-muted-foreground tw:transition-transform ${open ? "tw:rotate-90" : ""}`}
         />
         <span className="tw:min-w-0 tw:flex-1">
-          <span className="tw:block tw:truncate tw:text-sm tw:text-foreground">{name}</span>
+          <span className={withVoice("tw:block tw:truncate tw:text-sm tw:text-foreground", voice)}>
+            {name}
+          </span>
           <span className="tw:flex tw:flex-wrap tw:gap-x-1.5 tw:text-xs tw:text-muted-foreground tw:tabular-nums">
             {parts.map((part, at) => (
               <span key={part.text} className={part.danger ? "tw:text-danger" : undefined}>
-                {at > 0 && (
-                  <span aria-hidden="true" className="tw:mr-1.5 tw:text-muted-foreground tw:opacity-50">
+                {part.text}
+                {/* After, not before, so a wrapped line does not open with one. */}
+                {at < parts.length - 1 && (
+                  <span aria-hidden="true" className="tw:ml-1.5 tw:text-muted-foreground tw:opacity-50">
                     ·
                   </span>
                 )}
-                {part.text}
               </span>
             ))}
           </span>
@@ -831,9 +835,12 @@ export function JobCard({
 
   return (
     <div className="tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3">
-      <div className="tw:mb-2 tw:flex tw:items-baseline tw:gap-2">
+      {/* **Wraps, with the buttons as one piece.** A failed job has three, and at
+          390px they left the time in a group 21px, printed over Retry. The
+          title's basis is zero, so it still shortens rather than wraps. */}
+      <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2 tw:gap-y-1">
         {inGroup ? (
-          <span className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:gap-x-1.5 tw:text-xs tw:text-muted-foreground">
+          <span className="tw:flex tw:min-w-0 tw:flex-[1_1_10rem] tw:flex-wrap tw:gap-x-1.5 tw:text-xs tw:text-muted-foreground">
             <Times job={job} now={now} />
           </span>
         ) : (
@@ -841,108 +848,110 @@ export function JobCard({
             {articleName(job)}
           </span>
         )}
-        {offersLink && (
-          <Tooltip placement="bottom" content={<TipNote>{IMPORT_LINK_COPY_TIP}</TipNote>}>
-            {/* An icon until it has something to say. The name is on the
-                button for a screen reader, which the tip does not reach. */}
-            <Button
-              type="button"
-              variant="ghost"
-              size={copied === "copied" ? "sm" : "icon-sm"}
-              data-copy-import-link=""
-              aria-label={copied === "copied" ? undefined : "Copy the link this article will have"}
-              onClick={() => copy(link())}
-            >
-              {/* *Copy*, not the chain: the chain is *Private link*'s, and
-                  this address opens for nobody else until the article is
-                  public. A reader took one for the other (plan 261009i). */}
-              {copied === "copied" ? <Check size={13} /> : <Copy size={13} />}
-              {copied === "copied" && "Copied"}
-            </Button>
-          </Tooltip>
-        )}
-        {busy ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-tip="Stop this job"
-            disabled={job.cancelling === true}
-            onClick={() => void queue.cancel(job.id)}
-          >
-            {job.cancelling ? "Stopping…" : "Stop"}
-          </Button>
-        ) : (
-          <>
-            {/* A cancelled job offers Retry too. You stopped it, which is not
-                the same as not wanting it — and Retry skips whatever finished
-                before you did, so restarting costs only what is left. A
-                cancelled job never carries a `failureKind`, so the second test
-                passes it through.
-
-                And **a failed one does not always get the button.** Some
-                failures cannot come out differently on a second attempt — an
-                article that needs more output tokens than one model response
-                holds, a page Readability has already refused over bytes that
-                are still in the cache — and a button under one of those is
-                worse than a badly worded sentence, because the reader can act
-                on it. `jobWorthRetrying` is still the one place that decides;
-                since 2026-09-01 it is asked through `displayJob`, which calls
-                it rather than absorbing it — the server's own spend gate in
-                `retryJob` imports the same function. See src/job-failure.ts,
-                src/job-state.ts and docs/postmortems/260826a-toc-max-tokens.md.
-
-                Nothing takes its place when it is hidden. The failed step's own
-                message is already on the card and already says why. */}
-            {(job.status === "error" || job.status === "cancelled") && shown.retryable && (
+        <div className="tw:ml-auto tw:flex tw:items-center tw:gap-2">
+          {offersLink && (
+            <Tooltip placement="bottom" content={<TipNote>{IMPORT_LINK_COPY_TIP}</TipNote>}>
+              {/* An icon until it has something to say. The name is on the
+                  button for a screen reader, which the tip does not reach. */}
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                data-tip="Run it again, skipping the stages that already worked"
-                onClick={() => void retry()}
+                size={copied === "copied" ? "sm" : "icon-sm"}
+                data-copy-import-link=""
+                aria-label={copied === "copied" ? undefined : "Copy the link this article will have"}
+                onClick={() => copy(link())}
               >
-                <RotateCw size={13} /> Retry
+                {/* *Copy*, not the chain: the chain is *Private link*'s, and
+                    this address opens for nobody else until the article is
+                    public. A reader took one for the other (plan 261009i). */}
+                {copied === "copied" ? <Check size={13} /> : <Copy size={13} />}
+                {copied === "copied" && "Copied"}
               </Button>
-            )}
-            {/* **Report this, on a failed job only** — a cancelled one is the
-                reader's own doing. It opens the Feedback dialog as a Problem
-                with the job's ids and times, the address or file name, and the
-                error sentence in the box, where the reader can edit them before
-                sending; src/web/import-report.ts says why (Greg, 2026-10-08,
-                plan 261008j). A fresh request id per press, so pressing it again
-                after sending is a new request and a re-render is not
-                (FeedbackDialog.tsx § `FeedbackPrefill`). Greg, 2026-10-01,
-                spya-a5gzb9; plan 261001s § Stage 1. */}
-            {job.status === "error" && openFeedback !== null && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-tip="Tell us about this failure — its address or file name, the error and the times go in the report, and you can edit them first"
-                onClick={() =>
-                  openFeedback({ id: mintId(), kind: "problem", body: importProblemReport(job) })
-                }
-              >
-                Report this
-              </Button>
-            )}
+            </Tooltip>
+          )}
+          {busy ? (
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
-              data-tip="Dismiss"
-              aria-label="Dismiss"
-              data-tip-describes="off"
-              onClick={() => {
-                onHide();
-                void queue.forget(job.id);
-              }}
+              size="sm"
+              data-tip="Stop this job"
+              disabled={job.cancelling === true}
+              onClick={() => void queue.cancel(job.id)}
             >
-              <X size={13} />
+              {job.cancelling ? "Stopping…" : "Stop"}
             </Button>
-          </>
-        )}
+          ) : (
+            <>
+              {/* A cancelled job offers Retry too. You stopped it, which is not
+                  the same as not wanting it — and Retry skips whatever finished
+                  before you did, so restarting costs only what is left. A
+                  cancelled job never carries a `failureKind`, so the second test
+                  passes it through.
+
+                  And **a failed one does not always get the button.** Some
+                  failures cannot come out differently on a second attempt — an
+                  article that needs more output tokens than one model response
+                  holds, a page Readability has already refused over bytes that
+                  are still in the cache — and a button under one of those is
+                  worse than a badly worded sentence, because the reader can act
+                  on it. `jobWorthRetrying` is still the one place that decides;
+                  since 2026-09-01 it is asked through `displayJob`, which calls
+                  it rather than absorbing it — the server's own spend gate in
+                  `retryJob` imports the same function. See src/job-failure.ts,
+                  src/job-state.ts and docs/postmortems/260826a-toc-max-tokens.md.
+
+                  Nothing takes its place when it is hidden. The failed step's own
+                  message is already on the card and already says why. */}
+              {(job.status === "error" || job.status === "cancelled") && shown.retryable && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-tip="Run it again, skipping the stages that already worked"
+                  onClick={() => void retry()}
+                >
+                  <RotateCw size={13} /> Retry
+                </Button>
+              )}
+              {/* **Report this, on a failed job only** — a cancelled one is the
+                  reader's own doing. It opens the Feedback dialog as a Problem
+                  with the job's ids and times, the address or file name, and the
+                  error sentence in the box, where the reader can edit them before
+                  sending; src/web/import-report.ts says why (Greg, 2026-10-08,
+                  plan 261008j). A fresh request id per press, so pressing it again
+                  after sending is a new request and a re-render is not
+                  (FeedbackDialog.tsx § `FeedbackPrefill`). Greg, 2026-10-01,
+                  spya-a5gzb9; plan 261001s § Stage 1. */}
+              {job.status === "error" && openFeedback !== null && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-tip="Tell us about this failure — its address or file name, the error and the times go in the report, and you can edit them first"
+                  onClick={() =>
+                    openFeedback({ id: mintId(), kind: "problem", body: importProblemReport(job) })
+                  }
+                >
+                  Report this
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                data-tip="Dismiss"
+                aria-label="Dismiss"
+                data-tip-describes="off"
+                onClick={() => {
+                  onHide();
+                  void queue.forget(job.id);
+                }}
+              >
+                <X size={13} />
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {!inGroup && <SourceLine job={job} now={now} />}
@@ -1172,7 +1181,7 @@ function StepRow({
           lines or got cut off at the ellipsis, which loses the half that says
           what to do. */}
       {step.error && (
-        <span className="tw:mt-0.5 tw:block tw:pl-[21px] tw:leading-snug">{step.error}</span>
+        <span className="tw:mt-0.5 tw:block tw:pl-[21px] tw:leading-snug tw:wrap-anywhere">{step.error}</span>
       )}
     </li>
   );
