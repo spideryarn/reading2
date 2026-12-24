@@ -142,7 +142,7 @@ export interface UseDictationField {
   unsent: boolean;
   /**
    * **This box takes a double press on Stop at all** (it was given an
-   * `onDone`), so the button's card can say so before the reader needs it.
+   * `onDone`, and did not turn the double press down), so the button's card can say so before the reader needs it.
    * Hand it to `DictationButton` as `doubleStop`.
    */
   doubleStop: boolean;
@@ -153,6 +153,7 @@ export function useDictationField<C>({
   onChange,
   onCommit,
   onDone,
+  doubleStop = true,
   doneKey,
   box,
   context,
@@ -178,6 +179,13 @@ export function useDictationField<C>({
    * dictating is told "Nothing was sent." (`unsent`).
    */
   onDone?(): boolean | void;
+  /**
+   * **`false` for a done action a double press on Stop must not run**, though
+   * the box's own button may: Illustrated's Paint again, a paid repaint (Greg's
+   * "A" to q-eqajp0, plan 261223b). Stop then stops at once, as on a box with
+   * no `onDone`. `submit` and `finishThenDone` do not read it.
+   */
+  doubleStop?: boolean;
   /**
    * **What the box is about, if that can change under it** — the comment's id,
    * the quiz question's. A double press is a wish to send *this* one; if the
@@ -363,6 +371,7 @@ export function useDictationField<C>({
   const [sendTick, setSendTick] = useState(0);
   const done = useRef(onDone);
   done.current = onDone;
+  const takesDoubleStop = onDone !== undefined && doubleStop;
   const sentTick = useRef(0);
   const sendKey = useRef<{ key: string | undefined; generation: number } | null>(null);
   useEffect(() => {
@@ -589,7 +598,7 @@ export function useDictationField<C>({
         refocus();
         return;
       }
-      if (done.current) {
+      if (takesDoubleStop) {
         /* **The Stop press, held** for a second one. The focus stays on the
            button, so Enter or Space pressed twice is a double press too (GPT
            Sol's plan review, F3); it goes back to the box when the hold ends. */
@@ -633,7 +642,7 @@ export function useDictationField<C>({
     /* A new press: there is no ended dictation to be stale relative to. */
     valueAtEnd.current = null;
     refocus();
-  }, [box, clearHeld, finishThenDone, refocus]);
+  }, [box, clearHeld, finishThenDone, refocus, takesDoubleStop]);
 
   /* Derived, not stored. The box is closed exactly while the hook says a
      transcript is on its way — one source, so there is no state to leave locked
@@ -701,6 +710,6 @@ export function useDictationField<C>({
     submit,
     sendingAfter,
     unsent,
-    doubleStop: onDone !== undefined,
+    doubleStop: takesDoubleStop,
   };
 }

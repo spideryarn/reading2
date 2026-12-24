@@ -450,8 +450,13 @@ that only moves the reader. The bar does not "send", so the button and the strip
 `done="enter"` and say *"Turning your words into text, then pressing Enter"* and *"Turning that
 into text, then pressing Enter…"* (`DONE_WORDS` in `DictationStrip.tsx`). Like Feedback it stays mounted when shut:
 `onDone` checks `open`, and its `doneKey` is whether it is open. It is not offered while a run is
-`Starting…`, when Enter is refused. **The Illustrated note still has none**: it starts a paid
-repaint.
+`Starting…`, when Enter is refused.
+
+**The Illustrated note has a done action and no double press** (`doubleStop: false` on the field):
+its done action is Paint again, a paid repaint, and a double press on Stop is the accident Greg held
+back. Stop there stops at once, with no hold, and the button's card does not mention the trick. A
+press on Paint again itself does run it
+([§ Send while dictating](#send-while-dictating-stops-and-sends)).
 
 Tests: `tests/dictation-double-stop-sends.test.tsx` for the field policy and button;
 `tests/dictation-double-stop-sends-real-hook.test.tsx` for the real hook ordering;
@@ -479,7 +484,7 @@ card over a press that did nothing. Plan
 - **A press that ends with nothing sent says so.** If the upload fails, nothing is heard, the
   words are refused on the way in, or the box's `onDone` returns **`false`** (words that landed and
   were turned down: too long, a purpose unchanged), the field's `unsent` is set and the strip adds *"Nothing was sent."* (or
-  *"Nothing was saved."*, *"Enter was not pressed."*, by `done`) after the failure's own sentence.
+  *"Nothing was saved."*, *"Enter was not pressed."*, *"Nothing was painted."*, by `done`) after the failure's own sentence.
   The box keeps what it had. It goes when words land (a Try again that works — which still sends
   nothing by itself), a new dictation starts, Send is pressed again, or `doneKey` moves.
 - **A wish still standing at idle was never answered.** The hook calls `onEnd` in the same step as
@@ -492,13 +497,20 @@ card over a press that did nothing. Plan
 - **Ask AI in the annotate box is not the done action** (Save is), so it still waits for the words.
   A row of the command bar clicked while dictating is still refused — it names an action other than
   the words — but Enter and *Ask what you meant* go through `submit`.
+- **Illustrated's Paint again does it too, though it spends money** — Greg's "A" to
+  [`q-eqajp0`](../user-feedback/questions/q-eqajp0.md), 2026-12-20: pressing Paint again is a clear
+  "go", unlike a double press on Stop. Its `onDone` refuses whatever the button refuses, because by
+  the time the words land another tab may be painting. The first-paint buttons (*Paint the
+  argument*, *Draw the Sketch, then paint*) were not part of the question and still wait for the
+  words. Plan
+  [261223b](../plans/261223b-paint-again-while-dictating-stops-the-microphone-and-repaints.md),
+  `tests/illustrated-paint-again-dictation.test.tsx`.
 
 **Which boxes have no done action, and why** is the list in
 [`tests/dictation-boxes-send-through-submit.test.ts`](../../tests/dictation-boxes-send-through-submit.test.ts),
 which fails on a box with an `onDone` that never calls `.submit`, and on one without an `onDone`
 that is not listed: the profile boxes, the add page's two and the comment's own note (no Send; they
-save themselves), and **the Illustrated note**, whose Repaint is a paid run on words the reader has
-not seen and whose double press already waits on Greg's yes (`qi-wd4mg6p6`).
+save themselves).
 
 ## When it hears nothing, and after
 

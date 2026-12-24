@@ -1,8 +1,9 @@
 ---
 id: q-eqajp0
 report: spya-gjcyq3
-status: open
+status: answered
 asked: 2026-11-03
+acted: spya-yvysnu
 title: Should Paint again stop the microphone and repaint when pressed while you are still talking?
 refs: docs/plans/261103b-send-while-dictating-stops-and-sends-in-every-box.md · docs/plans/261005a-dictation-double-press-on-stop-also-sends.md · qi-n3edc73j · qi-wd4mg6p6 · docs/user-feedback/261103_1124-send-while-dictating-stops-and-sends.md
 ---
@@ -23,3 +24,13 @@ What is done (on dev, not deployed): every box with a Send, Answer, Save, Ask or
 Why Illustrated is different: Paint again starts a new picture, which takes about a minute and costs money. On 5 October, asked whether a double press on Stop should repaint, you said yes for the command bar only, and Illustrated stayed without (plan 261005a). A press on Paint again is a much clearer signal than a double press, so this is a new question, not the old one again.
 
 What would decide it: whether one wasted repaint now and then (A) bothers you more than having to press once more after you stop talking (B).
+
+## Greg's answer, 2026-12-20 21:11 UTC (in the Feedback dialog, reply `spya-yvysnu`)
+
+> A
+
+Built 2026-12-23 (queue item qi-n3edc73j, plan [261223b](../../plans/261223b-paint-again-while-dictating-stops-the-microphone-and-repaints.md)).
+Paint again, pressed while dictating, stops the microphone, waits for the words, then repaints with
+them. If the words do not come through, nothing is repainted and the box says "Nothing was painted."
+A double press on Stop still does nothing there. The first-paint buttons, before there is any
+picture, still wait until you have stopped talking.
