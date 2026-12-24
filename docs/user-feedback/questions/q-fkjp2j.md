@@ -1,7 +1,7 @@
 ---
 id: q-fkjp2j
 report: none
-status: open
+status: answered
 asked: 2026-12-24
 title: The power off and on did not speed the server up. Shall we ask Hetzner?
 refs: session fix-readiness-slow · docs/plans/261223c-readiness-check-takes-half-a-quiet-box.md · docs/postmortems/261223a-a-fixed-timeout-over-a-duration-nobody-was-watching-grow.md
@@ -25,3 +25,5 @@ What the power off and on did (2026-12-24, 09:55 to 09:56 UTC). The laptop sessi
 
 Text for the ticket:
 Server 164112032 (fsn1-dc14) has had lower CPU performance since 17 November 2026, about 09:38 UTC. The guest kernel then logged "Marking clocksource 'tsc' as unstable", with the TSC 502 ms behind kvm-clock. Since then the same workloads use roughly 20 to 60 per cent more CPU time, with no steal time reported. Was the server migrated to another host at that time? Could you check the host, or move the server to a less loaded one? A full power off and on on 24 December did not change this.
+
+Closed 2026-12-24 by the Overseer. Greg's words, as relayed by the laptop session: "I'm not that fussed about the Hetzner server speed unless you think it's somehow a real problem?" We don't: the full check now finishes in about 69 minutes with 8 workers. So no ticket. Reopen only if the check starts reaching its time limit again.
