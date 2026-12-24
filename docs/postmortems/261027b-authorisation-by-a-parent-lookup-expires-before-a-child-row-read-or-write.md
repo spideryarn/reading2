@@ -73,6 +73,8 @@ brief store does not establish it elsewhere.
    Under `READ COMMITTED`, separate statements can still see ownership change;
    a transaction alone does not supply the required predicate or lock.
 
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) (O1) counted twelve more locked writes with this shape, through `lockArticleRow` (`824f5e266`), reachable since articles could be transferred (`fcd64d042`). The locking statement now takes the owner itself, and a race test covers all twelve. Reads and unlocked writes stay queued as `qi-3recafqm`.
+
 ---
 
 Up: [Postmortems](../project/postmortems.md)

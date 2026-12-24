@@ -52,10 +52,12 @@
  *
  * ## What is not fenced (recorded, D2 residual)
  *
- * A write of the old owner's that resolved the article id before this commits
- * and inserts after it lands on the new owner's article. It needs the old owner
- * to be writing to it in the milliseconds the press runs; any later request of
- * theirs gets a 404. Fencing every owner-scoped write is queued, not built.
+ * An old owner's write that takes no article lock, but resolved the article id
+ * before this commits and inserts after it, lands on the new owner's article. It
+ * needs the old owner to be writing to it in the milliseconds the press runs;
+ * any later request of theirs gets a 404. The writes under `lockArticleRow`
+ * (src/store/pg.ts) re-check the owner and are refused; fencing the rest is
+ * queued, not built.
  */
 
 import { and, asc, desc, eq, getTableName, inArray, isNull, ne, sql } from "drizzle-orm";

@@ -163,12 +163,11 @@ const rawPgRefereeCriteriaStore: RefereeCriteriaStore = {
     now: () => string = () => new Date().toISOString(),
   ): Promise<{ row: SavedCriterion; attempt: string }> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = now();
     const attempt = randomUUID();
 
     const row = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       /* The fingerprint is the caller's, of the blocks it is sending; the lock
          orders the read of existing rows against the write — pg-searches.ts
          § begin. */

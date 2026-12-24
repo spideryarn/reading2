@@ -20,9 +20,10 @@
  * ## Owner-only
  *
  * Every reader-facing method resolves the article through `articleIdForOwned`,
- * so a stranger's slug is a 404 here as everywhere; a brief on another article
- * is a 404 too, because the key is `(article_id, id)`. The job's two methods
- * take the job's owner explicitly: a job outlives the request that made it.
+ * or `lockArticleRow` for a write, so a stranger's slug is a 404 here as
+ * everywhere; a brief on another article is a 404 too, because the key is
+ * `(article_id, id)`. The job's two methods take the job's owner explicitly: a
+ * job outlives the request that made it.
  *
  * ## What may be logged from this file
  *
@@ -45,7 +46,7 @@ import { ACTIVE } from "./jobs.js";
 import { READ_COMMITTED } from "./isolation.js";
 import { writeSkimBriefRouteIn } from "./pg-skim-brief-route.js";
 import { ownedSlug } from "./owned-slug.js";
-import { articleIdForOwned, currentSkimFreshness, requireSlug } from "./pg.js";
+import { articleIdForOwned, currentSkimFreshness, lockArticleRow } from "./pg.js";
 
 type Row = typeof skimBriefs.$inferSelect;
 
@@ -99,15 +100,6 @@ async function rowFor(articleId: string, id: string, db: Pick<ReturnType<typeof 
   return row;
 }
 
-/** Authorise while taking the mutex: a transfer can finish while this waits. */
-async function lockOwnedArticle(slug: string, tx: Pick<ReturnType<typeof getDb>, "select">): Promise<string> {
-  requireSlug(slug);
-  const [article] = await tx.select({ id: articles.id }).from(articles)
-    .where(ownedSlug(slug)).for("update").limit(1);
-  if (!article) throw refused(404, "No such article.");
-  return article.id;
-}
-
 const rawPgSkimBriefStore: SkimBriefStore = {
   async list(slug) {
     const articleId = await articleIdForOwned(slug);
@@ -147,7 +139,7 @@ const rawPgSkimBriefStore: SkimBriefStore = {
    */
   async create(slug, id, brief) {
     return getDb().transaction(async (tx) => {
-      const articleId = await lockOwnedArticle(slug, tx);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const existing = await rowFor(articleId, id, tx);
       if (existing) {
         if (existing.brief === brief) return briefOf(existing);
@@ -199,7 +191,7 @@ const rawPgSkimBriefStore: SkimBriefStore = {
    */
   async updateBrief(slug, id, brief) {
     return getDb().transaction(async (tx) => {
-      const articleId = await lockOwnedArticle(slug, tx);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const [row] = await tx
         .update(skimBriefs)
         .set({ brief, updatedAt: sql`clock_timestamp()` })
@@ -212,7 +204,7 @@ const rawPgSkimBriefStore: SkimBriefStore = {
 
   async remove(slug, id) {
     return getDb().transaction(async (tx) => {
-      const articleId = await lockOwnedArticle(slug, tx);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const gone = await tx
         .delete(skimBriefs)
         .where(and(eq(skimBriefs.articleId, articleId), eq(skimBriefs.id, id)))
@@ -229,7 +221,7 @@ const rawPgSkimBriefStore: SkimBriefStore = {
    */
   async dismissProfileNotice(slug, id, generatedAt, key) {
     return getDb().transaction(async (tx) => {
-      const articleId = await lockOwnedArticle(slug, tx);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const done = await tx.update(skimBriefs)
         .set({ profileNoticeDismissedFor: key, profileNoticeDismissedAt: sql`now()` })
         .where(

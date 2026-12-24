@@ -469,14 +469,16 @@ const rawPgChatStore: ChatStore = {
 
   async begin(slug, turn, now = () => new Date().toISOString()) {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = now();
     const attempt = randomUUID();
 
     let out: Awaited<ReturnType<ChatStore["begin"]>>;
+    /* Kept for the catch below, which runs after the transaction has gone. */
+    let lockedId: string | undefined;
     try {
       out = await db.transaction(async (tx) => {
-        await lockArticleRow(tx, articleId);
+        const articleId = await lockArticleRow(tx, slug, currentOwnerId());
+        lockedId = articleId;
         const threads = await threadsFor(articleId, tx);
         const { thread, user, reply } = withTurn(threads, turn, at);
 
@@ -518,7 +520,7 @@ const rawPgChatStore: ChatStore = {
     } catch (err) {
       /* The cite-check index, read by name, as the refusal the route and
          `withTurn` give (plan 261024m, C1); anything else is what it was. */
-      const conflict = await citeCheckConflictOf(err, articleId, turn.origin);
+      const conflict = lockedId === undefined ? null : await citeCheckConflictOf(err, lockedId, turn.origin);
       if (conflict) throw conflict;
       throw err;
     }
@@ -547,11 +549,10 @@ const rawPgChatStore: ChatStore = {
    */
   async appendSpoken(slug, spoken, now = () => new Date().toISOString()) {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = now();
 
     const out = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const threads = await threadsFor(articleId, tx);
       const { thread, user, reply } = withSpokenTurn(threads, spoken, at);
 
@@ -591,7 +592,6 @@ const rawPgChatStore: ChatStore = {
     opts: { attempt?: string; now?: (() => string) | undefined } = {},
   ): Promise<boolean> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = new Date((opts.now ?? (() => new Date().toISOString()))());
 
     /* **Refused without an attempt, rather than falling back to identity.**
@@ -607,7 +607,7 @@ const rawPgChatStore: ChatStore = {
     }
 
     const landed = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       /* `id` and `role` are deliberately not settable — src/chat.ts pins both
          back after its spread, so a patch can change what an answer says but
          never whose turn it was. */
@@ -663,12 +663,11 @@ const rawPgChatStore: ChatStore = {
 
   async retry(slug, threadId, messageId, now = () => new Date().toISOString()) {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = now();
     const attempt = randomUUID();
 
     const out = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const threads = await threadsFor(articleId, tx);
       // Throws ChatConflict from inside the transaction, on purpose. See header.
       const { thread, reply, user } = withRetry(threads, threadId, messageId, at);
@@ -755,12 +754,11 @@ const rawPgChatStore: ChatStore = {
 
   async edit(slug, threadId, messageId, question, opts = {}) {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     const at = (opts.now ?? (() => new Date().toISOString()))();
     const attempt = randomUUID();
 
     const out = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const threads = await threadsFor(articleId, tx);
       /* Checked against the list read INSIDE the lock. Checking a copy read
          earlier would be checking what the client saw against what the client
@@ -835,14 +833,13 @@ const rawPgChatStore: ChatStore = {
 
   async deleteFrom(slug, threadId, messageId, opts) {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     /* `edit`'s transaction without the insert: the same lock, the tail guard
        read inside it, the same gist clear, and `>=` where edit has `>`
        because here the question itself goes too. The list is read back inside
        the transaction, for `rename`'s reason below: a refused read must take
        the delete with it. */
     const out = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const threads = await threadsFor(articleId, tx);
       /* Always, unlike `edit`'s optional guard: this has no old clients to
          stay compatible with (GPT Sol, plan review F1). */
@@ -872,7 +869,6 @@ const rawPgChatStore: ChatStore = {
 
   async rename(slug: string, threadId: string, title: string): Promise<ChatThread[]> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     /* **`updated_at` is deliberately not touched.** The file does not touch it,
        and the panel sorts by it — so "bump the clock on every write", which is
        a habit rather than a decision, would jump a renamed conversation to the
@@ -887,7 +883,7 @@ const rawPgChatStore: ChatStore = {
        the new title stays. Thrown in here, it rolls the write back.
        tests/unknown-thread-kind-refuses-cleanly.test.ts. */
     const threads = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       await tx
         .update(chatThreads)
         /* `renamed_at` is where the rename's time goes instead — its own
@@ -902,7 +898,6 @@ const rawPgChatStore: ChatStore = {
 
   async setGist(slug: string, threadId: string, gist: string, basedOn: ChatThread): Promise<boolean> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     /* **Compare the transcript, not only its clock.** PostgreSQL timestamps
        survive the trip through node-postgres only to milliseconds, and Hint
        deliberately does not move `updated_at` (opening a hint is not adding to
@@ -926,7 +921,7 @@ const rawPgChatStore: ChatStore = {
         })),
       });
     return db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       const current = (await threadsFor(articleId, tx)).find((thread) => thread.id === threadId);
       if (!current || current.updatedAt !== basedOn.updatedAt || basis(current) !== basis(basedOn)) return false;
       const written = await tx
@@ -959,14 +954,13 @@ const rawPgChatStore: ChatStore = {
 
   async remove(slug: string, threadId: string): Promise<ChatThread[]> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
     // Messages go with it: `chat_messages_thread_fk` is `on delete cascade`.
     // Under the lock for the same reason as `rename`: a `begin` in flight would
     // otherwise re-create the thread it just read.
     // The list is read back inside the transaction, for `rename`'s reason: a
     // refused read must take the delete with it.
     const remaining = await db.transaction(async (tx) => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
       await tx
         .delete(chatThreads)
         .where(and(eq(chatThreads.articleId, articleId), eq(chatThreads.id, threadId)));
@@ -992,15 +986,13 @@ const rawPgChatStore: ChatStore = {
    */
   async markHintOpened(slug, threadId, messageId, hint): Promise<HintOpened> {
     const db = getDb();
-    const articleId = await articleIdForOwned(slug);
-    const thisMessage = and(
-      eq(chatMessages.articleId, articleId),
-      eq(chatMessages.threadId, threadId),
-      eq(chatMessages.id, messageId),
-    );
-
     const out = await db.transaction(async (tx): Promise<HintOpened> => {
-      await lockArticleRow(tx, articleId);
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
+      const thisMessage = and(
+        eq(chatMessages.articleId, articleId),
+        eq(chatMessages.threadId, threadId),
+        eq(chatMessages.id, messageId),
+      );
       const [row] = await tx
         .select({
           role: chatMessages.role,

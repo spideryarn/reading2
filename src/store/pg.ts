@@ -205,7 +205,7 @@ import { optionalSources } from "../registry-keys.js";
 import { MATTER_PROMPT_VERSION, matterForReader, matterInputHash } from "../matter-current.js";
 import { shelfReadBands, type ShelfReadBand } from "./read-so-far-basis.js";
 import { isMatterDocument } from "../matter-shape.js";
-import { currentOwnerId } from "../owner.js";
+import { currentOwnerId, type OwnerId } from "../owner.js";
 import { STEP_ORDER, STEPS } from "../pipeline.js";
 import { blocksAreWhatTheirHtmlProduces } from "../blocks.js";
 import { sanitizeStoredBlocks } from "../sanitize.js";
@@ -453,34 +453,47 @@ export async function ownedArticleIdentity(
 }
 
 /**
- * **Take the article row, so nothing else in this article writes until we commit.**
+ * **Take the owner's article row, so nothing else in this article writes until
+ * we commit**, and answer its id, or the tagged 400 / 404 `articleIdForOwned`
+ * throws.
  *
- * A serialising lock on a row that is already known to exist, held by three
- * stores that keep runs or one thread per article: chat, searches and referee
- * criteria all read the current state and then write a new one, and two
- * requests doing that at once would otherwise both win. (Referee promises held
- * it until 2026-10-03, for a fingerprint read its `begin` no longer makes; its
- * write is one upsert.)
+ * A serialising lock held by four stores that keep runs, threads or briefs per
+ * article: chat, searches, referee criteria and Skim briefs all read the
+ * current state and then write a new one, and two requests doing that at once
+ * would otherwise both win.
  *
- * **It is safe only because the id came from `articleIdForOwned`**, so the row
- * is there to be locked. `select … for update` locks the rows the statement
- * *returns*, so the same call made with an id that might not exist would lock
- * nothing while reading as though it locked something — which is
- * docs/postmortems/260901f-a-for-update-that-locks-nothing.md, whose audit table
- * clears these four call sites for exactly this reason. Anything that wants to
- * lock a row it may have to create wants
+ * **The owner is in the locking statement, not looked up before it.** An
+ * article can change hands (pg-article-transfer.ts) while this waits. At `read
+ * committed` Postgres re-checks the `where` on the row it waited for, so the
+ * old owner's write finds nothing and stops, rather than landing on the new
+ * owner's article.
+ * docs/postmortems/261027b-authorisation-by-a-parent-lookup-expires-before-a-child-row-read-or-write.md.
+ * So use the id this returns, never one read before the transaction.
+ *
+ * `select … for update` locks the rows the statement *returns*, so no row
+ * means no lock, and this throws
+ * (docs/postmortems/260901f-a-for-update-that-locks-nothing.md). Anything that
+ * wants to lock a row it may have to create wants
  * [`lockOrCreateArticle`](pg-revisions.ts) instead.
  *
  * Named `lockArticleRow` rather than `lockArticle` because `pg-revisions.ts`
- * has a `lockArticle(tx, slug)` of its own with a different contract — it takes
- * a *slug*, returns the whole row, and is allowed to find nothing. Two functions
- * with one name and two contracts is how the wrong one gets called.
+ * has a `lockArticle(tx, slug)` of its own with a different contract: it
+ * returns the whole row and is allowed to find nothing. Two functions with one
+ * name and two contracts is how the wrong one gets called.
  */
 export async function lockArticleRow(
   tx: Pick<ReturnType<typeof getDb>, "select">,
-  articleId: string,
-): Promise<void> {
-  await tx.select({ id: articles.id }).from(articles).where(eq(articles.id, articleId)).for("update");
+  slug: string,
+  ownerId: OwnerId,
+): Promise<string> {
+  requireSlug(slug);
+  const [found] = await tx
+    .select({ id: articles.id })
+    .from(articles)
+    .where(ownedSlug(slug, ownerId))
+    .for("update");
+  if (!found) throw notFound(slug);
+  return found.id;
 }
 
 /**
