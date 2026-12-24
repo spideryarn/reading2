@@ -1103,7 +1103,9 @@ export function ConversationBand({
    *    - it is not listed, and something *was* submitted without a pending origin → nothing. The
    *      first question's write has not landed, or another tab deleted it;
    *      beginning another would send a follow-up without its history. The
-   *      words stay in the store, under its id.
+   *      words stay in the store, under its id;
+   *    - they were in the guide this tab began, with nothing sent and nothing
+   *      typed → begin it again under its id, so Back finds the greeting.
    * 4. Otherwise the rule above: no conversations of any listed kind, so start one.
    *
    * **Steps 2 and 3 are not taken on a failed load.** `loaded` means "we have asked",
@@ -1202,6 +1204,13 @@ export function ConversationBand({
           started.current = true;
           drafts.moveThread(was, startNew());
         }
+      } else if (was === drafts.unsentGuide() && !theGuide && !threads.some((t) => t.id === thread)) {
+        /* No words in it, and still theirs to come back to: the guide's
+           greeting sends the reader to other modes and says Back returns to
+           it. Without this, Back and the Chat button both landed on a blank
+           chat (plan 261224b). */
+        started.current = true;
+        openGuide(false, was);
       }
     }
     if (started.current) return;
