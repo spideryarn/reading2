@@ -52,6 +52,7 @@ import {
   symlinkSync,
   unlinkSync,
 } from "node:fs";
+import { availableParallelism, loadavg } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,6 +62,8 @@ import { isLocalDatabaseUrl } from "../src/db/ssl.js";
 import { parseEnvFile, pinnedNames } from "../src/env.js";
 import {
   ADMISSION_POLICY_VERSION,
+  halfTheMachine,
+  liveDeploy,
   readMemorySnapshot,
   readReserveBytes,
   resolveParallelWorkers,
@@ -71,6 +74,7 @@ import {
   PREPARATION_PATHSPEC,
   preparationTarget,
   preparationAfterChanges,
+  quietBoxWorkers,
   waitAfterTickMs,
   type PreparationState,
   type TickDecision,
@@ -102,7 +106,12 @@ const LOOP_LOCK = "readiness-loop.lock";
 const RUN_LOG_DIR = path.join("logs", "readiness-runs");
 const RUN_LOGS_KEPT = 20;
 const COMMAND_TIMEOUT_MS = 10 * 60 * 1000;
-/** Four times the longest observed full check, then a short graceful shutdown. */
+/**
+ * After this the check is stopped (then a short graceful shutdown) and recorded
+ * void. It was four times the longest check when a check took 26 minutes; by
+ * November 2026 one took 92, and a slower box pushed every run past it. If
+ * passing runs come within half an hour of this, look at why before raising it.
+ */
 export const CHECK_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 export const TERMINATION_GRACE_MS = 10 * 1000;
 
@@ -655,6 +664,22 @@ function nominalWorkers(): number {
   }
 }
 
+/**
+ * The worker count to launch the check with, as an environment to spread in:
+ * empty when the box is not quiet, or when whoever started the loop already
+ * chose. `VITEST_MAX_WORKERS` rather than `--maxWorkers`, because
+ * vitest.config.ts takes the variable away before vitest can apply it to the
+ * serial private-postgres lane (docs/project/testing.md).
+ */
+export function checkWorkersEnv(
+  box: { load1: number; cores: number; deployRunning: boolean },
+  explicit = process.env.VITEST_MAX_WORKERS,
+): NodeJS.ProcessEnv {
+  if (explicit?.trim()) return {};
+  const workers = quietBoxWorkers({ ...box, wanted: halfTheMachine() });
+  return workers === null ? {} : { VITEST_MAX_WORKERS: String(workers) };
+}
+
 function decisionLine(nowIso: string, dev: DevSnapshot, decision: TickDecision): string {
   const sha = dev.kind === "known" ? dev.devSha.slice(0, 12) : "unknown-sha";
   const sentence =
@@ -684,7 +709,7 @@ async function runReadinessCheck(
   runner: string,
   sha: string,
   store: ReadinessStore,
-  preparation: NodeJS.ProcessEnv,
+  extraEnv: NodeJS.ProcessEnv,
 ): Promise<void> {
   const startedMs = Date.now();
   const logDir = path.join(runner, RUN_LOG_DIR);
@@ -697,7 +722,7 @@ async function runReadinessCheck(
   try {
     const child = spawn("npx", ["tsx", "scripts/readiness-run.ts", "check"], {
       cwd: runner,
-      env: { ...readinessCheckEnv(runner), ...preparation },
+      env: { ...readinessCheckEnv(runner), ...extraEnv },
       stdio: ["ignore", fd, fd],
       detached: process.platform !== "win32",
     });
@@ -777,6 +802,8 @@ async function tick(
   assertLock();
   const tickMs = Date.now();
   const nowIso = new Date(tickMs).toISOString();
+  // Before preparation, whose own install and builds are not the box being busy.
+  const load1 = loadavg()[0] ?? Number.POSITIVE_INFINITY;
   const fastForwardProblem = advanceRunner(runner, expectedRepository);
   // A refused repository/pointer guard must also refuse filesystem mutation.
   if (fastForwardProblem === null) linkRunnerEnvLocal(runner, expectedRepository);
@@ -825,8 +852,12 @@ async function tick(
     /* Stamped only when preparation latched at exactly this sha; otherwise the
        run is still recorded, and simply cannot stand in for a deploy's gate. */
     const stamped = preparation.preparedFor === decision.sha ? preparationEnv(runner, decision.sha) : {};
+    const workers = checkWorkersEnv({ load1, cores: availableParallelism(), deployRunning: liveDeploy() !== null });
+    console.log(
+      `${nowIso} ${decision.sha.slice(0, 12)} workers: ${workers.VITEST_MAX_WORKERS ?? "not set by the loop, the box's own cap applies"} (load ${load1.toFixed(1)} before preparation)`,
+    );
     onCheckStarted();
-    await runReadinessCheck(runner, decision.sha, store, stamped);
+    await runReadinessCheck(runner, decision.sha, store, { ...stamped, ...workers });
   }
 }
 
