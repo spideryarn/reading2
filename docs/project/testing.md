@@ -66,6 +66,9 @@ slice 1d) and the app's readiness and deploys should not wait on it.
 - **What holds the line**: [`tests/test-suites.test.ts`](../../tests/test-suites.test.ts) fails when a
   test imports the other side's code, or an app test names a control-plane path, without an entry there
   saying why. It cannot see a path built from pieces.
+  **It holds the code to the same line**: the app may import or run nothing of the control plane's, with
+  no exceptions, and the control plane only what `CODE_CROSSINGS` lists with a reason
+  ([what crosses, and what the check cannot see](../investigations/261224a-what-crosses-between-the-app-and-the-control-plane.md)).
 - **Naming a file of the other suite is refused**, not skipped: vitest ignores a filter that matches
   nothing when another one matches.
 - **It is admitted like any other run.**

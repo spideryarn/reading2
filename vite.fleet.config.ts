@@ -95,8 +95,8 @@ function emitBuildStamp(): Plugin {
 
 /**
  * Writes `build-files.json` once everything else is on disk: every file the
- * build emitted, with its length and sha256 (`tools/fleet/build-files.ts` says
- * what reads it and why).
+ * build emitted, with its length and sha256
+ * (`tools/fleet/build-files.ts`).
  *
  * **From the bundle rollup hands this hook, not from the directory.** A list
  * made by reading `dist/` back would agree with a truncated write, which is the
@@ -106,9 +106,7 @@ function emitBuildStamp(): Plugin {
  * place so that a half-written manifest is never the file a reader finds.
  *
  * It lists what rollup emitted. A file vite copies from a `public/` directory
- * never passes through here — there is no such directory for this client, and
- * the reader refuses a `dist/` holding a file this did not list, so adding one
- * would fail loudly rather than go unhashed.
+ * never passes through here, and there is no such directory for this client.
  */
 function emitBuildFiles(): Plugin {
   return {

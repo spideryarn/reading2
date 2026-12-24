@@ -9,8 +9,12 @@
  * `tests/`, and for the app's tests the control-plane paths it names.
  *
  * It cannot see a path built from pieces, or one handed to a child process.
- * What the *code* imports across the line is slice 1e's guard, not this one.
+ *
+ * **The code itself is held to the same line** (slice 1e): the app imports and
+ * runs nothing of the control plane's, and the control plane only what
+ * CODE_CROSSINGS lists. § the code on each side, below.
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -64,22 +68,33 @@ const CROSSINGS: Record<string, { reaches: readonly string[]; why: string }> = {
 
 type Reach = { file: string; foreign: string };
 
-const parsed = new Map<string, { imports: string[]; literals: string[] }>();
+type Contents = { imports: string[]; literals: string[]; joined: string[]; computed: boolean };
+
+const parsed = new Map<string, Contents>();
 
 const TEST_CODE = /\.(ts|tsx|mts|mjs)$/;
 
 /** Every module a file imports, types included and mocks too, repo-relative; and every string it holds. */
-function read(file: string): { imports: string[]; literals: string[] } {
+function read(file: string): Contents {
   const known = parsed.get(file);
   if (known) return known;
+  const result = readSource(file, readFileSync(path.join(ROOT, file), "utf8"));
+  parsed.set(file, result);
+  return result;
+}
+
+/** The same, of a source handed in. `joined` is a call's strings as one path; `computed` is an `import()` of something that is not a string. */
+function readSource(file: string, source: string): Contents {
   const imports = new Set<string>();
   const literals: string[] = [];
+  const joined: string[] = [];
+  let computed = false;
   const add = (spec: unknown): void => {
     if (typeof spec !== "string") return;
     const target = resolveImport(file, spec);
     if (target !== null) imports.add(target);
   };
-  const ast = parseSource(readFileSync(path.join(ROOT, file), "utf8"));
+  const ast = parseSource(source);
   if ((ast.errors ?? []).length > 0) throw new Error(`${file} could not be parsed, so what it reaches is unknown`);
   walkAst(ast.program, (n) => {
     if (/^(Import|Export\w*)Declaration$/.test(String(n.type))) add((n.source as AstNode | null | undefined)?.value);
@@ -88,13 +103,20 @@ function read(file: string): { imports: string[]; literals: string[] } {
     else if (n.type === "CallExpression") {
       const callee = n.callee as AstNode;
       const property = (callee.property as AstNode | undefined)?.name;
-      if (typeof property === "string" && /mock|import/i.test(property)) add((n.arguments as AstNode[])[0]?.value);
-    }
-    add(dynamicImportSpec(n)?.spec);
+      const args = n.arguments as AstNode[];
+      if ((typeof property === "string" && /mock|import/i.test(property)) || callee.name === "require") add(args[0]?.value);
+      /* `path.join(ROOT, "scripts", "x.ts")` names one file in several strings. */
+      const pieces = args.filter((a) => a.type === "StringLiteral").map((a) => String(a.value));
+      if (pieces.length > 1) joined.push(pieces.join("/"));
+    } else if (n.type === "TSImportType") {
+      const argument = n.argument as AstNode;
+      add(argument.value ?? (argument.literal as AstNode | undefined)?.value);
+    } else if (n.type === "TSExternalModuleReference") add((n.expression as AstNode).value);
+    const dynamic = dynamicImportSpec(n);
+    if (dynamic?.spec === null) computed = true;
+    add(dynamic?.spec);
   });
-  const result = { imports: [...imports], literals };
-  parsed.set(file, result);
-  return result;
+  return { imports: [...imports], literals, joined, computed };
 }
 
 /** The repo-relative file a specifier names, or null for a package. */
@@ -178,6 +200,158 @@ describe("the two suites", () => {
         "If it really is about both, add it to CROSSINGS here with the reason.",
     ).toEqual(stated);
   }, 120_000);
+});
+
+/**
+ * **Every piece of the app the control plane's code still reaches**, which is
+ * what Stage 2 of plan 261223a has to copy or replace before the two can be
+ * apart. An entry that stops being true fails, so it only shrinks. The app has
+ * no such list: it may reach nothing (`scripts/control-plane.ts` is its way).
+ */
+const DICTATION = { why: "the dashboard borrows the app's microphone", stage2: "copy the closure (D3); tests/fleet-imports.test.ts has all of it" };
+const WORKTREES = { why: "where worktrees live is the app's rule", stage2: "copy the leaf, with a test against the app's" };
+const IS_MAIN = { why: "was this file run or imported", stage2: "copy" };
+const CODE_CROSSINGS: Record<string, { reaches: readonly string[]; why: string; stage2: string }> = {
+  "infra/hetzner/provision.sh": { reaches: ["scripts/prune-old-screenshots.ts", "scripts/worktree-sweep-daily.ts"], why: "it writes box-tidy's advice and the worktree sweep's unit", stage2: "the unit runs in the app's checkout; the advice names it" },
+  "infra/hetzner/systemd/worktree-sweep.service": { reaches: ["scripts/worktree-sweep-daily.ts"], why: "the sweep is the app's, on the box's timer", stage2: "the unit runs in the app's checkout" },
+  "scripts/claude-accounts.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
+  "scripts/gjd-remote-env.ts": { reaches: ["src/db/ssl.ts"], why: "whether a database URL is this machine's", stage2: "copy isLocalDatabaseUrl" },
+  "scripts/run-claude.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
+  "scripts/run-codex.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
+  "scripts/subagent-cli.ts": { reaches: ["src/env.ts"], why: "the wrappers load .env.local before they look for a CLI", stage2: "copy, and give the new checkout its own .env.local" },
+  "tools/fleet/actions.ts": { reaches: ["scripts/worktree-check.ts", "scripts/worktree-remove.ts", "scripts/worktree-roots.ts"], why: `${WORKTREES.why}, and so is removing one safely`, stage2: `${WORKTREES.stage2}; the two commands already run from the worktree's own primary checkout` },
+  "tools/fleet/collect.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
+  "tools/fleet/routes-actions.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
+  "tools/fleet/routes-transcribe.ts": { reaches: ["src/dictation-limits.ts"], ...DICTATION },
+  "tools/fleet/transcribe.ts": { reaches: ["src/dictation-fillers.ts", "src/dictation-limits.ts"], ...DICTATION },
+  "tools/fleet/vocabulary.ts": { reaches: ["src/vocabulary.ts"], ...DICTATION },
+  "tools/fleet/web/src/DictationControl.tsx": { reaches: ["src/web/mic-recording.ts", "src/web/useDictation.ts", "src/web/useDictationField.ts"], ...DICTATION },
+  "tools/fleet/web/src/dictation-client.ts": { reaches: ["src/dictation-limits.ts", "src/web/transcriber.ts"], ...DICTATION },
+  "tools/overseer/recovery-view.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
+};
+
+/** Files whose `import()` takes a path worked out at run time, each read by hand and none reaching across. */
+const COMPUTED_IMPORTS: readonly string[] = [
+  "evals/chat-commands/run.ts",
+  "evals/cost/audit-261005/break-the-scan.ts",
+  "evals/extraction/comments-arms.mts",
+  "evals/extraction/comments-short-post.mts",
+  "evals/guide/run.ts",
+  "evals/pdf/bylines.mts",
+  "evals/pdf/minimal-metadata/cheap-model-spike.mts",
+  "evals/pdf/minimal-metadata/no-model-spike.mjs",
+  "evals/shelf-topic-clusters/hier.ts",
+  "evals/shelf-topic-clusters/replay-shelf.ts",
+  "evals/shelf-topic-clusters/widen-stored.ts",
+  "scripts/cost-analysis-chart.ts",
+  "scripts/eval/skim-coverage-eval.ts",
+  "scripts/remote-smoke-browser.mjs",
+];
+
+/** Data about files: who spends money, and which files an idea touches. Their strings are not something they run. */
+const REGISTERS: readonly string[] = ["src/spend-declarations.ts", "tools/overseer/idea-queue-seed.ts"];
+
+const SHELL = /\.(sh|service)$/;
+
+/** A script handed to a program in a shell line, and what stands before it in the path. */
+const SHELL_RUN =
+  /(?:^|[\s"'=/])(?:tsx|node|bash|sh|exec|source|\.)\s+(?:-\S+\s+)*["']?([^\s"';|)]*?)((?:scripts|tools|infra|src|evals)\/[\w./-]+\.(?:ts|mts|mjs|js|sh|py))/g;
+
+/**
+ * What one file of code reaches on the other side: its imports of every kind,
+ * and the scripts it names as a whole string, or runs in a shell line.
+ *
+ * It cannot see a path built at run time, one inside a longer string (printed
+ * advice, mostly), or `package.json`, which both sides share.
+ */
+function codeCrossings(file: string, source: string): string[] {
+  const controlPlane = CONTROL_PLANE_CODE.test(file);
+  const reached = new Set<string>();
+  const reach = (target: string): void => {
+    if (!/^(tests|node_modules)\//.test(target) && CONTROL_PLANE_CODE.test(target) !== controlPlane) reached.add(target);
+  };
+  if (SHELL.test(file)) {
+    for (const line of source.split("\n")) {
+      if (/^\s*(#|\/\/)/.test(line)) continue;
+      for (const [, before = "", script = ""] of line.matchAll(SHELL_RUN)) {
+        /* The app's one setting for where the control plane is. */
+        if (!before.startsWith("${COORDINATOR_DIR:-")) reach(script);
+      }
+    }
+    return [...reached].sort();
+  }
+  const { imports, literals, joined } = readSource(file, source);
+  for (const target of imports) reach(target);
+  if (REGISTERS.includes(file)) return [...reached].sort();
+  for (const text of [...literals, ...joined]) {
+    if (!/^[\w./-]+\.(ts|tsx|mts|mjs|js|sh|py)$/.test(text)) continue;
+    /* From the checkout's root, or from the file itself as in `new URL("./x.ts", import.meta.url)`. */
+    const fromRoot = text.replace(/^(\.{0,2}\/)+/, "");
+    for (const named of text.startsWith(".") ? [fromRoot, path.join(path.dirname(file), text)] : [fromRoot]) {
+      const script = [named, named.replace(/\.js$/, ".ts")].find((p) => existsSync(path.join(ROOT, p)));
+      if (script !== undefined) reach(script);
+    }
+  }
+  return [...reached].sort();
+}
+
+/** Every file of code in the checkout, uncommitted ones included. Tests have CROSSINGS, and docs run nothing. */
+const CODE = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1e8 })
+  .split("\0")
+  .filter((file) => (TEST_CODE.test(file) || SHELL.test(file)) && !/^(tests|docs)\//.test(file) && existsSync(path.join(ROOT, file)));
+
+describe("the code on each side", () => {
+  it("has the app reaching nothing of the control plane's, and the control plane only what CODE_CROSSINGS says", () => {
+    expect(CODE.length).toBeGreaterThan(1000);
+    const actual: Record<string, string[]> = {};
+    for (const file of CODE) {
+      const reaches = codeCrossings(file, readFileSync(path.join(ROOT, file), "utf8"));
+      if (reaches.length > 0) actual[file] = reaches;
+    }
+    expect(
+      actual,
+      "Code reaches across the line. In the app, run the control plane's script through scripts/control-plane.ts. " +
+        "In the control plane, ask the app by command through tools/fleet/app-command.ts, or add it to CODE_CROSSINGS here with the reason and what Stage 2 does about it.",
+    ).toEqual(Object.fromEntries(Object.entries(CODE_CROSSINGS).map(([file, c]) => [file, [...c.reaches].sort()])));
+  }, 120_000);
+
+  it("lists only the control plane's files, so that the app's exceptions stay at none", () => {
+    expect(Object.keys(CODE_CROSSINGS).filter((file) => !CONTROL_PLANE_CODE.test(file))).toEqual([]);
+  });
+
+  it("knows every import() whose target it cannot read", () => {
+    const computed = CODE.filter((file) => TEST_CODE.test(file) && read(file).computed).sort();
+    expect(computed, "Read what the new one imports. If it is on its own side of the line, add it to COMPUTED_IMPORTS.").toEqual([...COMPUTED_IMPORTS].sort());
+  }, 120_000);
+
+  /* Each kind of edge, both ways, so that no kind can go unread without a red here. */
+  const APP = "scripts/example.ts";
+  const TOOL = "tools/fleet/example.ts";
+  it.each([
+    ["an import", APP, 'import { x } from "../tools/fleet/health.js";', "tools/fleet/health.ts"],
+    ["a type-only import", APP, 'import type { X } from "../tools/fleet/health.js";', "tools/fleet/health.ts"],
+    ["a type named inline", APP, 'type X = import("../tools/fleet/health.js").HealthReport;', "tools/fleet/health.ts"],
+    ["a re-export", APP, 'export * from "../tools/fleet/health.js";', "tools/fleet/health.ts"],
+    ["a dynamic import", APP, 'await import("../tools/fleet/health.js");', "tools/fleet/health.ts"],
+    ["a require", APP, 'require("../tools/fleet/health.js");', "tools/fleet/health.ts"],
+    ["a script it runs", APP, 'spawnSync("npx", ["tsx", "scripts/box-notify.ts"]);', "scripts/box-notify.ts"],
+    ["a script joined from pieces", APP, 'spawnSync("npx", ["tsx", path.join(ROOT, "scripts", "box-notify.ts")]);', "scripts/box-notify.ts"],
+    ["a script under a directory worked out at run time", APP, 'spawnSync("npx", ["tsx", `${root}/scripts/box-notify.ts`]);', "scripts/box-notify.ts"],
+    ["a script beside it", APP, 'new URL("./box-notify.ts", import.meta.url);', "scripts/box-notify.ts"],
+    ["a script a shell line runs", "scripts/example.sh", "npx tsx scripts/box-notify.ts post", "scripts/box-notify.ts"],
+    ["an import, the other way", TOOL, 'import { x } from "../../src/env.js";', "src/env.ts"],
+    ["a type-only import, the other way", TOOL, 'import type { X } from "../../src/env.js";', "src/env.ts"],
+    ["a dynamic import, the other way", TOOL, 'await import("../../src/env.js");', "src/env.ts"],
+    ["a script it runs, the other way", TOOL, 'spawnSync("npx", ["tsx", "scripts/readiness-report.ts"]);', "scripts/readiness-report.ts"],
+    ["a script a unit runs", "infra/hetzner/systemd/example.service", "ExecStart=/x/node_modules/.bin/tsx scripts/readiness-report.ts", "scripts/readiness-report.ts"],
+  ])("sees %s", (_kind, file, source, target) => {
+    expect(codeCrossings(file, source)).toEqual([target]);
+  });
+
+  it("does not take a comment, a sentence or the setting's own path for a crossing", () => {
+    expect(codeCrossings(APP, '/* scripts/box-notify.ts */ console.log("run npx tsx scripts/box-notify.ts yourself");')).toEqual([]);
+    expect(codeCrossings("scripts/example.sh", '# npx tsx scripts/box-notify.ts\nnpx tsx "${COORDINATOR_DIR:-.}/scripts/tmux-job.ts"')).toEqual([]);
+  });
 });
 
 describe("filesOfTheOtherSuite", () => {

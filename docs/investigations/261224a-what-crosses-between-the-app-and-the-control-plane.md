@@ -5,44 +5,52 @@ For slices 1d and 1e of
 2026-12-24. Which files import across the line, and who I think should own each thing once there are two
 repos. The owners are proposals.
 
-**Method.** Every tracked `.ts`, `.tsx`, `.mts` and `.mjs` file outside `tests/` and `docs/`, parsed, with
-type-only imports counted. "Control plane" is `tools/fleet`, `tools/overseer`, `infra/`,
-`vite.fleet.config.ts` and, under `scripts/`, `gjd-remote*`, `overseer*`, `fleet-*`, `box-*`,
-`remote-smoke-*`, `run-claude`, `run-codex`, `subagent-cli`, `claude-accounts`, `tmux-job`, `launch-dir`,
-`check-cloud-init` and `attention-eval`. **It cannot see** a script run by path or a file read at runtime;
-[the directory list](261223a-where-the-control-plane-takes-its-directory-from.md) has those met so far.
+**The list itself is code**: `CODE_CROSSINGS`, in
+[`tests/test-suites.test.ts`](../../tests/test-suites.test.ts), with a reason and what Stage 2 does about
+each. It fails when code reaches across without an entry, and when an entry stops being true. This page
+holds what that list cannot say.
 
-## The app imports the control plane
+**What it reads.** Every `.ts`, `.tsx`, `.mts` and `.mjs` file outside `tests/` and `docs/`: static,
+type-only and dynamic imports, and any string that is wholly the path of the other side's script. In `.sh`
+and `.service` files, the scripts a line runs. **What it cannot see:** a path built at run time, one inside
+a longer string (mostly printed advice), `cloud-init.yaml`, and `package.json`, which both sides share
+(`build:fleet`, `fleet:restart`, `test:control-plane`). The control plane is the paths in that file's
+`CONTROL_PLANE_CODE`.
 
-| App file | Takes | Proposed owner |
-|---|---|---|
-| `scripts/readiness-loop.ts`, `tools/readiness/readiness-loop.ts` | `collectHealth`, `computeVerdict`, `HealthReport` from `tools/fleet/health.ts` | **Control plane**, which owns box health. The loop asks by command, as the dashboard now asks it |
-| `scripts/readiness-loop.ts` | the lock in `tools/overseer/lock.ts` | **Copy.** Or the app's own `scripts/lockfile.ts`, if it does enough; not checked |
-| `tools/readiness/readiness-store.ts` | `writeAtomically` from `tools/overseer/jsonl.ts` | **Copy** |
-| `scripts/worktree-sweep-daily.ts` | the envelope and retries in `scripts/box-notify.ts` | **Control plane.** The sweep runs its command, or prints what it has to say for the timer to send |
-| `scripts/feedback-unswept.ts` | `readQueue` from `tools/overseer/idea-queue.ts` | **Undecided.** It joins the app's feedback database to the Overseer's queue |
+## The app reaches nothing of the control plane's
 
-`readiness-loop.ts` no longer imports `build-files.ts` or `build-stamp.ts`. That leaves
-`fleetBundleProblem` in `tools/fleet/build-files.ts` with no caller but its tests: delete it, or have the
-dashboard use it.
+Since 2026-12-24 (slice 1e), and the guard allows no exception. What it needs, it runs, through
+[`scripts/control-plane.ts`](../../scripts/control-plane.ts), where one setting, `COORDINATOR_DIR`, says
+where the control plane is. How each import went:
 
-## The control plane imports the app
+| Was | Now |
+|---|---|
+| the readiness loop's box health, from `tools/fleet/health.ts` | runs `scripts/box-health-report.ts`; no answer counts as `unknown`, which skips the tick |
+| the loop's lock, from `tools/overseer/lock.ts` | copied to `tools/readiness/loop-lock.ts`, same path and format. `scripts/lockfile.ts` was not enough: it never clears a dead holder |
+| `writeAtomically` | copied to `tools/readiness/write-atomically.ts` |
+| the worktree sweep's envelope and retries | runs `scripts/box-notify.ts` |
+| the feedback list's join with the Overseer's queue | moved to `scripts/overseer-feedback.ts`, which asks `scripts/feedback-unswept.ts --json` |
+| `isSecretName`, in the tests' secret scrubbing | copied; `tests/secret-names-agree.test.ts` holds the two lists together until Stage 2 |
 
-| Imported | By | Proposed owner |
-|---|---|---|
-| `src/web/useDictation.ts`, `useDictationField.ts`, `mic-recording.ts`, `transcriber.ts`, `src/dictation-limits.ts`, `dictation-fillers.ts`, `src/vocabulary.ts` and what they import | the dashboard's dictation | **Copy** (D3). `tests/fleet-imports.test.ts` has the full closure |
-| `scripts/worktree-roots.ts` | `tools/fleet/actions.ts`, `collect.ts`, `routes-actions.ts`, `tools/overseer/recovery-view.ts` | **App**, which owns worktrees. A small leaf, so a copy with a test against the app's is simplest |
-| `src/ai-call.ts`, `src/models.ts`, `src/cli-ledger.ts` | `scripts/gjd-remote-envpolicy.ts`, `gjd-remote.ts` | **Gone** with D4 |
-| `src/env.ts` | `scripts/gjd-remote.ts`, `subagent-cli.ts` | **Copy** |
-| `src/db/ssl.ts` § `isLocalDatabaseUrl` | `scripts/gjd-remote-env.ts` | **Copy** |
-| `src/is-main.ts` | `scripts/run-claude.ts`, `run-codex.ts`, `claude-accounts.ts` | **Copy** |
+## The control plane reaches the app
+
+Four groups, all in `CODE_CROSSINGS`:
+
+- **Dictation** (D3): five dashboard files. `tests/fleet-imports.test.ts` has the full closure to copy.
+- **`scripts/worktree-roots.ts`**: four files. The app owns worktrees, and this is a small leaf, so a copy
+  with a test against the app's is simplest. The dashboard also runs the app's `worktree-check.ts` and
+  `worktree-remove.ts`, already from the worktree's own primary checkout.
+- **The box's units**: `worktree-sweep.service`, and `provision.sh`, which writes it, run the app's
+  `scripts/worktree-sweep-daily.ts`.
+- **Small copies**: `src/is-main.ts` (three wrappers), `src/env.ts` (`subagent-cli.ts`), and
+  `isLocalDatabaseUrl` from `src/db/ssl.ts` (`gjd-remote-env.ts`).
+
+They are not copied yet, so that two copies do not drift in one repo. gjd-remote's model call, and its
+imports of `src/ai-call.ts`, `models.ts` and `cli-ledger.ts`, are gone (D4).
 
 ## The tests
 
-`CROSSINGS` in [`tests/test-suites.test.ts`](../../tests/test-suites.test.ts) is the list, both directions,
-with a reason each, and fails when it stops being true. Only one entry is felt by every app test:
-`tests/helpers/scrub-secrets.ts` takes `isSecretName` from `scripts/subagent-cli.ts`, and the app should have
-its own copy.
+`CROSSINGS`, in the same file, is the tests' own list, both directions, with a reason each.
 
 **Shared by both suites**, so each repo needs one at Stage 2: `tests/setup/no-provider-calls.ts`,
 `provider-guard.ts`, `unit-no-database.ts` and `run-temp-root.ts`; `tests/helpers/scrub-secrets.ts`,

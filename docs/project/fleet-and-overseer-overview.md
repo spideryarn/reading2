@@ -83,6 +83,12 @@ Every file opens with a header comment that says what it is for and why; read th
 `docs/reusable/`. The intent may still be in overseer-direction.md, and the plan a file's header
 cites is then the best account of it.
 
+**None of this code may be imported by the app, nor import it, beyond a short list** that
+[`tests/test-suites.test.ts`](../../tests/test-suites.test.ts) enforces, because it is moving to its own
+repo. Each side runs the other's commands, and one setting each says where the other is:
+`SPIDERYARN_APP_DIR` ([`app-target.ts`](../../tools/fleet/app-target.ts)) and `COORDINATOR_DIR`
+([`control-plane.ts`](../../scripts/control-plane.ts)). Unset means this checkout.
+
 ### The dashboard server, `tools/fleet/`
 
 | Area | Way in | Owning doc |

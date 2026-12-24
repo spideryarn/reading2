@@ -175,7 +175,6 @@ this checkout, or in the one `COORDINATOR_DIR` names.
 | `tools/readiness/readiness-git.ts` | the tree stamps and the dev snapshot, each git call bounded |
 | `tools/readiness/readiness-parse.ts` | reading a check's own output back, and the two things caught as it streams past: an admission refusal and the failing test files |
 | `tools/readiness/readiness-backfill.ts` | the tmux-log scan, recomputed per collection and never stored |
-| `tools/fleet/build-files.ts` | the fleet bundle's manifest, and the check that the bundle on disk is the one a build wrote |
 | `tools/readiness/readiness-verdict.ts` | the conjunction above, as one pure function |
 | `tools/readiness/readiness-collect.ts` | one collection: the store, the log scan, tmux and git, made into the snapshot |
 | `tools/readiness/readiness-streak.ts` | how long dev has been undeployable, for the watchdog |
