@@ -67,7 +67,7 @@ import { fileURLToPath } from "node:url";
 import type { QueryResultRow, default as pg } from "pg";
 
 import { isAdmin } from "../src/admin.js";
-import { controlPlaneScript } from "./control-plane.js";
+import { controlPlaneEnv, controlPlaneScript } from "./control-plane.js";
 import { type NoteFile, parseNoteHeader, readNotes } from "./feedback-endings.js";
 import {
   ADDENDA_DEPLOYED_SQL,
@@ -666,7 +666,7 @@ function forwardList(argv: readonly string[]): number {
   const { cmd, args } = found.value;
   const ran = spawnSync(cmd, [...args, ...argv], {
     stdio: "inherit",
-    env: { ...process.env, SPIDERYARN_APP_DIR: process.env["SPIDERYARN_APP_DIR"] || HERE },
+    env: { ...controlPlaneEnv(["OVERSEER_QUEUE_DIR", "OVERSEER_FEEDBACK_RECEIPT", "PGSSLROOTCERT"]), SPIDERYARN_APP_DIR: process.env["SPIDERYARN_APP_DIR"] || HERE },
   });
   if (ran.error !== undefined) console.error(`overseer-feedback.ts could not be run: ${ran.error.message}`);
   return ran.status ?? 2;

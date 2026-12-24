@@ -15,7 +15,7 @@ const WRAPPER = path.resolve(import.meta.dirname, "..", "scripts/overseer-tools/
 const dir = mkdtempSync(path.join(tmpdir(), "feedback-sweep-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-function sweep(name: string, runClaude: string, before?: (scratch: string) => void) {
+function sweep(name: string, runClaude: string) {
   const home = path.join(dir, name);
   const scratch = path.join(home, "scratch");
   const bin = path.join(home, "code/spideryarn2/node_modules/.bin");
@@ -23,7 +23,6 @@ function sweep(name: string, runClaude: string, before?: (scratch: string) => vo
   mkdirSync(scratch);
   writeFileSync(path.join(bin, "tsx"), `#!/bin/sh\n${runClaude}\n`);
   chmodSync(path.join(bin, "tsx"), 0o755);
-  before?.(scratch);
   const ran = spawnSync("/bin/bash", [WRAPPER], { encoding: "utf8", env: { PATH: process.env["PATH"], HOME: home, OVERSEER_SCRATCH: scratch } });
   return { status: ran.status, log: readFileSync(path.join(home, "code/spideryarn2/logs/feedback-sweep-loop.log"), "utf8") };
 }
@@ -40,14 +39,32 @@ it("fails, and says so, when run-claude ended well and the list was never read",
   expect(ran.log).toContain("never read the feedback list");
 });
 
-it("does not take an earlier sweep's receipt for this one's", () => {
-  const ran = sweep("stale", "exit 0", (scratch) => {
-    for (let minute = 0; minute < 24 * 60; minute += 1) {
-      const stamp = `${String(Math.floor(minute / 60)).padStart(2, "0")}${String(minute % 60).padStart(2, "0")}`;
-      writeFileSync(path.join(scratch, `fbsweep-${stamp}.listed`), "yesterday\n");
-    }
-  });
+it.each([
+  ["empty, as a full disk leaves it", ': > "$OVERSEER_FEEDBACK_RECEIPT"'],
+  ["a directory", 'mkdir "$OVERSEER_FEEDBACK_RECEIPT"'],
+  ["something else's words", 'echo yesterday > "$OVERSEER_FEEDBACK_RECEIPT"'],
+])("fails, and does not say the list was never read, when the receipt is %s", (_name, leaves) => {
+  const ran = sweep(`bad-${leaves.replace(/\W/g, "")}`, leaves);
   expect(ran.status).toBe(3);
+  expect(ran.log).toContain("is not a feedback list's receipt");
+  expect(ran.log).not.toContain("never read the feedback list");
+});
+
+it("says so when the list was read and only its receipt could not be written", () => {
+  const ran = sweep("unwritten", 'while [ "$1" != --activity-log ]; do shift; done; echo "but its receipt could not be written: ENOSPC" > "$2"');
+  expect(ran.status).toBe(3);
+  expect(ran.log).toContain("its receipt could not be written");
+  expect(ran.log).not.toContain("never read the feedback list");
+});
+
+it("gives each sweep a receipt of its own, two in one minute included", () => {
+  const paths = [1, 2, 3].map(() => {
+    const seen = path.join(dir, "seen");
+    rmSync(path.join(dir, "again"), { recursive: true, force: true });
+    expect(sweep("again", `echo "$OVERSEER_FEEDBACK_RECEIPT" > '${seen}'; ${LISTS}`).status).toBe(0);
+    return readFileSync(seen, "utf8");
+  });
+  expect(new Set(paths).size).toBe(3);
 });
 
 it("keeps run-claude's own failure", () => {

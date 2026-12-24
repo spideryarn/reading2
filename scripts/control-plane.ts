@@ -66,6 +66,11 @@ export type Question<T> = {
  */
 const PASSED = ["PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ"] as const;
 
+/** Those, and any `also` named that is set. Never the whole of ours: the app's own scripts hold production credentials. */
+export function controlPlaneEnv(also: readonly string[] = [], env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries([...PASSED, ...also].flatMap((name) => (env[name] === undefined ? [] : [[name, env[name]]])));
+}
+
 const GONE = "[redacted]";
 
 /** A copy of tools/fleet/redact.ts, which says what it is for. */
@@ -100,7 +105,7 @@ export function askControlPlane<T>(question: Question<T>, env: NodeJS.ProcessEnv
   const { dir, cmd, args } = found.value;
   const ran = spawnSync(cmd, [...args, ...question.args], {
     cwd: dir,
-    env: Object.fromEntries(PASSED.map((name) => [name, env[name]])),
+    env: controlPlaneEnv([], env),
     encoding: "utf8",
     input: question.input ?? "",
     timeout: question.timeoutMs,

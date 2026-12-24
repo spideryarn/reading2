@@ -234,17 +234,17 @@ describe("the list this used to print", () => {
   symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"));
   writeFileSync(
     path.join(dir, "scripts", "overseer-feedback.ts"),
-    "console.log(JSON.stringify([process.argv.slice(2), process.env.SPIDERYARN_APP_DIR, process.env.OVERSEER_FEEDBACK_RECEIPT])); process.exitCode = 2;",
+    "console.log(JSON.stringify([process.argv.slice(2), process.env.SPIDERYARN_APP_DIR, process.env.OVERSEER_FEEDBACK_RECEIPT, process.env.OVERSEER_QUEUE_DIR, Object.keys(process.env).filter((name) => /^(DATABASE|GIT|NODE)_/.test(name))])); process.exitCode = 2;",
   );
   const run = (argv: string[], controlPlane: string) =>
     spawnSync(path.join(ROOT, "node_modules/.bin/tsx"), [path.join(ROOT, "scripts/feedback-unswept.ts"), ...argv], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH, HOME: dir, TMPDIR: tmpdir(), COORDINATOR_DIR: controlPlane, OVERSEER_FEEDBACK_RECEIPT: "/a/receipt" },
+      env: { PATH: process.env.PATH, HOME: dir, TMPDIR: tmpdir(), COORDINATOR_DIR: controlPlane, OVERSEER_FEEDBACK_RECEIPT: "/a/receipt", OVERSEER_QUEUE_DIR: "/a/queue", DATABASE_URL_PROD: "postgres://synthetic.invalid/x", DATABASE_URL: "x", GIT_DIR: "/x" },
     });
 
-  it.each([[[]], [["--since", "30d"]]])("hands %j to the control plane, with its answer, its exit code and a note", (argv) => {
+  it.each([[[]], [["--since", "30d"]]])("hands %j to the control plane, with its answer, its exit code, a note, and none of our secrets", (argv) => {
     const ran = run(argv, dir);
-    expect(JSON.parse(ran.stdout)).toEqual([argv, ROOT, "/a/receipt"]);
+    expect(JSON.parse(ran.stdout)).toEqual([argv, ROOT, "/a/receipt", "/a/queue", []]);
     expect(ran.status).toBe(2);
     expect(ran.stderr).toContain("overseer-feedback.ts");
   });

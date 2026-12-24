@@ -17,6 +17,14 @@ export function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
+/** A PATH whose tmux says only where it was told to look, so a test needs none installed and can see that it was told. */
+export function pathWithTmuxStandIn(scratch: string): string {
+  const bin = path.join(scratch, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(path.join(bin, "tmux"), '#!/bin/sh\necho "stand-in tmux, sockets in ${TMUX_TMPDIR:-the default place}" >&2\nexit 1\n', { mode: 0o755 });
+  return `${bin}:${process.env["PATH"]}`;
+}
+
 /** What `entry` reaches, relative to this checkout. */
 export const reachedBy = (entry: string): string[] => graphFrom(entry).map((file) => path.relative(ROOT, path.resolve(ROOT, file)));
 

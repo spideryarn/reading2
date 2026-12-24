@@ -29,7 +29,7 @@ import { parseSnapshotReport, parseStreakReport, type SnapshotReport, type Strea
 import { makeReadiness } from "../tools/fleet/readiness-wiring.js";
 import { openReadinessStore } from "../tools/readiness/readiness-store.js";
 import type { FinishedRecord } from "../tools/readiness/readiness.js";
-import { git, reachedBy, temporaryCheckout } from "./helpers/temporary-checkout.js";
+import { git, pathWithTmuxStandIn, reachedBy, temporaryCheckout } from "./helpers/temporary-checkout.js";
 
 /* The compiler's half of the contract: what the app prints is what the tool reads. */
 const _snapshot = (app: ReadinessSnapshotReport): SnapshotReport => app;
@@ -42,7 +42,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const HOME = path.join(scratch, "home");
 /** Nothing of this process's own or this machine's: not its HOME, its stores, its app, its tmux, its worktrees, or vitest's settings. */
-const ENV: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME, TMPDIR: tmpdir(), TMUX_TMPDIR: scratch, SPIDERYARN_WORKTREE_ROOT: path.join(scratch, "worktrees") };
+const ENV: NodeJS.ProcessEnv = { PATH: pathWithTmuxStandIn(scratch), HOME, TMPDIR: tmpdir(), TMUX_TMPDIR: scratch, SPIDERYARN_WORKTREE_ROOT: path.join(scratch, "worktrees") };
 beforeEach(() => {
   rmSync(HOME, { recursive: true, force: true });
   mkdirSync(HOME);
@@ -139,7 +139,7 @@ describe("the real commands, through the tool's readers", () => {
     mkdirSync(own, { recursive: true });
     const answer = await ask(readinessSnapshotCommand);
     if (!answer.ok) throw new Error(answer.why);
-    expect(answer.value.snapshot.diagnostics).toMatchObject({ checkoutsScanned: 2, tmuxWhy: expect.stringContaining(scratch) });
+    expect(answer.value.snapshot.diagnostics).toMatchObject({ checkoutsScanned: 2, tmuxWhy: expect.stringContaining(`stand-in tmux, sockets in ${scratch}`) });
     rmSync(own, { recursive: true });
   }, 60_000);
 
