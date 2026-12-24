@@ -164,8 +164,10 @@ function elementsHiddenByStyleRules(doc: Document): Set<Element> {
       const media = (rule as CSSRule & { media?: MediaList }).media?.mediaText.toLowerCase();
       /* A print-only rule says nothing about what the reader sees on screen. */
       if (nested && !(media?.includes("print") && !/\b(?:screen|all)\b/u.test(media))) visit(nested);
+      /* `@page :first` has a selector too, and a style without these properties. */
+      if (rule.type !== 1 /* CSSRule.STYLE_RULE */) continue;
       const styled = rule as CSSStyleRule;
-      if (!styled.selectorText || !styleHides(styled.style)) continue;
+      if (!styleHides(styled.style)) continue;
       try {
         for (const el of Array.from(doc.querySelectorAll(styled.selectorText))) candidates.add(el);
       } catch {
@@ -181,19 +183,8 @@ function elementsHiddenByStyleRules(doc: Document): Set<Element> {
     }
   }
   const view = doc.defaultView;
-  const sheet = doc.styleSheets[0];
-  if (!view || !sheet || candidates.size === 0) return candidates;
-  /* JSDOM resolves an element's text colour before it answers for any property,
-     and an unset colour is inherited, so each candidate cost its parent's whole
-     cascade too: about half this pass on RFC 9110, with its 2,048 hidden link
-     marks. Colour decides none of the properties `styleHides` reads, so every
-     element is given one while they are asked. */
-  const at = sheet.insertRule("* { color: #000 !important; color-scheme: normal !important }", sheet.cssRules.length);
-  try {
-    for (const el of [...candidates]) if (!styleHides(view.getComputedStyle(el))) candidates.delete(el);
-  } finally {
-    sheet.deleteRule(at);
-  }
+  if (!view) return candidates;
+  for (const el of [...candidates]) if (!styleHides(view.getComputedStyle(el))) candidates.delete(el);
   return candidates;
 }
 

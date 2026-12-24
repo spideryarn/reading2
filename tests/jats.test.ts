@@ -335,6 +335,17 @@ describe("J1 review regressions", () => {
     expect(description(teaser)).toBe("Only prose opening.");
   });
 
+  it("places a shared float after the first visible abstract citation in source order", () => {
+    const xml = article("<p>Body.</p>", '<abstract abstract-type="teaser"><p>First <xref rid="f">figure</xref>.</p></abstract><abstract abstract-type="graphical"><p>Later <xref rid="f">figure</xref>.</p></abstract>')
+      .replace("</article>", '<floats-group><fig id="f"><label>Figure 1</label><caption><p>Figure caption.</p></caption></fig></floats-group></article>');
+    const page = new JSDOM(jatsToHtml(xml, "PMC1")).window.document;
+    const abstracts = page.querySelectorAll("article > section");
+    expect(abstracts[0]?.querySelector("#f")).not.toBeNull();
+    expect(abstracts[1]?.querySelector("#f")).toBeNull();
+    expect(page.querySelectorAll("#f")).toHaveLength(1);
+    expect([...abstracts].map((a) => a.querySelector("p")?.textContent)).toEqual(["First figure.", "Later figure."]);
+  });
+
   it("renders an abstract label once and excludes it from the description", () => {
     const page = converted('<abstract><label>A</label><title>Abstract</title><sec><title>Methods</title><p>Opening.</p></sec></abstract>');
     expect(page.querySelector("article > section")?.textContent).toBe("A AbstractMethodsOpening.");
@@ -364,13 +375,25 @@ describe("J1 review regressions", () => {
     }
   });
 
+  it.each(["Next sentence.", "🕷 Next sentence."])("keeps a complete sentence at the description limit before %s", (next) => {
+    const first = `${"A".repeat(299)}.`;
+    expect(description(converted(`<abstract><p>${first} ${next}</p></abstract>`))).toBe(first);
+  });
+
+  it("keeps nested empty-maths placeholders in their original preorder", () => {
+    const tex = '<mml:annotation encoding="application/x-tex">source</mml:annotation>';
+    const page = converted(`<abstract><p>A <mml:math><mml:math>${tex}</mml:math><mml:math>${tex}</mml:math></mml:math> B <mml:math><mml:mi>x</mml:mi><mml:math>${tex}</mml:math></mml:math>.</p></abstract>`);
+    expect(description(page)).toBe("A [formula] B x[formula].");
+    expect(page.querySelectorAll("annotation")).toHaveLength(3);
+  });
+
   it("bounds sentence segmentation even for a hostile long opening", () => {
     const segment = vi.spyOn(Intl.Segmenter.prototype, "segment");
     try {
       const cut = description(converted(`<abstract><p>${"x".repeat(100_000)}</p></abstract>`));
       expect(cut).toBe(`${"x".repeat(299)}…`);
       expect(segment.mock.calls.length).toBeGreaterThan(0);
-      expect(Math.max(...segment.mock.calls.map(([input]) => input.length))).toBeLessThanOrEqual(302);
+      expect(Math.max(...segment.mock.calls.map(([input]) => input.length))).toBeLessThanOrEqual(303);
       const astral = description(converted(`<abstract><p>${"🕷".repeat(900)}</p></abstract>`));
       expect(astral).toMatch(/…$/);
       expect(astral).not.toMatch(/[\uD800-\uDFFF]/u);

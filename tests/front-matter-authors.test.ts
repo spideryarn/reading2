@@ -155,24 +155,9 @@ describe("pageOpening: the page's visible text from its main heading on, before 
     ["visibility: inherit under a visible parent", ".x{visibility:hidden} span.x{visibility:inherit}", `<span class="x">X</span>`, false],
     ["display: inherit under a parent that shows", ".x{display:none} span.x{display:inherit}", `<span class="x">X</span>`, false],
     ["a hidden ancestor, whatever the child says", ".h{display:none} .x{display:none} span.x{display:inline}", `<span class="h"><span class="x">X</span></span>`, true],
-    /* Reading an `@page :first` rule throws, which ends that sheet's search for
-       candidates; the ones already found must still be judged (RFC 9110). */
-    ["a rule overridden in a sheet with an @page :first rule", ".x{display:none} span.x{display:inline} @page :first{margin:0}", `<span class="x">X</span>`, false],
-    ["the author's own colour rules", "*{color:inherit !important;color-scheme:dark} .x{color:inherit;visibility:hidden}", `<span class="x" style="color:inherit !important">X</span>`, true],
+    ["a rule after a print page rule", "@page :first{margin:0} .x{display:none}", `<span class="x">X</span>`, true],
   ])("the page's cascade decides what a style rule hides: %s", (_why, css, x, hidden) => {
     expect(opening(`<head><style>${css}</style></head><body><h1>T</h1><p>A ${x} B</p></body>`)).toEqual(["T", hidden ? "A B" : "A X B"]);
-  });
-
-  it("leaves the page and its style sheets as they were, but for the stamps", () => {
-    const html = `<!DOCTYPE html><html><head><style>.x { display: none }</style><style>p { color: red }</style></head><body><h1>T</h1><p>A <span class="x">X</span></p></body></html>`;
-    const doc = new JSDOM(html).window.document;
-    const rules = () => Array.from(doc.styleSheets, (s) => Array.from(s.cssRules, (r) => r.cssText));
-    const before = rules();
-    markHidden(doc);
-    expect(doc.querySelectorAll("[data-spya-hidden]")).toHaveLength(1);
-    pageOpening(doc);
-    expect(rules()).toEqual(before);
-    expect(doc.documentElement.outerHTML).toBe(new JSDOM(html).window.document.documentElement.outerHTML);
   });
 
   it("leaves out text a page hid with aria-hidden even though stage 2 un-hides it for Readability", async () => {

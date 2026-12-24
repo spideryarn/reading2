@@ -1065,8 +1065,8 @@ function descriptionOf(abstract: Element): string {
     .filter((p) => p.closest("figure, table") === null)
     .map((p) => {
       const copy = p.cloneNode(true) as Element;
+      for (const tex of Array.from(copy.querySelectorAll("math annotation"))) tex.remove();
       for (const math of Array.from(copy.querySelectorAll("math"))) {
-        for (const tex of Array.from(math.querySelectorAll("annotation"))) tex.remove();
         /* No presentation alternative: name the omission, never print source. */
         if (textOf(math) === "") math.replaceWith("[formula]");
       }
@@ -1077,8 +1077,10 @@ function descriptionOf(abstract: Element): string {
   if (words.length <= MAX_DESCRIPTION) return words;
   let end = 0;
   /* Bound ICU and headText's code-point array, not just the returned string.
+     Include the separating space and a full next code point, so a sentence
+     ending exactly at the limit is not mistaken for an unfinished segment.
      Do not leave half an astral character at the artificial boundary. */
-  const opening = words.slice(0, MAX_DESCRIPTION + 1).replace(/[\uD800-\uDBFF]$/u, "");
+  const opening = words.slice(0, MAX_DESCRIPTION + 3).replace(/[\uD800-\uDBFF]$/u, "");
   for (const { index, segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(opening)) {
     /* ICU also calls an unfinished final segment a sentence. */
     if (index + segment.length === opening.length) break;
@@ -1183,8 +1185,16 @@ export function jatsToHtml(xml: string, pmcid: string): string {
      the description are separate: translations and graphics remain readable.
      Do not render a suppressed teaser: its ids and cited floats must not enter
      the page's bookkeeping. */
+  const beforeAbstracts = { floats: new Map(ctx.floats), ids: new Set(ctx.ids) };
   const rendered = new Map(abstracts.filter((a) => !isTeaser(a)).map((a) => [a, renderAbstract(a)]));
   const hasProse = [...rendered.values()].some((a) => a.description !== "");
+  if (!hasProse && abstracts.some(isTeaser)) {
+    /* The teaser now participates in first-citation order. Discard the probe's
+       bookkeeping and render every visible abstract in its original order. */
+    ctx.floats = beforeAbstracts.floats;
+    ctx.ids = beforeAbstracts.ids;
+    rendered.clear();
+  }
   const shown = abstracts.flatMap((a) => {
     const ready = rendered.get(a);
     return ready ? [ready] : hasProse ? [] : [renderAbstract(a)];

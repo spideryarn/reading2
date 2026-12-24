@@ -1,6 +1,7 @@
 # Eighth codebase sweep: the umbrella plan
 
-**Status: planned, 2026-12-24. § What landed is filled in as the clusters land.**
+**Status: built and reviewed, 2026-12-24, in one landing. [§ What landed](#what-landed) says what, and
+[§ Tier 3](#tier-3-named-not-started) what is left.**
 
 A whole-tree sweep, the way [improve-the-codebase.md](../reusable/improve-the-codebase.md) says,
 eleven weeks and 1,701 commits after the [sixth](261006j-sixth-codebase-sweep-umbrella.md) and
@@ -218,9 +219,46 @@ that would pass a wrong fix.
   `writeRawFiles` goes with its test and three comments; a missing plan is refused as well as an
   unknown one.
 
+## What landed
+
+All seven clusters, each built by Opus, reviewed by GPT Sol, and Sol's fixes read and tested here.
+
+| | What changed | What review found |
+|---|---|---|
+| **S1** | The six safeguards. SP6 was worse than written: a forced re-run over a partial result could ask for nothing. | [Nothing](261224h-s1-code-review-sol.md) |
+| **B1** | The six browser fixes. | [Two](261224h-b1-code-review-sol.md): one of our fixes held a search open while a re-read stalled; leaving an article and coming back let an abandoned check write |
+| **D1, D2** | `npm run test:which`; one typed dictation double for 22 suites. | [Six](261224h-d-code-review-sol.md): above all, `--run` left out the list that held one of the night's misses |
+| **T1** | About 2,770 lines gone. The health endpoint's schema-error 503 had no test that could fail; it has one. | [Two stale comments](261224h-t1-code-review-sol.md) |
+| **J1** | Blurbs from the abstract, clean affiliations, separate footnotes, dates checked. | [Six](261224h-j1-code-review-sol.md): translated abstracts and some table notes were dropped; [a second look](261224h-p1-code-review-sol.md) found three more, small |
+| **P1** | A page's links are counted once: the Transformer page imports in 8.6 s rather than 18.7, an ar5iv paper in 4.9 rather than 6.2, on a busy box. The hidden-text half was built and taken out: 5 of 28 s on RFC 9110 alone, by a trick that leaned on jsdom's internals. | [Nothing wrong](261224h-p1-code-review-sol.md); it advised taking the trick out |
+| **Found on the way** | A page with an `@page :first` print rule had every later rule in that style sheet ignored when we looked for hidden text. Fixed; of the 43 corpus pages, one element on RFC 9110 changes. | |
+| **O1** | Thirteen locked writes ask for the owner in the lock itself, in one shared function; twelve do it with one query fewer. | [Two](261224h-o1-code-review-sol.md): the thirteenth, and a read after a failed write that no longer held the lock |
+
+**Papers already on a shelf keep what they have.** Stage 1 stores the converted page, so J1's fixes
+reach new imports and refreshed ones. Refreshing the stored ones would change readers' articles and is
+not proposed.
+
+**Postmortems:** one new class,
+[a command guessed from the state it was given in](../postmortems/261224k-a-command-guessed-from-the-state-it-was-given-in.md);
+the other bugs are dated lines on the classes they belong to.
+
+**One review finding not taken:** J1-R10, a quarter of a second on a hostile 2 MB paper. Nesting is
+already refused past 512, and the fix was harder to read than the loop it replaced.
+
+**For the next sweep.** The read of the newest import path came last and found a defect on every paper
+it opened, so point one reader at whatever format or source arrived most recently. And the code
+reviews found faults in four of seven clusters whose own tests were green.
+
 ## Tier 3: named, not started
 
 - **Ownership in every child read and unlocked write**: the rest of `qi-3recafqm`.
+- **IMP-5:** a page of thousands of nested `<div>`s holds the server for 27 seconds, inside Readability.
+- **J1-R7:** a paper's endnotes lose a custom mark such as †, because they become a numbered list.
+- **B1-W1:** a claim check whose answer never arrives, and a Skim save that never returns, keep their
+  buttons busy until the page is reloaded.
+- **`extract-protect` still takes about four minutes.** Its two readings of the corpus run one after the
+  other because the switch between them is module state; two processes would roughly halve it. And
+  `structure-step-slices` (253 s in the last deploy) was not looked into beyond its fixtures.
 - **`db:reown` cannot move an owner with linked rows.** Four composite foreign keys, none
   deferrable, so no table order works. Decide first whether the script is still wanted.
 
