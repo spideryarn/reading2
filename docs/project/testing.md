@@ -1015,7 +1015,7 @@ there are no warnings" passed while the fixture never set `VITE_SUPABASE_URL` â€
 supplying it.
 
 **Its secrets are not in there, since 2026-09-11.** Straight after the load, each setup replaces
-every variable `isSecretName` calls a secret (scripts/subagent-cli.ts), whether it came from the
+every variable `holdsSecret` calls a secret (`tests/helpers/secret-names.ts`: by its name, or a URL with a password in it), whether it came from the
 file or from the shell, with a sentinel, and pins the names in `SPIDERYARN_ENV_PINNED` so that a
 `vi.resetModules()` or a child's own `loadEnvLocal()` cannot put the real value back
 ([`tests/helpers/scrub-secrets.ts`](../../tests/helpers/scrub-secrets.ts)). The reason is that a

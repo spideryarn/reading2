@@ -48,6 +48,7 @@ const CROSSINGS: Record<string, { reaches: readonly string[]; why: string }> = {
   /* The control plane's suite, reaching the app. */
   "tests/app-commands.test.ts": { reaches: ["admission-journal.ts", "scripts/admission-report.ts", "scripts/readiness-report.ts", "tools/readiness/readiness-store.ts", "tools/readiness/readiness.ts"], why: "the contract between the two, run end to end; the app's half is tests/app-report-commands.test.ts" },
   "tests/box-commands.test.ts": { reaches: ["scripts/worktree-sweep-notify.ts", "tools/readiness/box-health.ts"], why: "the other direction of the same contract: the app's own parsers read what box-notify and box-health-report print" },
+  "tests/fleet-redact.test.ts": { reaches: ["scripts/control-plane.ts"], why: "two copies of one redaction, held together while they share a repo" },
   "tests/overseer-feedback.test.ts": { reaches: ["scripts/feedback-unswept.ts"], why: "the app's own code makes the documents the sweep's list is built from" },
   "tests/fleet-actions-route.test.ts": { reaches: ["scripts/worktree-roots.ts"], why: "where worktrees live is the app's rule, and the dashboard and recovery apply it; Stage 2 asks or copies" },
   "tests/overseer-recovery-view.test.ts": { reaches: ["scripts/worktree-roots.ts"], why: "where worktrees live is the app's rule, and the dashboard and recovery apply it; Stage 2 asks or copies" },

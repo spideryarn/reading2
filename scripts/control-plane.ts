@@ -60,6 +60,29 @@ export type Question<T> = {
   parse(document: Readonly<Record<string, unknown>>): T | null;
 };
 
+/**
+ * All a question's command is given of this process's environment: enough to run and
+ * to find the box's own files. The mirror of `reportEnv` in tools/fleet/app-command.ts.
+ */
+const PASSED = ["PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ"] as const;
+
+const GONE = "[redacted]";
+
+/** A copy of tools/fleet/redact.ts, which says what it is for. */
+export function redactCredentials(text: string): string {
+  return text
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, GONE)
+    .replace(/([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s"'<>]*@/gi, `$1${GONE}@`)
+    .replace(/([?&](?:password|passwd|pwd|token|access_token|api_?key)=)[^\s&"']+/gi, `$1${GONE}`)
+    .replace(/\b(Bearer\s+)[\w.~+/=-]{8,}/gi, `$1${GONE}`)
+    .replace(/\b(authorization:\s*Basic\s+)\S+/gi, `$1${GONE}`)
+    // NAME=value, "name": "value" and { name: 'value' }; a bare `token: words` is a sentence.
+    .replace(/\b([A-Z0-9_]*(?:SECRET|PASSWORD|PASSWD|TOKEN|KEY|CREDENTIALS?|_PWD|_DSN)(?:_[A-Z0-9_]+)?=)("[^"]*"|'[^']*'|[^\s"',;]+)/g, `$1${GONE}`)
+    .replace(/\b(\w*(?:secret|password|passwd|token|api_?key|private_?key|credentials?)\w*["']?\s*[:=]\s*)("[^"]*"|'[^']*')/gi, `$1${GONE}`)
+    .replace(/\b(?:sk|pk|rk|sb_secret|gh[opsu]|github_pat|xox[abprs]|whsec)[-_][\w-]{16,}/g, GONE)
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, GONE);
+}
+
 /** A child's stderr can be a whole stack trace; the log needs a sentence. */
 const MAX_WHY = 600;
 
@@ -68,16 +91,16 @@ const MAX_WHY = 600;
  * Blocks, as the probes and `npm` calls beside it in the app's jobs do.
  */
 export function askControlPlane<T>(question: Question<T>, env: NodeJS.ProcessEnv = process.env): Asked<T> {
-  const no = (why: string): Asked<T> => ({
-    ok: false,
-    why: `could not read ${question.what}, because ${why.length <= MAX_WHY ? why : `${why.slice(0, MAX_WHY)}…`}`,
-  });
+  const no = (why: string): Asked<T> => {
+    const shown = redactCredentials(why);
+    return { ok: false, why: `could not read ${question.what}, because ${shown.length <= MAX_WHY ? shown : `${shown.slice(0, MAX_WHY)}…`}` };
+  };
   const found = controlPlaneScript(question.script, env);
   if (!found.ok) return no(found.why);
   const { dir, cmd, args } = found.value;
   const ran = spawnSync(cmd, [...args, ...question.args], {
     cwd: dir,
-    env,
+    env: Object.fromEntries(PASSED.map((name) => [name, env[name]])),
     encoding: "utf8",
     input: question.input ?? "",
     timeout: question.timeoutMs,

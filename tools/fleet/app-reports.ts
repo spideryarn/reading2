@@ -13,12 +13,16 @@ const READINESS_TIMEOUT_MS = 60_000;
 /** A record is at most 64 KiB and a day is about a hundred of them, plus the scanned logs. */
 const READINESS_MAX_BYTES = 32 * 1024 * 1024;
 
+/** Where the store is, where worktrees are, and which tmux server to ask. */
+const READINESS_ENV = ["FLEET_READINESS_DIR", "SPIDERYARN_WORKTREE_ROOT", "TMUX", "TMUX_TMPDIR"] as const;
+
 export const readinessSnapshotCommand: AppCommand<SnapshotReport> = {
   what: `the app's readiness (readiness-report v${READINESS_REPORT_SCHEMA})`,
   script: "readiness-report.ts",
   args: ["snapshot"],
   timeoutMs: READINESS_TIMEOUT_MS,
   maxBytes: READINESS_MAX_BYTES,
+  env: READINESS_ENV,
   parse: parseSnapshotReport,
 };
 
@@ -29,6 +33,7 @@ export function readinessStreakCommand(devSha: string): AppCommand<StreakReport>
     args: ["streak", "--dev-sha", devSha],
     timeoutMs: READINESS_TIMEOUT_MS,
     maxBytes: 1024 * 1024,
+    env: READINESS_ENV,
     parse: (raw) => parseStreakReport(raw, devSha),
   };
 }

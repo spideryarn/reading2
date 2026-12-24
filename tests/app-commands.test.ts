@@ -272,6 +272,26 @@ describe("every way of not getting an answer", () => {
     });
   });
 
+  it("hands the app's command what it needs to find things, and nothing else of this process's", async () => {
+    const app = standIn('env | cut -d= -f1 | sort | tr "\\n" " " >&2; exit 4');
+    const env = { ...ENV, FLEET_READINESS_DIR: "/r", SPIDERYARN_WORKTREE_ROOT: "/w", LANG: "C", GIT_DIR: "/elsewhere", MY_TOKEN: "x", DATABASE_URL_PROD: "x", WHATEVER: "x" };
+    const names = async (command: AppCommand<unknown>): Promise<string[]> => {
+      const answer = await runAppCommand(command, { app, owner: probeOwner(), env });
+      return (answer.ok ? "" : answer.why).replace(/^.*code 4: /, "").split(" ").filter((name) => !["", "PWD", "OLDPWD", "SHLVL", "_", "__CF_USER_TEXT_ENCODING"].includes(name));
+    };
+    const always = ["GIT_NO_REPLACE_OBJECTS", "GIT_OPTIONAL_LOCKS", "GIT_TERMINAL_PROMPT", "HOME", "LANG", "PATH", "TMPDIR"];
+    expect(await names(admissionCommand as AppCommand<unknown>)).toEqual(always);
+    expect(await names(readinessSnapshotCommand as AppCommand<unknown>)).toEqual([...always, "FLEET_READINESS_DIR", "SPIDERYARN_WORKTREE_ROOT", "TMUX_TMPDIR"].sort());
+  });
+
+  it("does not repeat a credential the command printed on its way down", async () => {
+    const app = standIn(`echo 'connect postgres://reader:hunter2@db.example/app failed; STRIPE_SECRET_KEY=sk_test_0123456789abcdef0123' >&2; exit 1`);
+    const answer = await runAppCommand(admissionCommand, { app, owner: probeOwner(), env: ENV });
+    const why = answer.ok ? "" : answer.why;
+    expect(why).toContain("db.example/app failed");
+    expect(why).not.toMatch(/hunter2|sk_test/);
+  });
+
   it("refuses a document with one field it cannot read, rather than dropping it", async () => {
     record(finished());
     const { stdout } = spawnSync(path.join(APP, "node_modules/.bin/tsx"), ["scripts/readiness-report.ts", "snapshot"], { cwd: APP, env: ENV, encoding: "utf8" });

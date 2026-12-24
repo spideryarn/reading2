@@ -15,6 +15,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Synthetic credentials under names no list has to know. Each value is what makes it one. */
+const URL_SECRETS: readonly (readonly [string, string])[] = [
+  ["DATABASE_URL_PROD", "postgres://u:hunter2@db.example:5432/app"],
+  ["SUPABASE_DB_URL", "postgresql://u:hunter2@db.example/app"],
+  ["POSTGRES_URL_NON_POOLING", "postgres://db.example/app"],
+  ["DB_URL", "unparseable"],
+  ["WHERE_IT_LIVES", "postgres://u:hunter2@db.example/app"],
+  ["MIRROR", "https://u:p%40ss@files.example/x"],
+  ["ODD_PASSWORD_CHARACTERS", "redis://:p/a#s?s@cache.example:6379"],
+  ["REMOTE", "https://ghx-abcdef@git.example/repo"],
+  ["REPLICA", "postgres://db.example/app?sslmode=require&password=hunter2"],
+];
+const ORDINARY: readonly (readonly [string, string])[] = [
+  ["SUPABASE_URL", "https://ref.supabase.co"],
+  ["SITE", "http://127.0.0.1:54361/path?tab=2"],
+  ["MAINTAINER", "someone@example.com"],
+  ["CURL_HOME", "/home/u"],
+];
+
+describe("a credential inside a URL", () => {
+  it.each(URL_SECRETS)("does not cross as %s", (name, value) => {
+    expect(name in sanitisedEnv({ PATH: "/bin", [name]: value })).toBe(false);
+    expect(name in sanitisedEnv({ PATH: "/bin", [name]: value }, [name]), "unless it was asked for").toBe(true);
+  });
+
+  it("leaves an ordinary address alone", () => {
+    expect(sanitisedEnv(Object.fromEntries(ORDINARY))).toEqual(Object.fromEntries(ORDINARY));
+  });
+});
+
 describe("sanitisedEnv", () => {
   it("drops every present name on both lists and tells the caller once, without duplicates", () => {
     const told: string[][] = [];

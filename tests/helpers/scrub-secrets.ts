@@ -10,7 +10,7 @@
  * in `tests/`, and grep cannot tell which child prints what it inherited. So the values are taken
  * away instead. A failure message cannot contain a value the worker does not have.
  *
- * **What a secret is, is `isSecretName`'s call** (secret-names.ts), the same rule that
+ * **What a secret is, is `holdsSecret`'s call** (secret-names.ts), the same rule that
  * decides what a `run-codex`/`run-claude` child may see.
  *
  * **Replaced, not deleted.** A *missing* credential can pick a working fallback, `blobStore()`
@@ -37,7 +37,7 @@
  */
 import { isLocalDatabaseUrl } from "../../src/db/ssl.js";
 import { PINNED, pinnedNames } from "../../src/env.js";
-import { isSecretName } from "./secret-names.js";
+import { holdsSecret } from "./secret-names.js";
 
 /**
  * **What each database lane keeps real**, named here once so the lane's setup and the probe that
@@ -61,8 +61,8 @@ const SCRUBBED_USER = "scrubbed";
 /**
  * **A value that looks like what it replaces, with nothing secret left in it.**
  *
- * `isSecretName` catches some names for the credential that can sit *inside* an ordinary value:
- * `DATABASE_URL`, any `_URI`, any `_PROXY`. A bare sentinel there is a non-URL where a library
+ * `holdsSecret` catches some variables for the credential that can sit *inside* an ordinary value:
+ * `DATABASE_URL`, any `_URI`, any `_PROXY`, any URL with a password. A bare sentinel there is a non-URL where a library
  * expects to parse one, which is a failure about the wrong thing. GPT Sol, 2026-09-11. So a value
  * that parses as a URL keeps its scheme, host, port and path, and loses its user, password, query
  * and fragment, which are where a credential in a URL lives.
@@ -120,7 +120,7 @@ export function keptOnlyIfLocal(env: NodeJS.ProcessEnv, names: readonly string[]
 export function scrubSecrets(env: NodeJS.ProcessEnv, keep: readonly string[] = []): string[] {
   const scrubbed: string[] = [];
   for (const [name, value] of Object.entries(env)) {
-    if (value === undefined || !isSecretName(name) || keep.includes(name)) continue;
+    if (value === undefined || !holdsSecret(name, value) || keep.includes(name)) continue;
     const replacement = scrubbedValue(name, value);
     if (replacement === undefined) continue;
     env[name] = replacement;
@@ -143,7 +143,7 @@ export function scrubSecrets(env: NodeJS.ProcessEnv, keep: readonly string[] = [
 export function unscrubbedNames(env: NodeJS.ProcessEnv, allowed: readonly string[] = []): string[] {
   const pinned = pinnedNames(env[PINNED]);
   return Object.entries(env)
-    .filter(([name, value]) => value !== undefined && isSecretName(name))
+    .filter(([name, value]) => value !== undefined && holdsSecret(name, value))
     .filter(([name, value]) => {
       const v = value as string;
       if (allowed.includes(v)) return !pinned.has(name);

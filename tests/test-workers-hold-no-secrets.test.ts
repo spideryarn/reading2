@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { processError } from "@vitest/utils/error";
 import { describe, expect, it, vi } from "vitest";
 
-import { isSecretName } from "./helpers/secret-names.js";
+import { holdsSecret } from "./helpers/secret-names.js";
 import { PINNED, parseEnvFile, pinnedNames } from "../src/env.js";
 import {
   keptOnlyIfLocal,
@@ -51,7 +51,7 @@ function secretsInEnvLocal(): Map<string, string> {
     return new Map();
   }
   return new Map(
-    Object.entries(parseEnvFile(text)).filter(([name, value]) => isSecretName(name) && value.length >= 8),
+    Object.entries(parseEnvFile(text)).filter(([name, value]) => holdsSecret(name, value) && value.length >= 8),
   );
 }
 
@@ -129,7 +129,39 @@ describe("the unit lane's worker environment", () => {
   );
 });
 
+/** Synthetic credentials under names no list has to know. Each value is what makes it one. */
+const URL_SECRETS: readonly (readonly [string, string])[] = [
+  ["DATABASE_URL_PROD", "postgres://u:hunter2@db.example:5432/app"],
+  ["SUPABASE_DB_URL", "postgresql://u:hunter2@db.example/app"],
+  ["POSTGRES_URL_NON_POOLING", "postgres://db.example/app"],
+  ["DB_URL", "unparseable"],
+  ["WHERE_IT_LIVES", "postgres://u:hunter2@db.example/app"],
+  ["MIRROR", "https://u:p%40ss@files.example/x"],
+  ["ODD_PASSWORD_CHARACTERS", "redis://:p/a#s?s@cache.example:6379"],
+  ["REMOTE", "https://ghx-abcdef@git.example/repo"],
+  ["REPLICA", "postgres://db.example/app?sslmode=require&password=hunter2"],
+];
+const ORDINARY: readonly (readonly [string, string])[] = [
+  ["SUPABASE_URL", "https://ref.supabase.co"],
+  ["SITE", "http://127.0.0.1:54361/path?tab=2"],
+  ["MAINTAINER", "someone@example.com"],
+  ["CURL_HOME", "/home/u"],
+];
+
 describe("scrubSecrets", () => {
+  it.each(URL_SECRETS)("replaces %s, whatever it is called, and pins it", (name, value) => {
+    const env: NodeJS.ProcessEnv = { [name]: value };
+    expect(unscrubbedNames(env)).toEqual([name]);
+    expect(scrubSecrets(env)).toEqual([name]);
+    expect(env[name] === value, "it still holds the original").toBe(false);
+    expect(/hunter2|p%40ss|ghx-/.test(env[name] ?? ""), "the credential is still in it").toBe(false);
+    expect(unscrubbedNames(env)).toEqual([]);
+  });
+
+  it("leaves an ordinary address alone", () => {
+    expect(scrubSecrets(Object.fromEntries(ORDINARY))).toEqual([]);
+  });
+
   it("replaces every present secret-named value, pins it, and leaves everything else alone", () => {
     const env: NodeJS.ProcessEnv = {
       PATH: "/bin",

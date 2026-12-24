@@ -45,7 +45,8 @@ const MAX_ANSWER_READ_BYTES = 4 * 1024 * 1024;
 
 /**
  * Environment variables whose *names* say they hold a credential. Matched on the name because the
- * value tells you nothing — a database URL and a session cookie look like ordinary strings.
+ * value mostly tells you nothing — a session cookie looks like an ordinary string. The exception is a
+ * URL with a password in it, which is caught under any name (`holdsSecret`).
  *
  * Two rules, because one doesn't fit both kinds of word.
  *
@@ -66,10 +67,17 @@ const MAX_ANSWER_READ_BYTES = 4 * 1024 * 1024;
 const SECRET_WORD = /SECRET|PASSWORD|PASSWD|CREDENTIAL|APIKEY|JWT|BEARER|_PWD$|KUBECONFIG|NETRC/i;
 const SECRET_SEGMENT = /(^|_)(KEY|TOKEN|AUTH|COOKIE|PRIVATE|DSN|SIGNATURE)(_|$)/i;
 /** Names and shapes that carry credentials inside an otherwise ordinary-looking value. */
-const SECRET_VALUE_SHAPE = /^(DATABASE|REDIS|MONGO|AMQP|POSTGRES|MYSQL|CLICKHOUSE)_URL$|_URI$|_PROXY$/i;
+const SECRET_URL_NAME = /(^|_)(DATABASE|DB|REDIS|MONGO(DB)?|AMQP|POSTGRES(QL)?|PG|MYSQL|CLICKHOUSE)_(\w+_)?URL(_|$)|_URI$|_PROXY$/i;
+/** Whatever the variable is called: a URL with a password, a web address with a user, or a password in the query. */
+const SECRET_URL_VALUE = /[a-z][a-z0-9+.-]{0,30}:\/\/[^\s/?#@]*:[^\s]*@|https?:\/\/[^\s/?#@]+@|:\/\/\S*[?&](password|passwd|pwd|token|access_token|api_?key)=/i;
 
 export function isSecretName(name: string): boolean {
-  return SECRET_WORD.test(name) || SECRET_SEGMENT.test(name) || SECRET_VALUE_SHAPE.test(name);
+  return SECRET_WORD.test(name) || SECRET_SEGMENT.test(name) || SECRET_URL_NAME.test(name);
+}
+
+/** The whole rule: the name says it holds a credential, or the value is a URL with one in it. */
+export function holdsSecret(name: string, value: string): boolean {
+  return isSecretName(name) || SECRET_URL_VALUE.test(value);
 }
 
 const MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
@@ -494,7 +502,7 @@ export async function loadRepoEnv(): Promise<void> {
 }
 
 /**
- * The environment the subagent actually gets. **Deny by default, on the variable's name.**
+ * The environment the subagent actually gets. **Deny by default, on the variable's name, or a URL with a password in it.**
  *
  * This is the one place a secret can escape. `spawn` inherits the parent's environment unless told
  * otherwise, a subagent runs shell commands on the model's instruction, and the stdout of those
@@ -537,7 +545,7 @@ export function sanitisedEnv(
   for (const [name, value] of Object.entries(parent)) {
     if (value === undefined) continue;
     if (dropped.has(name)) continue;
-    if (isSecretName(name) && !allowed.has(name)) continue;
+    if (holdsSecret(name, value) && !allowed.has(name)) continue;
     out[name] = value;
   }
   // Re-added by name after the sweep: a CLI's own credential matches the denylist itself, so the

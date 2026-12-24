@@ -47,6 +47,8 @@ export function feedbackCommand(since: string | undefined): AppCommand<FeedbackD
     // A production read over the network, by hand or from a sweep nobody is watching.
     timeoutMs: 120_000,
     maxBytes: 16 * 1024 * 1024,
+    // It reads the database address from its own checkout's .env.prod; this is only which certificate to hold it to.
+    env: ["PGSSLROOTCERT"],
     parse(raw) {
       const no = (why: string) => ({ ok: false, why }) as const;
       if (!isRecord(raw) || raw["kind"] !== "feedback-unswept") return no("it is not a feedback-unswept document");

@@ -119,6 +119,7 @@
   "tests/fleet-recovery-resume-route.test.ts",
   "tests/fleet-recovery-route.test.ts",
   "tests/fleet-recovery-wiring.test.ts",
+  "tests/fleet-redact.test.ts",
   "tests/fleet-refresh.test.ts",
   "tests/fleet-rename-route.test.ts",
   "tests/fleet-reports-client.test.ts",

@@ -92,6 +92,11 @@ A linked worktree of the app will do for reading about it. **A session starts, a
 only the app's primary checkout, on `dev`**, checked each time: anything else refuses and says why, on the
 page or in the terminal that asked. A request that names its own directory is not held to that.
 
+A command either side runs in the other gets a short list of variables, not the caller's environment. A
+command that starts reading a new one has to be given it: `ALWAYS_PASSED` and `env` in
+[`app-command.ts`](../../tools/fleet/app-command.ts), `PASSED` in
+[`control-plane.ts`](../../scripts/control-plane.ts).
+
 ### The dashboard server, `tools/fleet/`
 
 | Area | Way in | Owning doc |

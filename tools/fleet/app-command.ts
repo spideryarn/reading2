@@ -17,6 +17,7 @@ import { appTarget, type AppTargetReading } from "./app-target.js";
 import { processProbeOwner, type ProbeOwner } from "./child.js";
 import { gitEnv } from "./git-env.js";
 import type { Parsed } from "./parsed.js";
+import { redactCredentials } from "./redact.js";
 
 export type AppAnswer<T> = { readonly ok: true; readonly value: T; readonly tookMs: number } | { readonly ok: false; readonly why: string };
 
@@ -28,6 +29,8 @@ export type AppCommand<T> = {
   readonly args: readonly string[];
   readonly timeoutMs: number;
   readonly maxBytes: number;
+  /** Variables it reads beyond {@link ALWAYS_PASSED}. */
+  readonly env?: readonly string[];
   parse(document: unknown): Parsed<T>;
 };
 
@@ -37,11 +40,25 @@ export type AppCommandDeps = {
   env?: NodeJS.ProcessEnv | undefined;
 };
 
+/** What any command needs to run and to find the box's own files. */
+const ALWAYS_PASSED = ["PATH", "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ"] as const;
+
+/**
+ * The environment of one report command: **what it is known to need, and nothing
+ * else of ours**. A denylist would pass on the credential nobody had thought to name.
+ */
+function reportEnv(command: Pick<AppCommand<unknown>, "env">, source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const passed = [...ALWAYS_PASSED, ...(command.env ?? [])].flatMap((name) => (source[name] === undefined ? [] : [[name, source[name]] as const]));
+  return gitEnv(Object.fromEntries(passed));
+}
+
 /** A child's stderr can be a whole stack trace; the page needs a sentence. */
 const MAX_WHY = 600;
 
 function clipped(why: string): string {
-  return why.length <= MAX_WHY ? why : `${why.slice(0, MAX_WHY)}… (${why.length - MAX_WHY} more characters)`;
+  // Redacted first: a clip through the middle of a credential would leave half of it.
+  const shown = redactCredentials(why);
+  return shown.length <= MAX_WHY ? shown : `${shown.slice(0, MAX_WHY)}… (${shown.length - MAX_WHY} more characters)`;
 }
 
 /** Never throws and never rejects. */
@@ -60,7 +77,7 @@ export async function runAppCommand<T>(command: AppCommand<T>, deps: AppCommandD
       cmd: tsx,
       args: [path.join("scripts", command.script), ...command.args],
       cwd: dir,
-      env: gitEnv(deps.env),
+      env: reportEnv(command, deps.env),
       timeoutMs: command.timeoutMs,
       maxBytes: command.maxBytes,
     });

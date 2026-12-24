@@ -24,6 +24,8 @@ import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 
+import { redactCredentials } from "./redact.js";
+
 export type ProbeSpec = {
   /** Which probe this is — the unit that gets refused while one of its children is unaccounted for. */
   key: string;
@@ -113,7 +115,7 @@ function procIdentity(stat: string): ProcIdentity | null {
 }
 
 function stderrSuffix(stderr: string): string {
-  const explanation = stderr.trim();
+  const explanation = redactCredentials(stderr.trim());
   return explanation === "" ? "" : `: ${explanation}`;
 }
 

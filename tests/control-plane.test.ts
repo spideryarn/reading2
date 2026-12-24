@@ -84,6 +84,23 @@ describe("askControlPlane", () => {
   });
 });
 
+describe("what the command is given and what it may say back", () => {
+  it("is told where things are, and nothing else of this process's", () => {
+    script("number.ts", "console.error(Object.keys(process.env).sort().join(' ')); process.exitCode = 1");
+    const asked = askControlPlane(question(), { ...ENV, HOME: DIR, LANG: "C", MY_TOKEN: "x", DATABASE_URL_PROD: "x", WHATEVER: "x" });
+    const why = asked.ok ? "" : asked.why;
+    expect(why).toMatch(/HOME LANG .*PATH.* TMPDIR/);
+    expect(why).not.toMatch(/MY_TOKEN|DATABASE_URL_PROD|WHATEVER/);
+  });
+
+  it("has a credential it printed taken out", () => {
+    script("number.ts", "console.error('connect postgres://reader:hunter2@db.example/app failed'); process.exitCode = 1");
+    const asked = askControlPlane(question(), ENV);
+    expect(!asked.ok && asked.why).toContain("db.example/app failed");
+    expect(!asked.ok && asked.why).not.toContain("hunter2");
+  });
+});
+
 describe("the box's health, for the readiness loop", () => {
   it("is what the control plane says", () => {
     script("box-health-report.ts", prints({ schema: 1, kind: "box-health", level: "strained", reasons: ["load is high"] }));
