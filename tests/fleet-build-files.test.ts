@@ -251,6 +251,9 @@ describe("fleetBundleProblem", () => {
     ["itself as the script", MODULE("./index.html"), `index.html loads index.html, and the build's entry is ${FIXTURE_JS}`],
     ["a script with href for src", `<script type="module" href="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
     ["a script with only data-src", `<script type="module" data-src="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
+    ["a script with only x:src", `<script type="module" x:src="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
+    ["a script with src only inside its title", `<script type="module" title=' src="./${FIXTURE_JS}"'></script>`, "index.html's module script is not a file of its own"],
+    ["a script no browser runs", `<template>${MODULE(`./${FIXTURE_JS}`)}</template><noscript>${MODULE(`./${FIXTURE_JS}`)}</noscript>`, "index.html loads 0 module scripts, and a built page loads one"],
     ["a missing stylesheet", `${MODULE(`./${FIXTURE_JS}`)}<link rel=stylesheet href=css/gone.css>`, "index.html loads css/gone.css, which the build did not write"],
   ])("refuses a page with %s", (_name, body, why) => {
     const dist = scratchDist();

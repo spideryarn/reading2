@@ -30,6 +30,8 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
+import { JSDOM } from "jsdom";
+
 import { BUILD_STAMP_FILE, readBuildStamp } from "./build-stamp.js";
 
 /** Beside `index.html` in `tools/fleet/web/dist/`, and written after everything else. */
@@ -121,29 +123,25 @@ export function fleetBundleProblem(distDir: string, targetSha: string): string |
   }
 }
 
-/** `src` or `href`, its value quoted either way or not at all. */
-const ATTRIBUTE = /(?<![\w-])(src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
-const attributeValue = (match: RegExpMatchArray): string => match[2] ?? match[3] ?? match[4] ?? "";
-const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+/** The page as a browser with scripting on reads it, `<noscript>` as text. "outside-only" runs none of the page's own scripts, and nothing is fetched. */
+const parsePage = (html: string): Document => new JSDOM(html, { url: "http://build.invalid/", runScripts: "outside-only" }).window.document;
 
-/** Where a reference on the page points, as a path in the build; null for another origin, a `data:` URL, nonsense, or the page itself. */
-function pathInBuild(reference: string): string | null {
-  const page = "http://build.invalid";
-  if (!URL.canParse(reference, page)) return null;
-  const url = new URL(reference, page);
-  return url.origin === page && url.pathname !== "/" ? url.pathname.slice(1) : null;
+/** What an element's `src` or `href` points at, as a path in the build; null for no such attribute, another origin, a `data:` URL, nonsense, or the page itself. */
+function pathInBuild(element: Element, attribute: "src" | "href"): string | null {
+  const reference = element.getAttribute(attribute);
+  const { baseURI } = element.ownerDocument;
+  if (reference === null || !URL.canParse(reference, baseURI)) return null;
+  const url = new URL(reference, baseURI);
+  return url.origin === "http://build.invalid" && url.pathname !== "/" ? url.pathname.slice(1) : null;
 }
 
-/** Each `<script type="module">` the page has, comments aside: the file it loads, or null when that is not a file of the build. */
-export function moduleScripts(html: string): (string | null)[] {
-  return [...withoutComments(html).matchAll(/<script\b([^>]*)>/gi)]
-    .map((tag) => tag[1] ?? "")
-    .filter((attributes) => /\btype\s*=\s*["']?module\b/i.test(attributes))
-    .map((attributes) => {
-      const src = [...attributes.matchAll(ATTRIBUTE)].find((one) => one[1]?.toLowerCase() === "src");
-      return src === undefined ? null : pathInBuild(attributeValue(src));
-    });
-}
+/** Each `<script type="module">` a browser would run: the file it loads, or null when that is not a file of the build. */
+export const moduleScripts = (html: string): (string | null)[] => moduleScriptsOf(parsePage(html));
+
+const moduleScriptsOf = (page: Document): (string | null)[] =>
+  [...page.querySelectorAll("script")]
+    .filter((script) => script.type.trim().toLowerCase() === "module")
+    .map((script) => pathInBuild(script, "src"));
 
 function bundleProblem(distDir: string, targetSha: string): string | null {
   const manifestPath = path.join(distDir, BUILD_FILES_FILE);
@@ -167,12 +165,11 @@ function bundleProblem(distDir: string, targetSha: string): string | null {
   }
 
   /* What the page asks for. The manifest says what was written, not that it was enough. */
-  const page = readFileSync(path.join(root, BUILD_ENTRY_FILE), "utf8");
-  const modules = moduleScripts(page);
+  const page = parsePage(readFileSync(path.join(root, BUILD_ENTRY_FILE), "utf8"));
+  const modules = moduleScriptsOf(page);
   if (modules.length !== 1) return `${BUILD_ENTRY_FILE} loads ${modules.length} module scripts, and a built page loads one`;
   if (modules[0] === null) return `${BUILD_ENTRY_FILE}'s module script is not a file of its own`;
-  for (const attribute of withoutComments(page).matchAll(ATTRIBUTE)) {
-    const asset = pathInBuild(attributeValue(attribute));
+  for (const asset of [...page.querySelectorAll("[src], [href]")].flatMap((element) => [pathInBuild(element, "src"), pathInBuild(element, "href")])) {
     if (asset !== null && !listed.has(asset)) return `${BUILD_ENTRY_FILE} loads ${asset}, which the build did not write`;
   }
 
