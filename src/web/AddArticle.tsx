@@ -24,6 +24,9 @@
  * opened is now folded behind one chevron — `TAB_OPENED_AT` and `earlier`
  * below, and docs/project/ingest-queue.md § The box only shows this sitting.
  *
+ * **One shut row per article**, since 2026-12-24 (Greg, spya-cxn87p), opening to
+ * the cards: `JobGroupRow` below, and src/web/job-groups.ts for the words.
+ *
  * See docs/project/ingest-queue.md.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -46,6 +49,7 @@ import { mintId } from "../ids.js";
 import { isWebUrl } from "../urls.js";
 import { useFeedbackOpen } from "./FeedbackButton.js";
 import { importProblemReport } from "./import-report.js";
+import { articleName, groupJobs, summarise, type JobGroup } from "./job-groups.js";
 import { media } from "./media.js";
 import { QuotaNotice } from "./QuotaNotice.js";
 import { exactly, relativeAgo } from "./relative-time.js";
@@ -114,6 +118,8 @@ function faded(job: Job, now: number): boolean {
  */
 const TAB_OPENED_AT = Date.now();
 
+const NO_TITLES: ReadonlyMap<string, string> = new Map();
+
 /**
  * A job that ended before `before` — history rather than news.
  *
@@ -178,9 +184,12 @@ function takesFocusOnArrival(input: HTMLInputElement): boolean {
 
 export function AddArticle({
   queue,
+  titles = NO_TITLES,
   focusOnArrival = false,
 }: {
   queue: UseJobs;
+  /** The shelf's titles by slug: a mode job has none of its own (job-groups.ts). */
+  titles?: ReadonlyMap<string, string>;
   /** Whether to try for the focus on mount — the shelf's call, from its `?q=`. */
   focusOnArrival?: boolean;
 }) {
@@ -231,6 +240,22 @@ export function AddArticle({
   /* Cancelled is not failed: you stopped it, and you know you did. */
   const failedEarlier = history.filter((j) => j.status === "error").length;
   const [openHistory, setOpenHistory] = useState(false);
+  const currentGroups = groupJobs(current, titles);
+  const historyGroups = groupJobs(history, titles);
+  /* Which articles are open, by list and slug. Here rather than in the row, so
+     a group whose last job fades before its next one arrives is still open. */
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  const listProps = (list: "current" | "history") => ({
+    queue,
+    onHide: hide,
+    isOpen: (slug: string) => openGroups.has(`${list}:${slug}`),
+    onToggle: (slug: string) =>
+      setOpenGroups((prev) => {
+        const next = new Set(prev);
+        if (!next.delete(`${list}:${slug}`)) next.add(`${list}:${slug}`);
+        return next;
+      }),
+  });
 
   // **Strictly in the future, and over `showing` rather than every job.** A
   // faded job stays in `queue.jobs` for as long as its record lives, so taking
@@ -481,7 +506,7 @@ export function AddArticle({
             className="tw:mt-3 tw:mb-0 tw:text-xs tw:text-danger"
           />
 
-          {current.length > 0 && <JobList jobs={current} queue={queue} onHide={hide} />}
+          {currentGroups.length > 0 && <JobList groups={currentGroups} {...listProps("current")} />}
 
           {history.length > 0 && (
             <div className="tw:mt-4">
@@ -501,7 +526,11 @@ export function AddArticle({
                   size={13}
                   className={`tw:transition-transform ${openHistory ? "tw:rotate-90" : ""}`}
                 />
-                {history.length === 1 ? "1 earlier import" : `${history.length} earlier imports`}
+                {/* Articles, not jobs: most of what is folded here is a mode
+                    made for an article rather than an import. */}
+                {historyGroups.length === 1
+                  ? "Earlier work on 1 article"
+                  : `Earlier work on ${historyGroups.length} articles`}
                 {/* **Said out loud, and in the destructive colour, whether or not
                     the group is open.** Everything folded away here is finished, so
                     the only reason to look is that one of them went wrong — and a
@@ -512,7 +541,7 @@ export function AddArticle({
                 {failedEarlier > 0 && (
                   <>
                     {/* A separator, because the two halves are both counts and a
-                        flex gap alone leaves "3 earlier imports 2 failed" reading
+                        flex gap alone leaves "3 articles 2 failed" reading
                         as one run of numbers. The same middot the cards use. */}
                     <span aria-hidden="true" className="tw:opacity-50">
                       ·
@@ -524,7 +553,7 @@ export function AddArticle({
                 )}
               </button>
 
-              {openHistory && <JobList jobs={history} queue={queue} onHide={hide} />}
+              {openHistory && <JobList groups={historyGroups} {...listProps("history")} />}
             </div>
           )}
           </>
@@ -542,25 +571,34 @@ export function AddArticle({
  * that difference belongs to the caller.
  */
 function JobList({
-  jobs,
+  groups,
   queue,
   onHide,
+  isOpen,
+  onToggle,
 }: {
-  jobs: Job[];
+  groups: JobGroup[];
   queue: UseJobs;
   onHide: (id: string) => void;
+  isOpen: (slug: string) => boolean;
+  onToggle: (slug: string) => void;
 }) {
   /* One fact about the browser, so one sentence — three imports at once do not
      make it three times as true. On the list rather than on the card for
      exactly that reason. */
-  const importing = jobs.some((j) => j.status === "queued" || j.status === "running");
+  const importing = groups.some((g) => g.jobs.some(isBusy));
   return (
     <>
-      <ul className="tw:mt-3 tw:mb-0 tw:flex tw:list-none tw:flex-col tw:gap-3 tw:p-0">
-        {jobs.map((job) => (
-          <li key={job.id}>
-            <JobCard job={job} queue={queue} onHide={() => onHide(job.id)} />
-          </li>
+      <ul className="tw:mt-3 tw:mb-0 tw:flex tw:list-none tw:flex-col tw:gap-2 tw:p-0">
+        {groups.map((group) => (
+          <JobGroupRow
+            key={group.slug}
+            group={group}
+            queue={queue}
+            onHide={onHide}
+            open={isOpen(group.slug)}
+            onToggle={() => onToggle(group.slug)}
+          />
         ))}
       </ul>
       {/* **Only while something is importing**, because it is advice about
@@ -572,6 +610,96 @@ function JobList({
         <p className="tw:mt-3 tw:mb-0 tw:text-xs tw:text-muted-foreground">{KEEP_A_TAB_OPEN}</p>
       )}
     </>
+  );
+}
+
+const isBusy = (job: Job): boolean => job.status === "queued" || job.status === "running";
+
+/**
+ * **One article: its name, what is going on in a line, and its cards behind a
+ * chevron.** Shut to start with, for one job as for twelve.
+ *
+ * > I think perhaps maybe there's a default collapsed view that just shows a
+ * > summary of this.
+ * >
+ * > — Greg, 2026-11-24, spya-cxn87p
+ *
+ * What a shut row may not hide it says itself: the failure count, in the danger
+ * colour, and under the row the sentences about a stalled tab, a slow step and a
+ * Stop that came too late. Open, the cards say those, so the row stops.
+ */
+function JobGroupRow({
+  group,
+  queue,
+  onHide,
+  open,
+  onToggle,
+}: {
+  group: JobGroup;
+  queue: UseJobs;
+  onHide: (id: string) => void;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { jobs, name } = group;
+  /* Its own clock, for `JobCard`'s reason: an unchanged poll re-renders nothing. */
+  const now = useNow(jobs.some(isBusy) ? 1000 : 60_000);
+  const { parts, notes } = summarise(jobs, now);
+  const stalled = jobs.some((j) => isBusy(j) && driverStalled(queue.driverFailures, j.id));
+  const said = stalled ? [...notes, DRIVER_STALLED] : notes;
+  const origin = jobs.find((j) => j.url !== undefined) ?? jobs.find((j) => j.upload !== undefined);
+  return (
+    <li>
+      <button
+        type="button"
+        data-job-group=""
+        onClick={onToggle}
+        aria-expanded={open}
+        className="tw:flex tw:w-full tw:min-w-0 tw:items-start tw:gap-2 tw:rounded-md tw:border-0 tw:bg-transparent tw:px-2 tw:py-1.5 tw:text-left tw:transition-colors tw:hover:bg-highlight/10"
+      >
+        <ChevronRight
+          size={13}
+          className={`tw:mt-1 tw:shrink-0 tw:text-muted-foreground tw:transition-transform ${open ? "tw:rotate-90" : ""}`}
+        />
+        <span className="tw:min-w-0 tw:flex-1">
+          <span className="tw:block tw:truncate tw:text-sm tw:text-foreground">{name}</span>
+          <span className="tw:flex tw:flex-wrap tw:gap-x-1.5 tw:text-xs tw:text-muted-foreground tw:tabular-nums">
+            {parts.map((part, at) => (
+              <span key={part.text} className={part.danger ? "tw:text-danger" : undefined}>
+                {at > 0 && (
+                  <span aria-hidden="true" className="tw:mr-1.5 tw:text-muted-foreground tw:opacity-50">
+                    ·
+                  </span>
+                )}
+                {part.text}
+              </span>
+            ))}
+          </span>
+        </span>
+      </button>
+      {!open &&
+        said.map((sentence) => (
+          <p key={sentence} className="tw:mt-0 tw:mb-1 tw:pl-[29px] tw:text-xs tw:text-muted-foreground">
+            {sentence}
+          </p>
+        ))}
+      {open && (
+        <div className="tw:mt-1 tw:mb-2 tw:pl-[29px]">
+          {origin && (
+            <p className="tw:mt-0 tw:mb-2 tw:flex tw:min-w-0 tw:text-xs tw:text-muted-foreground">
+              <Source job={origin} />
+            </p>
+          )}
+          <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-2 tw:p-0">
+            {jobs.map((job) => (
+              <li key={job.id}>
+                <JobCard job={job} queue={queue} onHide={() => onHide(job.id)} inGroup />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -597,10 +725,16 @@ export function JobCard({
   queue,
   onHide,
   onRetried,
+  inGroup = false,
 }: {
   job: Job;
   queue: UseJobs;
   onHide: () => void;
+  /**
+   * Under a `JobGroupRow`, which has already said the article and its address:
+   * the time takes the title's place and the source line goes.
+   */
+  inGroup?: boolean;
   /**
    * Told the replacement job when Retry made one. The add page watches one job
    * by id, and a retry is a new id; the shelf's list shows every job and needs
@@ -608,7 +742,7 @@ export function JobCard({
    */
   onRetried?: (replacement: Job) => void;
 }) {
-  const busy = job.status === "queued" || job.status === "running";
+  const busy = isBusy(job);
   /**
    * **The clock has to tick by itself, and that is not obvious.**
    *
@@ -698,9 +832,15 @@ export function JobCard({
   return (
     <div className="tw:rounded-md tw:border tw:border-border tw:bg-background tw:p-3">
       <div className="tw:mb-2 tw:flex tw:items-baseline tw:gap-2">
-        <span className="tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm tw:text-foreground">
-          {job.title ?? job.slug}
-        </span>
+        {inGroup ? (
+          <span className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-wrap tw:gap-x-1.5 tw:text-xs tw:text-muted-foreground">
+            <Times job={job} now={now} />
+          </span>
+        ) : (
+          <span className="tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm tw:text-foreground">
+            {articleName(job)}
+          </span>
+        )}
         {offersLink && (
           <Tooltip placement="bottom" content={<TipNote>{IMPORT_LINK_COPY_TIP}</TipNote>}>
             {/* An icon until it has something to say. The name is on the
@@ -805,7 +945,7 @@ export function JobCard({
         )}
       </div>
 
-      <SourceLine job={job} now={now} />
+      {!inGroup && <SourceLine job={job} now={now} />}
 
       {/* Always mounted, so assistive technology hears it change. A failure
           is drawn, with the address: this card has no box holding the link to
@@ -896,28 +1036,40 @@ export function JobCard({
  * address is wider than the phone.
  */
 function SourceLine({ job, now }: { job: Job; now: number }) {
-  const when = exactly(job.createdAt);
-  const ago = relativeAgo(job.createdAt, now);
-  const source = job.url ?? job.upload?.filename;
+  const sourced = job.url !== undefined || job.upload !== undefined;
   return (
     <p className="tw:-mt-1 tw:mb-2 tw:flex tw:min-w-0 tw:flex-wrap tw:items-baseline tw:gap-x-1.5 tw:text-xs tw:text-muted-foreground">
-      {source !== undefined && (
-        <>
-          {job.url !== undefined && isWebUrl(job.url) ? (
-            <a
-              href={job.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tw:min-w-0 tw:max-w-full tw:truncate tw:text-muted-foreground tw:underline tw:decoration-dotted tw:underline-offset-2"
-            >
-              {job.url}
-            </a>
-          ) : (
-            <span className="tw:min-w-0 tw:max-w-full tw:truncate">{source}</span>
-          )}
-          {when !== undefined && <span aria-hidden="true">·</span>}
-        </>
-      )}
+      <Source job={job} />
+      {sourced && exactly(job.createdAt) !== undefined && <span aria-hidden="true">·</span>}
+      <Times job={job} now={now} />
+    </p>
+  );
+}
+
+/** The address, linked only when `isWebUrl` allows it, or the upload's file name. */
+function Source({ job }: { job: Job }) {
+  const source = job.url ?? job.upload?.filename;
+  if (source === undefined) return null;
+  return job.url !== undefined && isWebUrl(job.url) ? (
+    <a
+      href={job.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="tw:min-w-0 tw:max-w-full tw:truncate tw:text-muted-foreground tw:underline tw:decoration-dotted tw:underline-offset-2"
+    >
+      {job.url}
+    </a>
+  ) : (
+    <span className="tw:min-w-0 tw:max-w-full tw:truncate">{source}</span>
+  );
+}
+
+/** When it was added: exactly, and how long ago. */
+function Times({ job, now }: { job: Job; now: number }) {
+  const when = exactly(job.createdAt);
+  const ago = relativeAgo(job.createdAt, now);
+  return (
+    <>
       {when !== undefined && (
         <time dateTime={job.createdAt} className="tw:whitespace-nowrap">
           {when}
@@ -931,7 +1083,7 @@ function SourceLine({ job, now }: { job: Job; now: number }) {
           </time>
         </>
       )}
-    </p>
+    </>
   );
 }
 
