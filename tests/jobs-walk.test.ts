@@ -1887,19 +1887,22 @@ describe("one claim walks the whole job", () => {
         let commits = 0;
         let draft: string | null | undefined;
         let runs = 0;
+        /* How long until our deadline. Stop-first needs the Stop written before
+           it, and 100 ms was not enough on a busy box (the 2026-12-24 deploy). */
+        const deadlineIn = order === "stop-first" ? 2_000 : 100;
         const { job, parts } = await fixture(slug, ["fetch"], {
           fetch: async (ctx) => {
             runs += 1;
             draft = (await rowOf(job.id))?.draft;
             if (order === "stop-first") await local(job.id);
-            await sleep(400);
+            await sleep(deadlineIn + 300);
             expect(ctx.signal.aborted, "the deadline has to have fired as well").toBe(true);
             if (order === "deadline-first") await local(job.id);
           },
         });
         const advanced = await advanceAsOwner(job.id, {
           ...parts,
-          leaseMs: DEADLINE_MARGIN_MS + 100,
+          leaseMs: DEADLINE_MARGIN_MS + deadlineIn,
           session: async (j, attempt) => {
             const session = await parts.session(j, attempt);
             return { ...session, commit: async (...args) => { commits += 1; return await session.commit(...args); } };

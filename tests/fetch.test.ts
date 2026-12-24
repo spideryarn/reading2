@@ -1170,10 +1170,17 @@ describe("the two predicates over one set of bytes", () => {
       ["4 MiB of tiny comments", () => enc.encode("<!--x>-->".repeat(size / 9))],
     ] as const) {
       const b = build();
-      const started = performance.now();
-      sniffKind(null, b);
-      uploadedDocumentKind("case.html", b);
-      expect(performance.now() - started, label).toBeLessThan(400);
+      /* The best of up to three: load can only make a measurement larger, so one
+         slow moment on a busy box is not the algorithm (457 ms once, in the
+         2026-12-24 deploy), and an algorithm that is too slow is slow each time. */
+      let best = Number.POSITIVE_INFINITY;
+      for (let go = 0; go < 3 && best >= 400; go++) {
+        const started = performance.now();
+        sniffKind(null, b);
+        uploadedDocumentKind("case.html", b);
+        best = Math.min(best, performance.now() - started);
+      }
+      expect(best, label).toBeLessThan(400);
     }
   });
 
