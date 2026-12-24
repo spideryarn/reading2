@@ -57,6 +57,7 @@ import {
   useFoldArticle,
 } from "../src/web/fold.js";
 import { useReadingPosition } from "../src/web/reader/useReadingPosition.js";
+import { clearArmedJump, withStamp } from "../src/web/jump-history.js";
 
 enableHistorySync();
 
@@ -120,10 +121,12 @@ function rowIndexOf(el: Element): number | null {
 
 let host: HTMLDivElement;
 let root: Root;
+let returnToOrigin: () => void;
+let jumpTo: (blockId: BlockId) => void;
 
 /** The hook under test, with `layoutKey` driven from a prop. */
 function Harness({ layoutKey, sections }: { layoutKey: string; sections: Section[] }): ReactNode {
-  useReadingPosition(sections, BLOCKS, layoutKey);
+  ({ returnToOrigin, jumpTo } = useReadingPosition(sections, BLOCKS, layoutKey));
   return null;
 }
 
@@ -211,6 +214,7 @@ afterEach(() => {
      leak does to a mutation check. */
   abandonScroll();
   clearArrivalAnchor();
+  clearArmedJump();
   clearFoldArticle();
   vi.restoreAllMocks();
 });
@@ -351,6 +355,49 @@ describe("a reflow under a reader who is staying put", () => {
       render("bigger");
       await settle();
       expect(scrollY).toBe(12 * LANDSCAPE);
+    });
+
+    it("does not resurrect the old paragraph after a return to the same ?at=", async () => {
+      history.replaceState(null, "", `/read/x?at=${block(12)}`);
+      render("default");
+      await settle();
+      await readTo(17);
+      history.replaceState(
+        withStamp(history.state, { origin: { kind: "block", blockId: block(12) }, earlier: [] }),
+        "",
+      );
+
+      act(() => returnToOrigin());
+      expect(scrollY).toBe(12 * PORTRAIT);
+      /* A layout change before the spy's next frame must keep the return,
+         even though the address still names the very same section. */
+      rowHeight = LANDSCAPE;
+      render("landscape");
+      expect(scrollY).toBe(12 * LANDSCAPE);
+      await settle();
+    });
+
+    it("does not resurrect it after an instant jump to the same ?at=, for a reader who asks for less motion", async () => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: query.includes("reduced-motion"),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      try {
+        history.replaceState(null, "", `/read/x?at=${block(12)}`);
+        render("default");
+        await settle();
+        await readTo(17);
+
+        act(() => jumpTo(block(12)));
+        rowHeight = LANDSCAPE;
+        render("landscape");
+        expect(scrollY).toBe(12 * LANDSCAPE);
+        await settle();
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
 
     it("leaves a fold shut when the paragraph was folded away in the same breath", async () => {

@@ -81,3 +81,16 @@ return, as they share the code.
 - **Measured in Chrome** on `/read/fowler-phrenology` at 820×1180, partway through a section, up
   three steps and back down. Before: the first step went from paragraph `spya-jnn7tj` back to the
   section's start, `spya-ggxrg6`, 731px earlier. After: `spya-jnn7tj` at the top at every step.
+- **Code review F4, P1, fixed:** a return chip can move instantly without changing `?at=`.
+  A reflow before the next spy frame then restored the old paragraph and undid that return.
+  The new regression failed at 680px instead of 480px; discarding the note after a successful
+  return makes it pass. Root cause and the missing counterexample:
+  [unchanged address, changed position](../postmortems/261224h-an-unchanged-address-does-not-mean-an-unchanged-position.md).
+- **Precision is the paragraph's top**, including for a paragraph taller than the window.
+  A reader deep inside one moves up within it; this stage does not preserve the sentence or line.
+- **The same invalidation on `jumpTo`** (after the review, same class as F4): with reduced motion a
+  jump is instant too. Its test failed at 680px instead of 480px before the line went in.
+- **Browser check**, Chrome at 1440×900 (Plain and Summary), 820×1180 and 390×844 with touch: rows,
+  steps, both ends, marker, persistence across a reload, no overflow, no console errors, `text`
+  still puts Plain first. It found one bug, fixed: a click or tap on a row took focus out of the
+  box, so in a bar that stays open Enter then did nothing. Not checked on a real phone or iPad.

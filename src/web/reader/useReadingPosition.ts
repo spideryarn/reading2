@@ -120,6 +120,7 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
    * used only under the `?at=` it was made for, with no glide on its way
    * elsewhere, and while its row is drawn: `scrollToBlock` opens a fold to
    * reach what is in it, and does nothing for a row that has gone.
+   * A deliberate jump or return also discards the note, even if `?at=` stays the same.
    *
    * ## The three things that decide whether it acts
    *
@@ -395,7 +396,12 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
       const moved = beginJump(blocks, blockId, (id) => {
         void setAt(id, { history: "push", limitUrlUpdates: throttle(0) });
       }, aim, ended);
-      if (moved) synced.current = blockId;
+      if (moved) {
+        synced.current = blockId;
+        /* As in `returnToOrigin`: with reduced motion this move is instant too,
+           so no glide says the note is out of date. */
+        noted.current = null;
+      }
     },
     [blocks, setAt],
   );
@@ -408,7 +414,12 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
     const at = beginReturn((id) => {
       void setAt(id, { history: "push", limitUrlUpdates: throttle(0) });
     });
-    if (at !== undefined) synced.current = at;
+    if (at !== undefined) {
+      synced.current = at;
+      /* A return moves instantly and may leave ?at= unchanged. Until the
+         spy measures again, its paragraph belongs to before that move. */
+      noted.current = null;
+    }
   }, [setAt]);
 
   // `at` goes out as well as `jumpTo` because it is half of the answer to

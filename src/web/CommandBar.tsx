@@ -3213,6 +3213,9 @@ export function CommandBar({
                    element with an interactive role and no `tabIndex` at all is
                    reachable by nothing, which Biome is right to refuse. */
                 tabIndex={-1}
+                /* `-1` still takes focus from a press, and a row that leaves
+                   the bar open would then leave Enter and typing going nowhere. */
+                onMouseDown={(e) => e.preventDefault()}
                 /* A mouse or a finger selects **and** activates, in one press.
                    Selecting first is what makes the highlight follow the press
                    rather than lag a frame behind it. */

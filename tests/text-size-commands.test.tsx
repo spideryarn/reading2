@@ -249,6 +249,17 @@ describe("pressing one", () => {
     expect(status()).toBe("That is the smallest size.");
   });
 
+  /* Seen in Chrome, 2026-12-24: a tap focused the row, so Enter after it did
+     nothing and typing went nowhere, in a bar that had stayed open. */
+  it("leaves the focus in the box when a row is pressed with a pointer", () => {
+    reading();
+    openBar();
+    type("bigger");
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    rowNamed(BIGGER)?.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+  });
+
   it("still steps when the device refuses to save, and says it will not last", async () => {
     refuses = true;
     reading();
