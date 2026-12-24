@@ -28,4 +28,5 @@ history” is what helps — the quiz, for one, aims more of its questions at wh
 The same page's **Settings** also holds how the app looks on this device: **Appearance** (light or
 dark), **Brightness**, which dims the whole page below your screen's own lowest setting for reading
 in the dark, and **Text size**, which makes everything bigger, as zooming in would — useful where
-there is no zoom, such as Spideryarn added to an iPad's home screen.
+there is no zoom, such as Spideryarn added to an iPad's home screen. While reading, type *bigger
+text* or *smaller text* in the [command bar](/help/keyboard) to change it from there.
