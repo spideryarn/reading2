@@ -3146,7 +3146,8 @@ set -eu
 # on macOS `mktemp -d` hands back a /var symlink to /private/var, the two do not
 # compare equal, and an untrusted probe reads no config at all -- which fails the
 # negative arm rather than passing quietly, exactly as it should.
-d=$(cd "$(mktemp -d)" && pwd -P); h=$(mktemp -d)
+# Two steps: `cd ""` stays where it is, which is the home folder, and the trap below removes $d.
+d=$(mktemp -d); d=$(cd "$d" && pwd -P); h=$(mktemp -d)
 trap 'rm -rf "$d" "$h"' EXIT
 mkdir -p "$d/.codex"
 # Its OWN CODEX_HOME: a project's `.codex/config.toml` is read only when the
