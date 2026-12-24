@@ -29,7 +29,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 /** The code that moves to the control plane's own repo in Stage 2 of plan 261223a. */
 const CONTROL_PLANE_CODE =
-  /^(tools\/(fleet|overseer)\/|infra\/hetzner\/|vite\.fleet\.config\.ts$|scripts\/(gjd-remote|overseer|fleet-|box-|remote-smoke-|run-claude|run-codex|subagent-cli|claude-accounts|tmux-job|launch-dir|check-cloud-init|attention-eval))/;
+  /^(tools\/(fleet|overseer)\/|infra\/hetzner\/|vite\.fleet\.config\.ts$|scripts\/(gjd-remote|overseer|fleet-|box-|remote-smoke-|run-claude|run-codex|subagent-cli|claude-accounts|tmux-job|launch-dir|check-cloud-init|cloud-init-config|attention-eval))/;
 
 /**
  * **Every file under `tests/` that reaches across, what it reaches, and why it
