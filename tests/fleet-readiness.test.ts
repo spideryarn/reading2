@@ -1021,6 +1021,34 @@ describe("the readiness verdict", () => {
     });
   });
 
+  describe("a record dated after the reader's now", () => {
+    const now = Date.parse("2026-09-09T12:00:00.000Z");
+    const at = (ms: number) => new Date(now + ms).toISOString();
+    const typecheck = reading(finished({ check: "typecheck", runId: "tc", at: at(-60_000) }));
+    const test = (runId: string, ms: number, outcome: "pass" | "fail" = "pass") => reading(finished({ check: "test", runId, at: at(ms), outcome, exit: outcome === "pass" ? 0 : 1 }));
+    const kind = (...readings: Reading[]) => verdict([typecheck, ...readings], { nowMs: now }).kind;
+
+    it.each([1, 4 * 60_000, 10 * 365 * 24 * 3_600_000, Number.NaN])("%s ms ahead, a pass proves nothing and hides nothing", (ms) => {
+      const pass = Number.isNaN(ms) ? { ...test("ahead", 0), atMs: ms } : test("ahead", ms);
+      expect(kind(pass)).toBe("unknown");
+      expect(kind(test("ok", -5_000), pass)).toBe("unknown");
+      expect(kind(test("red", -5_000, "fail"), pass)).toBe("not-ready");
+      expect(kind(test("red", -5_000, "fail"), test("ok", -4_000), pass)).toBe("unknown");
+    });
+
+    it("is still a failure when it says it failed, and believed when it is dated now", () => {
+      expect(kind(test("ok", -5_000), test("ahead", 60_000, "fail"))).toBe("not-ready");
+      expect(kind(test("ok", 0))).toBe("ready");
+    });
+
+    it("says nothing about another commit, or a check nobody requires", () => {
+      const elsewhere = reading(finished({ check: "test", runId: "elsewhere", at: at(3_600_000), treeAtStart: clean(SHA_B), treeAtEnd: clean(SHA_B) }));
+      const lint = reading(finished({ check: "lint", runId: "lint", at: at(3_600_000) }));
+      expect(kind(test("ok", -5_000), elsewhere, lint)).toBe("ready");
+      expect(kind(test("red", -5_000, "fail"), elsewhere, lint)).toBe("not-ready");
+    });
+  });
+
   it("REFUSES tests on one commit and typecheck on another", () => {
     /* The hole GPT Sol found in the first draft: two green tiles on two
        different commits, and nothing anywhere saying no commit had passed both. */

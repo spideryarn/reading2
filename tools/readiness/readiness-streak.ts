@@ -6,7 +6,7 @@
  */
 import { primaryCheckout } from "./readiness-git.js";
 import { openReadinessStoreForRead, type ReadOnlyStore } from "./readiness-store.js";
-import { impossibleTime, readinessVerdict } from "./readiness-verdict.js";
+import { readinessVerdict } from "./readiness-verdict.js";
 import { readinessRunnerPath, type Reading } from "./readiness.js";
 
 const HOUR = 60 * 60_000;
@@ -86,19 +86,19 @@ export function readinessStreak(
   if (readings.length === 0) {
     return { kind: "unknown", why: `the readiness loop recorded nothing in the last ${Math.round(windowMs / HOUR)} hours` };
   }
-  // Asked here too, because it undoes the history below as well as the head.
-  const impossible = impossibleTime(readings, nowMs);
-  if (impossible !== null) return { kind: "unknown", why: impossible };
-  const ordered = readings.filter((r) => r.atMs >= nowMs - windowMs).sort((a, b) => a.atMs - b.atMs);
+  /* The head is judged on everything, a record from the future included. That one
+     has no place in the history, which is about when things happened. */
+  const recent = readings.filter((r) => !(r.atMs < nowMs - windowMs));
+  const ordered = recent.filter((r) => r.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs);
 
   let head: HeadReadiness;
-  const now = readinessVerdict({ readings: ordered, devSha, caveat: "", unreadable: 0, nowMs });
+  const now = readinessVerdict({ readings: recent, devSha, caveat: "", unreadable: 0, nowMs });
   if (now.kind === "ready") head = { kind: "ready", sha: now.sha };
   else if (now.kind === "unknown") head = { kind: "unknown", sha: devSha, why: now.why };
   else {
     let sinceMs: number | null = null;
     replay(ordered, devSha, nowMs, (verdict, atMs) => {
-      sinceMs = verdict.kind === "not-ready" ? (sinceMs ?? Math.min(atMs, nowMs)) : null;
+      sinceMs = verdict.kind === "not-ready" ? (sinceMs ?? atMs) : null;
     });
     head = { kind: "not-ready", sha: now.sha, why: now.failing.map((e) => `${e.check}: ${e.why}`).join("; "), sinceMs: sinceMs ?? nowMs };
   }
@@ -151,10 +151,12 @@ function lastReadyInterval(ordered: readonly Reading[], nowMs: number): ReadyInt
 }
 
 /** The store's own reader over the window. Writes nothing. `checkout` is any checkout of this repo. */
-export function readReadinessStreak(checkout: string, devSha: string, nowMs: number, store: ReadOnlyStore = openReadinessStoreForRead(), windowMs: number = READINESS_WINDOW_MS): ReadinessStreak {
+export function readReadinessStreak(checkout: string, devSha: string, now: () => number = Date.now, store: ReadOnlyStore = openReadinessStoreForRead(), windowMs: number = READINESS_WINDOW_MS): ReadinessStreak {
   if (store.kind === "absent") return { kind: "unknown", why: `there is no readiness store at ${store.dir}, so nothing has ever been recorded` };
   if (store.kind === "refused") return { kind: "unknown", why: store.why };
-  const read = store.read({ sinceMs: nowMs - windowMs, nowMs });
+  const beforeMs = now();
+  const read = store.read({ sinceMs: beforeMs - windowMs, nowMs: beforeMs });
+  const nowMs = now(); // Again: a run may have finished during the read.
   const primary = primaryCheckout(checkout);
   if ("why" in primary) return { kind: "unknown", why: primary.why };
   return readinessStreak({ readings: read.readings, unreadable: read.unreadable.length }, devSha, nowMs, windowMs, readinessRunnerPath(primary.path));

@@ -412,14 +412,15 @@ function envLocalSha256(root = ROOT): string | null {
  * it could not be read. On a machine with no store — Greg's laptop — this is
  * the refusal, and the deploy runs its suite as it always has.
  */
-function readinessReadings(nowMs: number): { readings: Reading[]; unreadable: number } | { why: string } {
+function readinessReadings(): { readings: Reading[]; unreadable: number; nowMs: number } | { why: string } {
   const opened = openReadinessStore(readinessDirFromEnv());
   if (opened.kind === "refused") return { why: opened.why };
   try {
     /* Keep the retained timeline before applying age limits: an older run on
        a nearer commit must block a recent one further back. */
-    const read = opened.store.read({ sinceMs: 0, nowMs });
-    return { readings: read.readings, unreadable: read.unreadable.length };
+    const read = opened.store.read({ sinceMs: 0, nowMs: Date.now() });
+    /* The time after the read, for the judging: a run may have finished during it. */
+    return { readings: read.readings, unreadable: read.unreadable.length, nowMs: Date.now() };
   } catch (err) {
     return { why: `the readiness store could not be read: ${(err as Error).message}` };
   }
@@ -427,14 +428,13 @@ function readinessReadings(nowMs: number): { readings: Reading[]; unreadable: nu
 
 /** Whether the store proves `sha`'s test gate. Asked at the gate itself, so a run that finished meanwhile counts. */
 function testEvidenceAt(sha: string): TestEvidence {
-  const nowMs = Date.now();
-  const store = readinessReadings(nowMs);
+  const store = readinessReadings();
   if ("why" in store) return { kind: "run", why: store.why };
   return testEvidenceFor({
     sha,
     readings: store.readings,
     unreadable: store.unreadable,
-    nowMs,
+    nowMs: store.nowMs,
     runnerCwd: readinessRunnerPath(ROOT),
     envLocalSha256: envLocalSha256(),
   });
@@ -491,11 +491,11 @@ function recordDeployRun(rec: DeployRunRecord | DeployRunStartedRecord): boolean
  * for the candidate.
  */
 function partialEvidenceAt(sha: string, existsAt: (p: string) => boolean, controlPlaneTests: readonly string[]): PartialEvidence {
-  const nowMs = Date.now();
   const own = deployFullRuns();
   if ("why" in own) return { kind: "run", why: own.why };
-  const store = readinessReadings(nowMs);
+  const store = readinessReadings();
   if ("why" in store) return { kind: "run", why: store.why };
+  const { nowMs } = store;
   /* An empty store is fine; an unreadable history might hide the nearest red. */
   const readiness =
     store.unreadable > 0
@@ -558,8 +558,7 @@ async function chooseReadyCommit(): Promise<string | null> {
     record("--ready: read origin/dev", [`could not fetch or read origin/${TRUNK_BRANCH}`]);
     return null;
   }
-  const nowMs = Date.now();
-  const store = readinessReadings(nowMs);
+  const store = readinessReadings();
   if ("why" in store) {
     record("--ready: a green commit", [store.why]);
     return null;
@@ -583,7 +582,7 @@ async function chooseReadyCommit(): Promise<string | null> {
       sha,
       readings: store.readings,
       unreadable: store.unreadable,
-      nowMs,
+      nowMs: store.nowMs,
       runnerCwd: readinessRunnerPath(ROOT),
       envLocalSha256: env,
     });

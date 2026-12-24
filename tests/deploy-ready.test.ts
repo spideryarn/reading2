@@ -187,6 +187,11 @@ describe("testEvidenceFor — when the deploy may skip running the suite", () =>
     expectRun(evidence(read(check({}, hours))), /older than/);
   });
 
+  it("is not put off by another commit's record dated in the future", () => {
+    const lint = check({ check: "lint", counts: { kind: "none" }, treeAtStart: clean(OTHER), treeAtEnd: clean(OTHER) }, -10 * 365 * 24);
+    expect(evidence(read(check(), lint)).kind).toBe("reuse");
+  });
+
   it("runs the suite when the run claims to have finished in the future", () => {
     expectRun(evidence(read(check({}, -1))), /future/);
   });

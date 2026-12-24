@@ -102,13 +102,13 @@ export type ReadinessDeps = {
 };
 
 export function collectReadiness(deps: ReadinessDeps): ReadinessSnapshot {
-  const at = deps.nowMs ?? Date.now();
-  const sinceMs = at - WINDOW_HOURS * 60 * 60 * 1000;
+  const startedMs = deps.nowMs ?? Date.now();
+  const sinceMs = startedMs - WINDOW_HOURS * 60 * 60 * 1000;
 
   /* The store first, because its run ids are what stop the scan
      reconstructing a weaker duplicate of every wrapper run. */
   const store = deps.store ?? openReadinessStoreForRead(deps.dir);
-  const held = store.kind === "open" ? store.read({ sinceMs, nowMs: at }) : null;
+  const held = store.kind === "open" ? store.read({ sinceMs, nowMs: startedMs }) : null;
   const knownRunIds = new Set((held?.readings ?? []).map((r) => r.record.runId));
 
   const roots = deps.externalRoot === undefined ? checkoutRoots(deps.primary) : checkoutRoots(deps.primary, deps.externalRoot);
@@ -118,7 +118,7 @@ export function collectReadiness(deps: ReadinessDeps): ReadinessSnapshot {
   const scan: ScanResult = scanLogs({
     roots: roots.roots,
     sinceMs,
-    nowMs: at,
+    nowMs: startedMs,
     knownRunIds,
     /* Read once per checkout and remembered: a scan touches a dozen roots
        and would otherwise parse the same `package.json` two hundred times. */
@@ -134,6 +134,7 @@ export function collectReadiness(deps: ReadinessDeps): ReadinessSnapshot {
   });
 
   const readings = [...(held?.readings ?? []), ...scan.readings].sort((a, b) => a.atMs - b.atMs);
+  const at = deps.nowMs ?? Date.now(); // Again: a run may have finished during the read.
   const dev = snapshotDev(deps.primary, new Date(at).toISOString());
 
   return {

@@ -78,7 +78,7 @@ export function readinessReport(
       devSha,
       store: storeStateOf(store),
       windowMs: READINESS_WINDOW_MS,
-      streak: readReadinessStreak(checkout, devSha, Date.now(), store),
+      streak: readReadinessStreak(checkout, devSha, Date.now, store),
       notReleasePaths: NOT_RELEASE_PATHS,
     };
   }

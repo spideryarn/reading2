@@ -242,9 +242,12 @@ export function decideTick(input: TickInput): TickDecision {
      it is tried again, and counts towards the same limit. */
   const believed = input.history.readings.map((reading): Reading => (testPassDoubt(reading) === null ? reading : { ...reading, state: "void" }));
   const relevant = believed.filter((reading) => isFullWrapperCheck(reading, sha));
-  const failed = relevant.filter((reading) => reading.state === "fail").sort((a, b) => b.atMs - a.atMs)[0];
-  const passed = relevant.filter((reading) => reading.state === "pass").sort((a, b) => b.atMs - a.atMs)[0];
-  const settled = failed ?? passed;
+  /* A record dated after now settles nothing and undoes nothing here. Counted, one
+     would stay later than every run made to answer it. */
+  const dated = (reading: Reading): boolean => reading.atMs <= input.nowMs;
+  const settled = relevant
+    .filter((reading) => dated(reading) && (reading.state === "fail" || reading.state === "pass"))
+    .sort((a, b) => b.atMs - a.atMs || (a.state === "fail" ? -1 : 1))[0];
   /* A pass is settled only until a later attempt reaches no verdict. The
      verdict above applies that rule too; repeating it here matters when an
      unreadable record has conservatively forced the verdict to unknown. A
@@ -256,6 +259,7 @@ export function decideTick(input: TickInput): TickDecision {
       ? undefined
       : believed.find(
           (reading) =>
+            dated(reading) &&
             reading.atMs >= settled.atMs &&
             aboutDevTree(reading, sha).ok &&
             (reading.state === "void" || (reading.state === "running" && reading.record.check === "check")),
@@ -280,7 +284,7 @@ export function decideTick(input: TickInput): TickDecision {
     };
   }
 
-  const voids = relevant.filter((reading) => reading.state === "void").sort((a, b) => b.atMs - a.atMs);
+  const voids = relevant.filter((reading) => reading.state === "void" && dated(reading)).sort((a, b) => b.atMs - a.atMs);
   if (voids.length >= MAX_VOIDS_PER_WINDOW) {
     return {
       kind: "skip",

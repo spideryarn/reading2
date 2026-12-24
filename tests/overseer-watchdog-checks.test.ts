@@ -168,7 +168,7 @@ describe("readReadinessStreak", () => {
   it("does not create an absent readiness store", () => {
     const dir = join(tempRoot(), "missing-store");
     vi.stubEnv("FLEET_READINESS_DIR", dir);
-    expect(readReadinessStreak(process.cwd(), "a".repeat(40), NOW).kind).toBe("unknown");
+    expect(readReadinessStreak(process.cwd(), "a".repeat(40), () => NOW).kind).toBe("unknown");
     expect(existsSync(dir)).toBe(false);
   });
 });
@@ -243,6 +243,13 @@ describe("readinessStreak", () => {
   it("a head the loop has not reached is unsettled, not unknown -- it happens after every push", () => {
     const streak = streakOf(green(SHA_A, NOW - 2 * HOUR), SHA_B);
     expect(streak).toMatchObject({ kind: "known", head: { kind: "unknown" }, lastReady: { sha: SHA_A, how: "last-seen" } });
+  });
+
+  it("dates no history by a record from the future", () => {
+    const future = NOW + 10 * 365 * 24 * HOUR;
+    const readings = [...green(SHA_A, NOW - 2 * HOUR), loopReading(SHA_A, "test", "pass", future), loopReading(SHA_B, "test", "pass", future)];
+    expect(streakOf(readings, SHA_A)).toMatchObject({ head: { kind: "unknown" }, lastReady: { sha: SHA_A, untilMs: NOW - 2 * HOUR, how: "last-seen" } });
+    expect(streakOf([...readings, loopReading(SHA_B, "typecheck", "fail", future)], SHA_B)).toMatchObject({ head: { kind: "not-ready", sinceMs: NOW }, lastReady: { sha: SHA_A } });
   });
 
   it("does not count a green run made outside the readiness loop's checkout", () => {

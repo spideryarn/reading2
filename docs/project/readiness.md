@@ -97,7 +97,8 @@ the suite inside the run — green, red only in the files it names, or no use, a
 [`scripts/vitest-outcome-reporter.ts`](../../scripts/vitest-outcome-reporter.ts), which the wrapper
 switches on with `SPIDERYARN_TEST_OUTCOME_FILE`. A later deploy reruns only those files
 ([deployment.md § The test gate reruns only what failed](deployment.md#the-test-gate-reruns-only-what-failed)).
-Unlike `failedTestFiles` it does not come from matching text, and the tab does not read it. The
+Unlike `failedTestFiles` it does not come from matching text. The tab's verdict does not believe a
+test pass that it contradicts (`testPassDoubt` in `tools/readiness/readiness-verdict.ts`). The
 wrapper is spawned from the runner checkout at the commit under test, so this needed no restart.
 
 **Since 2026-12-24 the suite is the app's alone**
@@ -157,7 +158,8 @@ to move to their own repo and readiness stays here
   document holds together and nothing about what counts as a pass. A rule about evidence goes in
   `tools/readiness/readiness-verdict.ts`. One worth knowing: a test pass that vitest's own reporter
   contradicts (never finished, narrowed, all skipped, red in some file) is unknown, and the loop tries
-  it again up to its limit for voids. A record with nothing from the reporter is believed.
+  it again up to its limit for voids. A record with nothing from the reporter is believed. Another: a pass
+  dated after the reader's own clock proves nothing, so every reader takes the time after reading the store.
 - **Changing the document?** If an older reader could misread it, bump `READINESS_REPORT_SCHEMA` in the
   command and in `readiness-wire.ts`. [`tests/app-commands.test.ts`](../../tests/app-commands.test.ts)
   runs the real commands through the dashboard's readers.

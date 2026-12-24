@@ -483,6 +483,29 @@ describe("decideTick", () => {
     });
   });
 
+  it("asks again when the newest settled run passed and a later one did not finish, whatever failed before", () => {
+    const run = (runId: string, hoursAgo: number, outcome: "pass" | "fail" | "void") =>
+      reading(finished({ runId, startedAt: new Date(NOW_MS - (hoursAgo + 1) * 60 * 60_000).toISOString(), at: new Date(NOW_MS - hoursAgo * 60 * 60_000).toISOString(), outcome, exit: outcome === "pass" ? 0 : 1 }));
+    const tick = (...readings: Reading[]) => decideTick(input({ history: { readings, unreadable: [] } })).kind;
+    expect(tick(run("red", 4, "fail"), run("green", 3, "pass"), run("cut", 2, "void"))).toBe("run");
+    expect(tick(run("green", 4, "pass"), run("red", 3, "fail"), run("cut", 2, "void"))).toBe("skip");
+  });
+
+  it("does not let a record from the future stop a run, or cause one run after another", () => {
+    const ahead = new Date(NOW_MS + 10 * 365 * 24 * 60 * 60_000).toISOString();
+    const passed = reading(finished({ runId: "whole", outcome: "pass", exit: 0 }));
+    const tick = (...readings: Reading[]) => decideTick(input({ history: { readings, unreadable: [] } }));
+    const other = reading(finished({ runId: "other", check: "lint", at: ahead, treeAtStart: clean(SHA_B), treeAtEnd: clean(SHA_B) }));
+    expect(tick(other)).toEqual({ kind: "run", sha: SHA_A });
+    expect(tick(other, passed)).toMatchObject({ kind: "skip", why: expect.stringContaining("already says ready") });
+    for (const outcome of ["pass", "void"] as const) {
+      const alone = reading(finished({ runId: "alone", check: "test", counts: { kind: "none" }, at: ahead, outcome, exit: 0 }));
+      expect(tick(alone)).toEqual({ kind: "run", sha: SHA_A });
+      expect(tick(alone, passed)).toMatchObject({ kind: "skip", why: expect.stringContaining("already passed") });
+    }
+    expect(tick(reading(finished({ runId: "ahead", at: ahead, outcome: "pass", exit: 0 })))).toEqual({ kind: "run", sha: SHA_A });
+  });
+
   it("quotes memory admission's own refusal", () => {
     const admission = {
       nominalWorkers: 3,

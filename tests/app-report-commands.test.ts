@@ -12,7 +12,7 @@ import { afterAll, expect, it } from "vitest";
 
 import { readinessReport } from "../scripts/readiness-report.js";
 import { openReadinessStore } from "../tools/readiness/readiness-store.js";
-import type { FinishedRecord, RunRecord, StartedRecord } from "../tools/readiness/readiness.js";
+import { resolveRecord, type FinishedRecord, type Reading, type RunRecord, type StartedRecord } from "../tools/readiness/readiness.js";
 import { git, pathWithTmuxStandIn, temporaryCheckout } from "./helpers/temporary-checkout.js";
 
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "app-report-")));
@@ -67,6 +67,26 @@ it.each([["snapshot"], ["streak", "--dev-sha", "0".repeat(40)]])("%s looks at th
   else expect(report.snapshot).toMatchObject({ verdict: { kind: "unknown" }, diagnostics: { storeRefused: "the first look failed" } });
 });
 
+/* No allowance is made for a record dated ahead of the reader, so the reader must take its time after the read. */
+it.each([["snapshot"], ["streak"]])("%s believes a pass that finished while it was reading the store", (kind) => {
+  const sha = git(APP, "rev-parse", "HEAD");
+  const tree = { kind: "known", sha, branch: null, dirty: false } as const;
+  const finishedJustNow = (check: "test" | "typecheck"): Reading => {
+    const began = Date.now();
+    while (Date.now() < began + 5);
+    const at = new Date().toISOString();
+    return resolveRecord({
+      schema: 1, runId: `aabbccdd-${check}`, startedAt: new Date(began - 60_000).toISOString(), pid: 1, host: "box", procStartToken: null, cwd: path.join(APP, ".claude/worktrees/readiness-checks"),
+      check, scope: "full", commandLine: null, treeAtStart: tree, source: "wrapper", state: "finished", at, durationMs: 60_000, outcome: "pass", exit: 0,
+      counts: { kind: "typecheck", projects: null, errors: null }, treeAtEnd: tree, logPath: null, why: null, failedTestFiles: null,
+    }, Date.now(), () => false);
+  };
+  const report = readinessReport(kind === "streak" ? ["streak", "--dev-sha", sha] : ["snapshot"], APP, () => ({
+    kind: "open", dir: "/s", read: () => ({ readings: [finishedJustNow("test"), finishedJustNow("typecheck")], unreadable: [], filesInWindow: 2 }),
+  }));
+  expect(report).toMatchObject(report.kind === "readiness-streak" ? { streak: { head: { kind: "ready" } } } : { snapshot: { verdict: { kind: "ready" } } });
+});
+
 /**
  * **The command is the only judge of ready**, so nothing after it looks again
  * (Astra's second review of Stage 1, finding 1). Each of these once read as ready to the watchdog.
@@ -74,8 +94,8 @@ it.each([["snapshot"], ["streak", "--dev-sha", "0".repeat(40)]])("%s looks at th
 it("calls dev ready on two whole, clean passes, and on nothing that falls short of that", () => {
   const sha = git(APP, "rev-parse", "HEAD");
   const tree = { kind: "known", sha, branch: null, dirty: false } as const;
-  const run = (check: "test" | "typecheck", over: Partial<FinishedRecord> = {}): FinishedRecord => ({
-    schema: 1, runId: check === "test" ? "aabbccddeeff" : "aabbccddeef0", startedAt: new Date(Date.now() - 120_000).toISOString(), pid: 1, host: "box", procStartToken: null,
+  const run = (check: "test" | "typecheck" | "lint", over: Partial<FinishedRecord> = {}): FinishedRecord => ({
+    schema: 1, runId: `aabbccdd-${check}`, startedAt: new Date(Date.now() - 120_000).toISOString(), pid: 1, host: "box", procStartToken: null,
     cwd: path.join(APP, ".claude/worktrees/readiness-checks"), check, scope: "full", commandLine: null, treeAtStart: tree, source: "wrapper",
     state: "finished", at: new Date(Date.now() - 60_000).toISOString(), durationMs: 60_000, outcome: "pass", exit: 0,
     counts: check === "test" ? { kind: "vitest", files: null, tests: null } : { kind: "typecheck", projects: null, errors: null },
@@ -99,8 +119,14 @@ it("calls dev ready on two whole, clean passes, and on nothing that falls short 
   expect(verdicts([started(), run("typecheck")]), "only started").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { scope: "narrowed" }), run("typecheck")]), "narrowed").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { treeAtEnd: { ...tree, dirty: true } }), run("typecheck")]), "dirty at the end").toEqual(["unknown", "unknown", "null"]);
-  const inAnHour = new Date(Date.now() + 3_600_000).toISOString();
-  expect(verdicts([run("test", { at: inAnHour }), run("typecheck")]), "dated in the future").toEqual(["unknown", "undefined", "undefined"]);
+  const ahead = (ms: number) => ({ startedAt: new Date(Date.now() + ms - 60_000).toISOString(), at: new Date(Date.now() + ms).toISOString() });
+  const [minutes, years] = [4 * 60_000, 10 * 365 * 24 * 3_600_000];
+  const other = { ...tree, sha: "0".repeat(40) };
+  expect(verdicts([run("test"), run("typecheck"), run("lint", { ...ahead(years), treeAtStart: other, treeAtEnd: other })]), "another commit's lint, in the future").toEqual(["ready", "ready", "null"]);
+  expect(verdicts([run("test", ahead(minutes)), run("typecheck")]), "a pass in the future").toEqual(["unknown", "unknown", "null"]);
+  for (const ms of [minutes, years]) {
+    expect(verdicts([run("test", { runId: "aabbccdd-red", outcome: "fail", exit: 1 }), run("test", ahead(ms)), run("typecheck")]), `a failure, and a pass ${ms} ms ahead`).toEqual(["not-ready", "not-ready", "null"]);
+  }
   expect(verdicts([run("test", { testOutcome: { kind: "unusable", why: "never finalised" }, testOutcomeVersion: 3 }), run("typecheck")]), "teardown never ended").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { outcome: "fail", exit: 1 }), run("typecheck")]), "failed").toEqual(["not-ready", "not-ready", "null"]);
 }, 240_000);

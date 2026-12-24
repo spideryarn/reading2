@@ -59,7 +59,7 @@ export type VerdictInput = {
    * different hat. GPT Sol's P1.6.
    */
   unreadable: number;
-  /** The reader's clock, for {@link impossibleTime}. */
+  /** The reader's clock, taken AFTER the store was read: a run dated later is not believed ({@link placed}). */
   nowMs: number;
   /** Which checks must pass. Injected so a test can narrow it. */
   required?: readonly CheckKind[];
@@ -294,15 +294,29 @@ function wholeCheckFailureEvents(
   });
 }
 
+/**
+ * An event where it belongs on its timeline. **One dated after `nowMs` cannot be
+ * put in order**, so it goes last and proves nothing: a pass becomes unsettled,
+ * which undoes an earlier pass and never a known failure, and a failure stays one.
+ */
+function placed(event: Event, nowMs: number): Event {
+  if (Number.isFinite(event.atMs) && event.atMs <= nowMs) return event;
+  const last = { ...event, atMs: Number.POSITIVE_INFINITY };
+  if (event.state !== "pass") return last;
+  return { ...last, state: "unsettled", why: "a run on this commit reported a pass dated in the future, so nobody can say what it came after" };
+}
+
 function timelines(
   readings: readonly Reading[],
   devSha: string,
+  nowMs: number,
   required: readonly CheckKind[],
 ): Map<CheckKind, Event[]> {
   const out = new Map<CheckKind, Event[]>(required.map((check) => [check, []]));
   const add = (check: CheckKind, event: Event): void => {
     const doubt = check === "test" && event.state === "pass" ? testPassDoubt(event.reading) : null;
-    out.get(check)?.push(doubt === null ? event : { ...event, state: "unsettled", why: `a run on this commit reported its tests passing, but ${doubt}` });
+    const believed: Event = doubt === null ? event : { ...event, state: "unsettled", why: `a run on this commit reported its tests passing, but ${doubt}` };
+    out.get(check)?.push(placed(believed, nowMs));
   };
 
   for (const reading of readings) {
@@ -423,19 +437,6 @@ function reduceTimeline(events: readonly Event[]): Event | null {
   return settled;
 }
 
-/** How far ahead of the reader's clock a record may be before it is not believed. A read can race a finishing run. */
-const FUTURE_SLACK_MS = 5 * 60_000;
-
-/**
- * Why these records' times cannot be put in order, or null. Newest wins here, so
- * one dated in the future outranks every real result until its time comes. Only
- * the wrapper's records: a reconstructed one cannot vote.
- */
-export function impossibleTime(readings: readonly Reading[], nowMs: number): string | null {
-  const bad = readings.find((r) => r.record.source === "wrapper" && (!Number.isFinite(r.atMs) || r.atMs > nowMs + FUTURE_SLACK_MS));
-  return bad === undefined ? null : `readiness run ${bad.record.runId} has an invalid or future observation time`;
-}
-
 export function readinessVerdict(input: VerdictInput): Verdict {
   const required = input.required ?? REQUIRED_CHECKS;
 
@@ -451,9 +452,6 @@ export function readinessVerdict(input: VerdictInput): Verdict {
     };
   }
 
-  const impossible = impossibleTime(input.readings, input.nowMs);
-  if (impossible !== null) return { kind: "unknown", sha: input.devSha, evidence: [], why: impossible };
-
   if (input.devSha === null) {
     return {
       kind: "unknown",
@@ -464,7 +462,7 @@ export function readinessVerdict(input: VerdictInput): Verdict {
   }
   const devSha = input.devSha;
 
-  const lines = timelines(input.readings, devSha, required);
+  const lines = timelines(input.readings, devSha, input.nowMs, required);
   const evidence: Evidence[] = [];
   const failing: Evidence[] = [];
   const unsettled: Evidence[] = [];

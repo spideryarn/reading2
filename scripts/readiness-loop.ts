@@ -798,6 +798,7 @@ async function tick(
     sinceMs: tickMs - WINDOW_HOURS * 3_600_000,
     nowMs: tickMs,
   });
+  const nowMs = Date.now(); // After the read: a run may have finished since the tick began.
   const health = readBoxHealth();
   /* Held rather than read inline, for the reason vitest.config.ts states: the
      journal records the readings this decision was made on, and re-reading at
@@ -805,7 +806,7 @@ async function tick(
   const snapshot = readMemorySnapshot();
   const reserveBytes = readReserveBytes();
   const decision = decideTick({
-    nowMs: tickMs,
+    nowMs,
     fastForwardProblem,
     dev,
     runnerTree: tree,
