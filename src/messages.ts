@@ -403,8 +403,8 @@ export const CODE_KINDS: Record<string, FailureKind> = {
      "tests/messages.test.ts round-trips every sentence in that file", and
      since the move that is true of this one too. */
   "ai-unusable": "retry",
-  /* The arc came back with the wrong number of sentences, or unreadable, and
-     so did the second go. See `ARC_UNUSABLE`. */
+  /* The arc came back unusable, and either the second go did too or the claim
+     had no room for one. See `ARC_UNUSABLE`. */
   "ai-arc-unusable": "retry",
   /* Not a model call, and not the reader's fault either. `retry` on purpose:
      an interrupted job resumes from its artefacts rather than starting again,
@@ -981,9 +981,9 @@ export const ANSWER_UNUSABLE: ReaderFacingFailure = {
 };
 
 /**
- * **The arc could not be used, twice.** Almost always one sentence too many or
+ * **The arc could not be used.** Almost always one sentence too many or
  * too few, so nobody can say which part each belongs to; the step refuses to
- * guess and asks once more before saying this (src/arc.ts § `generateArc`).
+ * guess and asks once more when the claim has room (src/arc.ts § `generateArc`).
  */
 export const ARC_UNUSABLE: ReaderFacingFailure = {
   kind: "retry",

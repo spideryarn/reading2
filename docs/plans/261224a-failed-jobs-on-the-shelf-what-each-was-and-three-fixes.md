@@ -73,9 +73,10 @@ The first draft compared step names. GPT Sol's F1 and F2 broke it: a skipped ste
 a rebuild nobody did, and Illustrated with note B would have hidden the failure of note A.
 
 Passed over: hiding it in the browser or in `list`, by looking for the later success. Successes are
-trimmed from the job table (25 kept), so the failure would come back once its success was trimmed.
+trimmed from the job table (see `trimFinished`), so the failure would come back once its success was trimmed.
 
-It is not retroactive. Greg's old cards stay until he dismisses them: production is not written to.
+It does not scan existing successes. Greg's old cards are not cleared by this change; a future
+matching success can retire them, or he can dismiss them. Production is not written to.
 
 ## Done when
 

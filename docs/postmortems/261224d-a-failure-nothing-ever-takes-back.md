@@ -11,8 +11,8 @@ days earlier, nine hours after the failure, by another job. The card was still t
 `spya-g6gmf9` failed on 2026-11-20. Nine hours later `spya-vxzcxs` wrote the arc. The
 article page asks for a missing arc when it is opened (`src/web/useArc.ts`), which is very likely
 where that job came from; the row does not say. Both rows carry the same `work_key`, the queue's own name for "the same
-piece of work". Nothing compared them. A failed job left the list only when somebody pressed Dismiss
-or Retry on it.
+piece of work". Nothing compared them. Until retention trimmed it, a failed job left the list only
+when somebody pressed Dismiss or Retry on it.
 
 ## The class: an event shown as if it were a state
 
@@ -42,7 +42,8 @@ it looks like a case nobody had.
 
 ## The fix that is right for the long term
 
-What shipped. It is not retroactive: cards already on a shelf stay until dismissed.
+What shipped. Existing successes are not scanned: an old failure stays until Dismiss, Retry,
+retention, or a future matching success removes it.
 
 ## The thing I would tell myself
 

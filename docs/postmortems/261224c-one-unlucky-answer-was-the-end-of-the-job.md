@@ -3,8 +3,10 @@
 Up: [postmortems.md](../project/postmortems.md).
 
 The Arc step asks a model for one sentence per part. When the count is wrong it refuses to guess
-which sentence belongs where, which is right. It then failed the whole job, which was not. Greg had a
-failed card from it on 2026-11-20 (`spya-bnembp`), and about 2 of 85 production runs ended this way.
+which sentence belongs where, which is right. It then failed the whole job, which was not. Greg's
+24 November report (`spya-bnembp`) included a failed arc job from 20 November (`spya-g6gmf9`).
+The plan identifies two likely instances among about 85 production arc runs; their expired logs
+mean a count mismatch is inferred rather than established for either.
 
 ## What happened
 
@@ -33,15 +35,19 @@ never did.
 
 - `tests/arc.test.ts` asserts that a wrong count *throws*. It does. No test asked what the step does next.
 - The error was a plain `Error`, so its text was withheld from Sentry and lived in a log kept for one day.
-- The article page asks for a missing arc again by itself, so the arc usually turned up later and
-  nobody missed it.
+- Opening an article can request a missing arc again, masking the earlier failure. This report's
+  later successful job is one example; the row does not establish what started it.
 
 ## What would have caught it, ranked by ease against value
 
 1. **Ask once more, and only once.** Done, with the claim's deadline respected. If draws are
    independent, 1 in 12 becomes about 1 in 144. That is assumed, not measured.
 2. **Give the failure a code and its two numbers.** Done: `[ai-arc-unusable]` reaches Sentry with the
-   counts, so the next one can be read weeks later.
+   counts, so the next one can be read weeks later. Code review found that a TypeScript return type
+   did not prove those were numbers: `{ "arc": { "length": "private text" } }` put model text in the
+   count diagnostic and certified it as authored. Runtime validation now requires an array of
+   strings before reading its length. The class was a type assertion mistaken for runtime
+   validation at an untrusted JSON boundary. The regression test drives `sanitise`, not just the error.
 3. **When adding a strict check on a model's answer, say in the same change what happens when it
    fails.** A habit; costs nothing.
 4. **A schema with one required field per part**, which makes a miscount impossible. Passed over for

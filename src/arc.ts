@@ -219,7 +219,15 @@ export class ArcCountMismatch extends Error {
 
 /** An answer that arrived whole and cannot be used, which a second draw usually fixes. */
 const isUnusableAnswer = (err: unknown): err is Error =>
-  err instanceof ArcCountMismatch || err instanceof MalformedJson;
+  err instanceof ArcCountMismatch || err instanceof MalformedJson || err instanceof ArcShapeMismatch;
+
+/** Fixed words only: the rejected value may contain private article text. */
+class ArcShapeMismatch extends Error {
+  constructor() {
+    super("The arc response must contain an array of strings.");
+    this.name = "ArcShapeMismatch";
+  }
+}
 
 /**
  * Pair the model's sentences with the parts they belong to.
@@ -325,7 +333,15 @@ export function isStale(
  * the input in it.
  */
 function parseJson(raw: string): { arc: string[] } {
-  return parseJsonAnswer(raw, "the arc response");
+  const parsed = parseJsonAnswer<unknown>(raw, "the arc response");
+  /* The schema sent to the provider is not runtime validation. In particular,
+     an object with a model-supplied `length` must never reach the count
+     diagnostic, which is certified as authored for Sentry below. */
+  if (
+    typeof parsed !== "object" || parsed === null || !("arc" in parsed) ||
+    !Array.isArray(parsed.arc) || !parsed.arc.every((sentence: unknown) => typeof sentence === "string")
+  ) throw new ArcShapeMismatch();
+  return { arc: parsed.arc };
 }
 
 /** The one closed array shape the prompt asks for and `buildArc` consumes. */

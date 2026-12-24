@@ -11,9 +11,10 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { failureKindOf, readerFailureOf } from "../src/job-failure.js";
+import { sanitise } from "../src/monitoring-scrub.js";
 import type { Block, Tree } from "../src/types.js";
 
-let answers: { text: string; stop?: string }[] = [];
+let answers: { text: string; stop?: string; stopDetails?: { type: string }; error?: Error }[] = [];
 let calls = 0;
 
 vi.mock("../src/messages-stream.js", async (importOriginal) => {
@@ -26,21 +27,25 @@ vi.mock("../src/messages-stream.js", async (importOriginal) => {
       return {
         onText: () => undefined,
         aborted: () => false,
-        finalMessage: async () => ({
-          id: "msg_stub",
-          type: "message",
-          role: "assistant",
-          model: "claude-test",
-          content: [{ type: "text", text: answer.text, citations: null }],
-          stop_reason: answer.stop ?? "end_turn",
-          stop_sequence: null,
-          usage: {
-            input_tokens: 10,
-            output_tokens: 20,
-            cache_read_input_tokens: 3,
-            cache_creation_input_tokens: 4,
-          },
-        }),
+        finalMessage: async () => {
+          if (answer.error) throw answer.error;
+          return {
+            id: "msg_stub",
+            type: "message",
+            role: "assistant",
+            model: "claude-test",
+            content: [{ type: "text", text: answer.text, citations: null }],
+            stop_reason: answer.stop ?? "end_turn",
+            stop_details: answer.stopDetails ?? null,
+            stop_sequence: null,
+            usage: {
+              input_tokens: 10,
+              output_tokens: 20,
+              cache_read_input_tokens: 3,
+              cache_creation_input_tokens: 4,
+            },
+          };
+        },
       };
     },
   };
@@ -100,6 +105,30 @@ describe("generateArc, when the count is wrong", () => {
     );
   });
 
+  it("never certifies a model-supplied length as an authored diagnostic", async () => {
+    const text = JSON.stringify({ arc: { length: "PRIVATE_ARTICLE_SENTINEL" } });
+    answers = [{ text }, { text }];
+    const err = await failure(run());
+    const sentry = sanitise(err);
+    expect(sentry.error.message).not.toContain("PRIVATE_ARTICLE_SENTINEL");
+    expect(sentry.error.stack).not.toContain("PRIVATE_ARTICLE_SENTINEL");
+    expect(err.message).not.toContain("PRIVATE_ARTICLE_SENTINEL");
+    expect(calls).toBe(2);
+    expect(readerFailureOf(err, "Writing the arc").message).toContain("[ai-arc-unusable]");
+  });
+
+  it.each([null, {}, { arc: null }, { arc: "x".repeat(n) }, { arc: Array(n).fill(42) }])(
+    "asks again after a JSON value with the wrong shape: %j",
+    async (value) => {
+      answers = [{ text: JSON.stringify(value) }, of(n)];
+      const out = await run();
+      expect(calls).toBe(2);
+      expect(out.arc.entries.map((entry) => entry.text)).toEqual(
+        Array.from({ length: n }, (_, i) => `sentence ${i + 1}`),
+      );
+    },
+  );
+
   it("does not ask again without room left in the claim", async () => {
     answers = [of(n + 1), of(n)];
     const err = await failure(run({ deadlineAt: Date.now() + 5_000 }));
@@ -115,6 +144,24 @@ describe("generateArc, when the count is wrong", () => {
 
   it("leaves a truncated answer to its own handling", async () => {
     answers = [{ ...of(n), stop: "max_tokens" }, of(n)];
+    const err = await failure(run());
+    expect(calls).toBe(1);
+    expect(readerFailureOf(err, "Writing the arc").message).not.toContain("[ai-arc-unusable]");
+  });
+
+  it.each([
+    { stop: "refusal" },
+    { stopDetails: { type: "refusal" } },
+    { stop: "max_tokens", stopDetails: { type: "refusal" } },
+  ])("never asks again after a refusal: %j", async (ending) => {
+    answers = [{ text: "not JSON", ...ending }, of(n)];
+    const err = await failure(run());
+    expect(calls).toBe(1);
+    expect(readerFailureOf(err, "Writing the arc").message).toContain("[ai-model-refused]");
+  });
+
+  it("never asks again after a transport failure", async () => {
+    answers = [{ text: "", error: new Error("connection failed") }, of(n)];
     const err = await failure(run());
     expect(calls).toBe(1);
     expect(readerFailureOf(err, "Writing the arc").message).not.toContain("[ai-arc-unusable]");

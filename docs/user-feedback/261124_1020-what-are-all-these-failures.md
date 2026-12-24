@@ -1,7 +1,7 @@
 ---
 reports: spya-bnembp
 ending: shipped
-comment: Two sites sent us a bot check, one digest plan was too short (fixed 31 Oct), one arc was miscounted. All now say so or retry. Your four old cards stay until you press Dismiss.
+comment: Two sites sent bot checks; the digest was fixed 31 Oct; the arc likely had the wrong sentence count. New runs explain those checks or ask again. Old cards are not cleared here; Dismiss or a future matching success can remove them.
 ---
 # What the failures on the shelf were
 
@@ -24,8 +24,8 @@ the screenshot shows none.
   happened. The arc was written nine hours later, and the card stayed; a failure now leaves the list
   when the same work later succeeds.
 
-Nothing in production was changed, so the four old cards stay until he dismisses them. The list's
-layout is `spya-cxn87p`'s.
+Nothing in production was changed, so the four old cards were not cleared. They can leave through
+Dismiss, Retry, retention, or a future success of the same work. The list's layout is `spya-cxn87p`'s.
 
 Plan: [261224a](../plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md).
 Postmortems: [261224b](../postmortems/261224b-refused-is-not-refused-for-the-right-reason.md),
