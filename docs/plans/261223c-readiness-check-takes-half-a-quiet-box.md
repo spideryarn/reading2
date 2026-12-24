@@ -1,8 +1,8 @@
 # The readiness check takes half a quiet box
 
 The readiness loop's full check has produced no verdict since 2026-11-17: every run hits the loop's
-two-hour timeout. This asks for more workers on a quiet box, aiming to make the check finish again,
-and says what is left. The timing check under **Done when** still has to establish that it does.
+two-hour timeout. This asks for more workers on a quiet box, so that the check finishes again, and
+says what is left. Measured below: 69 minutes.
 
 ## What happened, and how we know
 
@@ -82,3 +82,19 @@ reached vitest's config, and the private lane stayed at 1.
   builds. The box-health gate and memory admission still run after preparation.
 - F5, the timing is unproved: the run below.
 - F6, the wiring test reads source: accepted. The loop logs a `workers:` line for every run.
+
+## Measured
+
+| | commit | workers | result |
+|---|---|---|---|
+| the loop, 02:16 on 24 December | `8e7540c3` | 2 | stopped at 120m 10s, no verdict |
+| this change by hand, 00:39 on 24 December | `56e701ef` | 8 | **finished in 69m 2s**, all 2,179 test files |
+| the loop, 06:17 on 24 December | `226e1b73` | 2 | stopped at 120m 10s, no verdict |
+
+The 69 minutes includes typecheck and builds; vitest alone was 64. The worker count came from
+`checkWorkersEnv` reading the box (load 2.4), not from a typed number. No deploy overlapped it. Not yet
+seen: the loop itself launching a check this way, which needs its restart.
+
+**The run finished red**, on `admin-store`, `brand-assets` and `rewrite-hold`; all three have since been
+fixed on dev by others. One run each side, and the box is still slow: on 3 November the deploy's suite
+took 47 minutes at 8 workers, and on the night of 23 December 62.
