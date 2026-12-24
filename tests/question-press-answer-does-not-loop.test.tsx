@@ -348,6 +348,15 @@ async function pressAndStream(search: string): Promise<void> {
   await finish(s);
 }
 
+/**
+ * **Plain, and said out loud.** A bare address is a first open, which puts the
+ * owner in Chat's band on the guide (last-view.ts), and there "?" opens no
+ * dialog. Until 2026-12-24 these cases used the bare address and passed only
+ * where a first open cannot be recorded: Node 26 has no `localStorage` without a
+ * flag, Node 24 leaves jsdom's working.
+ */
+const PLAIN = "?mode=plain";
+
 const GREG =
   `?learn=quiz&gate=0.00&term=${TERM}&diagram=illustrated&rank=prioritised&bar=0.30&citeby=document&mode=summary&at=spya-bbbbbb`;
 
@@ -383,7 +392,7 @@ describe("the detector", () => {
 
 describe("a '?' answer streaming into the floating dialog", () => {
   it("does not loop on a plain reading view", async () => {
-    await pressAndStream("");
+    await pressAndStream(PLAIN);
     expect(host.textContent).toContain("doing the arguing");
     expect(loops()).toEqual([]);
   });
@@ -419,7 +428,7 @@ describe("a '?' answer streaming into the floating dialog", () => {
      docs/postmortems/261005q-a-refetch-cannot-tell-never-had-from-no-longer-has.md */
   it("keeps the dialog, and its reason, when the first question is refused", async () => {
     refuse = "The model is not answering just now.";
-    await open("");
+    await open(PLAIN);
     await press("spya-bbbbbb");
     expect(posts, "the press must have sent").toHaveLength(1);
     await settle();
@@ -436,7 +445,7 @@ describe("a '?' answer streaming into the floating dialog", () => {
      docs/postmortems/261005q-a-refetch-cannot-tell-never-had-from-no-longer-has.md */
   it("counts one conversation, and keeps its dialog, when the server stores it under another id", async () => {
     storeAs = "spya-srvown";
-    await open("");
+    await open(PLAIN);
     await press("spya-bbbbbb");
     expect(posts, "the press must have sent").toHaveLength(1);
     expect(posts[0]?.body.threadId, "the tab must have guessed a different id").not.toBe(storeAs);
@@ -449,7 +458,11 @@ describe("a '?' answer streaming into the floating dialog", () => {
     expect(count(), "the control: the paragraph counts the guess").toBe("1");
 
     await begin(s, "spya-msgrep");
-    expect(new URLSearchParams(location.search).get("thread"), "the address follows the server").toBe(storeAs);
+    /* nuqs holds an address write back for about 50ms after the one before it,
+       so this waits on a clock and not on a number of turns. */
+    const thread = () => new URLSearchParams(location.search).get("thread");
+    for (const until = Date.now() + 5_000; thread() !== storeAs && Date.now() < until; ) await settle(1);
+    expect(thread(), "the address follows the server").toBe(storeAs);
     expect.soft(host.querySelector(".chat-dialog"), "the same dialog, not closed or remounted").toBe(dialog);
     expect.soft(count()).toBe("1");
 
@@ -466,7 +479,7 @@ describe("a '?' answer streaming into the floating dialog", () => {
      Sol's plan review, finding 1. */
   it("counts one conversation when the dialog was closed before the server named it", async () => {
     storeAs = "spya-srvown";
-    await open("");
+    await open(PLAIN);
     await press("spya-bbbbbb");
     const s = stream;
     expect(s, "the chat POST must have opened a stream").toBeTruthy();
@@ -492,7 +505,7 @@ describe("a '?' answer streaming into the floating dialog", () => {
      plan review, finding 3. */
   it("keeps what the reader typed while waiting, when the server stores it under another id", async () => {
     storeAs = "spya-srvown";
-    await open("");
+    await open(PLAIN);
     await press("spya-bbbbbb");
     const s = stream;
     expect(s, "the chat POST must have opened a stream").toBeTruthy();
