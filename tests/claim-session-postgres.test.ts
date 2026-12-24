@@ -195,9 +195,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "..");
  * was that `readdir` of that root came back `[]`. It could not survive stage G
  * of docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * — the variable, the root and `dataRoot()` are all deleted, so there is no
- * directory left to prove empty. `store-migration-registry.ts` said in advance
- * that these eleven assertions are load-bearing and must be **re-expressed
- * rather than dropped**, and this is the re-expression.
+ * directory left to prove empty. The eleven assertions were load-bearing, so
+ * they were **re-expressed rather than dropped**, and this is the re-expression.
  *
  * ## What it asks instead
  *

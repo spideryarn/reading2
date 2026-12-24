@@ -236,7 +236,7 @@
   /* The second place the hue appears on a row, because an 11px dot is easy to
      miss and small-field colour discrimination is the worst case for any
      palette — the same reason the granularity tints run down lightness as well
-     as chroma (§ --depth-0 at the top of this file).
+     as chroma (tokens.css § --depth-1).
 
      **Full strength whether or not the row is ticked**, since 2026-10-03. It
      was 30% until ticked, on the argument that an unticked row draws nothing

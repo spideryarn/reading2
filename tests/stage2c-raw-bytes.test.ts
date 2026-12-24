@@ -4,18 +4,7 @@
  *
  * `writeRaw` stopped writing files on 2026-08-31 and now only puts the bytes in
  * the object store and returns the manifest; `readRawBytes` is how stage 2 gets
- * them back, and `writeRawFiles` is how a caller that wants files puts them on a
- * disk. That caller was `npm run fetch`, and since 2026-09-05 it is **this file
- * and nothing else** — the command went to `npm run ingest` (scripts/stage.ts),
- * which drives the queue and stores nothing on a disk.
- *
- * **The pairing that justified half of that went with the filesystem store**,
- * on 2026-09-05: a case here asserted that the `raw.json` `writeRawFiles` writes
- * is the file `PATHS.fetch.raw` in `src/store/artifacts-fs.ts` reads back as a
- * manifest, and there is no longer a second constant to compare against. It is
- * recorded under *what `writeRawFiles` leaves behind* below. What survives is
- * the property that does not need a reader: the bytes beside the manifest are
- * the bytes the manifest's hash names. Nothing had ever read one of those
+ * them back. Nothing had ever read one of those
  * objects back before, so **every failure mode of that read was unexercised**,
  * and one of them turned out to be
  * live in the corpus on the day this was written: nine of the eighteen
@@ -54,7 +43,6 @@ import {
   decodeHtml,
   readRawBytes,
   writeRaw,
-  writeRawFiles,
   RawDocumentUnavailable,
   type FetchedDocument,
   type RawManifest,
@@ -326,51 +314,6 @@ describe("a reference the object store cannot honour", () => {
     const err = await readRawBytes(manifest, { store: unreachable }).catch((e: unknown) => e);
     expect(err).toBe(outage);
     expect(err).not.toBeInstanceOf(RawDocumentUnavailable);
-  });
-});
-
-describe("what `writeRawFiles` leaves behind", () => {
-  /**
-   * ***writes a raw.json the filesystem artefact store reads back as the
-   * manifest* stood here until 2026-09-05.**
-   *
-   * It asserted that `writeRawFiles` put a `raw.json` where
-   * `PATHS.fetch.raw` in `src/store/artifacts-fs.ts` looked for it —
-   * `has("paper", "fetch", ["raw"])` true, and the manifest read back with the
-   * same `storedSha256` and `kind` — which mattered while running
-   * `npm run fetch -- <url>` by hand was meant to satisfy the queue's `fetch`
-   * step. Two constants in two modules that nothing else compared.
-   *
-   * **The claim has no home and needs none: one of its two ends is gone.**
-   * `src/store/artifacts-fs.ts` was deleted with the rest of the filesystem
-   * store (docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
-   * § G), so there is no reader of that path left to disagree with the writer,
-   * and no `SPIDERYARN_STORE=files` for the hand-run to have been for. The
-   * store-migration registry named this case in advance as the one thing in
-   * this file that dies with the adapter. `writeRawFiles` itself outlives it by
-   * one case, below.
-   */
-
-  /**
-   * **The file beside the manifest holds the bytes the manifest's hash names.**
-   *
-   * This is the invariant that broke once already, when the command wrote
-   * `doc.bytes` and the pipeline wrote the decoded string to the same path.
-   * `storedDocumentBytes` is the single expression both go through now, and the
-   * mutation this guards is `writeRawFiles` reaching for `doc.bytes` instead —
-   * which is byte-identical for a PDF, so the case below is the HTML one.
-   */
-  it("puts the same bytes in the file as it put under the hash", async () => {
-    const doc = latin1Doc();
-    const manifest = await writeRaw(doc, store);
-    const dir = path.join(root, "cli-html");
-    const written = await writeRawFiles(dir, doc, manifest);
-
-    const onDisk = new Uint8Array(await readFile(written.file));
-    expect(sha(onDisk)).toBe(manifest.storedSha256);
-    /* And it is genuinely not what came off the wire, or this proves nothing. */
-    expect(sha(onDisk)).not.toBe(manifest.sha256);
-    expect(onDisk).toEqual(await readRawBytes(manifest, { store }));
   });
 });
 

@@ -115,7 +115,7 @@ import {
 import { Bug, Copy, Lightbulb, LoaderCircle, Mail, MessagesSquare, X } from "lucide-react";
 
 import { mintId } from "../ids.js";
-import { FEEDBACK_NOT_AVAILABLE, FEEDBACK_SEND_FAILED } from "../messages.js";
+import { FEEDBACK_SEND_FAILED } from "../messages.js";
 import { CONTACT_EMAIL } from "../site-text.js";
 import {
   MAX_FEEDBACK_ANSWER_CHARS,
@@ -1227,12 +1227,8 @@ export function FeedbackDialog({ open, onClose, where, prefill = null, admin = f
         ),
       });
       if (!res.ok) {
-        /* 501 was this deployment having no database rather than anything the
-           reader did; nothing in src/ sends one since the filesystem store
-           went on 2026-09-05. Everything else already carries a
-           sentence written for a reader, with an `[fb-…]` code on the end. */
-        const message =
-          res.status === 501 ? FEEDBACK_NOT_AVAILABLE.message : (await failure(res)).message;
+        /* Already a sentence written for a reader, with an `[fb-…]` code on the end. */
+        const { message } = await failure(res);
         if (!stillMine()) return;
         showSendFailure(message);
         return;

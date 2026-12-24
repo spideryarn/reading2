@@ -41,9 +41,7 @@
  *
  * Until 2026-09-05 it was a `createFsArtifactStore` over a copy of `example/`.
  * Nothing above is a claim about files: what the file needs is *a store that
- * records stamps*, and any store that does will do — which is the
- * `store-agnostic-fake` verdict in
- * [store-migration-registry.ts](store-migration-registry.ts). It is
+ * records stamps*, and any store that does will do. It is
  * `memoryArtefactsFrom` now, so stage G of
  * docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * can delete `src/store/artifacts-fs.ts` without this file noticing.

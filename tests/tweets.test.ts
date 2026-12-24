@@ -494,9 +494,7 @@ function ctxFor(): StepContext {
  * Until 2026-09-05 it was a `createFsArtifactStore` over a `mkdtemp` directory,
  * and each case wrote its thread with `writeJson(pathFor(where, …))`. Nothing in
  * this block is a claim about files: the store appears only so that
- * `stepIsDone` has a stamp to read, which is the whole of the
- * `store-agnostic-fake` verdict in
- * [store-migration-registry.ts](store-migration-registry.ts). It is
+ * `stepIsDone` has a stamp to read. It is
  * `memoryArtefacts()` now, so stage G of
  * docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * can delete `src/store/artifacts-fs.ts` without this file noticing.

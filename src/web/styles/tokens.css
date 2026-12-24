@@ -176,14 +176,13 @@
   --hl-blue-solid: oklch(0.72 0.14 270);
   --hl-pink-solid: oklch(0.76 0.16 350);
 
-  /* Left-edge tints that distinguish the granularity columns at a glance.
-     One hue family, so the columns read as one system rather than as a rainbow —
-     but the ramp runs down BOTH lightness and chroma, coarse to fine. The
+  /* Two depths of the tree, coarse (1) then fine (2), for the spine and the
+     tooltips' bars and keys. One hue family, so they read as one system —
+     but the ramp runs down BOTH lightness and chroma. The
      previous pair separated on chroma alone (L 0.705 vs 0.680, a difference of
      nothing) and these are painted 3px wide, where small-field colour
      discrimination is at its worst and chroma is the least reliable channel of
      the three. Lightness is what survives a 3px field. */
-  --depth-0: oklch(0.82 0.155 58);
   --depth-1: oklch(0.68 0.120 52);
   --depth-2: oklch(0.55 0.080 46);
 
@@ -551,9 +550,8 @@
   --hl-pink-solid: oklch(0.60 0.18 350);
 
   /* The depth ramp runs coarse to fine in lightness *away from the page*, so on
-     a light page it runs dark to light: the coarsest column is the most
+     a light page it runs dark to light: the coarser depth is the more
      visible one, as it is on dark. */
-  --depth-0: oklch(0.55 0.155 52);
   --depth-1: oklch(0.64 0.120 50);
   --depth-2: oklch(0.73 0.080 46);
 }

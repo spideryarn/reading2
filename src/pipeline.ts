@@ -3113,10 +3113,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       /* **No directory.** `writeRaw` puts the bytes in the content-addressed
          `sources` bucket and hands back the manifest that names them; where the
          manifest itself goes is this caller's business, and for the queue that
-         is the store. `writeRawFiles` in the same module still writes the two
-         files, and since `npm run fetch` was replaced by `npm run ingest` on
-         2026-09-05 its only remaining caller is a test — it dies in stage G.
-         docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md. */
+         is the store. */
       /* A page built from what arrived (Europe PMC's JATS) goes through its own
          seam, which stores the page and describes the XML: src/fetch.ts §
          `ConvertedHtml`. */

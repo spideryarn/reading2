@@ -431,11 +431,6 @@ nothing prints them today. `missingObjectAdvice` and `credentialsSeen` in
 [`src/fetch.ts`](../../src/fetch.ts) still report the credentials from inside the failure that needs
 them.
 
-`writeRawFiles` outlives the command by one caller —
-[`tests/stage2c-raw-bytes.test.ts`](../../tests/stage2c-raw-bytes.test.ts), which is still the only
-thing comparing what it writes against what `PATHS.fetch.raw` reads. It dies with the filesystem
-store.
-
 ## A paper source: one paper, several addresses
 
 > If I include a link like this, the right move is to grab either the html or the pdf, rather than
@@ -690,7 +685,7 @@ sentence for sentence. A 404, a timeout and everything else never ask.
   file is: the page is built element by element (nothing of the XML's markup copied), stored as
   `html`, and is an ordinary page from stage 2 on. Its head carries what stage 2 reads (`<title>`,
   `citation_author` with institutions, `citation_doi`, `og:site_name` as the journal,
-  `article:published_time`). Figures point at PMC's open-data bucket:
+  `article:published_time`, and a `description` cut from the abstract). Figures point at PMC's open-data bucket:
   [article-images.md](article-images.md#pmcs-open-data-bucket). A document with an entity
   declaration or an internal DTD subset is refused before it is parsed, because jsdom's XML parser
   expands internal entities; [security-risks.md R19](security-risks.md#from-securitymds-known-gaps).

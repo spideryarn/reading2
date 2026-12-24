@@ -1298,7 +1298,7 @@ export async function health(req: IncomingMessage, res: ServerResponse): Promise
    */
   const migrations = await migrationReport(warnings);
 
-  const failed = "error" in store || "error" in ssl || (schema !== undefined && "error" in schema);
+  const failed = "error" in store || "error" in ssl || "error" in schema;
   const ok = !failed && warnings.length === 0;
 
   res.statusCode = ok ? 200 : 503;
@@ -1322,15 +1322,11 @@ export async function health(req: IncomingMessage, res: ServerResponse): Promise
         commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
         build,
         store,
-        /* Absent rather than null when nothing was checked — a filesystem
-           store, until 2026-09-05; `cachedSchemaCheck` always answers now — so
-           that "not checked" and "checked and found nothing" cannot be
-           confused in the output. */
-        ...(schema === undefined ? {} : { schema }),
-        /* Same rule, and the field anything can read without a database
-           credential to tell whether this deployment's code and its schema are
-           in step. docs/plans/260902a-remote-box-runs-production-migrations-without-a-human-in-the-loop.md */
-        ...(migrations === undefined ? {} : { migrations }),
+        schema,
+        /* The field anything can read without a database credential to tell
+           whether this deployment's code and its schema are in step.
+           docs/plans/260902a-remote-box-runs-production-migrations-without-a-human-in-the-loop.md */
+        migrations,
         ssl,
         env,
       },

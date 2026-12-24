@@ -18,8 +18,7 @@
  * Four cases point a real stage at a store and let it fail. Until 2026-09-05 that
  * store was a `createFsArtifactStore` over a `mkdtemp` directory, with the
  * manifest and the page written into it as files. `failureKindOf` never asks
- * where anything was written — the `store-agnostic-fake` verdict in
- * [store-migration-registry.ts](store-migration-registry.ts) — so it is
+ * where anything was written, so it is
  * `memoryArtefacts()` now, and stage G of
  * docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * can delete `src/store/artifacts-fs.ts` without this file noticing.

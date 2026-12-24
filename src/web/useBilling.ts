@@ -33,7 +33,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { isPurchase } from "../billing-plan.js";
+import { isPurchase, isReaderPlan } from "../billing-plan.js";
 import type { BillingSummary } from "../billing-plan.js";
 import { apiFetch, readJson } from "./lib/api.js";
 import { VIEW_AS_READ_ONLY, viewAsNonce } from "./lib/view-as.js";
@@ -86,13 +86,14 @@ export interface UseBilling {
  * The message is a reader's sentence rather than a developer's, because it is
  * rendered.
  *
- * `isPurchase` (../billing-plan.ts) is the whole of the checking, deliberately:
- * the non-empty tuple, and which of the four doors this is, are the invariants
- * the components read straight off without asking.
+ * `isPurchase` and `isReaderPlan` (../billing-plan.ts) are the whole of the
+ * checking, deliberately: the non-empty tuple, which of the four doors this is
+ * and which kind of plan are what the components read straight off without
+ * asking.
  */
 function checkedSummary(body: unknown): BillingSummary {
   const summary = body as BillingSummary | null;
-  if (!summary || !isPurchase(summary.purchase)) {
+  if (!summary || !isPurchase(summary.purchase) || !isReaderPlan(summary.plan)) {
     throw new Error("This page and the server are out of step — reload to read your plan again.");
   }
   return summary;

@@ -73,7 +73,7 @@ type Call = { status: number; body: Record<string, any> };
 
 /** Load a fresh handler with `getDb` and `STORE` mocked, then call it. */
 async function callHealth(opts: {
-  execute?: () => Promise<unknown>;
+  execute?: (...args: unknown[]) => Promise<unknown>;
 }): Promise<{
   call: () => Promise<Call>;
   executeCalls: () => number;
@@ -156,6 +156,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.resetModules();
   vi.doUnmock("../src/db/client.js");
   vi.doUnmock("../src/store/index.js");
@@ -201,6 +202,39 @@ describe("the schema block", () => {
        — the same bargain the store check makes in tests/health.test.ts. */
     const errors = logged.mock.calls.map(([fields]) => (fields as { err?: Error })?.err?.message ?? "");
     expect(errors.join(" ")).toContain("permission denied for schema spideryarn");
+  });
+
+  it("answers 503 for a failed schema query when everything else is healthy", async () => {
+    /* A laptop's own settings make this endpoint 503 whatever the schema says,
+       so the environment is made healthy first. Nothing dials this address:
+       `getDb` is mocked. */
+    vi.stubEnv("DATABASE_URL", "postgresql://u:p@db.example.supabase.co:5432/postgres");
+    for (const name of [
+      "OPENROUTER_API_KEY",
+      "SUPABASE_PUBLISHABLE_KEY",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "VITE_SUPABASE_URL",
+      "VITE_SUPABASE_PUBLISHABLE_KEY",
+      "STRIPE_WEBHOOK_SECRET",
+    ]) {
+      vi.stubEnv(name, "test");
+    }
+
+    const healthy = await (await callHealth({})).call();
+    expect(healthy.body.warnings).toEqual([]);
+    expect(healthy.status).toBe(200);
+
+    const rows = await healthyRows();
+    const { call } = await callHealth({
+      execute: async (...args: unknown[]) => {
+        if (JSON.stringify(args[0]).includes("information_schema")) throw new Error("no grant");
+        return { rows };
+      },
+    });
+    const { status, body } = await call();
+    expect(body.schema).toEqual({ error: "no grant" });
+    expect(body.warnings).toEqual([]);
+    expect(status).toBe(503);
   });
 
   it("truncates the error rather than handing a stranger the whole driver message", async () => {
