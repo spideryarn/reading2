@@ -92,6 +92,11 @@ The shipped fix puts the command in a block, where YAML takes the text as it is,
 preflight a real parser. Both are right to keep. But they close one way for the path to be broken.
 The lasting fix is 3, with 4 if the habit does not hold.
 
+On 2026-12-24, with both faults fixed, throwaway servers reached `PROVISION OK` on an empty volume, on a
+second run, and on a used volume
+([what was run, and what was not](../investigations/261223b-hetzner-box-versus-provisioning-audit.md#rehearsed-on-2026-12-24)).
+`provision.sh` changed again the same day, so by this file's own argument it is due another.
+
 ## The thing I would tell myself
 
 I had the hole in front of me. My audit said in its own method section that no server had been built,

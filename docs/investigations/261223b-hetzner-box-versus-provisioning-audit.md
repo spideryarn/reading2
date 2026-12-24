@@ -10,7 +10,8 @@ Up: [investigations.md](../project/investigations.md). The instructions checked 
 >
 > — Greg, 2026-12-23
 
-**In short: the configuration matches; that a new server can be built from it has not been shown.**
+**In short: the configuration matches, and a day later a new server was built from it**
+([Rehearsed on 2026-12-24](#rehearsed-on-2026-12-24)), once the faults below were fixed.
 Everything the script writes is on the box with the same content, bar one unit's comment and the
 default model. The script had last run to
 the end on 2026-09-03; later changes were put on the box by hand, and the two had stayed in step.
@@ -57,9 +58,28 @@ None of these shows up when a finished box is compared with the script. They app
 - On a kept volume, `known_hosts` still has the old server's key for the loopback. The new server's
   own keys now go in `/etc/ssh/ssh_known_hosts`.
 - A failed restart of the apt jobs was silent, and a job already running was not waited for.
-- A first install left Chrome with two apt sources, ours and the package's.
+- A first install could leave Chrome with two apt sources, ours and the package's. That is from reading
+  the script; nobody saw it happen.
 - A run that died while making swap was never put right by the next.
 - The README's steps for a new volume needed a checkout before there was one.
+
+## Rehearsed on 2026-12-24
+
+On throwaway servers, Ubuntu 24.04, with `provision.sh` at sha256 `3ab92f6aa290…`:
+
+| What | Result |
+|---|---|
+| The first server | ignored `cloud-init.yaml` entirely, the YAML fault; the rest are after that fix |
+| Empty volume | `PROVISION OK`, 92 checks, about 3 minutes |
+| A second run on it | OK in 52 seconds. A fingerprint before and after, 2,383 lines (files under `/etc` and `/usr/local`, user config, units, timers, swap, packages), was identical |
+| A new server on the used volume | OK, 92 checks, files intact. With an old loopback key planted in the user's `known_hosts` the loopback works; without `/etc/ssh/ssh_known_hosts` it is refused |
+| After a clone and `npm ci` | `systemd-analyze verify` passes on the real dashboard unit, and the dashboard answers 200 |
+| Control-plane tests on that server | 8,050 passed. Two failed because of the tests themselves, fixed separately |
+
+**Not rehearsed:** the logins, Tailscale, the Supabase stacks, and a re-run on the older live box.
+
+**`provision.sh` has changed since that hash**, after a second review: how it handles Chrome's source,
+the system `known_hosts` and swap. Those changes need another rehearsal.
 
 ## Different, and left alone
 

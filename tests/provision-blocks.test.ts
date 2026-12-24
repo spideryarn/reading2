@@ -110,9 +110,10 @@ exit 0`,
 describe("swap", () => {
   const swap = block('echo "=== swap ==="', 'echo "=== volume ==="');
 
-  function machine(opts: { active?: boolean; signature?: boolean }) {
-    stub("swapon", `case "$1" in --show*) ${opts.active ? `echo "${root}/swapfile"; echo "${root}/swapfile2"` : ":"} ;; esac`);
-    stub("blkid", opts.signature ? "echo swap" : "exit 2");
+  /** `usable` is whether the kernel would take the /swapfile that is there. */
+  function machine(opts: { active?: boolean; usable?: boolean }) {
+    stub("swapon", `case "$1" in --show*) ${opts.active ? `echo "${root}/swapfile"; echo "${root}/swapfile2"` : ":"} ;; *) exit ${opts.usable === false ? 1 : 0} ;; esac`);
+    stub("blkid", "exit 2");
     stub("fallocate", 'touch "${!#}"');
     stub("mkswap", "exit 0");
     stub("sysctl", "exit 0");
@@ -120,24 +121,26 @@ describe("swap", () => {
   const fstabLines = () => read("etc/fstab").split("\n").filter((l) => l.includes("/swapfile "));
 
   it.each([
-    ["nothing there yet", { file: false, signature: false, active: false, makes: true, activates: true }],
-    ["a run that died before mkswap", { file: true, signature: false, active: false, makes: true, activates: true }],
-    ["a run that died before swapon", { file: true, signature: true, active: false, makes: false, activates: true }],
-    ["a run that died before fstab", { file: true, signature: true, active: true, makes: false, activates: false }],
+    ["nothing there yet", { file: "", active: false, makes: true, activates: true }],
+    ["a run that died while making the file", { file: "swapfile.gjd-unfinished", active: false, makes: true, activates: true }],
+    ["a run that died before swapon", { file: "swapfile", active: false, makes: false, activates: true }],
+    ["a run that died before fstab", { file: "swapfile", active: true, makes: false, activates: false }],
   ])("is finished from: %s", (_name, s) => {
     machine(s);
     writeFileSync(at("etc/fstab"), "# fstab\n");
-    if (s.file) writeFileSync(at("swapfile"), "x");
+    if (s.file) writeFileSync(at(s.file), "x");
     const r = run(swap);
     expect(r.status, r.stderr).toBe(0);
     expect(calls().includes("mkswap")).toBe(s.makes);
     expect(calls().includes(`swapon ${root}/swapfile`)).toBe(s.activates);
     expect(fstabLines()).toHaveLength(1);
+    expect(existsSync(at("swapfile"))).toBe(true);
+    expect(existsSync(at("swapfile.gjd-unfinished"))).toBe(false);
     expect(read("etc/sysctl.d/99-swappiness.conf")).toBe("vm.swappiness=10\n");
   });
 
   it("leaves two active files and their fstab lines exactly as they are", () => {
-    machine({ active: true, signature: true });
+    machine({ active: true });
     const fstab = `${root}/swapfile none swap sw 0 0\n${root}/swapfile2 none swap sw 0 0\n`;
     writeFileSync(at("etc/fstab"), fstab);
     writeFileSync(at("swapfile"), "in use");
@@ -148,12 +151,45 @@ describe("swap", () => {
   });
 });
 
+describe("a /swapfile that will not activate", () => {
+  it("is left alone, and stops the run", () => {
+    stub("swapon", 'case "$1" in --show*) ;; *) exit 1 ;; esac');
+    stub("blkid", "exit 2");
+    for (const c of ["fallocate", "mkswap", "sysctl"]) stub(c, "exit 0");
+    writeFileSync(at("etc/fstab"), "");
+    writeFileSync(at("swapfile"), "not ours");
+    const r = run(block('echo "=== swap ==="', 'echo "=== volume ==="'));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("Not touching it");
+    expect(read("swapfile")).toBe("not ours");
+  });
+});
+
+describe("the swap checks", () => {
+  const checks = block('check "swap active"', 'if [ -z "$apt_not_restored" ]');
+  function verify(active: string, fstab: string) {
+    stub("swapon", `case "$1" in --show=NAME) echo "${root}/${active}" ;; *) printf 'NAME TYPE\n${root}/${active} file\n' ;; esac`);
+    writeFileSync(at("etc/fstab"), fstab.replaceAll("/swapfile", `${root}/swapfile`));
+    return run(`${CHECKER}${checks}\nexit "$fail"`).status;
+  }
+  const GOOD = "/swapfile none swap sw 0 0\n";
+
+  it("pass for /swapfile, active and in fstab", () => expect(verify("swapfile", GOOD)).toBe(0));
+  it.each([
+    ["only /swapfile2 is active", "swapfile2", GOOD],
+    ["the fstab line is cut short", "swapfile", "/swapfile none\n"],
+    ["the fstab line says noauto", "swapfile", "/swapfile none swap sw,noauto 0 0\n"],
+    ["fstab has only /swapfile2", "swapfile", "/swapfile2 none swap sw 0 0\n"],
+  ])("fail when %s", (_name, active, fstab) => expect(verify(active, fstab)).toBe(1));
+});
+
 describe("chrome's apt source", () => {
   const chrome = block('echo "=== chrome ==="', 'echo "=== playwright ==="');
   const OURS = "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main\n";
   const THEIRS = "Types: deb\nURIs: https://dl.google.com/linux/chrome-stable/deb/\nSuites: stable\n";
   const LIST = "etc/apt/sources.list.d/google-chrome.list";
   const SOURCES = "etc/apt/sources.list.d/google-chrome.sources";
+  const BOOTSTRAP = "etc/apt/sources.list.d/gjd-chrome-bootstrap.list";
   /** What installing the package does: writes its own file, unless one is there. */
   const RUN = `run() { case "$2" in "install chrome") [ -e /etc/apt/sources.list.d/google-chrome.sources ] || printf '%s' '${THEIRS}' > /etc/apt/sources.list.d/google-chrome.sources ;; esac; }\n`;
 
@@ -172,12 +208,36 @@ describe("chrome's apt source", () => {
   ])("is only the package's own after %s", (_name, files) => {
     provision(files);
     expect(existsSync(at(LIST))).toBe(false);
+    expect(existsSync(at(BOOTSTRAP))).toBe(false);
     expect(read(SOURCES)).toBe(THEIRS);
   });
 
   it("is ours when the package's is disabled", () => {
     provision({ sources: `${THEIRS}Enabled: no\n` });
-    expect(read(LIST)).toBe(OURS);
+    expect(read(BOOTSTRAP)).toBe(OURS);
+  });
+
+  const OTHER = "deb https://example.com/apt stable main\n";
+  it.each([
+    ["absent", undefined],
+    ["disabled", `${THEIRS}Enabled: no\n`],
+  ])("leaves somebody else's line alone when the package's file is %s", (_name, sources) => {
+    provision({ list: OTHER, ...(sources === undefined ? {} : { sources }) });
+    expect(read(LIST)).toBe(OTHER);
+  });
+
+  it.each([
+    ["one source", 0, {}],
+    ["the same address declared twice", 1, { list: OURS.replace("linux/chrome/", "linux/chrome-stable/") }],
+    ["none, because it is disabled", 1, { sources: `${THEIRS}Enabled: no\n` }],
+  ])("is counted by declaration: %s", (_name, status, files) => {
+    const all: { list?: string; sources?: string } = { sources: THEIRS, ...files };
+    writeFileSync(at(SOURCES), all.sources ?? "");
+    if (all.list) writeFileSync(at(LIST), all.list);
+    // What apt itself says: one address, once, unless it is disabled.
+    stub("apt-get", all.sources === THEIRS ? "echo https://dl.google.com/linux/chrome-stable/deb/" : "exit 0");
+    const counter = PROVISION.includes("\nchrome_sources_in() {") ? block("chrome_sources_in() {", "# Older versions") : "";
+    expect(run(`${counter}${CHECKER}${block('check "chrome has exactly one apt source"', 'check "chrome runs"')}\nexit "$fail"`).status).toBe(status);
   });
 
   it("keeps a line somebody else put in the file", () => {
@@ -187,17 +247,38 @@ describe("chrome's apt source", () => {
 });
 
 describe("the box's own host keys", () => {
+  const hostKeys = block("ssh_known=", "# ...and the address");
+  const hostKey = (type: string) => {
+    const file = at(`etc/ssh/ssh_host_${type}_key`);
+    spawnSync("ssh-keygen", ["-q", "-t", type, "-N", "", "-C", "root@box", "-f", file]);
+    return readFileSync(`${file}.pub`, "utf8").split(" ").slice(0, 2).join(" ");
+  };
+
   it("are trusted for the loopback, replacing the last ones and nothing else", () => {
-    const hostKeys = block("ssh_known=", "# ...and the address");
-    writeFileSync(at("etc/ssh/ssh_host_ed25519_key.pub"), "ssh-ed25519 NEWKEY root@box\n");
-    writeFileSync(at("etc/ssh/ssh_host_rsa_key.pub"), "ssh-rsa NEWRSA root@box\n");
+    const [ecdsa, ed25519] = [hostKey("ecdsa"), hostKey("ed25519")];
     writeFileSync(at("etc/ssh/ssh_known_hosts"), "example.com ssh-ed25519 KEEP\n127.0.0.1,localhost ssh-ed25519 OLD gjd-remote-loopback\n");
     for (let i = 0; i < 2; i++) expect(run(hostKeys).status).toBe(0);
     expect(read("etc/ssh/ssh_known_hosts")).toBe(
       "example.com ssh-ed25519 KEEP\n" +
-        "127.0.0.1,localhost ssh-ed25519 NEWKEY gjd-remote-loopback\n" +
-        "127.0.0.1,localhost ssh-rsa NEWRSA gjd-remote-loopback\n",
+        `127.0.0.1,localhost ${ecdsa} gjd-remote-loopback\n` +
+        `127.0.0.1,localhost ${ed25519} gjd-remote-loopback\n`,
     );
+  });
+});
+
+describe("the host key rewrite, when a read fails", () => {
+  const hostKeys = block("ssh_known=", "# ...and the address");
+  const BEFORE = "example.com ssh-ed25519 KEEP\nexample.org ssh-ed25519 KEEP2\n";
+
+  it.each([
+    ["the records already there", () => stub("grep", "echo 'example.com ssh-ed25519 KEEP'; exit 2")],
+    ["a host key", () => writeFileSync(at("etc/ssh/ssh_host_rsa_key.pub"), "not a key\n")],
+  ])("stops and leaves the file as it was: %s", (_name, breakIt) => {
+    spawnSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", at("etc/ssh/ssh_host_ed25519_key")]);
+    writeFileSync(at("etc/ssh/ssh_known_hosts"), BEFORE);
+    breakIt();
+    expect(run(hostKeys).status).not.toBe(0);
+    expect(read("etc/ssh/ssh_known_hosts")).toBe(BEFORE);
   });
 });
 

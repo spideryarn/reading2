@@ -517,7 +517,8 @@ the checkout, and steps 7 to 9 are what check those.
 4. **Tailscale** (Greg, a browser): `sudo tailscale up --hostname=spideryarn-box --operator=greg`,
    then the two lines in
    [hetzner-remote-server-box.md § After `tailscale up`](../../docs/project/hetzner-remote-server-box.md#after-tailscale-up-give-the-fleet-dashboard-the-address)
-   that give the dashboard its address. The old server is still listed in the tailnet's admin
+   that give the dashboard its address. On a new volume, write the address but **leave out the
+   restart**: there is no checkout for the dashboard to run from yet, and step 7 starts it. The old server is still listed in the tailnet's admin
    console as a second `spideryarn-box`; remove it there.
 5. **GitHub tokens** (Greg): put the two files back in `/etc/github-tokens/`, mode 0600, owned by
    `greg`. Minting them is [The ceremony](#the-ceremony-greg-once-on-githubcom). Until this is done
@@ -536,8 +537,12 @@ the checkout, and steps 7 to 9 are what check those.
    database are being made from nothing, so this is the slow step.
 7. **The fleet dashboard**: `sudo systemctl restart fleet-dashboard`, which builds the client itself.
    `provision.sh` enables the unit for the next boot and does not start it, because it runs from the
-   checkout and provisioning does not make one. Check:
-   `curl -s http://127.0.0.1:8787/api/state | head -c 200`.
+   checkout and provisioning does not make one. Check, allowing it a minute or two to build; it must
+   print `200` and exit 0:
+
+   ```
+   curl -fsS -o /dev/null -w '%{http_code}\n' --max-time 10 --retry 24 --retry-delay 5 --retry-all-errors http://127.0.0.1:8787/api/state
+   ```
 8. **The Overseer daemon, under `overseer.service`.** `provision.sh` enables the unit, and it will
    not start until it has its key file, so first copy the key out of `.env.local` into
    **`/etc/overseer-secrets.env`, root-owned, mode 0600**, without printing it (Greg approved this

@@ -1157,6 +1157,10 @@ printf 'FLEET_BIND=127.0.0.1,%s\n' "$(tailscale ip -4 | head -n 1)" | sudo tee /
 sudo systemctl restart fleet-dashboard      # provisioning enables the unit for boot
 ```
 
+**On a new, empty volume, leave the restart out**: there is no checkout for the dashboard to run from
+yet. [The README's step 7](../../infra/hetzner/README.md#the-whole-sequence-with-the-steps-no-script-can-do)
+starts it later.
+
 **That order, and it matters.** `EnvironmentFile=` is read when the service *starts*, so a restart
 before the file exists binds loopback and looks fine until somebody picks up a phone. Written first,
 the *first* start after login already has the address.
@@ -1481,10 +1485,7 @@ it on the PNGs a `git commit` carries, so nobody has to remember —
 immediate Claude failure — a bad option, an auth problem — leaves a live login shell and still
 prints `✓ started`. Undecided; raised with Greg 2026-08-31.
 
-**The fresh-boot path has not been shown to work since provisioning was split out of cloud-init**
-(2026-09-01). `gjd-remote provision` has been exercised against the live box; what has not is a
-server built from the new `cloud-init.yaml`, because that needs creating one. Until somebody
-rebuilds, or spends a few cents on a throwaway box, the bootstrap half is verified only by the
-preflight and by reading. The first try, in December 2026, found `cloud-init.yaml` unreadable
-([261224a](../postmortems/261224a-a-rebuild-path-nobody-had-run-since-it-changed.md)); that is fixed.
-Delete this paragraph once a throwaway server has reached `PROVISION OK`.
+**Some of a rebuild has never been rehearsed**: the logins, Tailscale, the Supabase stacks, and a
+re-run on the older live box. The rest was, on 2026-12-24, and any later change to `provision.sh` or
+`cloud-init.yaml` needs it again
+([what was run](../investigations/261223b-hetzner-box-versus-provisioning-audit.md#rehearsed-on-2026-12-24)).

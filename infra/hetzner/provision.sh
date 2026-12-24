@@ -174,15 +174,18 @@ echo "=== swap ==="
 # So raising swap_gb reaches new boxes only. Existing ones need the manual step.
 #
 # Each part is checked for itself, so a run that died between two of them is put
-# right by the next. A /swapfile with no swap signature is a half-made one.
+# right by the next. The file is made under another name and renamed when it is
+# whole, so a half-made one is known by its name and is the only file this ever
+# removes. A /swapfile that will not activate is somebody else's to look at.
 if ! swapon --show=NAME --noheadings | grep -x /swapfile >/dev/null; then
-  if [ "$(blkid -p -s TYPE -o value /swapfile 2>/dev/null || true)" != swap ]; then
-    rm -f /swapfile
-    fallocate -l "${GJD_SWAP_GB}G" /swapfile
-    chmod 600 /swapfile
-    mkswap /swapfile
+  if [ ! -e /swapfile ]; then
+    rm -f /swapfile.gjd-unfinished
+    fallocate -l "${GJD_SWAP_GB}G" /swapfile.gjd-unfinished
+    chmod 600 /swapfile.gjd-unfinished
+    mkswap /swapfile.gjd-unfinished
+    mv /swapfile.gjd-unfinished /swapfile
   fi
-  swapon /swapfile
+  swapon /swapfile || { echo "FATAL: /swapfile exists but is not usable as swap. Not touching it: look, and remove it by hand if it is nobody's" >&2; exit 1; }
 fi
 grep -q '^/swapfile[[:space:]]' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf
@@ -423,26 +426,35 @@ echo "=== chrome ==="
 # amd64 only: this block is wrong on an ARM (CAX) server.
 run 60 "chrome signing key" bash -o pipefail -c 'curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor --yes -o /usr/share/keyrings/google-chrome.gpg'
 chmod 0644 /usr/share/keyrings/google-chrome.gpg
-# This line is only for getting the package. The package then keeps a
+# Our source is only for getting the package. The package then keeps a
 # google-chrome.sources of its own, and ours goes once theirs is usable, so there
-# is one source and not two.
+# is one source and not two. Ours has its own file, so nobody else's is written.
+chrome_bootstrap=/etc/apt/sources.list.d/gjd-chrome-bootstrap.list
 chrome_list=/etc/apt/sources.list.d/google-chrome.list
 chrome_sources=/etc/apt/sources.list.d/google-chrome.sources
-chrome_package_source_usable() {
-  grep -qs '^URIs:.*dl\.google\.com/linux/chrome' "$chrome_sources" &&
-    ! grep -qiE '^Enabled:[[:space:]]*(no|false|off|0)' "$chrome_sources"
+# One line of output per ACTIVE Chrome source in the files named.
+chrome_sources_in() {
+  for f in "$@"; do
+    [ -f "$f" ] || continue
+    case "$f" in
+      *.sources) awk 'BEGIN { RS = "" } { t = tolower($0) } t ~ /(^|\n)uris:[^\n]*dl\.google\.com\/linux\/chrome(-stable)?\// && t !~ /(^|\n)enabled:[ \t]*(no|false|off|0)/ { print FILENAME }' "$f" ;;
+      *) awk '$1 == "deb" && /dl\.google\.com\/linux\/chrome(-stable)?\// { print FILENAME }' "$f" ;;
+    esac
+  done
 }
-if ! chrome_package_source_usable; then
-  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > "$chrome_list"
+# Older versions of this script wrote our line, http or https, into the package's
+# own .list. Take out that line and nothing else.
+if [ -f "$chrome_list" ]; then
+  grep -vE '^deb \[arch=amd64 signed-by=/usr/share/keyrings/google-chrome\.gpg\] https?://dl\.google\.com/linux/chrome/deb/ stable main$' \
+    "$chrome_list" > "$chrome_list.new" || [ $? -eq 1 ]
+  if [ -s "$chrome_list.new" ]; then mv "$chrome_list.new" "$chrome_list"; else rm -f "$chrome_list.new" "$chrome_list"; fi
+fi
+if [ -z "$(chrome_sources_in "$chrome_sources")" ]; then
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > "$chrome_bootstrap"
 fi
 run 180 "apt update" bash -c 'apt-get -o DPkg::Lock::Timeout=600 --error-on=any -y update'
 run 300 "install chrome" bash -c 'apt-get -o DPkg::Lock::Timeout=600 -y install google-chrome-stable'
-if chrome_package_source_usable && [ -f "$chrome_list" ]; then
-  # Only the line this script writes, http or https; anything else in it stays.
-  grep -vE '^deb \[arch=amd64 signed-by=/usr/share/keyrings/google-chrome\.gpg\] https?://dl\.google\.com/linux/chrome/deb/ stable main$' \
-    "$chrome_list" > "$chrome_list.new" || true
-  if [ -s "$chrome_list.new" ]; then mv "$chrome_list.new" "$chrome_list"; else rm -f "$chrome_list.new" "$chrome_list"; fi
-fi
+if [ -n "$(chrome_sources_in "$chrome_sources")" ]; then rm -f "$chrome_bootstrap"; fi
 
 echo "=== playwright ==="
 # The SYSTEM PACKAGES a browser needs -- shared libraries, and also Playwright's
@@ -1403,10 +1415,16 @@ EOF
 # and ssh accepts a key that either file vouches for, so the true keys go there,
 # read off this machine and not over the network. Nobody's known_hosts is edited.
 ssh_known=/etc/ssh/ssh_known_hosts
-touch "$ssh_known"
-grep -v ' gjd-remote-loopback$' "$ssh_known" > "$ssh_known.new" || true
+# A failed read must stop here, not pass for "no other records" and lose them.
+if [ -e "$ssh_known" ]; then
+  grep -v ' gjd-remote-loopback$' "$ssh_known" > "$ssh_known.new" || [ $? -eq 1 ]
+else
+  : > "$ssh_known.new"
+fi
 for key in /etc/ssh/ssh_host_*_key.pub; do
-  echo "127.0.0.1,localhost $(cut -d' ' -f1,2 "$key") gjd-remote-loopback" >> "$ssh_known.new"
+  ssh-keygen -l -f "$key" >/dev/null
+  key_fields=$(cut -d' ' -f1,2 "$key")
+  echo "127.0.0.1,localhost $key_fields gjd-remote-loopback" >> "$ssh_known.new"
 done
 chmod 0644 "$ssh_known.new"
 mv "$ssh_known.new" "$ssh_known"
@@ -2917,8 +2935,11 @@ else
 fi
 
 check "/home is the volume"      'test "$(stat -c %d /home)" = "$(stat -c %d /mnt/data/home)"'
-check "swap active"              'swapon --show | grep -q swapfile'
-check "swap comes back at boot"  'grep -q "^/swapfile[[:space:]]" /etc/fstab'
+check "swap active"              'swapon --show=NAME --noheadings | grep -qx /swapfile'
+swap_in_fstab() {
+  awk '$1 == "/swapfile" && $3 == "swap" && $4 != "" && $4 !~ /(^|,)noauto(,|$)/ { ok = 1 } END { exit !ok }' /etc/fstab
+}
+check "swap comes back at boot"  'swap_in_fstab'
 if [ -z "$apt_not_restored" ]; then
   say "ok   apt jobs running again"
 else
@@ -3153,8 +3174,9 @@ PROBE
 chmod 0644 "$CODEX_CFG_PROBE"
 check "codex accepts a repo-shaped [permissions] config" 'timeout 180 su - '"$USER_NAME"' -c "bash '"$CODEX_CFG_PROBE"'"'
 rm -f "$CODEX_CFG_PROBE"
-# Asked of apt itself, so a disabled source does not count and a second one does.
-check "chrome has exactly one apt source" 'test "$(apt-get indextargets --format "\$(REPO_URI)" "Identifier: Packages" | grep "dl.google.com/linux/chrome" | sort -u | wc -l)" -eq 1'
+# Counted by declaration, because two files can declare one address.
+check "chrome has exactly one apt source" 'test "$(chrome_sources_in /etc/apt/sources.list /etc/apt/sources.list.d/* | wc -l)" -eq 1'
+check "apt can use the chrome source" 'apt-get indextargets --format "\$(REPO_URI)" "Identifier: Packages" | grep -qE "dl.google.com/linux/chrome(-stable)?/"'
 check "chrome runs"              'timeout 30 su - '"$USER_NAME"' -c "google-chrome --version"'
 # Was: `playwright cr --version || ls ~/.cache/ms-playwright/.../chrome`. Both
 # halves were wrong. The `||` put the WEAK test first -- `cr --version` prints
