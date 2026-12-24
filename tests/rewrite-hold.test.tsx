@@ -118,7 +118,15 @@ vi.mock("../src/web/useExperimental.js", () => ({
 }));
 
 vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({ dictation: { supported: false }, readOnly: false, busy: false, toggle: () => {} }),
+  /* `submit` on an idle box runs the box's own action at once, as the real one
+     does: Illustrated's Paint again goes through it since 2026-12-23. */
+  useDictationField: (options: { onDone?: () => unknown }) => ({
+    dictation: { supported: false },
+    readOnly: false,
+    busy: false,
+    toggle: () => {},
+    submit: () => void options.onDone?.(),
+  }),
 }));
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,

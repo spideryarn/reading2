@@ -71,6 +71,21 @@ describe("never submitted", () => {
     d.markFresh(A);
     expect(d.isFresh(A), "a submitted conversation was called never-submitted again").toBe(false);
   });
+
+  it("stays revoked when the server corrects a submitted guide's id", () => {
+    const d = createChatDrafts();
+    d.setGuide(A);
+    expect(d.unsentGuide()).toBe(A);
+    d.submitted(A);
+    d.markFresh(B);
+    d.moveThread(A, B);
+    expect(d.guide()).toBe(B);
+    expect(d.unsentGuide(), "a corrected submitted guide was called unsent again").toBeUndefined();
+    d.markFresh(B);
+    expect(d.isFresh(B), "the corrected id regained permission to be recreated").toBe(false);
+    d.markFresh(A);
+    expect(d.isFresh(A), "the abandoned id regained permission to be recreated").toBe(false);
+  });
 });
 
 describe("the other three things it holds", () => {

@@ -80,6 +80,7 @@ export const FAQ_IDS = [
   "faq-is-the-ai-reading-for-me",
   "faq-why-slow-first-time",
   "faq-does-a-mode-use-my-allowance",
+  "faq-who-sees-what-i-type",
   "faq-missing-parts",
   "faq-beyond-the-article",
   "faq-older-profile",
@@ -155,7 +156,7 @@ export function helpAnchorKind(anchor: HelpAnchor): HelpAnchorKind {
 
 /**
  * **The page the questions share**: `/help/questions`, each question a section
- * of it under its own `faq-…` id. A page per question would be eight pages of
+ * of it under its own `faq-…` id. A page per question would be nine pages of
  * one paragraph each (the plan, § What was passed over). Not an anchor: nothing
  * links to the page as a whole but Help's own contents.
  */
