@@ -1,6 +1,6 @@
 ---
-title: Does opening a mode use up my allowance?
-keywords: count charge generate rerun free quota
+title: Does opening a mode cost me anything?
+keywords: use up allowance count charge generate rerun free quota
 ---
 
 No. Your allowance counts the articles you *add*. Opening modes, generating them, chatting, and

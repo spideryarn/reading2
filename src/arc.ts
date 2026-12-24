@@ -42,7 +42,7 @@ import { anthropicCallFailed } from "./anthropic-call.js";
 import type { Article } from "./article-input.js";
 import { budgetFor } from "./token-budget.js";
 import type { Arc, ArcEntry, Tree, TreeNode } from "./types.js";
-import { parseJsonAnswer } from "./parse-json.js";
+import { MalformedJson, parseJsonAnswer } from "./parse-json.js";
 import {
   assertNoBlockIdEnums,
   validateAnthropicJsonSchema,
@@ -54,6 +54,10 @@ import { isBodyEvidence } from "./block-policy.js";
    that imports it from here is unchanged. */
 import { partsOf } from "./tree-parts.js";
 export { fitsTree, partsOf } from "./tree-parts.js";
+import { stageFailure } from "./job-failure.js";
+import { log } from "./log.js";
+import { ARC_UNUSABLE } from "./messages.js";
+import { reaskReserveMs } from "./structure.js";
 import { plainWords } from "./plain-words.js";
 import { paperwork } from "./paperwork.js";
 import { articleFingerprint, type BlockFingerprint, type MetaFingerprint } from "./source-hash.js";
@@ -202,6 +206,29 @@ function renderPrompt(tree: Tree): string {
 ${skeleton}`;
 }
 
+/** The model's sentence count is not the part count. Two numbers, so its message is safe anywhere. */
+export class ArcCountMismatch extends Error {
+  constructor(sentences: number, parts: number) {
+    super(
+      `Model returned ${sentences} arc sentences for ${parts} parts. ` +
+        `Refusing to guess which part each belongs to.`,
+    );
+    this.name = "ArcCountMismatch";
+  }
+}
+
+/** An answer that arrived whole and cannot be used, which a second draw usually fixes. */
+const isUnusableAnswer = (err: unknown): err is Error =>
+  err instanceof ArcCountMismatch || err instanceof MalformedJson || err instanceof ArcShapeMismatch;
+
+/** Fixed words only: the rejected value may contain private article text. */
+class ArcShapeMismatch extends Error {
+  constructor() {
+    super("The arc response must contain an array of strings.");
+    this.name = "ArcShapeMismatch";
+  }
+}
+
 /**
  * Pair the model's sentences with the parts they belong to.
  *
@@ -220,12 +247,7 @@ export function buildArc(
   power: ModelPower,
 ): Arc {
   const parts = partsOf(tree);
-  if (sentences.length !== parts.length) {
-    throw new Error(
-      `Model returned ${sentences.length} arc sentences for ${parts.length} parts. ` +
-        `Refusing to guess which part each belongs to.`,
-    );
-  }
+  if (sentences.length !== parts.length) throw new ArcCountMismatch(sentences.length, parts.length);
   const entries: ArcEntry[] = parts.map((p, i) => ({
     range: p.range,
     // In range because the lengths were checked equal immediately above; that
@@ -311,7 +333,15 @@ export function isStale(
  * the input in it.
  */
 function parseJson(raw: string): { arc: string[] } {
-  return parseJsonAnswer(raw, "the arc response");
+  const parsed = parseJsonAnswer<unknown>(raw, "the arc response");
+  /* The schema sent to the provider is not runtime validation. In particular,
+     an object with a model-supplied `length` must never reach the count
+     diagnostic, which is certified as authored for Sentry below. */
+  if (
+    typeof parsed !== "object" || parsed === null || !("arc" in parsed) ||
+    !Array.isArray(parsed.arc) || !parsed.arc.every((sentence: unknown) => typeof sentence === "string")
+  ) throw new ArcShapeMismatch();
+  return { arc: parsed.arc };
 }
 
 /** The one closed array shape the prompt asks for and `buildArc` consumes. */
@@ -343,7 +373,8 @@ export interface ArcRun {
 }
 
 /**
- * Stage 5b over one article: a single model call, and the arc it returns.
+ * Stage 5b over one article: one model call, or two when the first answer
+ * cannot be used, and the arc it returns.
  *
  * **It writes nothing.** It used to drop `arc.json` next to the tree it was
  * written against, which works on a laptop and cannot work through a store that
@@ -382,6 +413,8 @@ export async function generateArc(opts: {
   cacheArticle?: boolean;
   /** Which capable model writes it — the article's High-powered AI setting (plan 260930f). */
   power: ModelPower;
+  /** When the claim ends, so a second call is not started without room for it. `StepContext.deadlineAt`. */
+  deadlineAt?: number;
 }): Promise<ArcRun> {
   /* `meta` is `null` when the article has no metadata, and that is a state
      rather than a failure — the head of the prompt simply loses its lines, and
@@ -422,66 +455,106 @@ export async function generateArc(opts: {
      whole article** — and, for a non-JSON error response, the raw upstream
      body. Neither goes through Pino, so neither can be redacted, and
      `anthropicCallFailed` never sees them. See docs/project/logging.md. */
-  let message: Anthropic.Message;
-  try {
-    const call = streamMessage("arc", withMessagesJsonSchema({
-      max_tokens: maxTokens,
-      thinking: { type: "adaptive" },
-      output_config: { effort: effortFor("arc") },
-      /* Article first, instructions second — the cache prefix starts at the top of
-         the request, so anything stage-specific ahead of the article stops two
-         stages ever matching. docs/plans/260826g-prompt-caching.md. */
-      system: [
-        {
-          type: "text" as const,
-          text: articleText(meta, evidence),
-          ...(opts.cacheArticle ? { cache_control: { type: "ephemeral" as const } } : {}),
-        },
-        { type: "text" as const, text: SYSTEM },
-      ],
-      messages: [{ role: "user", content: renderPrompt(tree) }],
-    }, ARC_OUTPUT_SCHEMA), { power: opts.power, ...(opts.signal ? { signal: opts.signal } : {}) });
+  const ask = async (attempt = ""): Promise<Anthropic.Message> => {
+    let message: Anthropic.Message;
+    try {
+      const call = streamMessage("arc", withMessagesJsonSchema({
+        max_tokens: maxTokens,
+        thinking: { type: "adaptive" },
+        output_config: { effort: effortFor("arc") },
+        /* Article first, instructions second — the cache prefix starts at the top of
+           the request, so anything stage-specific ahead of the article stops two
+           stages ever matching. docs/plans/260826g-prompt-caching.md. */
+        system: [
+          {
+            type: "text" as const,
+            text: articleText(meta, evidence),
+            ...(opts.cacheArticle ? { cache_control: { type: "ephemeral" as const } } : {}),
+          },
+          { type: "text" as const, text: SYSTEM },
+        ],
+        messages: [{ role: "user", content: renderPrompt(tree) }],
+      }, ARC_OUTPUT_SCHEMA), { power: opts.power, ...(opts.signal ? { signal: opts.signal } : {}) });
 
-    if (opts.onProgress) {
-      const report = opts.onProgress;
-      let chars = 0;
-      let last = 0;
-      call.onText((delta) => {
-        chars += delta.length;
-        const now = Date.now();
-        if (now - last < 500) return;
-        last = now;
-        report(`${parts.length} parts, ${Math.round(chars / 1000)}k characters so far`);
-      });
+      if (opts.onProgress) {
+        const report = opts.onProgress;
+        let chars = 0;
+        let last = 0;
+        call.onText((delta) => {
+          chars += delta.length;
+          const now = Date.now();
+          if (now - last < 500) return;
+          last = now;
+          report(`${attempt}${parts.length} parts, ${Math.round(chars / 1000)}k characters so far`);
+        });
+      }
+
+      /* `call.finalMessage()`, never `call.stream.finalMessage()` — the wrapper is
+         what records what this call cost. The stream's own method works and
+         records nothing. See src/messages-stream.ts. */
+      message = await call.finalMessage();
+    } catch (err) {
+      throw anthropicCallFailed(err);
     }
+    return message;
+  };
+  const read = (message: Anthropic.Message): Arc =>
+    buildArc(
+      parseJson(finishedText(message, "arc", maxTokens, answerTokens)).arc,
+      tree,
+      tree.slug,
+      inputFingerprint(blocks, tree, meta),
+      opts.power,
+    );
 
-    /* `call.finalMessage()`, never `call.stream.finalMessage()` — the wrapper is
-       what records what this call cost. The stream's own method works and
-       records nothing. See src/messages-stream.ts. */
-    message = await call.finalMessage();
-  } catch (err) {
-    throw anthropicCallFailed(err);
+  /* **An answer with the wrong number of sentences is asked for once more.**
+     The count is refused rather than guessed at (`buildArc`), and until
+     2026-12-24 the one refusal ended the job: 10 sentences for 9 parts, 1 call
+     in 12 on the article measured. Once, never a loop, on `structure`'s terms:
+     only for an answer that arrived whole and cannot be read (a truncation, a
+     refusal and a transport error keep their own handling), not after an abort,
+     and only with room left in the claim.
+     docs/plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md. */
+  const messages = [await ask()];
+  let arc: Arc;
+  try {
+    arc = read(messages[0]!);
+  } catch (first) {
+    if (!isUnusableAnswer(first) || opts.signal?.aborted) throw first;
+    const left = opts.deadlineAt === undefined ? Infinity : opts.deadlineAt - Date.now();
+    if (left < reaskReserveMs(Date.now() - started)) throw unusable(first);
+    log("pipeline").warn({ slug: tree.slug, err: first }, "the arc could not be used; asking for it once more");
+    opts.onProgress?.("the first answer could not be used; asking again");
+    const second = await ask("asking again: ");
+    messages.push(second);
+    try {
+      arc = read(second);
+    } catch (err) {
+      throw isUnusableAnswer(err) ? unusable(err) : err;
+    }
   }
-  const raw = finishedText(message, "arc", maxTokens, answerTokens);
-
-
-  const arc = buildArc(
-    parseJson(raw).arc,
-    tree,
-    tree.slug,
-    inputFingerprint(blocks, tree, meta),
-    opts.power,
-  );
+  const spent = (tokens: (usage: Anthropic.Usage) => number | null): number =>
+    messages.reduce((sum, m) => sum + (tokens(m.usage) ?? 0), 0);
 
   return {
     arc,
     model: generatorFor(opts.power),
     parts,
     blocks: blocks.length,
-    inputTokens: message.usage.input_tokens,
-    outputTokens: message.usage.output_tokens,
-    cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
-    cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+    inputTokens: spent((u) => u.input_tokens),
+    outputTokens: spent((u) => u.output_tokens),
+    cacheReadTokens: spent((u) => u.cache_read_input_tokens),
+    cacheWriteTokens: spent((u) => u.cache_creation_input_tokens),
     elapsedMs: Date.now() - started,
   };
+}
+
+/**
+ * The step's failure when no usable arc came back. **A miscount goes to Sentry
+ * with its two numbers**, because the log that held them is gone in a day and
+ * the next person to ask what went wrong will ask later than that. A
+ * `MalformedJson`'s message is written for the log, so it stays there.
+ */
+function unusable(err: Error): Error {
+  return stageFailure(ARC_UNUSABLE, err instanceof ArcCountMismatch ? { authored: err.message } : err.message);
 }

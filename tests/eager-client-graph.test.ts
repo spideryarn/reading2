@@ -364,6 +364,7 @@ const NOT_ROUTE_ROOTS = new Map<string, string>([
     "lazy for its 210 KB of NDJSON, not because it is administrator-only — a reader's page",
   ],
   ["src/web/help/HelpPage.tsx", "lazy because it is prose read when stuck — a reader's page"],
+  ["src/web/GuideAnswers.tsx", "the guide's tour draws a few Help pages, and Help's renderer brings them all"],
   ["temml", "maths rendering, fetched when an article has TeX (src/web/maths.ts)"],
   ["temml/dist/Temml-Local.css", "temml's stylesheet, beside it"],
 ]);
@@ -975,6 +976,13 @@ describe("the eager client graph", () => {
        `main.js` were ever imported statically there, Sentry would be started
        after the module that throws. */
     expect([...closure.dynamic].map(rel)).toContain("src/web/main.tsx");
+  });
+
+  it("keeps the guide's answers and Help's renderer and corpus out of the first download", () => {
+    expect(inClosure("src/web/GuideTour.tsx")).toBe(true);
+    for (const file of ["src/web/GuideAnswers.tsx", "src/web/help/help-markdown.tsx", "src/web/help/help-pages.ts"]) {
+      expect(inClosure(file), why(file)).toBe(false);
+    }
   });
 
   it("classifies every lazy chunk the reader's graph opens", () => {

@@ -307,13 +307,12 @@ describe("the guide's greeting", () => {
     expect(host.textContent).toContain("Hi, I'm your guide to Attention Is All You Need.");
     expect(host.textContent).toContain("Why are you reading it?");
     expect(host.querySelector("textarea#guide-purpose")).toBeNull();
-    /* The three ways in, whatever is stored (plan 261009u), as words a reader
-       sees: plan 261019p put "What is this piece about?" among them. */
+    /* Two questions to press, whatever is stored (plan 261224b, after 261009u's
+       three), the newcomer's first one first. */
     expect(startLabels()).toEqual([...GUIDE_STARTS]);
     expect([...GUIDE_STARTS]).toEqual([
-      "Where should I start?",
       "What is this piece about?",
-      "Help me work out what I want from this",
+      "Where should I start?",
     ]);
     expect(host.querySelector("h2")?.textContent).toBe("Guide");
     /* With the guide's compass, as in the bar and in Chat's list (plan 261010g). */
@@ -329,7 +328,7 @@ describe("the guide's greeting", () => {
     expect(host.textContent).toContain("Why are you reading it?");
   });
 
-  it("offers the three starts, and asks nothing, when a reason is stored; a press sends its words", async () => {
+  it("offers the starts, and asks nothing, when a reason is stored; a press sends its words", async () => {
     reader = { ...reader, purpose: "I review for a journal" };
     await greeting();
     expect(host.textContent).toContain("You said you're reading it because “I review for a journal”.");

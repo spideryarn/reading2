@@ -118,7 +118,8 @@ vi.mock("../src/web/useExperimental.js", () => ({
 }));
 
 vi.mock("../src/web/useDictationField.js", () => ({
-  // `submit` on an idle box is the done action at once, as in the real hook.
+  /* `submit` on an idle box runs the box's own action at once, as the real one
+     does: Illustrated's Paint again goes through it since 2026-12-23. */
   useDictationField: (options: { onDone?: () => unknown }) => ({
     dictation: { supported: false },
     readOnly: false,

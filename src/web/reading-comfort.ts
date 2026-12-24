@@ -52,7 +52,8 @@ function setting<V extends string>(
 export type Brightness = "full" | "dim" | "dimmer" | "dimmest";
 export type TextSize = "default" | "large" | "larger" | "largest";
 
-/** The first value of each is its default. */
+/** The first value of each is its default. Text size runs from smallest to
+    largest, and the command bar steps along it (text-size-commands.ts). */
 export const BRIGHTNESS = setting<Brightness>("spya.brightness", "data-brightness", [
   "full",
   "dim",
@@ -65,6 +66,14 @@ export const TEXT_SIZE = setting<TextSize>("spya.text-size", "data-text-size", [
   "larger",
   "largest",
 ]);
+
+/** What /profile and the command bar (text-size-commands.ts) both call each size. */
+export const TEXT_SIZE_LABEL: Record<TextSize, string> = {
+  default: "Default",
+  large: "Large",
+  larger: "Larger",
+  largest: "Largest",
+};
 
 const SETTINGS: readonly ComfortSetting<string>[] = [BRIGHTNESS, TEXT_SIZE];
 
@@ -159,7 +168,7 @@ function subscribe(l: () => void): () => void {
   return () => listeners.delete(l);
 }
 
-/** The current choice, for the /profile control. */
+/** The current choice, for the /profile control and the command bar. */
 export function useComfort<V extends string>(s: ComfortSetting<V>): V {
   return useSyncExternalStore(subscribe, () => readComfort(s), () => s.fallback);
 }

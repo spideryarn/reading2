@@ -1,0 +1,13 @@
+{
+  "fixture": "openreview-challenge",
+  "file": "openreview_challenge.html",
+  "note": "NOT AN ARTICLE — OpenReview's own page around Cloudflare Turnstile, which openreview.net/pdf redirected src/fetch.ts's fetchDocument to (/challenge?redirect=…) on 2026-12-24 (and a reader's import on 2026-10-26). 146 characters of it read as article text, so it was refused by the capability floor, whose sentence sends the reader back to the address, until src/challenge-page.ts recognised it. NO EDIT TO THE BYTES: no IP address or personal data; the Turnstile sitekey is the public one the site sends everybody. docs/plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md.",
+  "mustContain": [],
+  "mustNotContain": [
+    {
+      "text": "Complete the check below to continue to OpenReview",
+      "why": "the check's own words"
+    }
+  ],
+  "notAnArticle": true
+}

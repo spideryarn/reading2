@@ -140,6 +140,14 @@ export interface ChatDrafts {
    */
   guide(): string | undefined;
   setGuide(id: string): void;
+  /**
+   * **The guide this tab began and has sent nothing to**, or `undefined`. It
+   * exists nowhere but here once its band has gone, so Chat's arrival begins it
+   * again when the reader comes back to it (plan 261224b). Not one that was
+   * submitted to: that may be the server's by now, and beginning it again would
+   * lose what was said.
+   */
+  unsentGuide(): string | undefined;
 
   /** Whether any box holds words — more than spaces — right now. */
   holdsWords(): boolean;
@@ -162,6 +170,7 @@ export function createChatDrafts(): ChatDrafts {
   let guide: string | undefined;
   return {
     guide: () => guide,
+    unsentGuide: () => (guide !== undefined && !spent.has(guide) ? guide : undefined),
     setGuide(id) {
       guide = id;
     },
@@ -188,6 +197,12 @@ export function createChatDrafts(): ChatDrafts {
       if (row !== undefined) threadRows.set(to, row);
       threadRows.delete(from);
       fresh.delete(from);
+      /* A server-corrected id is still the conversation that was submitted
+         to. Keep the old tombstone too: neither spelling may become fresh. */
+      if (spent.has(from)) {
+        spent.add(to);
+        fresh.delete(to);
+      }
       const origin = origins.get(from);
       if (origin !== undefined) origins.set(to, origin);
       origins.delete(from);

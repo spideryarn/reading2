@@ -30,8 +30,8 @@ import { positionToWrite, readingRow, type Section } from "../position.js";
 import { noteReadingPlace } from "../last-view.js";
 import { beginJump, beginReturn, type JumpEnded } from "../keynav.js";
 import type { JumpAim } from "../flash.js";
-import { rowsForBlockIds } from "../rows.js";
-import { isFoldedAway, isRowHidden, subscribeFold, visibleNear } from "../fold.js";
+import { blockRow, rowsForBlockIds } from "../rows.js";
+import { isContentHidden, isFoldedAway, isRowHidden, subscribeFold, visibleNear } from "../fold.js";
 
 /**
  * Reading position, both ways: the URL scrolls the page, and the page writes the
@@ -58,6 +58,8 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
   const replayArrival = useRef<BlockId | null | undefined>(undefined);
   /** The last value the spy itself wrote, which the address may not show for another 300ms — § `notePlace`. */
   const wrote = useRef<BlockId | null | undefined>(undefined);
+  /** The paragraph `notePlace` last named, and the `?at=` it was under — what the re-anchor below goes back to. */
+  const noted = useRef<{ at: BlockId; block: BlockId } | null>(null);
   /* The article's block → row index. The spy needs it to ask which section the
      address's current value lies in, which is no longer the same question as
      what the value *is*: a jump may have put a paragraph there. One pass over
@@ -107,10 +109,18 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
    * agreed with the loss.
    *
    * This is the other way round. On a layout change the **address is the truth**
-   * and the page is put back under it. `?at=` is section-granular
-   * (position.ts § `positionToWrite` writes only when the section changes), so
-   * what is restored is the section rather than the sentence — the precision
-   * this app has, and the same precision a reload gives.
+   * and the page is put back under it. `?at=` usually names the start of
+   * the section (position.ts § `positionToWrite` writes only when the section
+   * changes), so within it the page goes back to the paragraph the spy last
+   * noted at the reading line, which is what a reopen restores too.
+   *
+   * **The paragraph since 2026-12-24** (plan 261224c): the command bar's text
+   * size rows rewrap the article under somebody partway down a section, and
+   * each press went back to the section's start, screens above. The note is
+   * used only under the `?at=` it was made for, with no glide on its way
+   * elsewhere, and while its row is drawn: `scrollToBlock` opens a fold to
+   * reach what is in it, and does nothing for a row that has gone.
+   * A deliberate jump or return also discards the note, even if `?at=` stays the same.
    *
    * ## The three things that decide whether it acts
    *
@@ -178,8 +188,10 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
        (`realignArrival`). */
     if (realignArrival()) return;
     if (at === null) return; // nothing to hold at the top
+    const place = glideTarget() === null && noted.current?.at === at ? noted.current.block : at;
+    const drawn = blockRow(place) !== null && !isContentHidden(place);
     abandonScroll();
-    scrollToBlock(at, "auto");
+    scrollToBlock(drawn ? place : at, "auto");
   }, [layoutKey, at]);
 
   // Page → URL, once the reader stops moving.
@@ -224,7 +236,8 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
       );
       const id = row === null ? undefined : blocks[row]?.id;
       const block = id === undefined ? null : (visibleNear(id) as BlockId | null);
-      noteReadingPlace({ at, block: block ?? at });
+      noted.current = { at, block: block ?? at };
+      noteReadingPlace(noted.current);
     };
     let frame = 0;
     const measure = () => {
@@ -383,7 +396,12 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
       const moved = beginJump(blocks, blockId, (id) => {
         void setAt(id, { history: "push", limitUrlUpdates: throttle(0) });
       }, aim, ended);
-      if (moved) synced.current = blockId;
+      if (moved) {
+        synced.current = blockId;
+        /* As in `returnToOrigin`: with reduced motion this move is instant too,
+           so no glide says the note is out of date. */
+        noted.current = null;
+      }
     },
     [blocks, setAt],
   );
@@ -396,7 +414,12 @@ export function useReadingPosition(sections: Section[], blocks: Block[], layoutK
     const at = beginReturn((id) => {
       void setAt(id, { history: "push", limitUrlUpdates: throttle(0) });
     });
-    if (at !== undefined) synced.current = at;
+    if (at !== undefined) {
+      synced.current = at;
+      /* A return moves instantly and may leave ?at= unchanged. Until the
+         spy measures again, its paragraph belongs to before that move. */
+      noted.current = null;
+    }
   }, [setAt]);
 
   // `at` goes out as well as `jumpTo` because it is half of the answer to

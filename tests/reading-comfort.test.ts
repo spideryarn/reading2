@@ -187,6 +187,10 @@ describe("no font size in px outside the allowlist", () => {
       declarations: ["font-size: 10px", "font-size: 10px", "font-size: 10px"],
       reason: "Force's node labels: diagram.ts budgets each label's width in px",
     },
+    "src/web/styles/mode-band.css": {
+      declarations: ["font: 600 11px var(--font-ui)", "font-size: 7px"],
+      reason: "the guide's mode sketches: units of the drawing's viewBox, which scales with its rem-sized box",
+    },
   };
   const dirs = ["styles", "src/web/styles"];
   const files = dirs.flatMap((d) =>

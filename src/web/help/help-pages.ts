@@ -80,6 +80,7 @@ import modeMarginaliaMd from "./pages/modes/marginalia.md?raw";
 import faqIsTheAiReadingForMeMd from "./pages/questions/faq-is-the-ai-reading-for-me.md?raw";
 import faqWhySlowFirstTimeMd from "./pages/questions/faq-why-slow-first-time.md?raw";
 import faqDoesAModeUseMyAllowanceMd from "./pages/questions/faq-does-a-mode-use-my-allowance.md?raw";
+import faqWhoSeesWhatITypeMd from "./pages/questions/faq-who-sees-what-i-type.md?raw";
 import faqMissingPartsMd from "./pages/questions/faq-missing-parts.md?raw";
 import faqBeyondTheArticleMd from "./pages/questions/faq-beyond-the-article.md?raw";
 import faqOlderProfileMd from "./pages/questions/faq-older-profile.md?raw";
@@ -141,6 +142,7 @@ export const HELP_FAQ_FILES: Record<FaqId, string> = {
   "faq-is-the-ai-reading-for-me": faqIsTheAiReadingForMeMd,
   "faq-why-slow-first-time": faqWhySlowFirstTimeMd,
   "faq-does-a-mode-use-my-allowance": faqDoesAModeUseMyAllowanceMd,
+  "faq-who-sees-what-i-type": faqWhoSeesWhatITypeMd,
   "faq-missing-parts": faqMissingPartsMd,
   "faq-beyond-the-article": faqBeyondTheArticleMd,
   "faq-older-profile": faqOlderProfileMd,

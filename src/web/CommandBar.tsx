@@ -182,6 +182,8 @@ import { keepDictation } from "./dictation-keep.js";
 import { type DictationContext, useReaderTranscriber } from "./dictation-upload.js";
 import { setAppearance, useAppearance } from "./appearance.js";
 import { appearanceRows } from "./appearance-commands.js";
+import { setComfort, TEXT_SIZE, useComfort } from "./reading-comfort.js";
+import { textSizeRows } from "./text-size-commands.js";
 import type { ExperimentalSaveOutcome, ExperimentalSetting } from "./experimental-store.js";
 import { isImeComposing } from "./key-chord.js";
 import { useDictationField } from "./useDictationField.js";
@@ -2127,6 +2129,9 @@ export function CommandBar({
   /* The appearance in force, for which of its three rows is marked `current`
      (appearance-commands.ts). The store's own hook, as /profile reads it. */
   const appearance = useAppearance();
+  /* The same for the text size, whose rows also step from it: a stale one
+     would make a second Enter repeat the first step. */
+  const textSize = useComfort(TEXT_SIZE);
   /* Read once: the pointer is the device's and does not change under the bar. */
   const [extensionStore] = useState(extensionStoreHere);
   const pickable = useMemo(
@@ -2150,8 +2155,9 @@ export function CommandBar({
       /* Typed-only too, and last for the same reason. No gate of their own:
          the choice is the device's, and the write is synchronous. */
       ...appearanceRows(appearance, setAppearance),
+      ...textSizeRows(textSize, (size) => setComfort(TEXT_SIZE, size)),
     ],
-    [modes, experimental, diagram, article, openComments, openFeedback, queue, appearance, extensionStore],
+    [modes, experimental, diagram, article, openComments, openFeedback, queue, appearance, textSize, extensionStore],
   );
   /**
    * **The administrator's rows, after everything else** (admin-commands.ts,
@@ -3207,6 +3213,9 @@ export function CommandBar({
                    element with an interactive role and no `tabIndex` at all is
                    reachable by nothing, which Biome is right to refuse. */
                 tabIndex={-1}
+                /* `-1` still takes focus from a press, and a row that leaves
+                   the bar open would then leave Enter and typing going nowhere. */
+                onMouseDown={(e) => e.preventDefault()}
                 /* A mouse or a finger selects **and** activates, in one press.
                    Selecting first is what makes the highlight follow the press
                    rather than lag a frame behind it. */

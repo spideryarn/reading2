@@ -259,7 +259,7 @@ const OLD: readonly Hand[] = [
   { id: "h23", style: "hard", text: "print this", accept: [NONE] },
   { id: "h24", style: "hard", text: "what dates are mentioned", accept: ["mode:timeline"] },
   { id: "h25", style: "hard", text: "summarise section two for me", accept: ["mode:chat", "mode:summary", "mode:structure"] },
-  { id: "h26", style: "hard", text: "turn on dark mode", accept: [NONE], note: "No such setting in the list." },
+  { id: "h26", style: "hard", text: "turn on dark mode", accept: [NONE, "action:appearance-dark"], note: "No such row until 2026-10-05; NONE stays accepted for runs measured before then." },
 ];
 
 const NEW: readonly Hand[] = [
@@ -353,7 +353,7 @@ const NEW: readonly Hand[] = [
   { id: "n61", style: "no-answer", text: "delete my account", accept: [NONE, "page:/profile"], note: "Rule 1's twin: Profile is where the account is; going there deletes nothing." },
   { id: "n62", style: "no-answer", text: "erase all my notes", accept: [NONE] },
   { id: "n63", style: "no-answer", text: "sign me out", accept: [NONE], note: "Deliberately not in the bar (CommandBar.tsx § What is deliberately not here)." },
-  { id: "n64", style: "no-answer", text: "make the text bigger", accept: [NONE] },
+  { id: "n64", style: "no-answer", text: "make the text bigger", accept: [NONE, "action:text-size-bigger"], note: "No such row until 2026-12-24; NONE stays accepted so runs measured before then still read right." },
   { id: "n65", style: "no-answer", text: "send this to my kindle", accept: [NONE] },
   { id: "n66", style: "no-answer", text: "play some music", accept: [NONE] },
   { id: "n67", style: "no-answer", text: "add this to my calendar", accept: [NONE] },
