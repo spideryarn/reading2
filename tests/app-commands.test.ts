@@ -9,7 +9,7 @@
  * HOME of their own, and stand-ins for the app where the point is a failure.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -29,7 +29,7 @@ import { parseSnapshotReport, parseStreakReport, type SnapshotReport, type Strea
 import { makeReadiness } from "../tools/fleet/readiness-wiring.js";
 import { openReadinessStore } from "../tools/readiness/readiness-store.js";
 import type { FinishedRecord } from "../tools/readiness/readiness.js";
-import { graphFrom, ROOT } from "./helpers/import-graph.js";
+import { git, reachedBy, temporaryCheckout } from "./helpers/temporary-checkout.js";
 
 /* The compiler's half of the contract: what the app prints is what the tool reads. */
 const _snapshot = (app: ReadinessSnapshotReport): SnapshotReport => app;
@@ -41,40 +41,14 @@ const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "app-commands-")));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const HOME = path.join(scratch, "home");
-/** Nothing of this process's own: not its HOME, its stores, its app, or vitest's settings. */
-const ENV: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME, TMPDIR: tmpdir(), TMUX_TMPDIR: scratch };
+/** Nothing of this process's own or this machine's: not its HOME, its stores, its app, its tmux, its worktrees, or vitest's settings. */
+const ENV: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME, TMPDIR: tmpdir(), TMUX_TMPDIR: scratch, SPIDERYARN_WORKTREE_ROOT: path.join(scratch, "worktrees") };
 beforeEach(() => {
   rmSync(HOME, { recursive: true, force: true });
   mkdirSync(HOME);
 });
 
-function git(cwd: string, ...args: string[]): string {
-  return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", "-c", "commit.gpgsign=false", ...args], {
-    cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-}
-
-const relative = (entry: string): string[] => graphFrom(entry).map((file) => path.relative(ROOT, path.resolve(ROOT, file)));
-
-/** A git checkout holding exactly what `entries` import, and this checkout's dependencies. */
-function checkout(name: string, origin: string, entries: readonly string[]): string {
-  const dir = path.join(scratch, name);
-  mkdirSync(dir);
-  for (const file of new Set(entries.flatMap(relative))) {
-    if (file.startsWith("..") || file.includes("node_modules")) continue;
-    cpSync(path.join(ROOT, file), path.join(dir, file), { recursive: true });
-  }
-  writeFileSync(path.join(dir, "package.json"), '{"type":"module"}\n');
-  writeFileSync(path.join(dir, ".gitignore"), "node_modules\n");
-  symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"));
-  git(dir, "init", "-q", "-b", "dev");
-  git(dir, "remote", "add", "origin", origin);
-  git(dir, "add", ".");
-  git(dir, "commit", "-q", "-m", name);
-  return dir;
-}
+const checkout = (name: string, origin: string, entries: readonly string[]): string => temporaryCheckout(path.join(scratch, name), origin, entries);
 
 const TOOL_ENTRIES = ["scripts/overseer-watchdog.ts", "tools/fleet/readiness-wiring.ts", "tools/fleet/admission-wiring.ts"];
 const APP = checkout("the-app", "git@github.com:spideryarn/reading2.git", ["scripts/readiness-report.ts", "scripts/admission-report.ts"]);
@@ -134,14 +108,14 @@ function onDisk(dir: string): unknown[] {
 
 describe("what the tool imports", () => {
   it.each(["tools/fleet/server.ts", "scripts/overseer-watchdog.ts", "scripts/overseer.ts", "scripts/claude-accounts.ts"])("%s reaches none of the app's readiness, admission or changelog code", (entry) => {
-    const app = relative(entry).filter((file) =>
+    const app = reachedBy(entry).filter((file) =>
       /^(tools\/readiness\/|vitest-admission\.ts|admission-journal\.ts|scripts\/(readiness-|admission-|changelog\/))/.test(file),
     );
     expect(app).toEqual([]);
   });
 
   it("is a check that can fail: the app's own command does reach it", () => {
-    expect(relative("scripts/readiness-report.ts")).toContain("tools/readiness/readiness-store.ts");
+    expect(reachedBy("scripts/readiness-report.ts")).toContain("tools/readiness/readiness-store.ts");
   });
 });
 
@@ -158,6 +132,15 @@ describe("the real commands, through the tool's readers", () => {
     expect(snapshot.dev).toMatchObject({ kind: "known", devSha: SHA });
     expect(snapshot.readings.map((r) => r.record)).toEqual([JSON.parse(JSON.stringify(finished({ startedAt: snapshot.readings[0]!.record.startedAt, at: (snapshot.readings[0]!.record as FinishedRecord).at })))]);
     expect(onDisk(HOME)).toEqual(before);
+  }, 60_000);
+
+  it("reads no tmux session and no worktree but its own", async () => {
+    const own = path.join(ENV["SPIDERYARN_WORKTREE_ROOT"] ?? "", "a-tree");
+    mkdirSync(own, { recursive: true });
+    const answer = await ask(readinessSnapshotCommand);
+    if (!answer.ok) throw new Error(answer.why);
+    expect(answer.value.snapshot.diagnostics).toMatchObject({ checkoutsScanned: 2, tmuxWhy: expect.stringContaining(scratch) });
+    rmSync(own, { recursive: true });
   }, 60_000);
 
   it("says nothing has been recorded, and that is not `could not read`", async () => {
@@ -294,7 +277,7 @@ describe("every way of not getting an answer", () => {
 
   it("refuses a document with one field it cannot read, rather than dropping it", async () => {
     record(finished());
-    const { stdout } = spawnSync(path.join(APP, "node_modules/.bin/tsx"), ["scripts/readiness-report.ts", "snapshot"], { cwd: APP, env: ENV, encoding: "utf8" });
+    const { stdout } = spawnSync(path.join(APP, "node_modules/.bin/tsx"), ["scripts/readiness-report.ts", "snapshot"], { cwd: APP, env: ENV, encoding: "utf8", maxBuffer: readinessSnapshotCommand.maxBytes });
     expect(parseSnapshotReport(JSON.parse(stdout)).ok).toBe(true);
     const spoil = (change: (doc: { snapshot: Record<string, never> & { readings: { state: string }[] } }) => void): unknown => {
       const doc = JSON.parse(stdout);

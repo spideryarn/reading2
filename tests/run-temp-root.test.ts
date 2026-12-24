@@ -18,6 +18,12 @@ describe("the temp dir a test inherits", () => {
     expect(path.basename(tmpdir()).startsWith(`${RUN_TEMP_PREFIX}${process.ppid}-`)).toBe(true);
   });
 
+  it("comes with a tmux and a worktree directory that are the run's own, not this machine's", () => {
+    expect(process.env.TMUX_TMPDIR).toBe(tmpdir());
+    expect(path.dirname(process.env.SPIDERYARN_WORKTREE_ROOT ?? "")).toBe(tmpdir());
+    expect([process.env.TMUX, process.env.TMUX_PANE]).toEqual([undefined, undefined]);
+  });
+
   it("reaches a child spawned with the inherited environment", () => {
     const child = spawnSync(process.execPath, ["-e", "process.stdout.write(require('os').tmpdir())"], {
       encoding: "utf8",

@@ -8,6 +8,10 @@
  * child it spawns without its own `env:` — inherits it. vitest.config.ts calls this before any
  * worker exists, and every leak lands in a directory that goes when the run does.
  *
+ * **And the same for the two places a test could read this machine through**: the tmux socket, and
+ * the directory worktrees live in. A test that forgot to name its own used to list the box's live
+ * sessions and scan every agent's logs, and its answer then depended on what was there.
+ *
  * Not caught: a literal `/tmp/...` path, a child spawned with an `env:` that drops `TMPDIR`, and a
  * run that dies without reaching `exit` (SIGKILL, OOM, SIGHUP). Ctrl-C and SIGTERM do reach it:
  * vitest turns them into `process.exit()`. What a killed run leaves is one directory, not
@@ -36,6 +40,10 @@ export function makeRunTempRoot(parent: string = tmpdir()): string {
   const root = mkdtempSync(path.join(parent, `${RUN_TEMP_PREFIX}${process.pid}-`));
   process.env[RUN_TEMP_ROOT_ENV] = root;
   process.env.TMPDIR = root;
+  process.env.TMUX_TMPDIR = root;
+  delete process.env.TMUX;
+  delete process.env.TMUX_PANE;
+  process.env.SPIDERYARN_WORKTREE_ROOT = path.join(root, "worktrees");
   // Synchronous on purpose: nothing asynchronous runs inside an `exit` listener.
   process.on("exit", () => rmSync(root, { recursive: true, force: true }));
   return root;

@@ -192,7 +192,7 @@ for (const name of ACCOUNT_ROUTING_VARIABLES) delete process.env[name];
 /* **Every temp file a test makes goes into one directory, removed when the run ends.** Tests
    mkdtemp under os.tmpdir() in 243 files and mostly never clean up — 50,000 directories a day on
    the box. Same mechanism as the line above: set before any worker exists, so they and their
-   children inherit it. tests/run-temp-root.test.ts checks from inside a worker. Plan 261009a. */
+   children inherit it. It points tmux and the worktree directory there too. tests/run-temp-root.test.ts checks from inside a worker. Plan 261009a. */
 makeRunTempRoot();
 
 export const PARALLEL_WORKERS = workersForThisRun();

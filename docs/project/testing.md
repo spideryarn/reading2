@@ -232,7 +232,9 @@ same lock while they run, and runs starting then yield too.
 ## A test's temp files
 
 Inside a run, `os.tmpdir()` is not `/tmp`: `vitest.config.ts` makes one `syv-<pid>-XXXXXX`
-directory per run, points `TMPDIR` at it before any worker exists, and removes it on orderly exit.
+directory per run, points `TMPDIR` at it before any worker exists, and removes it on orderly exit. `TMUX_TMPDIR`
+and `SPIDERYARN_WORKTREE_ROOT` point into it too, so no test reads this machine's tmux sessions or worktrees; a
+child given an `env` built from nothing has to be given all three.
 Repeated config evaluation and nested Vitest instances reuse the inherited root; only the process
 that made it removes it. SIGKILL, fatal OOM and SIGHUP can leave that root behind; subsequent runs
 do not sweep it. See [`makeRunTempRoot()`](../../tests/setup/run-temp-root.ts) for the cleanup limit.
