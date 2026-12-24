@@ -43,5 +43,7 @@
   "src/web/styles/diagram.css › .diag-force .diag-node.diag-d0 .diag-label › font-size: 10px",
   "src/web/styles/diagram.css › .diag-force .diag-node.diag-d1 .diag-label › font-size: 10px",
   "src/web/styles/diagram.css › .diag-force .diag-node.diag-d2 .diag-label › font-size: 10px",
-  "src/web/styles/diagram.css › .diag-step-at › font-size: 0.83rem"
+  "src/web/styles/diagram.css › .diag-step-at › font-size: 0.83rem",
+  "src/web/styles/mode-band.css › .mode-sketch .sk-text › font: 600 11px var(--font-ui)",
+  "src/web/styles/mode-band.css › .mode-sketch .sk-text-small › font-size: 7px"
 ]
