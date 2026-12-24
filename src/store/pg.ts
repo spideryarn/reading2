@@ -96,9 +96,11 @@ import {
   PROMPT_VERSION as SOURCES_CLAIMS_PROMPT_VERSION,
 } from "../sources-claims.js";
 import {
+  checkedYearMoved as situateCheckedYearMoved,
   inputFingerprint as situateFingerprint,
   isOutdated as situateIsOutdated,
   isStale as situateIsStale,
+  type MetaFingerprintWithYear,
   phasesOutdated as situatePhasesOutdated,
   PROMPT_VERSION as SITUATE_PROMPT_VERSION,
 } from "../situate.js";
@@ -108,7 +110,6 @@ import {
   isStale as sourcesDigestIsStale,
   phasesOutdated as sourcesDigestPhasesOutdated,
   PROMPT_VERSION as SOURCES_DIGEST_PROMPT_VERSION,
-  type SourcesDigestMetaFingerprint,
 } from "../sources-digest.js";
 import {
   inputFingerprint as relationsFingerprint,
@@ -806,11 +807,12 @@ const REVISION_READ_POLICY: Record<
   titleOriginal: { article: "value" },
   /* A `Meta` field, so `article`; and the shelf sorts and prints it beside
      `publishedAt`, so `library`. Sources Digest names the code-owned year in
-     its planner and writer prompts, so its own read and `metadata` need it to
-     decide freshness. Still not `timeline`: a year is too coarse a frame to
-     resolve "last March" against (plan 261004h). */
-  publishedYear: { article: "value", library: "value", metadata: "value", sourcesDigest: "value" },
-  /* **`timeline` and `metadata`**, plus Sources Digest's read — Timeline's
+     its planner and writer prompts, and Situate checks its findings against it,
+     so their own reads and `metadata` need it to decide freshness. Still not
+     `timeline`: a year is too coarse a frame to resolve "last March" against
+     (plan 261004h). */
+  publishedYear: { article: "value", library: "value", metadata: "value", situate: "value", sourcesDigest: "value" },
+  /* **`timeline` and `metadata`**, plus Situate's and Sources Digest's reads — Timeline's
      freshness fingerprint carries the publication date
      (src/source-hash.ts § `datedArticleFingerprint`), because it is the frame a
      year-less "on July 7" is read against. `article` and `library` take it
@@ -824,6 +826,7 @@ const REVISION_READ_POLICY: Record<
      would spend a paid model call every time a publisher re-dated a post. */
   publishedAt: {
     article: "value", library: "value", metadata: "value", timeline: "value",
+    situate: "value",
     sourcesDigest: "value",
   },
   /* `ideas`, `sketch` and `metadata` since 2026-08-31: those two stages send
@@ -1330,8 +1333,8 @@ const CITED_FINGERPRINT_COLUMNS = {
 } as const;
 
 /**
- * The cited set **plus `published_at`**, for the one read whose stage is judged
- * on the publication date — `timeline`, and no other
+ * The cited set **plus `published_at`**, for the one read whose stage hashes the
+ * publication date itself — `timeline`, and no other
  * (src/source-hash.ts § `MetaFingerprintDated`).
  *
  * A third constant rather than widening the second, for the identical reason
@@ -1347,12 +1350,12 @@ const DATED_FINGERPRINT_COLUMNS = {
 } as const;
 
 /**
- * The cited set plus both date shapes, for Sources Digest alone. Its prompts
- * name the year from `published_at` or `published_year`; omitting either here
- * would let the queue and Metadata call a digest current after its reference
- * year changed.
+ * The cited set plus both date shapes, for Sources Digest, whose prompts name
+ * the year from `published_at` or `published_year`, and Situate, whose findings
+ * are checked against it. Omitting either here would let a read call the
+ * artefact current after its reference year changed.
  */
-const SOURCES_DIGEST_FINGERPRINT_COLUMNS = {
+const YEAR_FINGERPRINT_COLUMNS = {
   ...CITED_FINGERPRINT_COLUMNS,
   publishedAt: articleRevisions.publishedAt,
   publishedYear: articleRevisions.publishedYear,
@@ -1447,12 +1450,11 @@ export const REVISION_PROJECTIONS = {
     ideas: articleRevisions.ideas,
     timeline: articleRevisions.timeline,
     quiz: articleRevisions.quiz,
-    /* For `timeline`, and for it alone — this page asks every step "would we
-       write this again today", so it needs whatever the widest of them is
-       judged on, and `timeline` is judged on the publication date. */
+    /* This page asks every step "would we write this again today", so it needs
+       whatever the widest of them is judged on: `timeline` on the publication
+       date, Situate and Sources Digest on its year. */
     publishedAt: articleRevisions.publishedAt,
-    /* Sources Digest names a year from either date shape. `publishedAt` is
-       already above for Timeline; this is the other mutually exclusive form. */
+    /* The other, mutually exclusive form of that year. */
     publishedYear: articleRevisions.publishedYear,
     /* The fifth artefact that can carry a `profileHash`, and it is here for
        that alone: `personalisedSteps` must be exhaustive or the confirmation
@@ -1601,18 +1603,18 @@ export const REVISION_PROJECTIONS = {
     sourcesClaims: articleRevisions.sourcesClaims,
     ...CITED_FINGERPRINT_COLUMNS,
   },
-  /* The cited head and tree fallback its exact-request fingerprint needs, as
-     `sourcesClaims`. */
+  /* The cited head and tree fallback its exact-request fingerprint needs, and
+     the year its findings were checked against (`checkedYear`). */
   situate: {
     id: articleRevisions.id,
     situate: articleRevisions.situate,
-    ...CITED_FINGERPRINT_COLUMNS,
+    ...YEAR_FINGERPRINT_COLUMNS,
   },
   /* The cited head, tree and code-owned year its prompts use (plan 261030b). */
   sourcesDigest: {
     id: articleRevisions.id,
     sourcesDigest: articleRevisions.sourcesDigest,
-    ...SOURCES_DIGEST_FINGERPRINT_COLUMNS,
+    ...YEAR_FINGERPRINT_COLUMNS,
   },
   /* The cited head and tree its own exact-request fingerprint needs. */
   crossrefs: {
@@ -2366,15 +2368,15 @@ export function datedMetaFingerprintOf(revision: {
   };
 }
 
-/** The cited prompt head plus the two mutually exclusive year fields Sources Digest reads. */
-function sourcesDigestMetaFingerprintOf(revision: {
+/** The cited prompt head plus the two mutually exclusive year fields, for Situate and Sources Digest. */
+function yearMetaFingerprintOf(revision: {
   title: string | null;
   byline: string | null;
   siteName: string | null;
   finalUrl: string | null;
   publishedAt: string | null;
   publishedYear: number | null;
-}): SourcesDigestMetaFingerprint | null {
+}): MetaFingerprintWithYear | null {
   const base = citedMetaFingerprintOf(revision);
   if (base === null) return null;
   return {
@@ -3551,8 +3553,8 @@ const rawPgArticleReader: ArticleReader = {
     /* The cited head plus the publication date, for `timeline` alone — the only
        stage judged on it. src/source-hash.ts § `MetaFingerprintDated`. */
     const datedFingerprint = datedMetaFingerprintOf(revision);
-    /* The cited head plus the code-owned year, for Sources Digest alone. */
-    const sourcesDigestFingerprintMeta = sourcesDigestMetaFingerprintOf(revision);
+    /* The cited head plus the code-owned year, for Situate and Sources Digest. */
+    const yearFingerprint = yearMetaFingerprintOf(revision);
     /* The fingerprint every article-reading stage stamps, computed once beside
        `blocksHash` for the same reason: several arms below want it, and `null`
        is "we cannot tell", which answers not-current for all of them. */
@@ -3923,6 +3925,7 @@ const rawPgArticleReader: ArticleReader = {
           /* Each call's model, the triage's among them, as the step's own
              `stamp` asks it first (src/pipeline.ts § `situateStep`). */
           if (situatePhasesOutdated(situate)) return false;
+          if (situateCheckedYearMoved(situate, yearFingerprint)) return false;
           return sameStamp(
             {
               inputHash: situate.sourceHash,
@@ -3949,7 +3952,7 @@ const rawPgArticleReader: ArticleReader = {
               model: digest.generator,
             },
             {
-              inputHash: sourcesDigestFingerprint(blocks, tree, sourcesDigestFingerprintMeta),
+              inputHash: sourcesDigestFingerprint(blocks, tree, yearFingerprint),
               promptVersion: SOURCES_DIGEST_PROMPT_VERSION,
               model: CAPABLE_MODEL,
             },
@@ -4523,7 +4526,7 @@ const rawPgArticleReader: ArticleReader = {
     return {
       situate,
       // Unknown counts as stale, the same way round as its neighbours.
-      stale: !tree || situateIsStale(situate, blocks, tree, citedMetaFingerprintOf(found.revision)),
+      stale: !tree || situateIsStale(situate, blocks, tree, yearMetaFingerprintOf(found.revision)),
       outdated: situateIsOutdated(situate),
     };
   },
@@ -4553,7 +4556,7 @@ const rawPgArticleReader: ArticleReader = {
       // Unknown counts as stale, the same way round as its neighbours.
       stale:
         !tree ||
-        sourcesDigestIsStale(sourcesDigest, blocks, tree, sourcesDigestMetaFingerprintOf(found.revision)),
+        sourcesDigestIsStale(sourcesDigest, blocks, tree, yearMetaFingerprintOf(found.revision)),
       outdated: sourcesDigestIsOutdated(sourcesDigest),
     };
   },

@@ -201,8 +201,9 @@ export async function defaultFirstPages(source: RawSource): Promise<string> {
     const pass = await pass0(source.bytes, { firstPages: FIRST_PAGES, retainItems: false });
     return pass.pages.map((p) => p.text).join("\n\n");
   }
-  const { JSDOM } = jsdom();
-  const document = new JSDOM(new TextDecoder().decode(source.bytes)).window.document;
+  /* A silent console: src/read-article.ts § `sourceDom`. */
+  const { JSDOM, VirtualConsole } = jsdom();
+  const document = new JSDOM(new TextDecoder().decode(source.bytes), { virtualConsole: new VirtualConsole() }).window.document;
   for (const el of Array.from(document.querySelectorAll("script, style, noscript, template"))) el.remove();
   return normaliseWhitespace(document.body?.textContent ?? "").slice(0, HTML_FIRST_CHARS);
 }

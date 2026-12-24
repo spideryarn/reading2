@@ -1395,8 +1395,9 @@ function decodeFragment(fragment: string): string {
 }
 
 export function splitIntoBlocks(html: string, previous?: Block[]): SplitResult {
-  const { JSDOM } = jsdom();
-  const dom = new JSDOM(html);
+  /* A silent console: src/read-article.ts § `sourceDom`. */
+  const { JSDOM, VirtualConsole } = jsdom();
+  const dom = new JSDOM(html, { virtualConsole: new VirtualConsole() });
   const doc = dom.window.document;
 
   /*

@@ -129,6 +129,13 @@ describe("the writer's answer, read by index (item 6)", () => {
     expect(read.outcomes.get("a")).toEqual({ kind: "transient", why: "unreadable" });
   });
 
+  it.each(["content_filter", "tool_calls", null, undefined])("makes the whole batch transient when it finished as %s", (finish) => {
+    const answer = { choices: [{ finish_reason: finish, message: { content: JSON.stringify({ notes: [note("aaaaaa", A_QUOTE)] }) } }] };
+    const read = readWriterAnswer(answer, byIndex);
+    expect(read.outcomes.get("a")).toEqual({ kind: "transient", why: "unreadable" });
+    expect(read.outcomes.get("b")).toEqual({ kind: "transient", why: "unreadable" });
+  });
+
   it("refuses three sentences, a note over the length, and a quote under six words", () => {
     const three = { i: "aaaaaa", sentences: [1, 2, 3].map(() => ({ text: "One.", quote: A_QUOTE })) };
     expect(readWriterAnswer(body({ notes: [three] }), byIndex).outcomes.get("a")).toEqual({
@@ -163,6 +170,11 @@ describe("the check's answer (G4)", () => {
       readCheckAnswer(body({ verdicts: [{ n: 1, supported: true }, { n: 1, supported: true }] }), 1),
     ).toEqual({ kind: "not-supported" });
     expect(readCheckAnswer(body({ verdicts: [] }, "length"), 1)).toEqual({ kind: "transient", why: "cut-off" });
+  });
+
+  it.each(["content_filter", "tool_calls", null, undefined])("is no verdict when the answer finished as %s", (finish) => {
+    const answer = { choices: [{ finish_reason: finish, message: { content: JSON.stringify({ verdicts: [{ n: 1, supported: true }] }) } }] };
+    expect(readCheckAnswer(answer, 1)).toEqual({ kind: "transient", why: "unreadable" });
   });
 });
 

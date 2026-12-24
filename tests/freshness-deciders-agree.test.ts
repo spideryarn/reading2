@@ -1123,3 +1123,57 @@ describe("what the two deciders are meant to answer differently", () => {
     }
   });
 });
+
+/**
+ * **The year a dossier's findings were checked against** (`checkedYear`), which
+ * its stamp does not carry: the queue, the metadata page and the owner's GET
+ * each read it off the article through a projection of their own, so all three
+ * are asked. The fixture's own dossier records none, and the publication-date
+ * cases above show it staying current through both kinds of correction.
+ */
+describe("situate, with the year its findings were checked against", () => {
+  const saysStale = async () =>
+    (await runAsOwner(DEV_OWNER_ID, () => pgArticleReader.loadSituate(SLUG))).stale;
+
+  async function publishedAs(set: { publishedAt: string | null; publishedYear: number | null }): Promise<void> {
+    await getDb().update(articleRevisions).set(set).where(eq(articleRevisions.id, ref.revisionId));
+  }
+
+  it("all three call it stale when the year is corrected, in either form, and current when it is not", async () => {
+    const { artefact } = currentOf("situate");
+    if (!artefact) throw new Error("situate was seeded without an artefact");
+    const [was] = await getDb()
+      .select({ publishedAt: articleRevisions.publishedAt, publishedYear: articleRevisions.publishedYear })
+      .from(articleRevisions)
+      .where(eq(articleRevisions.id, ref.revisionId));
+    if (!was) throw new Error("the fixture has no revision");
+    const current = { queue: true, page: true, get: false };
+    const stale = { queue: false, page: false, get: true };
+    const all = async () => ({ ...(await ask("situate")), get: await saysStale() });
+    try {
+      await writeArtefact("situate", { ...artefact, checkedYear: 2000 });
+      await publishedAs({ publishedAt: null, publishedYear: 2000 });
+      expect(await all()).toEqual(current);
+      await publishedAs({ publishedAt: "2000-05-01", publishedYear: null });
+      expect(await all()).toEqual(current);
+      await publishedAs({ publishedAt: null, publishedYear: 2020 });
+      expect(await all()).toEqual(stale);
+      await publishedAs({ publishedAt: "2020-05-01", publishedYear: null });
+      expect(await all()).toEqual(stale);
+
+      /* Checked with no year, and one found since. */
+      await writeArtefact("situate", { ...artefact, checkedYear: null });
+      expect(await all()).toEqual(stale);
+      await publishedAs({ publishedAt: null, publishedYear: null });
+      expect(await all()).toEqual(current);
+
+      /* A dossier that recorded none is asked nothing. */
+      await writeArtefact("situate", artefact);
+      await publishedAs({ publishedAt: null, publishedYear: 2020 });
+      expect(await all()).toEqual(current);
+    } finally {
+      await publishedAs(was);
+      await restore("situate");
+    }
+  });
+});

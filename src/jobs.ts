@@ -1543,6 +1543,7 @@ async function runStep(
     ...(job.profile !== undefined && { profile: job.profile }),
     ...(job.illustrationNote !== undefined && { illustrationNote: job.illustrationNote }),
     power: powerRead.ok ? powerRead.power : "standard",
+    ...(stillForced(step) && { forced: true as const }),
     /* Off the step, not the job: `enqueue` put it on `structure` alone. */
     ...(step.headingsFirst === true && { headingsFirst: true as const }),
   };

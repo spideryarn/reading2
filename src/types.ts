@@ -9048,7 +9048,14 @@ export interface Situate {
   generatedAt: string;
   elapsedMs: number;
   kind: SituateKind;
+  /** The planner's reading of when it was published: a model's guess, for its searches. */
   year: number | null;
+  /**
+   * The article's own publication year when the findings were checked against
+   * it, or null when it had none. Absent when nothing was read, and on a dossier
+   * written before 2026-12-24, which is not judged on it (src/situate.ts § `checkedYearMoved`).
+   */
+  checkedYear?: number | null;
   angle: SituateAngle;
   /**
    * `read`: the searches found something and one read wrote what follows.

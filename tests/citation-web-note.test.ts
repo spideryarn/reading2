@@ -724,6 +724,12 @@ describe("the press", () => {
       harness({ writer: () => Promise.reject(new TypeError("fetch failed")) }),
       harness({ writer: () => answer({ finish: "length" }) }),
       harness({ check: () => ({ choices: [{ finish_reason: "length", message: { content: "" } }] }) }),
+      /* A readable yes from an answer that did not finish normally. */
+      harness({
+        check: () => ({
+          choices: [{ finish_reason: "content_filter", message: { content: JSON.stringify({ verdicts: [{ n: 1, supported: true }] }) } }],
+        }),
+      }),
     ]) {
       await expect(drain(await makeCitationWebNote(h.deps)(SLUG, ID))).rejects.toThrow();
       expect(h.saved).toEqual([]);

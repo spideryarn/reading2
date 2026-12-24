@@ -292,8 +292,9 @@ export interface Extracted {
 }
 
 export function extractPreview(html: string, url: string): Extracted | null {
-  const { JSDOM } = jsdom();
-  const dom = new JSDOM(html, { url });
+  /* A silent console: src/read-article.ts § `sourceDom`. */
+  const { JSDOM, VirtualConsole } = jsdom();
+  const dom = new JSDOM(html, { url, virtualConsole: new VirtualConsole() });
   const doc = dom.window.document;
 
   /* Plain text, not the page's markup — an `og:title` can carry `<i>` as

@@ -84,10 +84,12 @@ import { plainWords } from "./plain-words.js";
 import { hashProfile, PROFILE_RULES, profileSection } from "./profile.js";
 import { emptyDropped, toParagraphs } from "./simple-summary.js";
 import {
+  citersWithin,
   cutAtWord,
   evidenceBlocks,
   leanedOn,
   MAX_CITERS,
+  type MetaFingerprintWithYear,
   modelProse,
   pieceFacts,
   pieceQuery,
@@ -106,7 +108,6 @@ import {
   type BlockFingerprint,
   checkpointKey,
   fallbackHeadTitle,
-  type MetaFingerprintWithUrl,
 } from "./source-hash.js";
 import type { RatePolicy } from "./store/contracts.js";
 import { budgetFor } from "./token-budget.js";
@@ -200,8 +201,6 @@ const MORE_MAX_CHARS = 1_500;
 export const PLAN_TIMEOUT_MS = 90_000;
 export const READ_TIMEOUT_MS = 75_000;
 export const WRITE_TIMEOUT_MS = 180_000;
-/** OpenAlex's citers, beside the searches: no longer than one search. */
-export const CITERS_TIMEOUT_MS = SEARCH_TIMEOUT_MS;
 
 /**
  * **The step's ceiling, computed from the clocks above** (plan F5): the plan,
@@ -255,24 +254,17 @@ export const SOURCES_DIGEST_RATE_POLICY: RatePolicy = {
 /* ------------------------------------------------------- the fingerprint -- */
 
 /**
- * The cited article head plus both inputs to the code-owned publication year.
- * The planner and writer are told that year (`pieceFacts`), so unlike Situate
- * the digest is judged on it even though `articleWithIds` does not print it in
- * its head.
- */
-export type SourcesDigestMetaFingerprint = MetaFingerprintWithUrl & Pick<Meta, "publishedAt" | "publishedYear">;
-
-/**
  * What the digest was written beside: the exact article bytes the plan and the
  * write are sent — the cited head and the body blocks — plus the publication
  * fields from which their code-owned year is derived. Searches and the web are
  * not in it: the web moves on its own, and `generatedAt` says when it was
- * asked. Situate's shape, under its own name.
+ * asked. Situate, which only checks its findings against the year, records it
+ * beside its hash instead (`checkedYear`).
  */
 export function inputFingerprint(
   blocks: readonly BlockFingerprint[],
   tree: Tree,
-  meta: SourcesDigestMetaFingerprint | null,
+  meta: MetaFingerprintWithYear | null,
   now: Date = new Date(),
 ): string {
   const promptMeta = (meta ?? { title: fallbackHeadTitle(tree) }) as Meta;
@@ -289,7 +281,7 @@ export function isStale(
   digest: Pick<SourcesDigest, "sourceHash">,
   blocks: readonly BlockFingerprint[],
   tree: Tree,
-  meta: SourcesDigestMetaFingerprint | null,
+  meta: MetaFingerprintWithYear | null,
 ): boolean {
   return digest.sourceHash !== inputFingerprint(blocks, tree, meta);
 }
@@ -641,35 +633,6 @@ export async function searchEverything(
     return { outcome: answer.outcome, ids, pages: added };
   });
   return { outcomes, pages };
-}
-
-/**
- * OpenAlex's citers under their own clock: a slow answer is `unavailable`,
- * never a stalled run, and a cancelled job stops waiting at once. The lookup
- * itself takes no signal, so a late one finishes in the background (free, and
- * each request has its own fetch deadline); passing the signal through the
- * citation stack is deferred (GPT Sol's SD1-04, plan 261030b § Deferred).
- */
-export async function citersWithin(
-  citers: (identity: ArticleIdentity | null) => Promise<SituateCitersResult>,
-  identity: ArticleIdentity | null,
-  signal?: AbortSignal,
-): Promise<SituateCitersResult> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let onAbort: (() => void) | undefined;
-  const late = new Promise<SituateCitersResult>((resolve) => {
-    timer = setTimeout(() => resolve({ kind: "unavailable" }), CITERS_TIMEOUT_MS);
-    if (!signal) return;
-    onAbort = () => resolve({ kind: "unavailable" });
-    if (signal.aborted) onAbort();
-    else signal.addEventListener("abort", onAbort, { once: true });
-  });
-  try {
-    return await Promise.race([citers(identity).catch((): SituateCitersResult => ({ kind: "unavailable" })), late]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-    if (signal && onAbort) signal.removeEventListener("abort", onAbort);
-  }
 }
 
 /** The citers as sources a reader may be shown, numbered `C1`… */
