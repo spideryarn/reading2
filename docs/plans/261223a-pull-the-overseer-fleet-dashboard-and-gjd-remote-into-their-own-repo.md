@@ -309,6 +309,10 @@ dry-run push from the box both work.
 - **To do on the box at Stage 3:** default model to `opus`; start `unattended-upgrades`; delete `/tmp/.x`;
   clear the Hello Zenno memory files once
   [its pull request](https://github.com/spideryarn/hellozenno/pull/1) is merged.
+- **Landing Stage 1 on `dev` reaches the box by itself:** its dashboard refresh merges `dev` every two hours
+  and restarts. So push it when somebody is awake to see the first restart, not overnight.
+- **Follow-up, older than this work:** a readiness record that starts in the future but finishes in the past
+  still counts as evidence.
 - **Check at Stage 3:** that a session launched the real way, through the box's existing tmux server, can
   still push to GitHub, since launches now drop inherited git settings; that the primary is on `dev` before
   the first dashboard refresh; and that the readiness loop is restarted, between checks, onto the new code.
