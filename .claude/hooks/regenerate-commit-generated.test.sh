@@ -15,7 +15,7 @@ FAILED=0
 [ -f "$SRC/node_modules/vitest/vitest.mjs" ] && [ -f "$SRC/node_modules/tsx/dist/loader.mjs" ] \
   || { echo "FAIL  no node_modules in $SRC: npm install"; exit 1; }
 
-REPO=$(mktemp -d)
+REPO=$(mktemp -d) || exit 1
 SCRATCH=$(mktemp -d)
 trap 'rm -rf "$REPO" "$SCRATCH"' EXIT
 

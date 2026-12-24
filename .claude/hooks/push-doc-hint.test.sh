@@ -9,7 +9,7 @@ HOOK="$(cd "$(dirname "$0")" && pwd)/push-doc-hint.sh"
 FAILED=0
 EXTRA_PATH=""
 
-REPO=$(mktemp -d)
+REPO=$(mktemp -d) || exit 1
 ONE=$(mktemp -d)
 TREE="$REPO/tree with spaces"
 trap 'rm -rf "$REPO" "$ONE" "${SHIM:-}"' EXIT
