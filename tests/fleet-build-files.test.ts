@@ -234,28 +234,28 @@ describe("fleetBundleProblem", () => {
 
   test("refuses a page that loads a script the build never wrote", () => {
     const dist = scratchDist();
-    writeFleetBundle(dist, CLEAN, { entry: '<!doctype html><script type="module" src="./assets/index-nonexistent.js"></script>\n' });
+    writeFleetBundle(dist, CLEAN, { entry: '<!doctype html><script type="module" crossorigin src="./assets/index-nonexistent.js"></script>\n' });
     expect(fleetBundleProblem(dist, SHA)).toBe("index.html loads assets/index-nonexistent.js, which the build did not write");
   });
 
-  const MODULE = (src: string) => `<script type="module" src="${src}"></script>`;
+  const MODULE = (src: string) => `<script type="module" crossorigin src="${src}"></script>`;
+  const JS = MODULE(`./${FIXTURE_JS}`);
+  const NOT_OURS = "index.html does not start one script with the tag vite writes";
   test.each([
     ["a script outside assets/", MODULE("./js/index-nonexistent.js"), "index.html loads js/index-nonexistent.js, which the build did not write"],
-    ["a script beside the page", MODULE("index-nonexistent.js"), "index.html loads index-nonexistent.js, which the build did not write"],
-    ["no module script", `<link rel="stylesheet" href="./${FIXTURE_CSS}">`, "index.html loads 0 module scripts, and a built page loads one"],
-    ["one only in a comment", `<!-- ${MODULE(`./${FIXTURE_JS}`)} -->`, "index.html loads 0 module scripts, and a built page loads one"],
-    ["two", MODULE(`./${FIXTURE_JS}`) + MODULE(`./${FIXTURE_JS}?again`), "index.html loads 2 module scripts, and a built page loads one"],
-    ["an inline one", '<script type="module">boot()</script>', "index.html's module script is not a file of its own"],
-    ["one from somewhere else", MODULE("https://cdn.example/index-AbCd1234.js"), "index.html's module script is not a file of its own"],
+    ["no module script", `<link rel="stylesheet" href="./${FIXTURE_CSS}">`, NOT_OURS],
+    ["one only in a comment", `<!-- ${JS} -->`, NOT_OURS],
+    ["two", JS + JS, NOT_OURS],
+    ["a second one written another way", `${JS}<script src=/other.js></script>`, NOT_OURS],
+    ["an inline one", '<script type="module">boot()</script>', NOT_OURS],
+    ["one from somewhere else", MODULE("https://cdn.example/index-AbCd1234.js"), NOT_OURS],
     ["its stylesheet as the script", MODULE(`./${FIXTURE_CSS}`), `index.html loads ${FIXTURE_CSS}, and the build's entry is ${FIXTURE_JS}`],
     ["itself as the script", MODULE("./index.html"), `index.html loads index.html, and the build's entry is ${FIXTURE_JS}`],
-    ["a script with href for src", `<script type="module" href="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
-    ["a script with only data-src", `<script type="module" data-src="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
-    ["a script with only x:src", `<script type="module" x:src="./${FIXTURE_JS}"></script>`, "index.html's module script is not a file of its own"],
-    ["a script with src only inside its title", `<script type="module" title=' src="./${FIXTURE_JS}"'></script>`, "index.html's module script is not a file of its own"],
-    ["a script in a noscript", `<noscript>${MODULE(`./${FIXTURE_JS}`)}</noscript>`, "index.html has a <noscript>, and what a browser would load from it cannot be told here"],
-    ["a script in a template", `<template>${MODULE(`./${FIXTURE_JS}`)}</template>`, "index.html loads 0 module scripts, and a built page loads one"],
-    ["a missing stylesheet", `${MODULE(`./${FIXTURE_JS}`)}<link rel=stylesheet href=css/gone.css>`, "index.html loads css/gone.css, which the build did not write"],
+    ...["href=", "data-src=", "x:src="].map((attribute): [string, string, string] => [`a script with ${attribute} for src=`, JS.replace("src=", attribute), NOT_OURS]),
+    ["a script with src only inside its title", `<script type="module" crossorigin title=' src="./${FIXTURE_JS}"'></script>`, NOT_OURS],
+    ["a script in a noscript", `<noscript>${JS}</noscript>`, NOT_OURS],
+    ["a script in a template", `<template>${JS}</template>`, NOT_OURS],
+    ["a missing stylesheet", `${JS}<link rel="stylesheet" crossorigin href="./css/gone.css">`, "index.html loads css/gone.css, which the build did not write"],
   ])("refuses a page with %s", (_name, body, why) => {
     const dist = scratchDist();
     writeFleetBundle(dist, CLEAN, { entry: `<!doctype html>${body}\n` });

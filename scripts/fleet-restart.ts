@@ -640,8 +640,7 @@ async function settledClaim(io: Io, workDir: string, before: string | null): Pro
 function builtBundleNote(io: Io, builtIndex: string): string {
   const built = bundleRef(io.readFile(builtIndex) ?? "");
   if (built.kind === "one") return `${builtIndex} currently loads ${built.name}`;
-  if (built.kind === "several") return `${builtIndex} loads ${built.names.join(" and ")}`;
-  return `${builtIndex} — not built yet; the unit's ExecStartPre builds it on start`;
+  return `${builtIndex} — not built yet, or not a page vite made; the unit's ExecStartPre builds it on start`;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

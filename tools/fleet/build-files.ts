@@ -30,8 +30,6 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-import { JSDOM } from "jsdom";
-
 import { BUILD_STAMP_FILE, readBuildStamp } from "./build-stamp.js";
 
 /** Beside `index.html` in `tools/fleet/web/dist/`, and written after everything else. */
@@ -123,25 +121,19 @@ export function fleetBundleProblem(distDir: string, targetSha: string): string |
   }
 }
 
-/** The page as a browser reads it, but for `<noscript>`, whose contents jsdom takes as part of the page. Nothing on it is run or fetched. */
-const parsePage = (html: string): Document => new JSDOM(html, { url: "http://build.invalid/" }).window.document;
+const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 
-/** What an element's `src` or `href` points at, as a path in the build; null for no such attribute, another origin, a `data:` URL, nonsense, or the page itself. */
-function pathInBuild(element: Element, attribute: "src" | "href"): string | null {
-  const reference = element.getAttribute(attribute);
-  const { baseURI } = element.ownerDocument;
-  if (reference === null || !URL.canParse(reference, baseURI)) return null;
-  const url = new URL(reference, baseURI);
-  return url.origin === "http://build.invalid" && url.pathname !== "/" ? url.pathname.slice(1) : null;
+/**
+ * The file our built page starts, or null when the page is not one vite made of
+ * ours. **Not an HTML reader**: it knows the exact tag vite writes, and a page
+ * with any other script, or with somewhere a script would not run, is refused.
+ * A vite that writes the tag differently fails the test that runs the real build.
+ */
+export function entryScript(html: string): string | null {
+  const page = withoutComments(html);
+  const tag = /<script type="module" crossorigin src="\.\/([^"]+)"><\/script>/.exec(page);
+  return tag !== null && page.match(/<(?:script|noscript|template)\b/gi)?.length === 1 ? (tag[1] ?? null) : null;
 }
-
-/** Each `<script type="module">` a browser would run: the file it loads, or null when that is not a file of the build. */
-export const moduleScripts = (html: string): (string | null)[] => moduleScriptsOf(parsePage(html));
-
-const moduleScriptsOf = (page: Document): (string | null)[] =>
-  [...page.querySelectorAll("script")]
-    .filter((script) => script.type.trim().toLowerCase() === "module")
-    .map((script) => pathInBuild(script, "src"));
 
 function bundleProblem(distDir: string, targetSha: string): string | null {
   const manifestPath = path.join(distDir, BUILD_FILES_FILE);
@@ -165,16 +157,13 @@ function bundleProblem(distDir: string, targetSha: string): string | null {
   }
 
   /* What the page asks for. The manifest says what was written, not that it was enough. */
-  const page = parsePage(readFileSync(path.join(root, BUILD_ENTRY_FILE), "utf8"));
-  if (page.querySelector("noscript") !== null) return `${BUILD_ENTRY_FILE} has a <noscript>, and what a browser would load from it cannot be told here`;
-  const modules = moduleScriptsOf(page);
-  if (modules.length !== 1) return `${BUILD_ENTRY_FILE} loads ${modules.length} module scripts, and a built page loads one`;
-  if (modules[0] === null) return `${BUILD_ENTRY_FILE}'s module script is not a file of its own`;
-  for (const asset of [...page.querySelectorAll("[src], [href]")].flatMap((element) => [pathInBuild(element, "src"), pathInBuild(element, "href")])) {
-    if (asset !== null && !listed.has(asset)) return `${BUILD_ENTRY_FILE} loads ${asset}, which the build did not write`;
+  const page = readFileSync(path.join(root, BUILD_ENTRY_FILE), "utf8");
+  const entry = entryScript(page);
+  if (entry === null) return `${BUILD_ENTRY_FILE} does not start one script with the tag vite writes`;
+  for (const [, asset = ""] of withoutComments(page).matchAll(/\s(?:src|href)="\.\/([^"]+)"/g)) {
+    if (!listed.has(asset)) return `${BUILD_ENTRY_FILE} loads ${asset}, which the build did not write`;
   }
-
-  if (modules[0] !== manifest.entry) return `${BUILD_ENTRY_FILE} loads ${modules[0]}, and the build's entry is ${manifest.entry}`;
+  if (entry !== manifest.entry) return `${BUILD_ENTRY_FILE} loads ${entry}, and the build's entry is ${manifest.entry}`;
 
   /* The other direction. The manifest claims to list every emitted file, and
      nothing else checks that claim: a file the build wrote without listing is a

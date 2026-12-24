@@ -159,7 +159,7 @@ describe("the port", () => {
  * ------------------------------------------------------------------ */
 
 describe("the bundle", () => {
-  const html = (name: string) => `<!doctype html><script type="module" crossorigin src="/assets/${name}"></script>`;
+  const html = (name: string) => `<!doctype html><script type="module" crossorigin src="./assets/${name}"></script>`;
 
   it("passes when the served page names the bundle the build named", () => {
     expect(judgeBundle(bundleRef(html("index-CafjCvVA.js")), bundleRef(html("index-CafjCvVA.js"))).verdict).toBe("pass");
@@ -184,15 +184,20 @@ describe("the bundle", () => {
    * which is exactly why it would have gone unnoticed. GPT Sol, 2026-09-09.
    */
   it("reads the script the page loads, not a mention of one", () => {
-    const misleading = '<!-- built from index-NEW.js --><script type="module" src="/assets/index-OLD.js"></script>';
+    const misleading = '<!-- built from index-NEW.js --><script type="module" crossorigin src="./assets/index-OLD.js"></script>';
     expect(bundleRef(misleading)).toEqual({ kind: "one", name: "assets/index-OLD.js" });
     expect(judgeBundle(bundleRef(html("index-NEW.js")), bundleRef(misleading)).verdict).toBe("fail");
+  });
+
+  it("is unknown when the served page has its script where no browser runs it", () => {
+    const built = html("index-a.js");
+    expect(judgeBundle(bundleRef(built), bundleRef(`<noscript>${built}</noscript>`)).verdict).toBe("unknown");
   });
 
   /** Two different bundles loaded is not a coin toss between them. */
   it("is unknown when the page loads more than one module script", () => {
     const two = html("index-a.js") + html("index-b.js");
-    expect(bundleRef(two).kind).toBe("several");
+    expect(bundleRef(two)).toEqual({ kind: "none" });
     expect(judgeBundle(bundleRef(html("index-a.js")), bundleRef(two)).verdict).toBe("unknown");
   });
 });
@@ -793,11 +798,11 @@ function fakeIo(world: World): { io: Io; argv: string[][]; lines: string[]; aske
       if (head?.endsWith("tsx")) return { status: 0, stdout: `${claims.length > 1 ? (claims.shift() as string) : (claims[0] as string)}\n`, stderr: "" };
       return { status: 0, stdout: "", stderr: "" };
     },
-    readFile: (file) => (file.endsWith("cgroup.procs") ? "4095037\n4095050\n" : world.builtHtml === undefined ? '<script type="module" src="/assets/index-CafjCvVA.js">' : world.builtHtml),
+    readFile: (file) => (file.endsWith("cgroup.procs") ? "4095037\n4095050\n" : world.builtHtml === undefined ? '<script type="module" crossorigin src="./assets/index-CafjCvVA.js"></script>' : world.builtHtml),
     exists: () => true,
     async http(url) {
       if (url.endsWith("/api/actions")) return { status: 200, body: world.actionsBody ?? JSON.stringify(body([])), why: "" };
-      return { status: world.httpStatus === undefined ? 200 : world.httpStatus, body: world.httpBody ?? '<script type="module" src="/assets/index-CafjCvVA.js">', why: "refused" };
+      return { status: world.httpStatus === undefined ? 200 : world.httpStatus, body: world.httpBody ?? '<script type="module" crossorigin src="./assets/index-CafjCvVA.js"></script>', why: "refused" };
     },
     now: () => clock,
     sleep: async (ms) => {
@@ -1019,8 +1024,8 @@ describe("the real main against a fake world", () => {
   it("exits 4 when it restarted but the page is stale", async () => {
     const { io, lines } = fakeIo({
       show: [SHOW_OK, SHOW_AFTER],
-      builtHtml: '<script type="module" src="/assets/index-NEW.js">',
-      httpBody: '<script type="module" src="/assets/index-OLD.js">',
+      builtHtml: '<script type="module" crossorigin src="./assets/index-NEW.js"></script>',
+      httpBody: '<script type="module" crossorigin src="./assets/index-OLD.js"></script>',
     });
     expect(await main(["restart"], io)).toBe(EXIT_UNVERIFIED);
     expect(lines.join("\n")).toContain("stale");

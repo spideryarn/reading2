@@ -24,7 +24,7 @@
  * be the tool refusing to do the one job that is unambiguously safe.
  */
 
-import { moduleScripts } from "../tools/fleet/build-files.js";
+import { entryScript } from "../tools/fleet/build-files.js";
 import type { QueueView } from "../tools/fleet/wire.js";
 
 /**
@@ -252,26 +252,19 @@ export function resolvePort(env: Record<string, string>): PortRead {
  * bundle is caught by comparing two statements rather than a statement and a
  * heuristic.
  */
-export type BundleRead = { kind: "one"; name: string } | { kind: "none" } | { kind: "several"; names: string[] };
+export type BundleRead = { kind: "one"; name: string } | { kind: "none" };
 
-/**
- * Read by the same {@link moduleScripts} that says whether the build is whole.
- * More than one distinct script is `several` rather than a coin-toss between them.
- */
+/** Read by the same {@link entryScript} that says whether the build is whole. */
 export function bundleRef(html: string): BundleRead {
-  const distinct = [...new Set(moduleScripts(html).filter((one) => one !== null))];
-  const only = distinct[0];
-  if (only === undefined) return { kind: "none" };
-  if (distinct.length > 1) return { kind: "several", names: distinct };
-  return { kind: "one", name: only };
+  const name = entryScript(html);
+  return name === null ? { kind: "none" } : { kind: "one", name };
 }
 
 export function judgeBundle(built: BundleRead, served: BundleRead): Check {
   const name = "bundle";
-  const cannot = (which: string, read: BundleRead) =>
-    read.kind === "none" ? `${which} loads no module script` : `${which} loads ${(read as { names: string[] }).names.join(" and ")} — this cannot say which is the bundle`;
-  if (built.kind !== "one") return { name, verdict: "unknown", detail: `${cannot(DIST_INDEX, built)}, so there is nothing to compare the served page against` };
-  if (served.kind !== "one") return { name, verdict: "unknown", detail: cannot("the served page", served) };
+  const cannot = (which: string) => `${which} does not start one script with the tag vite writes`;
+  if (built.kind !== "one") return { name, verdict: "unknown", detail: `${cannot(DIST_INDEX)}, so there is nothing to compare the served page against` };
+  if (served.kind !== "one") return { name, verdict: "unknown", detail: cannot("the served page") };
   if (built.name !== served.name) return { name, verdict: "fail", detail: `serving ${served.name}, but the build produced ${built.name} — the page is stale` };
   return { name, verdict: "pass", detail: `${served.name}, which is what ${DIST_INDEX} loads` };
 }

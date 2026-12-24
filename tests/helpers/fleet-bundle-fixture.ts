@@ -36,7 +36,7 @@ export function writeFleetBundle(
       path: BUILD_ENTRY_FILE,
       content:
         over.entry ??
-        `<!doctype html><script type="module" src="./${FIXTURE_JS}"></script><link rel="stylesheet" href="./${FIXTURE_CSS}">\n`,
+        `<!doctype html><script type="module" crossorigin src="./${FIXTURE_JS}"></script><link rel="stylesheet" href="./${FIXTURE_CSS}">\n`,
     },
     {
       path: BUILD_STAMP_FILE,
