@@ -10,6 +10,7 @@
   "tests/codex-auth.test.ts",
   "tests/codex-usage.test.ts",
   "tests/control-plane-suite.test.ts",
+  "tests/dashboard-refresh.test.ts",
   "tests/feedback-sweep-once.test.ts",
   "tests/fleet-account-usage-feed.test.ts",
   "tests/fleet-account-usage-sections.test.tsx",

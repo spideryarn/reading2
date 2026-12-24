@@ -65,7 +65,6 @@ import {
   type Check,
   DIST_INDEX,
   EXIT_OK,
-  FLEET_BUILD_INPUTS,
   EXIT_REFUSED,
   EXIT_RESTART_FAILED,
   EXIT_UNEXPECTED,
@@ -95,7 +94,6 @@ import {
   renderQueueItems,
   renderReport,
   resolvePort,
-  srcDirtNote,
   summariseQueues,
   type Listener,
   type GitRead,
@@ -106,6 +104,15 @@ import {
 /* ------------------------------------------------------------------ *
  * The thin layer that actually touches the box
  * ------------------------------------------------------------------ */
+
+/**
+ * Everything the dashboard is made of: what its server and page import, and what
+ * decides how the page is built. A file rather than a constant because
+ * `scripts/overseer-tools/dashboard-refresh.sh` reads it too, to decide whether
+ * there is anything new to serve. tests/dashboard-refresh.test.ts compares it
+ * with the real imports, so a new one fails there until it is listed.
+ */
+export const FLEET_BUILD_INPUTS: readonly string[] = readFileSync(new URL("../tools/fleet/build-inputs.txt", import.meta.url), "utf8").split("\n").filter((line) => line !== "");
 
 export type Ran = { status: number | null; stdout: string; stderr: string };
 
@@ -251,8 +258,6 @@ function readGit(io: Io, workDir: string): GitRead {
   // meant to catch half-finished features. GPT Sol, 2026-09-09.
   const dirty = io.run(["git", "-C", workDir, "status", "--porcelain", "--", ...FLEET_BUILD_INPUTS]);
   if (dirty.status !== 0) return { ok: false, why: `could not read uncommitted changes in ${workDir}: ${oneLine(dirty.stderr)}` };
-  const dirtySrc = io.run(["git", "-C", workDir, "status", "--porcelain", "--", "src"]);
-  if (dirtySrc.status !== 0) return { ok: false, why: `could not read uncommitted changes under src/ in ${workDir}: ${oneLine(dirtySrc.stderr)}` };
   return {
     ok: true,
     head: head.stdout.trim(),
@@ -261,7 +266,6 @@ function readGit(io: Io, workDir: string): GitRead {
     ahead,
     branch: branch.stdout.trim(),
     dirtyFleetFiles: porcelainPaths(dirty.stdout),
-    dirtySrcFiles: porcelainPaths(dirtySrc.stdout),
   };
 }
 
@@ -439,7 +443,6 @@ export async function main(argv: string[], io: Io = realIo): Promise<number> {
     judgeBranch(git),
     judgeBehind(git),
     judgeDirty(git),
-    srcDirtNote(git),
     judgeQueue(serviceUp, queue, discard),
   ];
 

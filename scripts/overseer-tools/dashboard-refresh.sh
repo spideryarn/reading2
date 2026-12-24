@@ -15,11 +15,21 @@ cd "$HOME/code/spideryarn2" || exit 1
 mkdir -p "$HOME/.overseer" || exit 1
 STATE=$HOME/.overseer/dashboard-refresh-last-sha
 LOG=$HOME/.overseer/dashboard-refresh.log
-INPUTS="tools vite.fleet.config.ts package.json package-lock.json scripts/overseer.ts scripts/overseer-queue.ts"
+# What the dashboard is made of: fleet-restart's own list, which tests/dashboard-refresh.test.ts holds to its imports.
+INPUTS_FILE=tools/fleet/build-inputs.txt
+# An inherited GIT_DIR and the like would outrank the cd above. The credential helper is in ~/.gitconfig.
+for name in ${!GIT_@}; do unset "$name"; done
 say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a "$LOG"; }
 
 if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
   say "SKIP: primary has an ongoing merge; leaving it for its owner"
+  exit 1
+fi
+
+# Before anything is merged: fleet-restart would refuse another branch, but only after dev was in it.
+branch=$(git symbolic-ref -q --short HEAD) || branch="a detached HEAD"
+if [ "$branch" != dev ]; then
+  say "SKIP: the primary is on $branch, not dev; merging nothing and restarting nothing"
   exit 1
 fi
 
@@ -49,7 +59,11 @@ elif ! git cat-file -e "$last^{commit}" 2>/dev/null; then
   say "last-served state is not a commit ($last); treating as changed"
 else
   base=$last
-  git diff --quiet "$last" "$head" -- $INPUTS
+  if ! inputs=$(cat "$INPUTS_FILE") || [ -z "$inputs" ]; then
+    say "SKIP: could not read what the dashboard is built from, $INPUTS_FILE"
+    exit 1
+  fi
+  git diff --quiet "$last" "$head" -- $inputs
   rc=$?
   if [ "$rc" -eq 0 ]; then
     short=$(git rev-parse --short "$last") || { say "SKIP: could not abbreviate last-served commit"; exit 1; }

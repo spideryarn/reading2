@@ -24,6 +24,7 @@
  * be the tool refusing to do the one job that is unambiguously safe.
  */
 
+import { moduleScripts } from "../tools/fleet/build-files.js";
 import type { QueueView } from "../tools/fleet/wire.js";
 
 /**
@@ -242,7 +243,7 @@ export function resolvePort(env: Record<string, string>): PortRead {
  * ------------------------------------------------------------------ */
 
 /**
- * The `index-*.js` an HTML page loads, or null.
+ * The module script an HTML page loads.
  *
  * **The built `dist/index.html` is one side of the comparison and the served
  * `/` is the other**, rather than the newest file in `assets/` by mtime, which
@@ -254,17 +255,11 @@ export function resolvePort(env: Record<string, string>): PortRead {
 export type BundleRead = { kind: "one"; name: string } | { kind: "none" } | { kind: "several"; names: string[] };
 
 /**
- * **A `src=` attribute, and exactly one of them.** The first version matched the
- * first `index-*.js` substring anywhere in the body, so a page reading
- * `<!-- index-NEW.js --><script src="index-OLD.js">` matched a freshly built
- * `index-NEW.js` and passed while loading the old bundle. Vite's output is too
- * simple for that today, which is precisely why it would have gone unnoticed.
- * More than one distinct reference is `several` rather than a coin-toss between
- * them. GPT Sol, 2026-09-09.
+ * Read by the same {@link moduleScripts} that says whether the build is whole.
+ * More than one distinct script is `several` rather than a coin-toss between them.
  */
 export function bundleRef(html: string): BundleRead {
-  const names = [...html.matchAll(/\bsrc\s*=\s*["']?[^"'>]*?(index-[A-Za-z0-9_-]+\.js)/g)].map((m) => m[1] as string);
-  const distinct = [...new Set(names)];
+  const distinct = [...new Set(moduleScripts(html).filter((one) => one !== null))];
   const only = distinct[0];
   if (only === undefined) return { kind: "none" };
   if (distinct.length > 1) return { kind: "several", names: distinct };
@@ -274,7 +269,7 @@ export function bundleRef(html: string): BundleRead {
 export function judgeBundle(built: BundleRead, served: BundleRead): Check {
   const name = "bundle";
   const cannot = (which: string, read: BundleRead) =>
-    read.kind === "none" ? `${which} loads no index-*.js` : `${which} loads ${(read as { names: string[] }).names.join(" and ")} — this cannot say which is the bundle`;
+    read.kind === "none" ? `${which} loads no module script` : `${which} loads ${(read as { names: string[] }).names.join(" and ")} — this cannot say which is the bundle`;
   if (built.kind !== "one") return { name, verdict: "unknown", detail: `${cannot(DIST_INDEX, built)}, so there is nothing to compare the served page against` };
   if (served.kind !== "one") return { name, verdict: "unknown", detail: cannot("the served page", served) };
   if (built.name !== served.name) return { name, verdict: "fail", detail: `serving ${served.name}, but the build produced ${built.name} — the page is stale` };
@@ -582,7 +577,7 @@ export function judgeQueue(serviceUp: boolean, read: QueueRead, discard: boolean
  * ------------------------------------------------------------------ */
 
 export type GitRead =
-  | { ok: true; head: string; fetchedDev: string; behind: number; ahead: number; branch: string; dirtyFleetFiles: string[]; dirtySrcFiles: string[] }
+  | { ok: true; head: string; fetchedDev: string; behind: number; ahead: number; branch: string; dirtyFleetFiles: string[] }
   | { ok: false; why: string };
 
 /**
@@ -620,18 +615,6 @@ export function judgeBranch(read: GitRead): Check {
 }
 
 /**
- * The paths `ExecStartPre`'s `npm run build:fleet` reads, as far as they can be
- * named without resolving an import graph.
- *
- * **`tools/fleet` alone was wrong**, and the plan's rationale for it — "that is
- * the blast radius" — was wrong with it: `vite.fleet.config.ts` decides the
- * root and the output directory, `package.json` carries the script and the
- * dependency versions, and `tools/fleet/web/src` imports four files out of
- * `src/` directly. GPT Sol, 2026-09-09.
- */
-export const FLEET_BUILD_INPUTS = ["tools/fleet", "vite.fleet.config.ts", "package.json", "package-lock.json"] as const;
-
-/**
  * Uncommitted work in what the build reads.
  *
  * A blanket clean-tree rule was the reviewer's first suggestion and would be
@@ -639,34 +622,13 @@ export const FLEET_BUILD_INPUTS = ["tools/fleet", "vite.fleet.config.ts", "packa
  * and is never clean — it carries other people's half-finished work all night,
  * so a rule that refused on any dirt would refuse every time and be turned off
  * within a day. The line is drawn at the build's own inputs instead.
- *
- * **What this still does not cover, said out loud rather than implied:** the
- * transitive closure through `src/`. The fleet client imports
- * `src/dictation-limits.ts`, `src/web/transcriber.ts`, `src/web/useDictation.ts`
- * and `src/web/useDictationField.ts`, and whatever those import in turn.
- * Resolving that properly means walking the import graph at check time;
- * `dirtySrcFiles` is reported beside this check instead, unjudged, so an
- * operator can see it rather than being told a clean bill this cannot honestly
- * give.
  */
 export function judgeDirty(read: GitRead): Check {
   const name = "build inputs clean";
   if (!read.ok) return { name, verdict: "unknown", detail: read.why };
   const listed = (files: string[]) => `${files.slice(0, 6).join(", ")}${files.length > 6 ? ` and ${files.length - 6} more` : ""}`;
-  if (read.dirtyFleetFiles.length === 0) return { name, verdict: "pass", detail: `nothing uncommitted in ${FLEET_BUILD_INPUTS.join(", ")}` };
+  if (read.dirtyFleetFiles.length === 0) return { name, verdict: "pass", detail: `nothing uncommitted in what tools/fleet/build-inputs.txt lists` };
   return { name, verdict: "fail", detail: `uncommitted work the build would compile and serve half-written: ${listed(read.dirtyFleetFiles)}` };
-}
-
-/** Dirty `src/` files, reported and judged by nothing — see `judgeDirty` on why this cannot be a verdict. */
-export function srcDirtNote(read: GitRead): Check {
-  const name = "src/ dirt";
-  if (!read.ok) return { name, verdict: "skipped", detail: "git could not be read" };
-  if (read.dirtySrcFiles.length === 0) return { name, verdict: "pass", detail: "none" };
-  return {
-    name,
-    verdict: "skipped",
-    detail: `${read.dirtySrcFiles.length} uncommitted file(s) under src/. The fleet client imports four files from there directly, and this does not resolve the closure — so this is FYI, not a verdict: ${read.dirtySrcFiles.slice(0, 4).join(", ")}${read.dirtySrcFiles.length > 4 ? " …" : ""}`,
-  };
 }
 
 function short(sha: string): string {

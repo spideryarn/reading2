@@ -185,13 +185,13 @@ describe("the bundle", () => {
    */
   it("reads the script the page loads, not a mention of one", () => {
     const misleading = '<!-- built from index-NEW.js --><script type="module" src="/assets/index-OLD.js"></script>';
-    expect(bundleRef(misleading)).toEqual({ kind: "one", name: "index-OLD.js" });
+    expect(bundleRef(misleading)).toEqual({ kind: "one", name: "assets/index-OLD.js" });
     expect(judgeBundle(bundleRef(html("index-NEW.js")), bundleRef(misleading)).verdict).toBe("fail");
   });
 
   /** Two different bundles loaded is not a coin toss between them. */
-  it("is unknown when the page loads more than one index-*.js", () => {
-    const two = '<script src="/assets/index-a.js"></script><script src="/assets/index-b.js"></script>';
+  it("is unknown when the page loads more than one module script", () => {
+    const two = html("index-a.js") + html("index-b.js");
     expect(bundleRef(two).kind).toBe("several");
     expect(judgeBundle(bundleRef(html("index-a.js")), bundleRef(two)).verdict).toBe("unknown");
   });
@@ -752,7 +752,6 @@ type World = {
   branch?: string;
   /** `git status --porcelain` lines, so `XY path`. */
   dirtyFleet?: string[];
-  dirtySrc?: string[];
   /** Non-zero makes `ss` fail, the way it does with no permission. */
   ssStatus?: number;
   /** From this `systemctl show` call onwards (1-based), the command fails. */
@@ -789,16 +788,16 @@ function fakeIo(world: World): { io: Io; argv: string[][]; lines: string[]; aske
       if (head === "git" && rest[2] === "rev-parse" && rest[3] === "--abbrev-ref") return { status: 0, stdout: `${world.branch ?? "dev"}\n`, stderr: "" };
       if (head === "git" && rest[2] === "rev-parse") return { status: 0, stdout: `${rest[3]}-sha\n`, stderr: "" };
       if (head === "git" && rest[2] === "rev-list") return { status: 0, stdout: `${world.gitCounts ?? "0\t0"}\n`, stderr: "" };
-      if (head === "git" && rest[2] === "status") return { status: 0, stdout: ((rest.includes("src") ? world.dirtySrc : world.dirtyFleet) ?? []).join("\n"), stderr: "" };
+      if (head === "git" && rest[2] === "status") return { status: 0, stdout: (world.dirtyFleet ?? []).join("\n"), stderr: "" };
       if (head === "npm") return { status: world.buildStatus ?? 0, stdout: "", stderr: world.buildStatus ? "Could not resolve ./gone.tsx" : "" };
       if (head?.endsWith("tsx")) return { status: 0, stdout: `${claims.length > 1 ? (claims.shift() as string) : (claims[0] as string)}\n`, stderr: "" };
       return { status: 0, stdout: "", stderr: "" };
     },
-    readFile: (file) => (file.endsWith("cgroup.procs") ? "4095037\n4095050\n" : world.builtHtml === undefined ? '<script src="/assets/index-CafjCvVA.js">' : world.builtHtml),
+    readFile: (file) => (file.endsWith("cgroup.procs") ? "4095037\n4095050\n" : world.builtHtml === undefined ? '<script type="module" src="/assets/index-CafjCvVA.js">' : world.builtHtml),
     exists: () => true,
     async http(url) {
       if (url.endsWith("/api/actions")) return { status: 200, body: world.actionsBody ?? JSON.stringify(body([])), why: "" };
-      return { status: world.httpStatus === undefined ? 200 : world.httpStatus, body: world.httpBody ?? '<script src="/assets/index-CafjCvVA.js">', why: "refused" };
+      return { status: world.httpStatus === undefined ? 200 : world.httpStatus, body: world.httpBody ?? '<script type="module" src="/assets/index-CafjCvVA.js">', why: "refused" };
     },
     now: () => clock,
     sleep: async (ms) => {
@@ -1020,8 +1019,8 @@ describe("the real main against a fake world", () => {
   it("exits 4 when it restarted but the page is stale", async () => {
     const { io, lines } = fakeIo({
       show: [SHOW_OK, SHOW_AFTER],
-      builtHtml: '<script src="/assets/index-NEW.js">',
-      httpBody: '<script src="/assets/index-OLD.js">',
+      builtHtml: '<script type="module" src="/assets/index-NEW.js">',
+      httpBody: '<script type="module" src="/assets/index-OLD.js">',
     });
     expect(await main(["restart"], io)).toBe(EXIT_UNVERIFIED);
     expect(lines.join("\n")).toContain("stale");

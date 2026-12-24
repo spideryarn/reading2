@@ -106,10 +106,16 @@ export function graphFrom(entry: string): string[] {
     for (const spec of runtimeImportsOf(file)) {
       // A bare specifier is a package; only relative imports are ours.
       if (!spec.startsWith(".")) continue;
-      const resolved = path.resolve(path.dirname(file), spec).replace(/\.js$/, ".ts");
-      const tsx = resolved.replace(/\.ts$/, ".tsx");
-      if (existsSync(resolved)) queue.push(resolved);
-      else if (existsSync(tsx)) queue.push(tsx);
+      const named = path.resolve(path.dirname(file), spec);
+      // A stylesheet is reached and imports no module of ours.
+      if (named.endsWith(".css") && existsSync(named)) {
+        seen.add(named);
+        continue;
+      }
+      const resolved = named.replace(/\.js$/, ".ts");
+      // No extension is how the bundled clients write it.
+      const found = [resolved, resolved.replace(/\.ts$/, ".tsx"), `${named}.ts`, `${named}.tsx`].find((one) => /\.\w+$/.test(one) && existsSync(one));
+      if (found !== undefined) queue.push(found);
       else throw new Error(`cannot resolve ${spec} from ${path.relative(ROOT, file)}`);
     }
   }

@@ -15,7 +15,7 @@ import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { BUILD_FILES_FILE, buildFilesManifest, fleetBundleProblem, type BuildFilesManifest } from "../tools/fleet/build-files.js";
-import { FIXTURE_FONT, FIXTURE_JS, writeFleetBundle, writeManifest, type FixtureStamp } from "./helpers/fleet-bundle-fixture.js";
+import { FIXTURE_CSS, FIXTURE_FONT, FIXTURE_JS, writeFleetBundle, writeManifest, type FixtureStamp } from "./helpers/fleet-bundle-fixture.js";
 
 const SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c";
 const OTHER_SHA = "1111111111111111111111111111111111111111";
@@ -234,6 +234,22 @@ describe("fleetBundleProblem", () => {
     const dist = scratchDist();
     writeFleetBundle(dist, CLEAN, { entry: '<!doctype html><script type="module" src="./assets/index-nonexistent.js"></script>\n' });
     expect(fleetBundleProblem(dist, SHA)).toBe("index.html loads assets/index-nonexistent.js, which the build did not write");
+  });
+
+  const MODULE = (src: string) => `<script type="module" src="${src}"></script>`;
+  test.each([
+    ["a script outside assets/", MODULE("./js/index-nonexistent.js"), "index.html loads js/index-nonexistent.js, which the build did not write"],
+    ["a script beside the page", MODULE("index-nonexistent.js"), "index.html loads index-nonexistent.js, which the build did not write"],
+    ["no module script", `<link rel="stylesheet" href="./${FIXTURE_CSS}">`, "index.html loads 0 module scripts, and a built page loads one"],
+    ["one only in a comment", `<!-- ${MODULE(`./${FIXTURE_JS}`)} -->`, "index.html loads 0 module scripts, and a built page loads one"],
+    ["two", MODULE(`./${FIXTURE_JS}`) + MODULE(`./${FIXTURE_JS}?again`), "index.html loads 2 module scripts, and a built page loads one"],
+    ["an inline one", '<script type="module">boot()</script>', "index.html's module script is not a file of its own"],
+    ["one from somewhere else", MODULE("https://cdn.example/index-AbCd1234.js"), "index.html's module script is not a file of its own"],
+    ["a missing stylesheet", `${MODULE(`./${FIXTURE_JS}`)}<link rel=stylesheet href=css/gone.css>`, "index.html loads css/gone.css, which the build did not write"],
+  ])("refuses a page with %s", (_name, body, why) => {
+    const dist = scratchDist();
+    writeFleetBundle(dist, CLEAN, { entry: `<!doctype html>${body}\n` });
+    expect(fleetBundleProblem(dist, SHA)).toBe(why);
   });
 
   test("refuses an index.html the build itself wrote empty", () => {

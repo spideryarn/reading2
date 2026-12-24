@@ -118,6 +118,30 @@ export function fleetBundleProblem(distDir: string, targetSha: string): string |
   }
 }
 
+/** `src` or `href`, its value quoted either way or not at all. */
+const ATTRIBUTE = /\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const attributeValue = (match: RegExpMatchArray): string => match[1] ?? match[2] ?? match[3] ?? "";
+const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+
+/** Where a reference on the page points, as a path in the build; null for another origin, a `data:` URL, nonsense, or the page itself. */
+function pathInBuild(reference: string): string | null {
+  const page = "http://build.invalid";
+  if (!URL.canParse(reference, page)) return null;
+  const url = new URL(reference, page);
+  return url.origin === page && url.pathname !== "/" ? url.pathname.slice(1) : null;
+}
+
+/** Each `<script type="module">` the page has, comments aside: the file it loads, or null when that is not a file of the build. */
+export function moduleScripts(html: string): (string | null)[] {
+  return [...withoutComments(html).matchAll(/<script\b([^>]*)>/gi)]
+    .map((tag) => tag[1] ?? "")
+    .filter((attributes) => /\btype\s*=\s*["']?module\b/i.test(attributes))
+    .map((attributes) => {
+      const src = [...attributes.matchAll(ATTRIBUTE)][0];
+      return src === undefined ? null : pathInBuild(attributeValue(src));
+    });
+}
+
 function bundleProblem(distDir: string, targetSha: string): string | null {
   const manifestPath = path.join(distDir, BUILD_FILES_FILE);
   const manifestStat = lstatSync(manifestPath, { throwIfNoEntry: false });
@@ -141,8 +165,12 @@ function bundleProblem(distDir: string, targetSha: string): string | null {
 
   /* What the page asks for. The manifest says what was written, not that it was enough. */
   const page = readFileSync(path.join(root, BUILD_ENTRY_FILE), "utf8");
-  for (const [, asset] of page.matchAll(/\b(?:src|href)\s*=\s*["']?(?:\.?\/)?(assets\/[^"'\s>?#]+)/g)) {
-    if (asset !== undefined && !listed.has(asset)) return `${BUILD_ENTRY_FILE} loads ${asset}, which the build did not write`;
+  const modules = moduleScripts(page);
+  if (modules.length !== 1) return `${BUILD_ENTRY_FILE} loads ${modules.length} module scripts, and a built page loads one`;
+  if (modules[0] === null) return `${BUILD_ENTRY_FILE}'s module script is not a file of its own`;
+  for (const attribute of withoutComments(page).matchAll(ATTRIBUTE)) {
+    const asset = pathInBuild(attributeValue(attribute));
+    if (asset !== null && !listed.has(asset)) return `${BUILD_ENTRY_FILE} loads ${asset}, which the build did not write`;
   }
 
   /* The other direction. The manifest claims to list every emitted file, and

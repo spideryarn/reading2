@@ -1293,8 +1293,8 @@ when somebody cleans up. Two consequences follow, and both are real rather than 
   when dashboard inputs changed. The new client is built and checked in a scratch directory first, and one
   that does not build whole leaves the running dashboard up and the unit failed. **That is all it checks:**
   it does not start the new server or run `npm run test:control-plane`, so a `dev` whose `server.ts` fails
-  at start still takes the page down, and systemd keeps retrying. A failed merge or restart leaves the unit failed for box-health to
-  report; until the next successful run, the primary and served bundle can still lag.
+  at start still takes the page down, and systemd keeps retrying. A primary that is not on `dev`, a
+  failed merge or a failed restart leaves the unit failed for box-health to report; until the next successful run, the primary and served bundle can still lag.
 
 The unit files are checked in at [`infra/hetzner/systemd/`](../../infra/hetzner/systemd/) and
 installed by [`provision.sh`](../../infra/hetzner/provision.sh), which splices them in verbatim —
