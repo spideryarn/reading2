@@ -1,7 +1,7 @@
 /**
  * **The sub-modes, named once** — the chips inside a mode that change the whole
  * band: Learn's Recall | Explore | Quiz, Diagram's five pictures, Referee's six views,
- * Summary's Brief | Fuller | Thread, Structure's Fisheye | Expanded | Hover, Sources' Bibliography |
+ * Summary's Brief | Fuller | Thread, Structure's Fisheye | Expanded | Figures | Hover, Sources' Bibliography |
  * Not cited | Links | Reception | Claims.
  *
  * Greg, 2026-10-01 (SPIDERYARN-READING2-77):
@@ -226,7 +226,7 @@ export const SUMMARY_SUB_MODES: Readonly<Record<SummaryView, SubModeWords>> = {
 };
 
 /**
- * Structure's three views. The chips' words, StructureMode.tsx §
+ * Structure's four views. The chips' words, StructureMode.tsx §
  * `StructureViewToggle`. Greg, 2026-10-01 (spya-gxyhcc); the order is the
  * toggle's, Fisheye first because it is the default. Hover last and behind the
  * switch, as an experiment Greg may revert (spya-kaxamm, plan 261024k).
@@ -241,6 +241,14 @@ export const STRUCTURE_SUB_MODES: Readonly<Record<StructureView, SubModeWords>> 
     label: "Expanded",
     description: "Every part and section, each with its summary, in one list",
     experimental: false,
+  },
+  /* Skim's chip of the same name, over the same items (plan 261224f). Greg's own
+     word for it was "media" (spya-tkxu4g), so that finds it too. */
+  figures: {
+    label: "Figures",
+    description: "Every figure and table in the article, listed under its section",
+    experimental: false,
+    aliases: ["media", "tables", "images", "pictures", "videos"],
   },
   hover: {
     label: "Hover",

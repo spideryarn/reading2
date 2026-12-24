@@ -439,6 +439,31 @@
   ]
  },
  {
+  "id": "submode:structure:figures",
+  "label": "Figures",
+  "description": "Every figure and table in the article, listed under its section",
+  "aliases": [
+   "Structure",
+   "Figures Structure",
+   "Structure Figures",
+   "Figures mode",
+   "media",
+   "tables",
+   "images",
+   "pictures",
+   "videos"
+  ],
+  "kind": "submode",
+  "generates": false,
+  "contexts": [
+   "owner-article",
+   "owner-article-experimental-off",
+   "owner-article-archived",
+   "reader-on-someone-elses-article",
+   "owner-metadata"
+  ]
+ },
+ {
   "id": "submode:structure:hover",
   "label": "Hover",
   "description": "Like Fisheye, but resting the mouse on a row goes there, no click needed",

@@ -5,6 +5,7 @@ Up: [reading-view-overview.md](reading-view-overview.md)
 ## In this doc
 
 - [§ Brief | Fuller | Thread](#brief-fuller-thread-since-2026-10-03) — the three-way control
+  - [A button to the other length](#a-button-to-the-other-length-at-the-foot-since-2026-12-24)
 - [§ Two levels, Brief and Fuller](#two-levels-brief-and-fuller-since-2026-10-04) — what each level is
   - [Brief first](#brief-first-since-2026-10-04) · [When Summary offers a rewrite](#when-summary-offers-a-rewrite-since-2026-10-04) · [Cost of a write](#cost-of-a-write-since-2026-10-04)
 - [§ Simple — a plain-words orientation](#simple-a-plain-words-orientation) — the design the Brief and
@@ -82,6 +83,21 @@ A trial, built so that going back is a client-only revert
   ([§ The band is a touch wider](#the-band-is-a-touch-wider-since-2026-10-01)).
 - **A visitor** gets a stored thread off the payload, or a line saying nobody has built one, under
   the same control.
+
+### A button to the other length, at the foot (since 2026-12-24)
+
+> if someone reads the briefer one, which is usually the default, and then they get to the bottom and
+> they want more information, then that would be a natural place to say, would you like a more
+> detailed version?
+>
+> — Greg, 2026-11-24 (`spya-aga3yj`)
+
+Under the last paragraph: *Want more detail? Read Fuller* on Brief, *Want it shorter? Read Brief* on
+Fuller, for the owner and a visitor. It makes the same press as the control at the top
+(`chooseSummaryView`), and then the new length starts at its top. It is drawn only under a stored
+summary, which always has both lengths, so **it never starts a model call**; keep it out of the empty
+state and the early Brief, where the same press could. Plan
+[261224e](../plans/261224e-a-button-under-the-summary-to-the-other-length.md).
 
 **What follows describes the plain-words levels as they were built**, slider and all three levels;
 read *Brief and Fuller* for *the three* wherever it is about what the reader is shown, and since

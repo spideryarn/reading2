@@ -401,6 +401,26 @@ export function isPurchase(value: unknown): value is Purchase {
   return kind === "checkout" || from === "paid" || from === "trial";
 }
 
+/** A `Record`, so a kind added to `ReaderPlan` and not here is a compile error. */
+const PLAN_KINDS: Record<ReaderPlan["kind"], true> = {
+  exempt: true,
+  unknown: true,
+  free: true,
+  lapsed: true,
+  paid: true,
+};
+
+/**
+ * Is this a plan `describePlan` can draw? The same question as `isPurchase`, for
+ * the same reason. It checks the kind and nothing else: a field missing inside a
+ * known kind is not looked for.
+ */
+export function isReaderPlan(value: unknown): value is ReaderPlan {
+  if (typeof value !== "object" || value === null) return false;
+  const { kind } = value as { kind?: unknown };
+  return typeof kind === "string" && Object.hasOwn(PLAN_KINDS, kind);
+}
+
 /** The whole of `GET /api/billing/usage`. */
 export interface BillingSummary {
   readonly plan: ReaderPlan;

@@ -38,7 +38,7 @@ import type { FrontMatterAuthorsReader } from "./front-matter-authors.js";
 import type { OpeningTitleReader } from "./opening-title.js";
 import { type PageSource, readParts } from "./read-parts.js";
 import type { ExtractRemovals } from "./read-article.js";
-import { addressDay, datelineDay } from "./page-date.js";
+import { addressDay, datelineDay, dayByFetch } from "./page-date.js";
 import type { Meta } from "./types.js";
 
 /* **The read itself is src/read-article.ts since 2026-10-24** — `readArticle`,
@@ -84,6 +84,8 @@ export {
  * class, which is the argument for a shared module rather than a fourth copy.
  */
 
+type Maybe = string | null | undefined;
+
 /**
  * The standalone, styled debug page. Not what the reading view renders — and
  * that is exactly why it was the last unsanitised thing in the pipeline.
@@ -125,7 +127,6 @@ export {
  * docs/plans/261007b-the-title-is-drawn-once-and-the-masthead-loses-its-back-arrow.md
  * (reader report spya-t6cdve).
  */
-type Maybe = string | null | undefined;
 function debugPage(article: { title: Maybe; lang: Maybe; content: Maybe }): string {
   const text = (s: Maybe) => escapeHtml(s ?? "");
   return `<!doctype html>
@@ -329,20 +330,19 @@ const ISO_DATE =
  * already the common one and is honest, where a silently wrong frame would
  * misdate every year-less event in the piece and look like a fact.
  *
- * Whatever comes back is the publisher's claim, not a verified one.
+ * Whatever comes back is the publisher's claim, not a verified one. Not held to
+ * src/page-date.ts's 1990: a newspaper's archive declares older days truly.
  */
-export function publicationDate(raw: Maybe): string | undefined {
+export function publicationDate(raw: Maybe, fetchedAt: string): string | undefined {
   const m = ISO_DATE.exec((raw ?? "").trim());
   if (!m) return undefined;
-  const [, day, time, zone] = m;
-  /* A well-formed shape is not a real date — `2026-02-31` matches the pattern.
-     Round-tripping the day through Date is the cheap check, and it is done on
-     the day alone (which parses as UTC, per the ECMAScript date-only rule) so
-     that no zone arithmetic can move it. */
-  const parsed = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(`${day}T`)) {
-    return undefined;
-  }
+  const [, , time, zone] = m;
+  /* A well-formed shape is not a real date: `2026-02-31`, a template's zero
+     date `0001-01-01`, a day that has not come. Checked on the day alone, so
+     that no zone arithmetic can move it. A refused date leaves the dateline,
+     the registry and the address their turn. */
+  const day = dayByFetch(m[1] ?? "", fetchedAt);
+  if (day === undefined) return undefined;
   if (!time) return day;
   /* `+0000` and `+00:00` are the same offset in two of ISO 8601's spellings,
      and two spellings of one fact is a fingerprint that changes when nothing
@@ -353,6 +353,13 @@ export function publicationDate(raw: Maybe): string | undefined {
       : zone;
   return `${day}T${time}${offset ?? ""}`;
 }
+
+/**
+ * Re-exported so the three refusals stage 2 can throw are importable from the
+ * stage that throws them. It is defined beside its registry, in
+ * src/challenge-page.ts.
+ */
+export { ChallengePage };
 
 /**
  * **Readability looked at the page and found no article in it.**
@@ -375,13 +382,6 @@ export function publicationDate(raw: Maybe): string | undefined {
  * says none of this — and which is a *pair* of sentences, because a reader who
  * uploaded the file has no address to be sent back to.
  */
-/**
- * Re-exported so the three refusals stage 2 can throw are importable from the
- * stage that throws them. It is defined beside its registry, in
- * src/challenge-page.ts.
- */
-export { ChallengePage };
-
 export class ReadabilityRefused extends Error {
   constructor() {
     super("Readability could not parse this page.");
@@ -389,23 +389,6 @@ export class ReadabilityRefused extends Error {
   }
 }
 
-/**
- * Stage 2 over already-fetched HTML — **and it writes nothing.**
- *
- * It took `outFile` and `dataDir` until 2026-08-31 and wrote the page and
- * `meta.json` itself. Both artefacts are returned now and the store decides
- * where they land — `output/<slug>.html` plus `data/<slug>/meta.json` on the
- * filesystem, columns on `article_revisions` in Postgres. The two write
- * destinations were the last thing in this stage that assumed a disk.
- * docs/plans/260831b-finish-the-database-move.md § Stage 2c.
- *
- * `slug` is passed in rather than derived, which is the one call-site change
- * worth noticing. It used to come from the output filename via
- * `slugForOutFile`, on the reasoning that the basename is what stages 3 and 4
- * would name this article — true, and now moot: there is no filename here to
- * derive it from, and every caller already knows the slug. The command line
- * that could pass an explicit filename is gone too.
- */
 /** The cheap test before loading temml: a `<math>` or a MathJax script anywhere in the raw page. */
 const MIGHT_HOLD_MATHS = /<math[\s>]|math\/tex/iu;
 
@@ -441,6 +424,23 @@ function untitledPlaceholder(ownIds: readonly WorkId[]): string | null {
   return arxiv ? `arXiv:${arxiv.slice("arxiv:".length)}` : null;
 }
 
+/**
+ * Stage 2 over already-fetched HTML — **and it writes nothing.**
+ *
+ * It took `outFile` and `dataDir` until 2026-08-31 and wrote the page and
+ * `meta.json` itself. Both artefacts are returned now and the store decides
+ * where they land — `output/<slug>.html` plus `data/<slug>/meta.json` on the
+ * filesystem, columns on `article_revisions` in Postgres. The two write
+ * destinations were the last thing in this stage that assumed a disk.
+ * docs/plans/260831b-finish-the-database-move.md § Stage 2c.
+ *
+ * `slug` is passed in rather than derived, which is the one call-site change
+ * worth noticing. It used to come from the output filename via
+ * `slugForOutFile`, on the reasoning that the basename is what stages 3 and 4
+ * would name this article — true, and now moot: there is no filename here to
+ * derive it from, and every caller already knows the slug. The command line
+ * that could pass an explicit filename is gone too.
+ */
 export async function runExtract(opts: {
   html: string;
   /**
@@ -528,7 +528,7 @@ export async function runExtract(opts: {
      (src/page-date.ts, plan 261024a). The address's day is weaker evidence
      than the registry's, so it goes back beside `meta` as `addressDay`. */
   const fetchedAt = new Date().toISOString();
-  const publishedAt = publicationDate(article.publishedTime) ?? datelineDay(opening, openingHeaded, fetchedAt);
+  const publishedAt = publicationDate(article.publishedTime, fetchedAt) ?? datelineDay(opening, openingHeaded, fetchedAt);
   /* The page's own line breaks taken back out — `tidyMetaText` above says why,
      and why it stops there rather than guessing at a missing separator. The
      page's declared author list replaces it where it has dropped somebody,

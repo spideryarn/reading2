@@ -4,6 +4,7 @@ Up: [code-quality-overview.md](code-quality-overview.md)
 
 ## In this doc
 
+- [§ Which suites does my change touch](#which-suites-does-my-change-touch) — `npm run test:which`, what to run first
 - [§ The runner: Vitest](#the-runner-vitest) — why vitest, and where its config lives
 - [§ A run is not the only thing on the machine](#a-run-is-not-the-only-thing-on-the-machine) — the worker cap, `NO TESTS RAN` / `REFUSING TO START`, `VITEST_MAX_WORKERS`, and why a run takes one worker while a deploy runs
 - [§ A test's temp files](#a-tests-temp-files) — `os.tmpdir()` is a per-run directory, removed when the run ends
@@ -81,6 +82,23 @@ slice 1d) and the app's readiness and deploys should not wait on it.
 Run [`npm run typecheck`](typechecking.md) alongside it before committing. The two catch different
 things and neither is a substitute for the other — vitest never looks at the types, and `tsc` never
 runs the code.
+
+## Which suites does my change touch
+
+```bash
+npm run test:which                    # everything changed since origin/dev, committed or not
+npm run test:which -- src/web/foo.ts  # or name the files
+npm run test:which -- --run           # and run all three lists
+```
+
+It prints three lists: suites that import, **mock** or name a changed file; suites within two imports
+of one; and suites that read a folder or variable path holding one as text. The suite that goes red
+on `dev` is usually one its author never thought to run, a hand-written mock above all.
+
+**It says what to run first, and is not a proof that the rest pass.** `--run` includes the third list:
+guards over a whole folder are affected tests too. A change to something like
+`src/types.ts` selects hundreds of suites, and it says so.
+[`scripts/test-which.ts`](../../scripts/test-which.ts).
 
 ## The runner: Vitest
 
@@ -667,9 +685,7 @@ quoting numbers the code no longer produces is worse than a doc quoting none.
      nothing else. Five suites needed it the day `enqueue` started refusing a bare-slug request for
      an article the reader does not have (2026-09-05), and a bare row is enough because
      `articleExists` left-joins the published revision on purpose — an article whose ingest crashed
-     still counts as existing;
-   - the test really is about **the adapter** — that is stage G's cohort, and the answer is in
-     [`store-migration-registry.ts`](../../tests/store-migration-registry.ts).
+     still counts as existing.
 
 **And if it seeds a reader, put the file's name in the address.** `auth.users` has a unique partial
 index on `email`, and `seedAuthUser`'s `onConflictDoNothing` is `on conflict (id)` — so a *different*
@@ -683,8 +699,7 @@ this; nothing yet catches the email half, which is why it is written down here.
 ## What a brand-new test file owes the two registries
 
 Two gates in `tests/store-migration-registry.test.ts` fire on files that are not conversions at
-all, and each one reads as something else when it does. There were three until
-2026-10-06; the third is kept below, struck, because the entries it asked for are still in the file.
+all, and each one reads as something else when it does.
 
 1. **A lane, or the database looks broken.** A file absent from `TEST_LANES` defaults to `unit`,
    whose `DATABASE_URL` is poisoned on purpose. A Postgres suite then fails on
@@ -697,16 +712,9 @@ all, and each one reads as something else when it does. There were three until
    conversion — anything written after the filesystem store went on 2026-09-05 is not — **do not add
    the entry to silence the gate**; that records a history that did not happen. Say the same thing
    in different words: *Outside this oracle* was the phrasing used the first time this came up.
-3. **Gone since 2026-10-06: a verdict in `STORE_MIGRATION`.** It was asked of any file the import
-   graph could reach a condemned module through, which meant any file using `scratchArticleInPg`,
-   with `evidence: "static-only"` because the instrumented witness was a measurement from
-   2026-09-03. The import walk and the witness were deleted with the last of the filesystem store's
-   leftovers ([261006j S1](../plans/261006j-sixth-sweep-s1-filesystem-store-leftovers.md)), so
-   **a new test file adds nothing to `STORE_MIGRATION`**. That map is a closed record.
 
-The shape they share: **the registry is a record of a migration, and a new file is not part of
-it** — so every one of these is a gate asking you to say what your file *is*, and each has a wrong
-answer that is easier than the right one.
+Each asks you to say what your file *is*, and each has a wrong answer that is easier than the right
+one.
 
 ## Rendering a component, without a testing library
 

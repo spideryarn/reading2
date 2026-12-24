@@ -89,7 +89,9 @@ time.
 
 - **The question stays a button**; its press now opens and closes the box under it instead of
   opening Learn. *Open in Quiz* (the old press, `openQuizAt`) is a small link in the box, for the
-  premise, the reference answer and the walk.
+  premise, the reference answer and the walk. Since
+  [261224g](261224g-a-reference-answer-in-the-margin-s-quiz-box.md), the reference answer is also
+  available in the margin's box, collapsed until asked for.
 - **The box** is the band's in miniature: the shared `useDictationField` with the same context and
   keeper key, a `textarea` two rows tall that grows with the answer (never scrolls, spya-qnrxuw's
   rule), Cmd/Ctrl+Enter answers, a double press on Stop answers, keys stopped from bubbling
@@ -107,9 +109,11 @@ time.
   a taller note down, as an opened FAQ line does.
 - **Owner only.** The Reader provides `MarginQuizContext` for the owner; without it the lines are the
   old press-opens-Quiz buttons. A stale quiz has no lines (the prose's rule).
-- **What the margin leaves out**, on purpose: the premise (the margin shows stems only, the list's
+- **What the margin originally left out**, on purpose: the premise (the margin shows stems only, the list's
   rule, because a question is met out of path order), *Show a reference answer*, *Discuss this in
   chat*, *Where to look again*. Each is one press away in *Open in Quiz*.
+  The reference-answer omission was reversed by
+  [261224g](261224g-a-reference-answer-in-the-margin-s-quiz-box.md).
 
 **One press to talk.** A microphone on each unanswered-or-answered question line opens the box and
 starts dictation in the same press. It renders the box synchronously (`flushSync`) and then calls

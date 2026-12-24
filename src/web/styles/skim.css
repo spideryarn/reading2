@@ -101,11 +101,6 @@
 @media (any-pointer: coarse) {
   .skim-depth { min-height: var(--control-h-lg); }
 }
-.skim-depth-n {
-  color: var(--ink-faint);
-  font-size: max(var(--text-min), 0.75rem);
-  font-variant-numeric: tabular-nums;
-}
 
 
 /* ------------------------------------------------------------------ rows -- */
@@ -162,24 +157,13 @@
    so the section still reads as the row's heading. */
 .skim-words { color: var(--ink-soft); font-size: var(--type-quote); line-height: 1.4; overflow-wrap: anywhere; }
 .skim-row.current .skim-words { color: var(--ink); }
-/* **A figure's row** (modes/skim/FiguresWalk.tsx, plan 261011b): its kind's
-   icon, then its caption, in the quote's place and at its size. A caption can
-   be a paragraph, so every row but the current one shows two lines of it. */
-.skim-fig-label {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.35rem;
-  color: var(--ink-soft);
-  font-size: var(--type-quote);
-  line-height: 1.4;
-}
-.skim-row.current .skim-fig-label { color: var(--ink); }
-.skim-fig-icon { flex: none; margin-top: 0.2em; color: var(--ink-faint); }
-.skim-fig-text { min-width: 0; overflow-wrap: anywhere; }
+/* A figure's row draws the shared `.fig-label` (structure-mode.css). A caption
+   can be a paragraph, so every row but the current one shows two lines of it. */
+.skim-row.current .fig-label { color: var(--ink); }
 /* The door's next caption, two lines like a row's: a paper's caption can run
    to nine, and the door is a signpost, not the figure (browser check, 261011b). */
 .skim-door-caption,
-.skim-row:not(.current) .skim-fig-text {
+.skim-row:not(.current) .fig-label-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

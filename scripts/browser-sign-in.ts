@@ -465,6 +465,31 @@ export interface SignedInBrowser {
   who: SignedIn;
 }
 
+export type Scrollbars = "classic" | "overlay";
+
+/**
+ * Headless system Chrome without Playwright's `--hide-scrollbars`. On the box
+ * the default is classic scrollbars (15px); elsewhere the system preference
+ * still applies. `"overlay"` requests Chrome's OverlayScrollbar feature.
+ *
+ * Playwright's own default is neither. It passes `--hide-scrollbars`, and beside
+ * `html { scrollbar-gutter: stable }` (shell.css) that Chrome lays the page out
+ * 15px narrower than the window while the root's `clientWidth` still reports the
+ * full width. A check on 2026-12-24 took that for classic scrollbars:
+ * docs/postmortems/261224j-an-empty-scrollbar-gutter-counted-as-page.md.
+ */
+export async function launchChrome(scrollbars: Scrollbars = "classic"): Promise<Browser> {
+  const { chromium } = await import("playwright-core");
+  return chromium.launch({
+    headless: true,
+    executablePath: chromePath(),
+    /* The box runs as an unprivileged user with no user namespaces to spare, so
+       Chrome's own sandbox cannot start. scripts/remote-smoke-browser.mjs. */
+    args: ["--no-sandbox", ...(scrollbars === "overlay" ? ["--enable-features=OverlayScrollbar"] : [])],
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+  });
+}
+
 /**
  * Launch, sign in, hand back the page. The caller closes `browser`.
  *
@@ -478,15 +503,10 @@ export async function signedInBrowser(options: {
   viewport?: { width: number; height: number };
   /** Who to sign in as. The administrator unless said. */
   as?: SeededReader;
+  /** `launchChrome`'s. Native scrollbars (classic on the box) unless said. */
+  scrollbars?: Scrollbars;
 } = {}): Promise<SignedInBrowser> {
-  const { chromium } = await import("playwright-core");
-  const browser = await chromium.launch({
-    headless: true,
-    executablePath: chromePath(),
-    /* The box runs as an unprivileged user with no user namespaces to spare, so
-       Chrome's own sandbox cannot start. scripts/remote-smoke-browser.mjs. */
-    args: ["--no-sandbox"],
-  });
+  const browser = await launchChrome(options.scrollbars);
   try {
     const context = await browser.newContext({
       viewport: options.viewport ?? { width: 1280, height: 900 },

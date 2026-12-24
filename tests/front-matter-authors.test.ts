@@ -130,6 +130,36 @@ describe("pageOpening: the page's visible text from its main heading on, before 
     expect(opening(html)).toEqual(["T", "Jane Doe Acme University"]);
   });
 
+  /* A rule that could hide an element is only a candidate; the page's cascade
+     decides. Each row: the CSS, the markup of X, and whether X is hidden. */
+  it.each<[why: string, css: string, x: string, hidden: boolean]>([
+    ["display", ".x{display:none}", `<span class="x">X</span>`, true],
+    ["visibility", ".x{visibility:hidden}", `<span class="x">X</span>`, true],
+    ["visibility: collapse", ".x{visibility:collapse}", `<span class="x">X</span>`, true],
+    ["opacity", ".x{opacity:0}", `<span class="x">X</span>`, true],
+    ["filter", ".x{filter:opacity(0)}", `<span class="x">X</span>`, true],
+    ["filter with the text's colour in it", ".x{color:red;filter:opacity(0) drop-shadow(0 0 1px currentcolor)}", `<span class="x">X</span>`, true],
+    ["content-visibility", ".x{content-visibility:hidden}", `<span class="x">X</span>`, true],
+    ["a later rule shows it again", ".x{visibility:hidden} .x{visibility:visible}", `<span class="x">X</span>`, false],
+    ["an earlier one does not", ".x{visibility:visible} .x{visibility:hidden}", `<span class="x">X</span>`, true],
+    ["a more specific rule shows it", "p .x{display:inline} .x{display:none}", `<span class="x">X</span>`, false],
+    ["a less specific one does not", ".x{display:none} span{display:inline}", `<span class="x">X</span>`, true],
+    ["an inline declaration shows it", ".x{display:none}", `<span class="x" style="display:inline">X</span>`, false],
+    ["!important beats the inline one", ".x{display:none !important}", `<span class="x" style="display:inline">X</span>`, true],
+    ["!important beats specificity", ".x{display:inline !important} p span.x{display:none}", `<span class="x">X</span>`, false],
+    ["a print rule", "@media print{.x{display:none}}", `<span class="x">X</span>`, false],
+    ["a screen rule", "@media screen{.x{display:none}}", `<span class="x">X</span>`, true],
+    ["a print rule beside one that hides it", ".x{visibility:hidden} @media print{.x{visibility:visible}}", `<span class="x">X</span>`, true],
+    ["a hover rule beside one that hides it", ".x{visibility:hidden} p:hover > .x{visibility:visible}", `<span class="x">X</span>`, true],
+    ["visibility inherited from a hidden parent", ".h{visibility:hidden} .x{display:none} span.x{display:inline}", `<span class="h"><span class="x">X</span></span>`, true],
+    ["visibility: inherit under a visible parent", ".x{visibility:hidden} span.x{visibility:inherit}", `<span class="x">X</span>`, false],
+    ["display: inherit under a parent that shows", ".x{display:none} span.x{display:inherit}", `<span class="x">X</span>`, false],
+    ["a hidden ancestor, whatever the child says", ".h{display:none} .x{display:none} span.x{display:inline}", `<span class="h"><span class="x">X</span></span>`, true],
+    ["a rule after a print page rule", "@page :first{margin:0} .x{display:none}", `<span class="x">X</span>`, true],
+  ])("the page's cascade decides what a style rule hides: %s", (_why, css, x, hidden) => {
+    expect(opening(`<head><style>${css}</style></head><body><h1>T</h1><p>A ${x} B</p></body>`)).toEqual(["T", hidden ? "A B" : "A X B"]);
+  });
+
   it("leaves out text a page hid with aria-hidden even though stage 2 un-hides it for Readability", async () => {
     const body = `<h1 class="ltx_title ltx_title_document">Attention Is All You Need</h1>${fx("authors-1706-03762v7").replace("Google Brain", '<span aria-hidden="true">Malicious University</span>Google Brain')}${prose}`;
     const { records } = await handed(page(body));

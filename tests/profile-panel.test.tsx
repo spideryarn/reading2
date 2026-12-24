@@ -109,14 +109,13 @@ vi.mock("../src/web/lib/api.js", async () => {
 
 /** The microphone, as far as the panel can see it: on, or not. */
 const mic = { armed: false };
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({
-    dictation: { supported: false, armed: mic.armed, transcribing: false },
-    readOnly: false,
-    busy: mic.armed,
-    toggle: () => {},
-  }),
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { onDone?(): unknown }) =>
+      fakeDictationField(options, { armed: mic.armed }),
+  };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

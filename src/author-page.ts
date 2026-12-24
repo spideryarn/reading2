@@ -112,8 +112,9 @@ function separatorFor(tagName: string): string | null {
  * so `alexwarth` and `gmail.com` never fuse, and a marker for every image.
  */
 export function pageText(html: string): PageText {
-  const { JSDOM } = jsdom();
-  const doc = new JSDOM(html).window.document;
+  /* A silent console: src/read-article.ts § `sourceDom`. */
+  const { JSDOM, VirtualConsole } = jsdom();
+  const doc = new JSDOM(html, { virtualConsole: new VirtualConsole() }).window.document;
   const parts: string[] = [];
   const mailtos: string[] = [];
   const walk = (node: Node): void => {

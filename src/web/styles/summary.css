@@ -161,6 +161,11 @@
   .simple-ask { opacity: 0.8; }
 }
 .simple-job { margin-top: 0.7rem; }
+/* **To the other length** (SimplePanel.tsx § `SIMPLE_OTHER_LENGTH`, plan
+   261224e): the shared outline button, a paragraph's gap below the last one. */
+.simple-other-length { margin-top: 0.9rem; }
+/* It hands focus to the paragraphs, which nothing can Tab to: no ring there. */
+.simple-paras:focus { outline: none; }
 /* **The ask box under a level, or its chat's mark** (SimplePanel.tsx §
    `LevelAsk`, plan 261030b): after the last paragraph, a paragraph's gap
    below it. The box and the mark are origin-chat.css's; this is placement. */

@@ -1557,8 +1557,9 @@ async function readWebPage(
        ingested read the same. `doc.url` and not the requested one: it is the
        base relative links resolve against, and a `doi.org` address is not where
        the piece lives. */
-    const { JSDOM } = jsdom();
-    const dom = new JSDOM(doc.text, { url: doc.url });
+    /* A silent console: src/read-article.ts § `sourceDom`. */
+    const { JSDOM, VirtualConsole } = jsdom();
+    const dom = new JSDOM(doc.text, { url: doc.url, virtualConsole: new VirtualConsole() });
     /* Before Readability mutates the document. On an untitled LaTeXML paper
        its parsed title is LaTeXML's numbered-part fallback, not the work. An
        explicit bibliographic or social title remains a page declaration. */

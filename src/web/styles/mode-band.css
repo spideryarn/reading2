@@ -227,6 +227,12 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
+/* A part's count, after its name: Skim's passes, and Figures in both modes. */
+.summ-view-n {
+  color: var(--ink-faint);
+  font-size: max(var(--text-min), 0.75rem);
+  font-variant-numeric: tabular-nums;
+}
 .summ-view-btn {
   flex: none;
   display: inline-flex;

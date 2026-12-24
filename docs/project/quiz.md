@@ -499,10 +499,17 @@ Plan [261029i](../plans/261029i-quiz-answered-in-the-margin-with-voice-and-a-qui
 
 - **A question in the margin opens a box under itself**: the band's answer box in miniature (the
   same dictation, keeper key, refusals and mark), sized for a line. *Open in Quiz* in the box is the
-  old press, for the walk, the premise and the reference answer. Opening another question, or
+  old press, for the walk and the premise. Opening another question, or
   closing this one, takes the mark with it, as Next does. The margin shows no premise (stems only,
-  the list's rule) and no *Discuss*, reference answer or *Where to look again*: each is one press
+  the list's rule) and no *Discuss* or *Where to look again*: each is one press
   away in the band. [marginalia.md § Quiz's questions](marginalia.md#quizs-questions-since-2026-10-29).
+- **The reference answer is in the box too, shut**, since 2026-12-24. Greg, `spya-z9qkzq`: *"provide
+  an option to display a reference answer inline in Marginalia mode without having to open Quiz
+  mode"*. It is the band's own *Show a reference answer*, at the foot of the box, and it is shut
+  again every time a box opens, so seeing one never shows the next. It is in
+  the box, not on the question line, so that trying comes before looking (an agent's choice, not
+  Greg's).
+  [261224g](../plans/261224g-a-reference-answer-in-the-margin-s-quiz-box.md).
 - **One press to talk.** A microphone on each question line opens its box and starts listening in
   the same press. The box is rendered synchronously first, because a dictation is bound to the box
   it was started for (`useDictation.ts` § `elsewhere`) and Safari wants the microphone inside the

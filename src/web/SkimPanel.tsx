@@ -46,7 +46,7 @@
  * its figures, tables and media, drawn by modes/skim/FiguresWalk.tsx with the
  * same `SkimParts` (plan 261011b § Half 1).
  */
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -83,19 +83,9 @@ import type { WhereRow } from "./where.js";
 import { WhereCard } from "./WhereCard.js";
 import { type Voice, voiceClass } from "./voice.js";
 import { BandWaiting } from "./BandWaiting.js";
-import { FIGURE_ICON } from "./FigureMark.js";
-import { FIGURE_NOUN, type FigureKind } from "../figures.js";
-
-/** One title on a row's section path, and whose words it is — tree.ts § `titleVoice`. */
-export interface PlaceStep {
-  title: string;
-  voice: Voice;
-}
-
-/** A path as one line of text: what a screen reader hears, and what "same place as the row above" compares. */
-export function placeText(place: readonly PlaceStep[]): string {
-  return place.map((step) => step.title).join(" › ");
-}
+import { FigureLabel } from "./FigureLabel.js";
+import { type PlaceStep, PlaceSteps, placeText } from "./PlacePath.js";
+import type { FigureKind } from "../figures.js";
 
 /** One pass a row's stop could be in, and whether it is — one pip (`StopPasses`). */
 export interface SkimPass {
@@ -223,23 +213,6 @@ function rowWords(row: SkimRow, wholeWords: boolean): { shown: string; whole: st
   if (row.current || wholeWords) return { shown: clean, whole: null };
   const cut = snippet(clean, WORDS_ON_A_ROW);
   return { shown: cut, whole: cut === clean ? null : clean };
-}
-
-/**
- * **A figure stop's label on its row** — the Figures walk's row (FiguresWalk.tsx),
- * on the route: the kind's icon, and the caption in the author's face or our
- * name for it in ours. A caption need not say what kind it is, so a screen
- * reader is told (plan 261017d).
- */
-function FigureLabel({ figure, text }: { figure: NonNullable<SkimRow["figure"]>; text: string }) {
-  const Icon = FIGURE_ICON[figure.kind];
-  return (
-    <span className="skim-fig-label">
-      <Icon size={14} aria-hidden="true" className="skim-fig-icon" />
-      {figure.captioned && <span className="sr-only">{FIGURE_NOUN[figure.kind]}: </span>}
-      <span className={`skim-fig-text ${voiceClass(figure.voice)}`}>{text}</span>
-    </span>
-  );
 }
 
 /**
@@ -729,7 +702,7 @@ export function SkimParts({
           }}
         >
           <span>{p.label}</span>
-          {p.count !== null && <span className="skim-depth-n">{p.count}</span>}
+          {p.count !== null && <span className="summ-view-n">{p.count}</span>}
         </button>
       ))}
     </fieldset>
@@ -746,13 +719,7 @@ export function PlacePath({ place }: { place: readonly PlaceStep[] | null }) {
     <span className="skim-place">
       {place === null
         ? "—"
-        : place.map((step, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed ancestry, outermost first; position is its identity.
-            <Fragment key={i}>
-              {i > 0 && " › "}
-              <span className={voiceClass(step.voice)}>{step.title}</span>
-            </Fragment>
-          ))}
+        : <PlaceSteps place={place} />}
     </span>
   );
 }
@@ -1112,7 +1079,7 @@ export function SkimPanel({ access, view, away }: Props) {
                             </Tooltip>
                           )}
                           {row.figure ? (
-                            <FigureLabel figure={row.figure} text={words?.shown ?? row.figure.text} />
+                            <FigureLabel {...row.figure} text={words?.shown ?? row.figure.text} />
                           ) : (
                             words && <span className="skim-words">“<Excerpt blockId={row.blockId} words={words.shown} />”</span>
                           )}

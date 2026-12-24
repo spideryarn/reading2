@@ -412,7 +412,12 @@ describe("a dictation lands only in the box it was said into", () => {
       }
       start() {}
       stop() {}
-      abort() {}
+      /* Fires `end`, as a real one does. Without it the probe's 200 ms fallback
+         timer is what ends the wait, and on a busy box it can outlive the test's
+         window: an uncaught error that failed the 2026-12-24 deploy. */
+      abort() {
+        queueMicrotask(() => this.onend?.());
+      }
       addEventListener() {}
       removeEventListener() {}
       dispatchEvent() {

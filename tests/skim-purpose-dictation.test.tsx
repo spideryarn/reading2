@@ -12,14 +12,17 @@
  *    microphone is on and again while its words are on their way;
  *  - a banner arriving mid-dictation does not take the box (unmounting would
  *    abort the dictation), and once the microphone is idle it does;
- *  - the microphone cannot start while a save is in flight, or a route is.
+ *  - the microphone cannot start while a save is in flight, or a route is;
+ *  - while a save is in flight the words cannot change, typed or by a kept
+ *    recording's *Try again*, and a failed save gives them back.
  *
  * `useDictation` is stubbed as tests/add-page-dictation.test.tsx does; the
  * purpose read and save are stubbed so `PurposeLine` renders on its own.
  */
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BriefPicking } from "../src/web/SkimBriefPicker.js";
 import type { UseSkim } from "../src/web/useSkim.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,6 +39,9 @@ const mic = vi.hoisted(() => ({
   state: { armed: false, transcribing: false },
   options: null as unknown,
   boxes: [] as string[],
+  canRetry: false,
+  retries: 0,
+  strip: null as { canRetry: boolean; retry(): void } | null,
 }));
 vi.mock("../src/web/useDictation.js", () => ({
   useDictation: (options: { keep?: { box: string } }) => {
@@ -60,7 +66,7 @@ vi.mock("../src/web/useDictation.js", () => ({
       deviceUnavailable: false,
       recording: null,
       keptOnDevice: false,
-      canRetry: false,
+      canRetry: mic.canRetry,
       toggle() {
         /* As the real hook: Stop goes on to transcribing, and only an ending
            (`end` below) reaches idle. Straight to idle, with no `onEnd`, is an
@@ -71,13 +77,18 @@ vi.mock("../src/web/useDictation.js", () => ({
       dismiss() {},
       chooseDevice() {},
       clearRecording() {},
-      retry() {},
+      retry() {
+        mic.retries += 1;
+      },
     };
   },
 }));
 vi.mock("../src/web/DictationStrip.js", async (importActual) => ({
   ...(await importActual<typeof import("../src/web/DictationStrip.js")>()),
-  DictationStrip: () => null,
+  DictationStrip: ({ dictation }: { dictation: { canRetry: boolean; retry(): void } }) => {
+    mic.strip = dictation;
+    return null;
+  },
 }));
 vi.mock("../src/web/dictation-upload.js", () => ({
   useReaderTranscriber: () => async () => {
@@ -98,7 +109,7 @@ vi.mock("../src/web/purpose.js", () => ({
   storedPurpose: async () => null,
 }));
 
-const { PurposeLine } = await import("../src/web/SkimPurpose.js");
+const { BriefLine, NewBriefBox, PurposeLine } = await import("../src/web/SkimPurpose.js");
 
 /* ---------- the harness ---------- */
 
@@ -188,6 +199,9 @@ beforeEach(async () => {
   mic.state = { armed: false, transcribing: false };
   mic.options = null;
   mic.boxes.length = 0;
+  mic.canRetry = false;
+  mic.retries = 0;
+  mic.strip = null;
   saves.length = 0;
   saveReply = null;
   ensured = 0;
@@ -327,5 +341,95 @@ describe("Skim's purpose box takes dictation", () => {
   it("will not start the microphone while a route is being planned elsewhere", async () => {
     render({ owner: owner({ starting: true }) });
     expect(micButton()?.disabled).toBe(true);
+  });
+});
+
+describe("the words are held while they are being saved", () => {
+  const BRIEF = "spya-br2efa";
+  const button = (label: RegExp) =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => label.test(b.textContent ?? ""));
+
+  /** An added brief's box or the new one's, over a `picking` that keeps drafts as the band does. */
+  function BriefBox({ which, send }: { which: "edit" | "new"; send: () => Promise<{ id: string }> }) {
+    const [draft, setDraft] = useState<string | undefined>("text A");
+    const [busy, setBusy] = useState(false);
+    const picking = {
+      slug: "a-route",
+      current: which === "edit" ? BRIEF : null,
+      briefs: { status: "ready", briefs: [], edit: send, create: send },
+      choose: () => {},
+      intent: null,
+      setIntent: () => {},
+      draft: () => draft,
+      setDraft: (_brief: string | null, _box: string, value: string | undefined) => setDraft(value),
+      busy: () => busy,
+      begin: () => {
+        setBusy(true);
+        return true;
+      },
+      end: () => setBusy(false),
+    } as unknown as BriefPicking;
+    return which === "new"
+      ? createElement(NewBriefBox, { picking })
+      : createElement(BriefLine, {
+          owner: owner({ brief: BRIEF }),
+          sentence: "the brief as saved",
+          bannerUp: false,
+          picking,
+        });
+  }
+
+  async function heldUntilTheSaveFails(fail: () => void): Promise<void> {
+    expect(box()?.readOnly).toBe(false);
+    act(() => mic.strip?.retry());
+    expect(mic.retries, "the control: Try again works before the save").toBe(1);
+    act(() => button(/^Plan (the|a) route for this$/)?.click());
+    await settle();
+
+    expect(box()?.readOnly).toBe(true);
+    expect(mic.strip?.canRetry).toBe(false);
+    act(() => mic.strip?.retry());
+    expect(mic.retries).toBe(1);
+
+    await act(async () => fail());
+    await settle();
+    expect(box()?.value).toBe("text A");
+    expect(box()?.readOnly).toBe(false);
+    expect(mic.strip?.canRetry).toBe(true);
+    act(() => mic.strip?.retry());
+    expect(mic.retries).toBe(2);
+  }
+
+  it("on the article's own purpose, even if a route starts elsewhere meanwhile", async () => {
+    mic.canRetry = true;
+    type("text A");
+    let fail = () => {};
+    saveReply = new Promise((_, reject) => {
+      fail = () => reject(new Error("no network"));
+    });
+    await heldUntilTheSaveFails(fail);
+
+    saveReply = new Promise(() => {});
+    act(() => planButton()?.click());
+    await settle();
+    render({ owner: owner({ starting: true }) });
+    expect(box()?.readOnly).toBe(true);
+  });
+
+  it("not merely because a route is being planned", () => {
+    render({ owner: owner({ starting: true }) });
+    expect(box()?.readOnly).toBe(false);
+  });
+
+  it.each(["edit", "new"] as const)("on a brief (%s)", async (which) => {
+    mic.canRetry = true;
+    let fail = () => {};
+    const send = () =>
+      new Promise<{ id: string }>((_, reject) => {
+        fail = () => reject(new Error("no network"));
+      });
+    act(() => root.render(createElement(BriefBox, { which, send })));
+    await settle();
+    await heldUntilTheSaveFails(() => fail());
   });
 });

@@ -27,6 +27,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { PoolClient } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const control = vi.hoisted(() => ({
@@ -66,10 +68,15 @@ import { handleApi } from "../src/routes.js";
 import {
   ARTICLE_TABLES,
   READER_STATE_TABLES,
+  type TransferTx,
   previewTransfer,
   transferArticle,
   transferBetween,
 } from "../src/store/pg-article-transfer.js";
+import { CITE_CHECK_INDEX, citeCheckConflictOf, pgChatStore } from "../src/store/pg-chat.js";
+import { pgGlossaryLookupStore } from "../src/store/pg-lookups.js";
+import { pgRefereeCriteriaStore } from "../src/store/pg-referee-criteria.js";
+import { pgSearchStore } from "../src/store/pg-searches.js";
 import { pgShelfStore } from "../src/store/pg-shelf.js";
 import { pgSkimBriefStore } from "../src/store/pg-skim-briefs.js";
 import * as ownedArticle from "../src/store/pg.js";
@@ -327,6 +334,132 @@ async function readsAs(owner: string, slug: string): Promise<"ok" | number> {
   }
 }
 
+/** The owner alone, uncommitted: the smallest thing a transfer does. */
+const giveToBob = async (mover: PoolClient, a: Seeded): Promise<void> => {
+  await mover.query("update spideryarn.articles set owner_id = $2 where id = $1", [a.id, BOB]);
+};
+
+/**
+ * Start `write` as the old owner while `move` holds the article row, see it
+ * wait, commit the move, and return what the write answered or threw.
+ */
+async function writtenBehind(
+  a: Seeded,
+  move: (mover: PoolClient, a: Seeded) => Promise<void>,
+  write: () => Promise<unknown>,
+): Promise<unknown> {
+  const mover = await pool.connect();
+  let writing: Promise<unknown> | undefined;
+  let settled = false;
+  try {
+    await mover.query("begin");
+    const pid = (await mover.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+    await move(mover, a);
+    writing = runAsOwner(ALICE as OwnerId, write).then(
+      (value) => { settled = true; return value; },
+      (error: unknown) => { settled = true; return error; },
+    );
+    const deadline = Date.now() + 10_000;
+    let blocked = false;
+    while (!settled && Date.now() < deadline) {
+      const waiting = await pool.query<{ blocked: boolean }>(
+        "select exists (select 1 from pg_stat_activity where $1::integer = any(pg_blocking_pids(pid))) as blocked",
+        [pid],
+      );
+      if (waiting.rows[0]?.blocked) { blocked = true; break; }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(blocked, "the write actually waited for the article lock").toBe(true);
+    await mover.query("commit");
+    return await writing;
+  } finally {
+    await mover.query("rollback");
+    mover.release();
+    await writing;
+  }
+}
+
+/** Every row the stores behind `lockArticleRow` keep on one article. */
+async function lockedRows(articleId: string) {
+  const rows = async (table: string) =>
+    (await pool.query(`select * from spideryarn.${table} where article_id = $1 order by 1, 2, 3`, [articleId])).rows;
+  return {
+    threads: await rows("chat_threads"),
+    messages: await rows("chat_messages"),
+    searches: await rows("search_runs"),
+    criteria: await rows("referee_criteria"),
+  };
+}
+
+const HINT = "Think about the load.";
+
+/** A Learn conversation of one question; answered unless told otherwise. */
+async function conversation(slug: string, status: "done" | "error" | "pending" = "done") {
+  const { thread, user, reply, attempt } = await pgChatStore.begin(slug, {
+    threadId: mintId(), question: "What holds it up?", kind: "learn",
+  });
+  if (status !== "pending") {
+    const text = `What do you remember?\n\nHint: ${HINT}`;
+    await pgChatStore.finish(slug, thread.id, reply.id, { text, status }, { attempt });
+  }
+  return { threadId: thread.id, user, reply, attempt };
+}
+
+const LOOKUP = { answer: "A plant", citations: [], searches: 1, model: "test", at: "2026-12-24T00:00:00.000Z" };
+
+/**
+ * **Every write that takes `lockArticleRow`**: each makes what it needs as the
+ * old owner, then returns the write to race.
+ */
+const LOCKED_WRITES: readonly (readonly [string, (slug: string) => Promise<() => Promise<unknown>>])[] = [
+  ["chat begin", async (slug) => () => pgChatStore.begin(slug, { threadId: mintId(), question: "My private question" })],
+  ["chat appendSpoken", async (slug) => () =>
+    pgChatStore.appendSpoken(slug, { threadId: mintId(), question: "Said aloud", answer: "Heard", expectedTailId: null })],
+  ["chat finish", async (slug) => {
+    const c = await conversation(slug, "pending");
+    return () => pgChatStore.finish(slug, c.threadId, c.reply.id, { text: "late", status: "done" }, { attempt: c.attempt });
+  }],
+  ["chat retry", async (slug) => {
+    const c = await conversation(slug, "error");
+    return () => pgChatStore.retry(slug, c.threadId, c.reply.id);
+  }],
+  ["chat edit", async (slug) => {
+    const c = await conversation(slug);
+    return () => pgChatStore.edit(slug, c.threadId, c.user.id, "Asked again");
+  }],
+  ["chat deleteFrom", async (slug) => {
+    const c = await conversation(slug);
+    // The first question cannot be deleted, so there is a second.
+    const next = await pgChatStore.appendSpoken(slug, {
+      threadId: c.threadId, question: "And then?", answer: "More", expectedTailId: c.reply.id, kind: "learn",
+    });
+    return () => pgChatStore.deleteFrom(slug, c.threadId, next.user.id, { expectedTailId: next.reply.id });
+  }],
+  ["chat rename", async (slug) => {
+    const c = await conversation(slug);
+    return () => pgChatStore.rename(slug, c.threadId, "Renamed");
+  }],
+  ["chat setGist", async (slug) => {
+    const c = await conversation(slug);
+    const thread = (await pgChatStore.load(slug)).find((t) => t.id === c.threadId)!;
+    return () => pgChatStore.setGist(slug, c.threadId, "A gist", thread);
+  }],
+  ["chat remove", async (slug) => {
+    const c = await conversation(slug);
+    return () => pgChatStore.remove(slug, c.threadId);
+  }],
+  ["chat markHintOpened", async (slug) => {
+    const c = await conversation(slug);
+    return () => pgChatStore.markHintOpened(slug, c.threadId, c.reply.id, HINT);
+  }],
+  ["search begin", async (slug) => () => pgSearchStore.begin(slug, "feedfacefeedface", "my private search", "meaning")],
+  ["criterion begin", async (slug) => () =>
+    pgRefereeCriteriaStore.begin(slug, "feedfacefeedface", "my private criterion", { kind: "single" })],
+  /* This article has no glossary, so a write that gets past the lock answers "no-glossary". */
+  ["glossary addTerm", async (slug) => () =>
+    pgGlossaryLookupStore.addTerm(slug, { name: "moss", quote: "moss", lookup: LOOKUP })],
+];
+
 /* --------------------------------------------------------------- the move -- */
 
 describe("transferArticle — the move", () => {
@@ -357,42 +490,64 @@ describe("transferArticle — the move", () => {
 
   it("refuses a brief create that waited behind an ownership transfer", async () => {
     const a = await seed("brief-create-transfer-race");
-    const mover = await pool.connect();
-    let writing: Promise<unknown> | undefined;
-    let settled = false;
-    try {
-      await mover.query("begin");
-      const pid = (await mover.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
-      await mover.query("update spideryarn.articles set owner_id = $2 where id = $1", [a.id, BOB]);
-      /* The old owner still sees their committed ownership. Their write must
-         wait, then recheck it, rather than insert after the transfer's cleanup. */
-      writing = runAsOwner(ALICE as OwnerId, () =>
-        pgSkimBriefStore.create(a.slug, "spya-race2a", "The old owner's private sentence"),
-      ).then(
-        (value) => { settled = true; return value; },
-        (error: unknown) => { settled = true; return error; },
-      );
-      const deadline = Date.now() + 10_000;
-      let blocked = false;
-      while (!settled && Date.now() < deadline) {
-        const waiting = await pool.query<{ blocked: boolean }>(
-          "select exists (select 1 from pg_stat_activity where $1::integer = any(pg_blocking_pids(pid))) as blocked",
-          [pid],
-        );
-        if (waiting.rows[0]?.blocked) { blocked = true; break; }
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      expect(blocked, "the brief write actually waited for the article lock").toBe(true);
-      await mover.query("commit");
-      expect(await writing).toMatchObject({ status: 404 });
-      const rows = await pool.query("select id from spideryarn.skim_briefs where article_id = $1", [a.id]);
-      expect(rows.rows).toEqual([]);
-    } finally {
-      await mover.query("rollback");
-      mover.release();
-      await writing;
-    }
+    const answer = await writtenBehind(a, giveToBob, () =>
+      pgSkimBriefStore.create(a.slug, "spya-race2a", "The old owner's private sentence"),
+    );
+    expect(answer).toMatchObject({ status: 404 });
+    expect(await countOn("skim_briefs", a.id)).toBe(0);
   });
+
+  it("does not return the recipient's cite-check thread from the post-rollback conflict lookup", async () => {
+    const a = await seed("cite-check-conflict-transfer");
+    const origin = { mode: "cite-check", itemId: mintId(), blockId: a.block, quote: "A cited work" } as const;
+    const conflict = Object.assign(new Error("duplicate"), { code: "23505", constraint: CITE_CHECK_INDEX });
+    const start = () => pgChatStore.begin(a.slug, { threadId: mintId(), question: "Does it?", origin });
+    const original = await runAsOwner(ALICE as OwnerId, start);
+    expect(await runAsOwner(ALICE as OwnerId, () => citeCheckConflictOf(conflict, a.id, origin)))
+      .toMatchObject({ threadId: original.thread.id });
+
+    expect(await transferBetween({ articleId: a.id, from: ALICE, to: BOB, actor: ADMIN }))
+      .toMatchObject({ kind: "transferred" });
+    const recipient = await runAsOwner(BOB as OwnerId, start);
+
+    /* The failed transaction's article id still names this article, but it no
+       longer authorises Alice's error handler to read Bob's replacement. */
+    expect(await runAsOwner(ALICE as OwnerId, () => citeCheckConflictOf(conflict, a.id, origin))).toBeNull();
+    expect(await runAsOwner(BOB as OwnerId, () => citeCheckConflictOf(conflict, a.id, origin)))
+      .toMatchObject({ threadId: recipient.thread.id });
+  });
+
+  /* Only the owner changes here, and the rows stay, so a write that got past
+     the lock would show in them whichever kind of write it is. */
+  it.each(LOCKED_WRITES)("refuses %s that waited while the article changed hands, and writes nothing", async (_name, prepare) => {
+    const a = await seed("locked-write-race");
+    const write = await runAsOwner(ALICE as OwnerId, () => prepare(a.slug));
+    const before = await lockedRows(a.id);
+    const answer = await writtenBehind(a, giveToBob, write);
+    expect(answer).toMatchObject({ status: 404, message: ownedArticle.notFound(a.slug).message });
+    expect(await lockedRows(a.id)).toEqual(before);
+  });
+
+  /* The whole transfer, cleanup included: what the new owner is left holding. */
+  it.each(LOCKED_WRITES.filter(([name]) => /begin|finish/.test(name)))(
+    "leaves the new owner nothing of %s that waited behind the real transfer",
+    async (_name, prepare) => {
+      const a = await seed("locked-write-transfer");
+      const write = await runAsOwner(ALICE as OwnerId, () => prepare(a.slug));
+      const answer = await writtenBehind(
+        a,
+        async (mover) => {
+          const moved = await transferArticle(drizzle(mover) as unknown as TransferTx, {
+            articleId: a.id, from: ALICE, to: BOB, actor: ADMIN,
+          });
+          expect(moved.kind).toBe("transferred");
+        },
+        write,
+      );
+      expect(answer).toMatchObject({ status: 404 });
+      expect(await lockedRows(a.id)).toEqual({ threads: [], messages: [], searches: [], criteria: [] });
+    },
+  );
 
   it("re-owns the article, makes it private, resets the row and deletes every kind of the old owner's state", async () => {
     const a = await seed("full", { visibility: "public", linkOn: true });

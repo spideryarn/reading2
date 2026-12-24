@@ -228,6 +228,47 @@ describe("never worse than today", () => {
     expect(convert(`<p><math id="eq1" alttext="e=mc^2"><mi>e</mi></math></p>`).converted).toBe(1);
   });
 
+  /* Replacing a formula takes the links inside it off the page. A set of link
+     targets made once, up front, leaves the later formula here unconverted. */
+  const katexLinking = (...hrefs: string[]) =>
+    `<span class="katex"><span class="katex-mathml"><math><semantics><mi>a</mi>${TEX}a</annotation></semantics></math></span>` +
+    `<span class="katex-html" aria-hidden="true">${hrefs.map((h) => `<a href="${h}">a</a>`).join("")}</span></span>`;
+  const formula = (id: string) => `<math id="${id}" alttext="b"><mi>b</mi></math>`;
+
+  it("converts a formula whose only link went with an earlier formula", () => {
+    const out = convert(`<p>${katexLinking("#eq")} ${formula("eq")}</p>`);
+    expect(out).toMatchObject({ html: String.raw`<p>\(a\) \(b\)</p>`, converted: 2 });
+  });
+
+  it("the same for a MathJax script, which is read after every <math>", () => {
+    const out = convert(`<p>${katexLinking("#eq")} <script type="math/tex" id="eq">b</script></p>`);
+    expect(out).toMatchObject({ html: String.raw`<p>\(a\) \(b\)</p>`, converted: 2 });
+  });
+
+  it("leaves it while any other link to it is still on the page", () => {
+    const kept = `<a href="#eq">see</a>`;
+    for (const body of [`${katexLinking("#eq")}${kept}${formula("eq")}`, `${katexLinking("#eq", "#eq")}${formula("eq")}${kept}`]) {
+      const out = convert(body);
+      expect(out.converted, body).toBe(1);
+      expect(out.html, body).toContain(formula("eq"));
+    }
+    expect(convert(`${katexLinking("#eq", "#eq")}${formula("eq")}`).converted).toBe(2);
+  });
+
+  it("follows percent-encoded links the same way, and one that cannot be decoded", () => {
+    for (const [href, id] of [["#%C3%A9q", "éq"], ["#100%", "100%"]] as const) {
+      expect(convert(`${katexLinking(href)}${formula(id)}`).converted, href).toBe(2);
+      expect(convert(`<a href="${href}">see</a>${formula(id)}`).converted, href).toBe(0);
+    }
+    /* Two spellings of one target are two links to it. */
+    expect(convert(`${katexLinking("#%C3%A9q")}${formula("éq")}<a href="#éq">see</a>`).converted).toBe(1);
+  });
+
+  it("a formula that is left alone keeps its links, and they still count", () => {
+    const refused = katexLinking("#eq").replace(`${TEX}a<`, `${TEX}\\href{x}{a}<`);
+    expect(convert(`${refused}${formula("eq")}`).converted).toBe(0);
+  });
+
   it("leaves a MathJax preview that is a link or a link target", () => {
     for (const body of [
       `<p><span class="MathJax_Preview" id="eq1">x</span><script type="math/tex">x</script>` +

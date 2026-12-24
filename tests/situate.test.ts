@@ -14,13 +14,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JsonCall } from "../src/ai-call.js";
 import type { ServiceLimiter } from "../src/bibliographic.js";
 import type { Article } from "../src/article-input.js";
+import { failureKindOf } from "../src/job-failure.js";
 import { cascadeForce } from "../src/jobs.js";
-import { SITUATE_LIMITED, SITUATE_SEARCHES_FAILED, SITUATE_SHORTLIST_EMPTY } from "../src/messages.js";
+import { canRetry, SITUATE_LIMITED, SITUATE_SEARCHES_FAILED, SITUATE_SHORTLIST_EMPTY } from "../src/messages.js";
 import { CAPABLE_MODEL, CAPABLE_MODEL_OPENROUTER, HIGH_POWER_MODEL, HIGH_POWER_MODEL_OPENROUTER, modelFor, SITUATE_TRIAGE_MODEL } from "../src/models.js";
 import { DEFAULT_INGEST_STEPS, FORCE_ONLY_WHEN_NAMED, STEP_ORDER, STEPS, situateStep } from "../src/pipeline.js";
 import { paperwork } from "../src/paperwork.js";
@@ -28,12 +29,15 @@ import { plainWords } from "../src/plain-words.js";
 import {
   checkFindings,
   checkQuestions,
+  CITERS_TIMEOUT_MS,
+  citersWithin,
   emptyCounts,
   type EvidenceSource,
   findingId,
   generateSituate,
   inputFingerprint,
   isOutdated,
+  isStale,
   leanedOn,
   MAX_CANDIDATES,
   MAX_FINDINGS,
@@ -49,6 +53,7 @@ import {
   SituateRefused,
   type SearchCall,
   type SituateCitersResult,
+  type SituateDeps,
   validateQueries,
   type PieceFacts,
   pieceFacts,
@@ -58,7 +63,7 @@ import {
 import { parseSituateCiters, situateCiters } from "../src/situate-citers.js";
 import type { ArtifactReads } from "../src/store/artifacts.js";
 import type { AllowanceTaken, RateBucket, RatePolicy } from "../src/store/contracts.js";
-import type { Block, Bibliography, CitationBlurbs, SituateQuery } from "../src/types.js";
+import type { Block, Bibliography, CitationBlurbs, Situate, SituateQuery } from "../src/types.js";
 import { untrusted } from "../src/untrusted-fence.js";
 
 describe("the bibliography rows offered to the planner", () => {
@@ -1215,6 +1220,131 @@ describe("one run, end to end, with the gateway stubbed", () => {
   });
 });
 
+/** One run of the stage whose read answers with these findings. */
+async function runReading(findings: unknown[], opts: { meta?: Article["meta"]; signal?: AbortSignal; citers?: SituateDeps["citers"] } = {}) {
+  answers["situate-plan"] = JSON.stringify(PLAN);
+  answers["situate-triage"] = shortlistOf("S1");
+  answers.situate = JSON.stringify({ overview: "The literature supports this claim.", findings, questions: [] });
+  const article = opts.meta === undefined ? example : { ...example, meta: opts.meta };
+  return generateSituate(
+    { article, bibliography: null, blurbs: null, profile: null, power: "standard", ...(opts.signal ? { signal: opts.signal } : {}) },
+    { search: foundEverything, citers: opts.citers ?? noCiters, now: () => new Date("2026-10-24T09:00:00Z") },
+  );
+}
+
+describe("a read whose every finding was rejected", () => {
+  const good = () => (JSON.parse(readAnswer(example)) as { findings: Record<string, unknown>[] }).findings[0]!;
+  const bad = () => ({ ...good(), block: "spya-zzzzzz" });
+
+  it("is a failed answer, never a dossier with an unchecked overview over nothing", async () => {
+    await expect(runReading([bad(), bad()])).rejects.toThrow(/2 findings and none of them could be kept/);
+  });
+
+  it("fails the step as something a retry may mend, and frees the slot", async () => {
+    const allowance = countingAllowance();
+    const step = situateStep(async () => ({ allowance, search: foundEverything, citers: noCiters, now: () => new Date() }));
+    answers["situate-plan"] = JSON.stringify(PLAN);
+    answers["situate-triage"] = shortlistOf("S1");
+    answers.situate = JSON.stringify({ overview: "Unchecked.", findings: [bad()], questions: [] });
+    const err = await step.run(ctx(), storeFor(example), {} as never).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(Error);
+    expect(canRetry(failureKindOf(err) ?? "retry")).toBe(true);
+    expect(allowance.finished).toBe(1);
+  });
+
+  it("keeps what survives when only some are rejected", async () => {
+    const { situate } = await runReading([bad(), good()]);
+    expect(situate.outcome).toBe("read");
+    expect(situate.findings).toHaveLength(1);
+    expect(situate.counts).toMatchObject({ written: 2, kept: 1, unknownBlock: 1 });
+  });
+
+  it("stores an honestly empty answer", async () => {
+    const { situate } = await runReading([]);
+    expect(situate.outcome).toBe("read");
+    expect(situate.findings).toEqual([]);
+  });
+});
+
+describe("the wait for the later works that cite it", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const never = () => new Promise<SituateCitersResult>(() => {});
+
+  it("ends the run at once when the job is cancelled, though the lookup never answers", async () => {
+    const job = new AbortController();
+    const run = runReading([], {
+      signal: job.signal,
+      citers: () => {
+        setTimeout(() => job.abort(new Error("cancelled")), 0);
+        return never();
+      },
+    }).then(
+      () => "finished",
+      (err: unknown) => (err as Error).message,
+    );
+    const late = new Promise<string>((resolve) => setTimeout(() => resolve("still waiting"), 1000));
+    expect(await Promise.race([run, late])).toBe("cancelled");
+    expect(sent.map((s) => s.task)).toEqual(["situate-plan"]);
+  });
+
+  it("goes on without them when the lookup fails", async () => {
+    const { situate } = await runReading([], { citers: async () => Promise.reject(new Error("down")) });
+    expect(situate.outcome).toBe("read");
+    expect(situate.searched.citersSkipped).toBe("unavailable");
+  });
+
+  it("gives up at its own clock, and leaves no timer or listener behind however it ends", async () => {
+    vi.useFakeTimers();
+    const job = new AbortController();
+    const added = vi.spyOn(job.signal, "addEventListener");
+    const removed = vi.spyOn(job.signal, "removeEventListener");
+    const waiting = citersWithin(never, null, job.signal);
+    await vi.advanceTimersByTimeAsync(CITERS_TIMEOUT_MS);
+    expect(await waiting).toEqual({ kind: "unavailable" });
+    expect(await citersWithin(noCiters, null, job.signal)).toEqual({ kind: "no-identity" });
+    expect(added).toHaveBeenCalledTimes(2);
+    expect(removed.mock.calls.map((call) => call[1])).toEqual(added.mock.calls.map((call) => call[1]));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("the year a dossier's findings were checked against", () => {
+  const meta = (over: object) => ({ ...example.meta, publishedAt: undefined, publishedYear: undefined, ...over }) as unknown as Article["meta"];
+  const staleUnder = (situate: Situate, over: object) => isStale(situate, example.blocks, example.tree, meta(over));
+
+  it("is recorded beside an unchanged source hash, and a corrected year makes the dossier stale", async () => {
+    const { situate } = await runReading([], { meta: meta({ publishedYear: 2000 }) });
+    expect(situate.checkedYear).toBe(2000);
+    /* The planner's guess is not it. */
+    expect(situate.year).toBe(PLAN.year);
+    expect(situate.sourceHash).toBe(inputFingerprint(example.blocks, example.tree, meta({})));
+    expect(staleUnder(situate, { publishedYear: 2000 })).toBe(false);
+    expect(staleUnder(situate, { publishedAt: "2000-05-01" })).toBe(false);
+    expect(staleUnder(situate, { publishedYear: 2020 })).toBe(true);
+    expect(staleUnder(situate, {})).toBe(true);
+  });
+
+  it("is recorded as null for a piece with none, so a year found later is noticed", async () => {
+    const { situate } = await runReading([], { meta: meta({}) });
+    expect(situate.checkedYear).toBeNull();
+    expect(staleUnder(situate, {})).toBe(false);
+    expect(staleUnder(situate, { publishedYear: 2020 })).toBe(true);
+  });
+
+  it("is not asked of a dossier that never recorded one: none already stored becomes stale", async () => {
+    const { situate } = await runReading([], { meta: meta({ publishedYear: 2000 }) });
+    const { checkedYear: _checkedYear, ...older } = situate;
+    expect(staleUnder(older, { publishedYear: 2020 })).toBe(false);
+    expect(staleUnder(older, {})).toBe(false);
+  });
+});
+
 describe("the read's prompt", () => {
   it("carries the shared plain-words and paperwork sections, and the profile only when there is one", () => {
     const plan = { kind: "review" as const, year: 2023, angle: "since" as const };
@@ -1399,7 +1529,7 @@ describe("the triage, then the read (plan 261025h stage 3)", () => {
   it("checks the read against ALL the evidence, so the shortlist makes the check neither looser nor stricter", async () => {
     /* The read cites S1, which the triage did not name: its quote is in S1's
        own text, so it stands — the check is the sources', not the shortlist's.
-       A quote that is in no source still goes. */
+       A quote that is in no source still goes, and the finding beside it stands. */
     const run = await runAt("standard", shortlistOf("S3"));
     expect(run.situate.findings.map((f) => f.sources[0]?.url)).toEqual([expect.stringMatching(/^https:\/\/found\.example\//)]);
     const b = quotable(example);
@@ -1408,11 +1538,14 @@ describe("the triage, then the read (plan 261025h stage 3)", () => {
       shortlistOf("S3"),
       JSON.stringify({
         overview: "",
-        findings: [{ kind: "supported", block: b.id, quote: b.text.split(/\s+/).slice(0, 6).join(" "), note: "n", strength: "strong", sources: [{ id: "S3", quote: "words that no page this run gathered ever printed anywhere" }] }],
+        findings: [
+          { kind: "supported", block: b.id, quote: b.text.split(/\s+/).slice(0, 6).join(" "), note: "n", strength: "strong", sources: [{ id: "S3", quote: "words that no page this run gathered ever printed anywhere" }] },
+          ...(JSON.parse(readAnswer(example)) as { findings: object[] }).findings,
+        ],
         questions: [],
       }),
     );
-    expect(forged.situate.findings).toEqual([]);
+    expect(forged.situate.findings.map((f) => f.note)).toEqual(["A later study replicated it."]);
     expect(forged.situate.counts.sourceUnquoted).toBe(1);
   });
 

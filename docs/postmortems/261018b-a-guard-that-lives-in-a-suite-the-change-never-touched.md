@@ -84,3 +84,5 @@ was green, and none of them was a check of the thing that was broken.
    worktrees and machines, a hook is per-clone and easy to bypass, and readiness already catches
    these failures, though this run took about 81 minutes. The demonstrated cost was a red dev
    revision held out by the ordinary deploy gate, not evidence of a leak.
+
+**Seen again, 2026-12-24:** it happened again overnight, and item 1's list of guards would not have covered it. `9e031cb45` broke `rewrite-hold`, which mocks the changed file by hand, and `e3ccfd3ea` broke three chat suites two imports away and `reading-comfort`, which reads the folder as text. `npm run test:which` now prints the suites a change touches (`0e07aaddc`, [testing.md](../project/testing.md#which-suites-does-my-change-touch)). It is a command to remember, not a gate, so the class is easier to avoid and still open.

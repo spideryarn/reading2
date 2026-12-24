@@ -270,7 +270,7 @@ export interface BlurbWork {
 export type BlurbTransientWhy =
   /** `finish_reason: length` — the ceiling was reached before the answer finished. */
   | "cut-off"
-  /** The answer was not the JSON asked for, or the model declined the request. */
+  /** The answer did not finish normally, was not the JSON asked for, or the model declined the request. */
   | "unreadable"
   /** The answer named every index but this one. */
   | "missing-index"
@@ -392,6 +392,7 @@ function answerObject(json: unknown): { ok: true; value: unknown } | { ok: false
   const choice = choiceOf(json);
   if (choice === null) return { ok: false, why: "unreadable" };
   if (choice.finish === "length") return { ok: false, why: "cut-off" };
+  if (choice.finish !== "stop") return { ok: false, why: "unreadable" };
   if (choice.refusal !== undefined && choice.refusal !== null) return { ok: false, why: "unreadable" };
   if (typeof choice.content !== "string") return { ok: false, why: "unreadable" };
   try {

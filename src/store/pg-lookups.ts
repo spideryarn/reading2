@@ -40,7 +40,7 @@ import type { AddedTerm, Citation, Glossary, GlossaryLookup } from "../types.js"
 import type { GlossaryLookupStore } from "./contracts.js";
 import { guardDbStore } from "./db-errors.js";
 import { READ_COMMITTED } from "./isolation.js";
-import { articleIdForOwned } from "./pg.js";
+import { articleIdForOwned, lockArticleRow } from "./pg.js";
 
 function toLookup(row: typeof glossaryLookups.$inferSelect): GlossaryLookup {
   return {
@@ -107,24 +107,17 @@ const rawPgGlossaryLookupStore: GlossaryLookupStore = {
 
   async addTerm(slug, { name, quote, lookup }): Promise<AddedTerm> {
     return getDb().transaction(async (tx): Promise<AddedTerm> => {
-      const articleId = await articleIdForOwned(slug, tx);
-      /* **The article row, locked, before anything is read.** "Already
+      /* **The owner's article row, locked, before anything is read.** "Already
          there" is a read and the insert depends on it, so two tabs adding
          *attention head* and *attention heads* at once would otherwise both
          see nothing and both insert — the names differ, so no key would
          catch it. The second now waits, and then sees the first. */
-      const [locked] = await tx
-        .select({ revisionId: articles.currentRevisionId })
+      const articleId = await lockArticleRow(tx, slug, currentOwnerId());
+      const [revision] = await tx
+        .select({ glossary: articleRevisions.glossary })
         .from(articles)
-        .where(eq(articles.id, articleId))
-        .for("update");
-      const revisionId = locked?.revisionId;
-      const [revision] = revisionId
-        ? await tx
-            .select({ glossary: articleRevisions.glossary })
-            .from(articleRevisions)
-            .where(eq(articleRevisions.id, revisionId))
-        : [];
+        .innerJoin(articleRevisions, eq(articleRevisions.id, articles.currentRevisionId))
+        .where(eq(articles.id, articleId));
       const glossary = (revision?.glossary ?? null) as Glossary | null;
       /* No list, nothing to add to: `loadGlossary` is a 404 without one, so
          a row written now would be invisible until a glossary exists. */

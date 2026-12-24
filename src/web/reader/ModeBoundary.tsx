@@ -131,7 +131,7 @@ const SUB_MODE_PARAMS = {
  *   (a visitor sees `VisitorBand` whatever the parameter says).
  * - **`anyone`**: Summary (a visitor gets the plain-words lengths and the
  *   thread too, off the payload — SummaryMode.tsx § `VisitorSummaryBand`),
- *   Structure (Fisheye and Expanded are two bands for anyone, off the payload)
+ *   Structure (its views are bands for anyone, off the payload)
  *   and Sources (Bibliography, Links, Reception and Claims, read by both
  *   `SourcesBand` and `VisitorSourcesBand` — SourcesMode.tsx; Not cited is
  *   the owner's band's alone, and a visitor's reads it as Bibliography).

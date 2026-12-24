@@ -579,6 +579,73 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* **A figure named on a row** (FigureLabel.tsx): its kind's icon, then its
+   caption, at a quote's size. Skim's rows and the Figures list below. */
+.fig-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  color: var(--ink-soft);
+  font-size: var(--type-quote);
+  line-height: 1.4;
+}
+.fig-label-icon { flex: none; margin-top: 0.2em; color: var(--ink-faint); }
+.fig-label-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* **Structure's Figures view** (StructureFigures.tsx, plan 261224f): one list in
+   every band width, scrolling under the chips. The foot adds the bottom bar's
+   travel, as the band's other views do. */
+.struct-figs-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 0.75rem calc(0.75rem + var(--band-bar-travel));
+}
+.struct-figs-group + .struct-figs-group { margin-top: 0.8rem; }
+.struct-figs-place {
+  margin: 0;
+  padding: 0 0.4rem;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: var(--type-item);
+  font-weight: 400;
+  line-height: 1.35;
+}
+/* The section being read, marked as the list face marks its row
+   (outline-mode.css § `.outln-row.now`). */
+.struct-figs-group.now > .struct-figs-place {
+  border-radius: 3px;
+  background: var(--highlight-wash);
+  color: var(--ink);
+  font-weight: 650;
+}
+.struct-figs-list { margin: 0.15rem 0 0; padding: 0; list-style: none; }
+.struct-figs-go {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0.3rem 0.4rem 0.3rem 1.1rem; /* in from its heading */
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+@media (any-pointer: coarse) {
+  .struct-figs-go { min-height: var(--control-h-lg); }
+}
+.struct-figs-go:hover { background: var(--surface-raised); }
+.struct-figs-go:hover .fig-label { color: var(--ink); }
+/* A caption can be a paragraph; two lines name the figure. */
+.struct-figs-go .fig-label-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
 .struct-empty {
   margin: 0;
   color: var(--ink-soft);
@@ -595,7 +662,7 @@
   padding-right: var(--band-about-room);
 }
 
-/* **The Fisheye / Expanded toggle** (StructureMode.tsx § `StructureViewToggle`),
+/* **The view toggle** (StructureMode.tsx § `StructureViewToggle`),
    in the head row of both faces. It is the part-switcher every mode shares,
    `.summ-views` / `.summ-view-btn` (mode-band.css § the part-switcher), so
    nothing of its look is here; `.struct-views` / `.struct-view-btn` stay on it
@@ -607,7 +674,7 @@
 .mode-band.struct > .band-head { margin: -0.75rem -0.75rem 0.5rem; }
 
 /* **The structure-arriving line** (StructureArriving.tsx), under the toggle in
-   the same head row, in all three presentations: the row wraps (the rule
+   the same head row, in every view: the row wraps (the rule
    below, shared with `.struct-notice`) and the note takes a whole line of it.
 
    The sentence is `.struct-empty`, this band's own fixed-sentence style (the
@@ -643,12 +710,12 @@
 /* **The line a headings tree draws, and the owner's press under it**
    (StructureNotice.tsx), in the same head row as the chips and under them:
    the row wraps, and the line takes a whole row of it. Both faces, so the
-   rule names both bands. Our own sentence, so the band's own face. Soft ink
+   rule names every band. Our own sentence, so the band's own face. Soft ink
    and the mid tier: it is a caption on the whole list, not a row in it. The
    columns' rows are counted from where the grid starts, so the height this
    takes comes out of them rather than off the end of the band.
    docs/project/structure.md § When it is only the headings. */
-.mode-band:is(.struct, .outln) > .band-head { flex-wrap: wrap; }
+.mode-band:is(.struct, .outln, .struct-figs) > .band-head { flex-wrap: wrap; }
 .struct-notice {
   flex: 1 0 100%;
   min-width: 0;

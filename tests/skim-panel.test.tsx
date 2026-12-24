@@ -2205,7 +2205,7 @@ describe("the band, walked", () => {
 
     it("walks a carried stop in both passes, and counts it in both", async () => {
       await mount();
-      expect([...host.querySelectorAll(".skim-depth-n")].map((n) => n.textContent)).toEqual(["2", "2", "2"]);
+      expect([...host.querySelectorAll(".summ-view-n")].map((n) => n.textContent)).toEqual(["2", "2", "2"]);
       expect(pips()).toEqual(["●●○", "●○○"]);
       history.replaceState(null, "", "/read/a-route?mode=skim&depth=3");
       await mount();
@@ -2288,7 +2288,7 @@ describe("the band, walked", () => {
     const rows = [...host.querySelectorAll<HTMLElement>(".skim-row")];
     expect(rows.map((r) => r.classList.contains("seen"))).toEqual([false]);
     expect(rows.map((r) => r.querySelector(".skim-place")?.textContent)).toEqual(["Results"]);
-    expect([...host.querySelectorAll(".skim-depth-n")].map((n) => n.textContent)).toEqual(["2", "1", "1"]);
+    expect([...host.querySelectorAll(".summ-view-n")].map((n) => n.textContent)).toEqual(["2", "1", "1"]);
   });
 
   it("steps aside on a narrow window when a stop is chosen from the band", async () => {

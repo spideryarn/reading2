@@ -49,6 +49,7 @@
     "validate-tree": "tsx src/validate-tree.ts",
     "structure:flatten": "tsx src/structure-flatten.ts",
     "test:watch": "vitest",
+    "test:which": "tsx scripts/test-which.ts",
     "screenshots:compress": "tsx scripts/compress-screenshots.ts",
     "structure": "tsx scripts/stage.ts structure",
     "labels": "tsx scripts/stage.ts labels",

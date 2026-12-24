@@ -76,3 +76,5 @@ may not. This review fix is the long-term fix; there was no shipped patch.
 “Keep the dialog mounted” contained two lifetimes. Downloaded code may live as long as the command
 bar; an open request belongs to the article whose row was pressed. If state can survive a prop
 changing, the identity behind that prop belongs inside the state.
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found it in a citation's *Does it say that?* (BROW-02). From `ebbf69930`, a check that ended after the reader had left opened its chat in the next article's address. The wait now belongs to one visit (`ec471443f`).

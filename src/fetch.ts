@@ -33,10 +33,8 @@
  * and importing it would also *run* it.
  */
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import path from "node:path";
 import { TextDecoder as SpecTextDecoder } from "@exodus/bytes/encoding.js";
 import { Agent } from "undici";
 import sniffHTMLEncoding from "html-encoding-sniffer";
@@ -343,10 +341,9 @@ export function cameFromAnUpload(manifest: RawManifest): boolean {
  * says out loud.
  *
  * **A function rather than an expression inlined at each site**, and that is
- * the whole reason it exists. `writeRaw` needs these bytes to hash and store;
- * `writeRawFiles` needs the identical bytes to put in `raw.html`/`raw.pdf`, or
- * the file beside a manifest is not the document the manifest's hash describes.
- * Two copies of one expression is precisely how `npm run fetch` and the
+ * the whole reason it exists. `writeRaw` needs these bytes to hash and store,
+ * and `acquireUpload` (src/pipeline.ts) needs the same rule for an upload. Two
+ * copies of one expression is precisely how the old `npm run fetch` and the
  * pipeline produced different files at the same path once before.
  */
 export function storedDocumentBytes(
@@ -411,43 +408,6 @@ export async function writeRaw(
     storedBytes: storedBytes.byteLength,
     fetchedAt: doc.fetchedAt,
   };
-}
-
-/**
- * **`raw.json` and the bytes beside it, for the one caller that wants files.**
- *
- * The rule that came out of stage 2a is *the generator stops writing and the
- * caller writes*, and for a command line the caller is `main()`. Every stage
- * that still has a command line leaves the file it always left —
- * `output/<slug>.html`, `tree.json`, `labels.json` — and a `fetch` command that
- * printed a digest instead would be the one that broke the pattern. It would also have
- * broken something people used to do: running `npm run fetch -- <url>` by hand
- * under `SPIDERYARN_STORE=files` satisfied the queue's `fetch` step, because
- * the filesystem artefact store read `raw.json` at exactly this path
- * (`PATHS.fetch.raw` in src/store/artifacts-fs.ts, deleted 2026-09-05) — there
- * is one store now, and that flag is gone too.
- *
- * **It takes the manifest rather than making one**, so the two files cannot
- * describe different documents: the caller has already had `writeRaw` hash and
- * store the bytes, and this puts *those* bytes — from the same
- * `storedDocumentBytes` — under the name the manifest gives them.
- *
- * All of this was meant to die at stage 4 with the filesystem store
- * (docs/plans/260831b-finish-the-database-move.md § Stage 4) and did not: the
- * command line that called it went on 2026-09-05 (see the foot of this file),
- * and its only caller today is tests/stage2c-raw-bytes.test.ts.
- */
-export async function writeRawFiles(
-  dir: string,
-  doc: FetchedDocument,
-  manifest: RawManifest,
-): Promise<{ file: string; manifestFile: string }> {
-  await mkdir(dir, { recursive: true });
-  const file = path.join(dir, manifest.file);
-  await writeFile(file, storedDocumentBytes(doc));
-  const manifestFile = path.join(dir, "raw.json");
-  await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  return { file, manifestFile };
 }
 
 /**

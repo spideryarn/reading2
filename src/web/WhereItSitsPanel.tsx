@@ -81,6 +81,7 @@ import type { ItemFocus } from "./item-focus.js";
 import { ModeSurface } from "./ModeSurface.js";
 import { OrderGroup } from "./OrderGroup.js";
 import { SOURCES_EXPERIMENTS, type SourcesChip, type SourcesExperiment, type SourcesView } from "./params.js";
+import { ReadError } from "./ReadError.js";
 import { CitersAnswer } from "./ReceptionAndClaimsPanel.js";
 import { type SituateChats, SituateDossier } from "./SituateDossier.js";
 import { SOURCES_SUB_MODES } from "./sub-modes.js";
@@ -226,6 +227,10 @@ export interface WhereBefore {
   works: readonly CitedWork[] | null;
   /** Bibliography's job is running (armed by *Where it sits*' press, or the import's). */
   listing: boolean;
+  /** Why its last read failed, if it did; earlier works stay in `works`. */
+  error: string | null;
+  /** Read it again. Never lists the works. */
+  retryRead(): Promise<void>;
 }
 
 export function WhereItSitsPanel({
@@ -296,6 +301,7 @@ export function WhereItSitsPanel({
         {WHERE_BEFORE_HEAD}
       </h3>
       <p className="gloss-quiet where-what">{WHERE_BEFORE_WHAT}</p>
+      {before.error && <ReadError error={before.error} onRetry={before.retryRead} />}
       <BeforeIt before={before} onOpenWork={onOpenWork} onAll={() => onView("bibliography")} />
     </section>
   );
@@ -435,6 +441,8 @@ function BeforeIt({
   onAll(): void;
 }) {
   if (before.works === null) {
+    /* The failure is said above, and nothing is known about the list. */
+    if (before.status === "error" && !before.listing) return null;
     const line = before.listing
       ? WHERE_BEFORE_LISTING
       : before.status === "loading"

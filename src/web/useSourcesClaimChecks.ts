@@ -14,7 +14,8 @@
  * `sending` is set by the press and cleared only once the `done` frame has
  * been read into `checks`, or the press failed — so there is no frame of the
  * panel between the two where the button looks pressable over a check that is
- * still out. A check pending from **another tab** holds it too (the panel asks
+ * still out. `sending` is a render behind the press, so `out` is the lock: a
+ * second call while one is out sends nothing. A check pending from **another tab** holds it too (the panel asks
  * `checks`), and while one is out this tab reads again every
  * `PENDING_POLL_MS`, so the other tab's answer arrives here without a reload.
  *
@@ -52,7 +53,8 @@ export interface UseSourcesClaimChecks {
   /**
    * Press Check. One web search; the caller has already decided it may.
    * True when the stored answer was read, so the panel can clear what was
-   * picked; false when the press failed and the picks should stay.
+   * picked; false when the press failed, or one was already out, and the
+   * picks should stay.
    */
   check(request: SourcesClaimCheckRequest): Promise<boolean>;
   /** Read again. Never spends. */
@@ -104,16 +106,16 @@ function later(): Promise<void> {
 
 /** Reconcile an accepted POST whose answer stream broke, using free reads only. */
 async function waitForStoredCheck(
-  mine: string,
-  current: { readonly current: string },
+  current: () => boolean,
   before: ReadonlySet<string>,
   request: SourcesClaimCheckRequest,
   begunId: string | null,
   refresh: () => Promise<readonly SourcesClaimCheck[] | null>,
 ): Promise<boolean> {
   let checkId = begunId;
-  while (current.current === mine) {
+  while (current()) {
     const stored = await refresh();
+    if (!current()) return false;
     if (checkId === null) {
       const candidates = stored?.filter(
         (candidate) => !before.has(candidate.id) && answersRequest(candidate, request),
@@ -151,6 +153,8 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
       current.current = "";
     };
   }, [slug]);
+  /** The check this tab has out on this article: its own object, so an older one cannot release it. */
+  const out = useRef<object | null>(null);
   const checksNow = useRef(checks);
   checksNow.current = checks;
   const url = `/api/sources-claims/${encodeURIComponent(slug)}/checks`;
@@ -163,13 +167,13 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
     setChecks((was) => withCheck(was, check));
   }, []);
 
-  const refreshChecks = useCallback(async (): Promise<readonly SourcesClaimCheck[] | null> => {
+  const refreshChecks = useCallback(async (ownsPress: () => boolean = () => true): Promise<readonly SourcesClaimCheck[] | null> => {
     const mine = slug;
     const number = ++sent.current;
     try {
       const res = await apiFetch(url);
       const body = await readJson<SourcesClaimChecksResponse>(res);
-      if (current.current !== mine) return null;
+      if (current.current !== mine || !ownsPress()) return null;
       if (!Array.isArray(body?.checks) || !body.checks.every(isCheck)) {
         throw new MalformedReply("the checks reply has no list of checks");
       }
@@ -182,7 +186,7 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
       return body.checks;
     } catch (err) {
       /* An overtaken read's failure says nothing about what is on screen. */
-      if (current.current !== mine || number <= applied.current) return null;
+      if (current.current !== mine || !ownsPress() || number <= applied.current) return null;
       setError(describeFetchFailure(err as Error));
       /* A failed re-read keeps what is on screen. */
       setStatus((was) => (was === "ready" ? was : "error"));
@@ -197,6 +201,8 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
   useEffect(() => {
     setStatus("loading");
     setChecks([]);
+    setError(null);
+    out.current = null;
     setSending(false);
     setPressError(null);
     void refresh();
@@ -229,7 +235,13 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
 
   const check = useCallback(
     async (request: SourcesClaimCheckRequest): Promise<boolean> => {
+      if (out.current !== null) return false;
+      const press = {};
+      out.current = press;
       const mine = slug;
+      /* Every reply belongs to this press, including after leaving and returning
+         to the same slug. The slug alone cannot identify that visit. */
+      const ownsPress = () => current.current === mine && out.current === press;
       const before = new Set(checksNow.current.map((stored) => stored.id));
       let accepted = false;
       let begunId: string | null = null;
@@ -247,7 +259,7 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
         accepted = true;
         const done = await readAnswerStream<SourcesClaimCheck>(res.body, {
           begin(data) {
-            if (current.current === mine && isCheck(data)) {
+            if (ownsPress() && isCheck(data)) {
               begunId = data.id;
               applyFrame(data);
             }
@@ -257,16 +269,17 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
             return isCheck(data) ? data : undefined;
           },
         });
-        if (current.current === mine) applyFrame(done);
+        if (!ownsPress()) return false;
+        applyFrame(done);
         return true;
       } catch (err) {
-        if (current.current !== mine) return false;
+        if (!ownsPress()) return false;
         if (accepted) {
           /* The server keeps going after a dropped stream. Keep this press
              held, and reconcile the row until its stored terminal state is
              visible; returning true clears the picks just as a `done` frame
              would. This never POSTs. */
-          const recovered = await waitForStoredCheck(mine, current, before, request, begunId, refreshChecks);
+          const recovered = await waitForStoredCheck(ownsPress, before, request, begunId, () => refreshChecks(ownsPress));
           return recovered;
         }
         setPressError(describeFetchFailure(err as Error));
@@ -275,7 +288,10 @@ export function useSourcesClaimChecks(slug: string): UseSourcesClaimChecks {
         void refresh();
         return false;
       } finally {
-        if (current.current === mine) setSending(false);
+        if (out.current === press) {
+          out.current = null;
+          setSending(false);
+        }
       }
     },
     [slug, url, refresh, refreshChecks, applyFrame],

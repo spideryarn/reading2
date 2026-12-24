@@ -50,4 +50,6 @@ Changing every failed revalidation to status `error` would revive the loaded-pic
 that the guard prevents. This repair belongs to stage 1's promised failure sentence and retry, even
 though its introducing commits predate the candidate. It does not change paid generation policy.
 
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found it in the claim checks, from `570156267` (BROW-06): the error was drawn only when the status was `error`, and a failed re-read keeps `ready`. It is now drawn whenever there is one (`ec471443f`).
+
 Up: [Postmortems](../project/postmortems.md).

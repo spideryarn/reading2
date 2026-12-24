@@ -457,8 +457,9 @@ export async function readPaperText(url: string, opts: ReadPaperOptions = {}): P
     );
   }
 
-  const { JSDOM } = jsdom();
-  const dom = new JSDOM(doc.text, { url: doc.url });
+  /* A silent console: src/read-article.ts § `sourceDom`. */
+  const { JSDOM, VirtualConsole } = jsdom();
+  const dom = new JSDOM(doc.text, { url: doc.url, virtualConsole: new VirtualConsole() });
   const meta = metaFrom(dom.window.document, doc.url);
 
   const hop = meta.pdfUrl ? await followPdfLink(meta.pdfUrl, fetchOpts, signal) : null;
@@ -526,8 +527,9 @@ export function htmlDocumentText(html: string): {
   description?: string;
   text: string;
 } {
-  const { JSDOM } = jsdom();
-  const dom = new JSDOM(html);
+  /* A silent console: src/read-article.ts § `sourceDom`. */
+  const { JSDOM, VirtualConsole } = jsdom();
+  const dom = new JSDOM(html, { virtualConsole: new VirtualConsole() });
   const document = dom.window.document;
   /* An upload has no source address, so this is deliberately the markup-only
      half of `latexmlUntitled`. It only withholds a title known to be LaTeXML's

@@ -56,9 +56,9 @@
   padding: 0 0.7rem 0.7rem;
 }
 
-/* ---- Bibliography | Not cited | Links | Reception | Claims ----
-   Sources' five sub-modes for the owner, four for a visitor (SourcesMode.tsx § SourcesViews; Debate's
-   Reception | Claims until 2026-10-09), drawn with the part-switcher every mode
+/* ---- Sources' chip row ----
+   Which chips the owner and a visitor see is SourcesMode.tsx § SourcesViews' (it was Debate's
+   Reception | Claims until 2026-10-09). Drawn with the part-switcher every mode
    shares (`.summ-views`, `.summ-view-btn`, mode-band.css § the part-switcher),
    so the segmented controls cannot drift apart. The row is the band's head
    (`.band-head`), which already keeps the (i)'s corner clear, in both panels.
@@ -66,10 +66,10 @@
    under the head, `.rcp-controls`, went with that move. */
 /* **Their side padding is this row's own 0.35rem, not the bar's 0.6**, as
    Search's matchers keep 0.4 (search.css § `.srch-mode`): a padding
-   refinement, never the bar's look. With Not cited the owner's row is five
+   refinement, never the bar's look. On 2026-10-11 the owner's row was five
    chips, each with a count, and at the bar's padding it measured 438px against
-   the ~404px the head leaves in the default 460px band at 1280, so Claims sat
-   under the scroll fade. At 0.35rem the five fit there (plan 261011ac, browser
+   the ~404px the head leaves in the default 460px band at 1280, so the last sat
+   under the scroll fade. At 0.35rem the five fitted there (plan 261011ac, browser
    check). Narrower than that (a 390px phone) the row still scrolls inside
    itself with the fade and the chosen chip kept in view: the part-switcher
    does not wrap, because a joined bar that wraps is two broken halves
@@ -472,18 +472,22 @@
   font: inherit;
   cursor: pointer;
 }
-/* **The crumb gives way, never the chips** (shot 08 of the same review: at
-   1280 *Where it sits › Ask your own question* clipped *Links 0*). The chips
-   keep their width beside a crumb; the crumb shrinks, its way back stays
-   whole, and the tool's name truncates with an ellipsis, as `.band-head h2`
-   does (mode-band.css). */
+/* **The crumb takes a second line when it does not fit beside the chips**.
+   It is the only thing in a tool that says which tool it is, so it is not
+   dropped on a phone. The chips never give way to it (shot 08 of the
+   2026-10-26 persona review: at 1280 *Links 0* was clipped); where they are wider than
+   the line itself they scroll inside their own bar, as every part-switcher
+   does. On one line the crumb had nowhere to go once the Digest chip arrived:
+   at 390px *Where it sits* ran under the (i) and the tool's name was gone
+   (2026-12-24). The name still truncates if a line alone is too short for it.
+   tests/sources-crumb-in-chrome.test.tsx. */
+.band-head:has(> .where-crumb) { flex-wrap: wrap; gap: 0.3rem 1.05rem; }
 .band-head:has(> .where-crumb) > .rcp-views { flex-shrink: 0; }
 .where-crumb {
   display: inline-flex;
   align-items: baseline;
   gap: 0.4rem;
   min-width: 0;
-  margin-left: 0.6rem;
   font-size: max(var(--text-min), 0.8rem);
   white-space: nowrap;
 }

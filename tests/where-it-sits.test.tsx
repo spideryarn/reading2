@@ -15,18 +15,19 @@
  * The band mounted in a reader, with the switch off and the network watched,
  * is tests/reception-lens-in-chat.test.tsx § Where it sits.
  */
-import { act, createElement } from "react";
+import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sourcesHead } from "./helpers/sources-head.js";
 import { CITERS_NO_MATCH } from "../src/messages.js";
 import { relatedWorkYearOf } from "../src/related-work.js";
 import type { CitedWork, CitersResult } from "../src/types.js";
 import { pendingActivation, resetActivations } from "../src/web/activation.js";
-import { pieceYear } from "../src/web/modes/sources/SourcesMode.js";
+import { SourcesBand, pieceYear } from "../src/web/modes/sources/SourcesMode.js";
 import type { SourcesView } from "../src/web/params.js";
 import { SITUATE_RUN } from "../src/web/situate-dossier.js";
 import { whereToolCounts } from "../src/web/sources-counts.js";
+import type { BibliographyRead } from "../src/web/useBibliography.js";
 import type { UseSituate } from "../src/web/useSituate.js";
 import {
   SOURCES_TOOL_LABEL,
@@ -44,6 +45,23 @@ import {
   type WhereBefore,
 } from "../src/web/WhereItSitsPanel.js";
 
+/* Keep the band and its panel real: only unrelated reads/jobs stand in. */
+vi.mock("nuqs", async (original) => ({
+  ...(await original<typeof import("nuqs")>()),
+  useQueryState: (_key: string, parser: { defaultValue: unknown }) => [parser.defaultValue, async () => {}],
+}));
+vi.mock("../src/web/useBibliography.js", () => ({
+  useBibliography: (_slug: string, read: BibliographyRead) => ({ ...read, job: null, starting: false }),
+}));
+vi.mock("../src/web/useReception.js", () => ({ useReception: () => ({ reception: null }) }));
+vi.mock("../src/web/useSourcesClaims.js", () => ({ useSourcesClaims: () => ({ status: "none", claimList: null }) }));
+vi.mock("../src/web/useSourcesClaimChecks.js", () => ({ useSourcesClaimChecks: () => ({ checks: [] }) }));
+vi.mock("../src/web/useCiters.js", () => ({ useCiters: () => ({ result: { kind: "no-doi" } }) }));
+vi.mock("../src/web/useRelatedWork.js", () => ({ useRelatedWork: () => ({ result: null }) }));
+vi.mock("../src/web/useSituate.js", () => ({ useSituate: () => noDossier() }));
+vi.mock("../src/web/useWhereAutoRun.js", () => ({ useWhereAutoRun: () => {} }));
+vi.mock("../src/web/useExperimental.js", () => ({ useExperimental: () => ({ on: false }) }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let host: HTMLDivElement;
@@ -52,11 +70,20 @@ const moved: SourcesView[] = [];
 const openedWorks: string[] = [];
 /** Each press of *About "keyword"* that asked for the keyword view (`askTopic`). */
 let topicAsks = 0;
+let rereads = 0;
+/** Bibliography's read, with nothing wrong. */
+const READ = {
+  error: null,
+  retryRead: async () => {
+    rereads += 1;
+  },
+};
 
 beforeEach(() => {
   moved.length = 0;
   openedWorks.length = 0;
   topicAsks = 0;
+  rereads = 0;
   resetActivations();
   host = document.createElement("div");
   document.body.append(host);
@@ -118,7 +145,7 @@ function draw({
   citers = FOUND,
   topic = undefined,
   experiments = false,
-  before = { status: "ready", works: [work("w1", "Leaned on", 0.9), work("w2", "Less so", 0.2), work("w3", "Unrated")], listing: false },
+  before = { status: "ready", works: [work("w1", "Leaned on", 0.9), work("w2", "Less so", 0.2), work("w3", "Unrated")], listing: false, ...READ },
 }: {
   year?: number | null;
   citers?: CitersResult | null;
@@ -303,7 +330,7 @@ describe("What it builds on", () => {
       year: "1994",
       relevance: 0.9,
     } as CitedWork;
-    draw({ before: { status: "ready", works: [putnam, kirsh], listing: false } });
+    draw({ before: { status: "ready", works: [putnam, kirsh], listing: false, ...READ } });
     const rows = [...host.querySelectorAll<HTMLButtonElement>(".where-before .where-work")];
     expect(rows.map((r) => (r.textContent ?? "").replace(/\s+/g, " ").trim())).toEqual([
       expect.stringMatching(/^Epistemic actions in Tetris\s*Kirsh.*1994$/),
@@ -317,7 +344,7 @@ describe("What it builds on", () => {
 
   it("does not mistake a real one-word title for an author-year label", () => {
     const titledPutnam = { id: "w10", title: "Putnam", authors: "Putnam", year: "1975", relevance: 0.8 } as CitedWork;
-    draw({ before: { status: "ready", works: [titledPutnam], listing: false } });
+    draw({ before: { status: "ready", works: [titledPutnam], listing: false, ...READ } });
     const row = host.querySelector<HTMLButtonElement>(".where-before .where-work");
     expect(titleIsOnlyByline("Putnam", "Putnam", "1975")).toBe(false);
     expect(row?.querySelector(".where-work-title")?.textContent).toBe("Putnam");
@@ -329,6 +356,7 @@ describe("What it builds on", () => {
       before: {
         status: "ready",
         listing: false,
+        ...READ,
         works: [
           { ...work("w1", "Has a DOI", 0.9), url: "https://doi.org/10.1/x", linkFrom: "doi" } as CitedWork,
           { ...work("w2", "Only a search", 0.8), url: "https://scholar.google.com/scholar?q=x", linkFrom: "search" } as CitedWork,
@@ -342,10 +370,30 @@ describe("What it builds on", () => {
   });
 
   it("says why there are no rows", () => {
-    draw({ before: { status: "none", works: null, listing: false } });
+    draw({ before: { status: "none", works: null, listing: false, ...READ } });
     expect(host.querySelector(".where-before")?.textContent).toContain(WHERE_BEFORE_NONE);
-    draw({ before: { status: "ready", works: [work("w3", "Unrated")], listing: false } });
+    draw({ before: { status: "ready", works: [work("w3", "Unrated")], listing: false, ...READ } });
     expect(host.querySelector(".where-before")?.textContent).toContain(WHERE_BEFORE_UNRATED);
+  });
+
+  it("says a failed read failed, not that nothing was listed, and reads again on Try again", () => {
+    draw({ before: { status: "error", works: null, listing: false, ...READ, error: "The list could not be read." } });
+    const part = host.querySelector(".where-before");
+    expect(part?.textContent).toContain("The list could not be read.");
+    expect(part?.textContent).not.toContain(WHERE_BEFORE_NONE);
+    act(() => button("Try again")?.click());
+    expect(rereads).toBe(1);
+  });
+
+  it("says a failed re-read failed over the works it still has", () => {
+    draw({
+      before: { status: "ready", works: [work("w1", "Leaned on", 0.9)], listing: false, ...READ, error: "The list could not be read." },
+    });
+    const part = host.querySelector(".where-before");
+    expect(part?.textContent).toContain("The list could not be read.");
+    expect(part?.querySelectorAll(".where-work")).toHaveLength(1);
+    act(() => button("Try again")?.click());
+    expect(rereads).toBe(1);
   });
 });
 
@@ -442,5 +490,36 @@ describe("Go further's numbers", () => {
     expect(whereToolCounts(counts, { reception: true, claims: true })).toEqual({ reception: 0, claims: 8 });
     expect(whereToolCounts(counts, { reception: false, claims: false })).toEqual({});
     expect(whereToolCounts({ ...counts, notCited: 0 }, { reception: false, claims: false })).toEqual({ "not-cited": 0 });
+  });
+});
+
+describe("Sources passes its bibliography read to Where it sits", () => {
+  it.each(["error", "ready"] as const)("shows and retries the failed read with status %s", async (status) => {
+    const retryRead = vi.fn(async () => {});
+    const read = {
+      status,
+      bibliography: status === "ready" ? { citations: [work("w1", "Still here", 0.9)] } : null,
+      error: "The bibliography could not be read.",
+      retryRead,
+    } as unknown as BibliographyRead;
+    const paint = () => act(() => root.render(createElement(StrictMode, null, createElement(SourcesBand, {
+      slug: "a-piece", blocks: [], sourceUrl: null, fromPdf: false,
+      bibliographyRead: read, onJump: () => {}, blockOrder: new Map(),
+      publishedAt: null, articleTitle: null,
+      claimChats: { summaries: [], onOpen: () => {}, onCheck: () => {} },
+      investigateChats: { summaries: [], loaded: true, occupied: false, onQuestion: () => {}, onCheck: () => {}, onAskWork: () => {}, onOpen: () => {}, onFinding: () => {}, onOverview: () => {} },
+      citeFocus: null, onCiteFocusTaken: () => {}, claimFocus: null, onClaimFocusTaken: () => {},
+      onOpenWork: () => {},
+    }))));
+    paint();
+    const part = host.querySelector(".where-before");
+    expect(part?.textContent).toContain(read.error);
+    expect(part?.textContent).not.toContain(WHERE_BEFORE_NONE);
+    expect(part?.querySelectorAll(".where-work")).toHaveLength(status === "ready" ? 1 : 0);
+    await act(async () => [...part?.querySelectorAll<HTMLButtonElement>("button") ?? []].find((b) => b.textContent === "Try again")?.click());
+    expect(retryRead).toHaveBeenCalledTimes(1);
+    read.error = null;
+    paint();
+    expect(host.querySelector(".where-before")?.textContent).not.toContain("The bibliography could not be read.");
   });
 });

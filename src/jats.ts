@@ -34,10 +34,13 @@
  * Readability reads the date from `article:published_time` and the site from
  * `og:site_name`, and src/meta-authors.ts and src/article-registry.ts read
  * `citation_author` (with `citation_author_institution`) and `citation_doi`.
+ * Its excerpt comes from `description`, and without one it is the first
+ * paragraph of the page, which here is the authors' names.
  * So those are what the head carries, from the JATS's own front matter — not
  * from any later lookup.
  */
 
+import { headText, plainTitle } from "./html.js";
 import { jsdom } from "./jsdom-lazy.js";
 
 const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
@@ -199,6 +202,14 @@ function textOf(el: Element | undefined | null): string {
   return (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** `textOf`, leaving out every descendant with one of these names. */
+function textWithout(el: Element | undefined, ...names: string[]): string {
+  if (!el) return "";
+  const copy = el.cloneNode(true) as Element;
+  for (const name of names) for (const found of Array.from(copy.getElementsByTagName(name))) found.remove();
+  return textOf(copy);
+}
+
 function isJats(node: Node): node is Element {
   return node.nodeType === 1 && (node as Element).namespaceURI !== MATHML_NS;
 }
@@ -223,7 +234,6 @@ interface Front {
   authors: { name: string; affiliations: string[] }[];
   /** `YYYY-MM-DD` for `article:published_time`, when the JATS gives at least a month. */
   date: string | null;
-  year: string | null;
   journal: string;
   doi: string | null;
 }
@@ -241,11 +251,13 @@ function authorsOf(meta: Element, affs: Map<string, string>): Front["authors"] {
       const type = contrib.getAttribute("contrib-type") ?? groupType ?? "author";
       if (type !== "author") continue;
       const name = child(contrib, "name") ?? child(child(contrib, "name-alternatives") ?? contrib, "name");
-      const shown = name ? personName(name) : textOf(child(contrib, "collab"));
+      const collab = child(contrib, "collab");
+      const shown = name ? personName(name) : textWithout(collab, "contrib-group", "aff", "xref");
       if (shown === "") continue;
+      const holders = collab ? [contrib, collab] : [contrib];
       const affiliations = [
-        ...children(contrib, "aff").map(affText),
-        ...children(contrib, "xref")
+        ...holders.flatMap((h) => children(h, "aff")).map(affText),
+        ...holders.flatMap((h) => children(h, "xref"))
           .filter((x) => x.getAttribute("ref-type") === "aff")
           .flatMap((x) => (x.getAttribute("rid") ?? "").split(/\s+/))
           .map((rid) => affs.get(rid) ?? ""),
@@ -256,11 +268,9 @@ function authorsOf(meta: Element, affs: Map<string, string>): Front["authors"] {
   return out;
 }
 
-/** An affiliation's words, without its label. */
+/** An affiliation's words, without its label or its registry numbers (ROR, GRID, ISNI). */
 function affText(aff: Element): string {
-  const copy = aff.cloneNode(true) as Element;
-  for (const label of children(copy, "label")) label.remove();
-  return textOf(copy).replace(/^[,;\s]+/, "");
+  return textWithout(aff, "label", "institution-id").replace(/^[,;\s]+/, "");
 }
 
 /** Every `aff` in the front matter, by id. */
@@ -277,7 +287,7 @@ function affiliations(meta: Element): Map<string, string> {
  * The publication date. S8: an electronic or print date before a collection's
  * year, which is often all a `collection` date gives.
  */
-function dateOf(meta: Element): { date: string | null; year: string | null } {
+function dateOf(meta: Element): string | null {
   const dates = children(meta, "pub-date");
   const rank = (d: Element): number => {
     const type = d.getAttribute("pub-type") ?? d.getAttribute("date-type") ?? "";
@@ -289,16 +299,15 @@ function dateOf(meta: Element): { date: string | null; year: string | null } {
     return 3;
   };
   const best = [...dates].sort((a, b) => rank(a) - rank(b))[0];
-  if (!best) return { date: null, year: null };
+  if (!best) return null;
   const year = textOf(child(best, "year"));
   const month = textOf(child(best, "month"));
   const day = textOf(child(best, "day"));
-  if (!/^\d{4}$/.test(year)) return { date: null, year: null };
-  if (!/^\d{1,2}$/.test(month)) return { date: null, year };
+  if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(month)) return null;
   /* A month with no day is given its first: `publicationDate` (src/extract.ts)
      reads a whole day or nothing, and the year is what the reading view uses. */
   const dd = /^\d{1,2}$/.test(day) ? day.padStart(2, "0") : "01";
-  return { date: `${year}-${month.padStart(2, "0")}-${dd}`, year };
+  return `${year}-${month.padStart(2, "0")}-${dd}`;
 }
 
 function frontOf(article: Element): Front {
@@ -316,7 +325,7 @@ function frontOf(article: Element): Front {
     title: textOf(titleGroup ? child(titleGroup, "article-title") : undefined),
     subtitle: textOf(titleGroup ? child(titleGroup, "subtitle") : undefined),
     authors: meta ? authorsOf(meta, affiliations(meta)) : [],
-    ...(meta ? dateOf(meta) : { date: null, year: null }),
+    date: meta ? dateOf(meta) : null,
     journal: journalTitle,
     doi: doi ? textOf(doi) || null : null,
   };
@@ -437,6 +446,8 @@ function renderInline(ctx: Ctx, node: Node, parent: Node): void {
     }
     case "pub-id": {
       const value = textOf(el);
+      /* Ids often stand side by side with nothing between them. */
+      if (el.previousSibling?.nodeType === 1 && /\S$/.test(parent.textContent ?? "")) append(parent, " ");
       if (el.getAttribute("pub-id-type") === "doi" && /^10\.\d{4,9}\/\S+$/.test(value)) {
         const out = make(ctx, "a");
         out.setAttribute("href", `https://doi.org/${encodeURI(value)}`);
@@ -704,17 +715,75 @@ function figure(ctx: Ctx, el: Element): HTMLElement {
 /** S8: a `table-wrap` holding only a picture of the table is drawn as a figure. */
 function tableWrap(ctx: Ctx, el: Element, depth: number): HTMLElement {
   const t = child(el, "table") ?? children(el, "alternatives").flatMap((a) => children(a, "table"))[0];
-  if (!t) return figure(ctx, el);
-  const out = table(ctx, t, depth, el.getAttribute("id"));
-  const caption = make(ctx, "caption");
-  captionInto(ctx, el, caption, depth);
-  if ((caption.textContent ?? "").trim() !== "") out.insertBefore(caption, out.firstChild);
+  const out = t ? table(ctx, t, depth, el.getAttribute("id")) : figure(ctx, el);
+  if (t) {
+    const caption = make(ctx, "caption");
+    captionInto(ctx, el, caption, depth);
+    if ((caption.textContent ?? "").trim() !== "") out.insertBefore(caption, out.firstChild);
+  }
   const foot = child(el, "table-wrap-foot");
   if (!foot) return out;
   const wrapper = make(ctx, "div");
   wrapper.appendChild(out);
-  renderFlow(ctx, Array.from(foot.childNodes), wrapper, depth);
+  tableNotes(ctx, foot, wrapper, depth);
   return wrapper;
+}
+
+/** Direct notes and grouped notes have the same printed labels in a table foot. */
+function tableNotes(ctx: Ctx, el: Element, parent: Node, depth: number): void {
+  const h = heading(ctx, depth, el);
+  if (h) parent.appendChild(h);
+  let run: Node[] = [];
+  const flush = () => {
+    renderFlow(ctx, run, parent, depth);
+    run = [];
+  };
+  for (const node of Array.from(el.childNodes)) {
+    if (isJats(node) && (node.localName === "label" || node.localName === "title")) continue;
+    if (isJats(node) && (node.localName === "fn" || node.localName === "fn-group")) {
+      flush();
+      if (node.localName === "fn") tableNote(ctx, node, parent, depth);
+      else {
+        const group = make(ctx, "div", node.getAttribute("id"));
+        tableNotes(ctx, node, group, depth);
+        parent.appendChild(group);
+      }
+    } else run.push(node);
+  }
+  flush();
+}
+
+/**
+ * One of a table's footnotes, in paragraphs of its own with its label first.
+ * `fn` is not in `BLOCKS`, because one inside a paragraph must not split it.
+ */
+function tableNote(ctx: Ctx, fn: Element, parent: Node, depth: number): void {
+  const label = child(fn, "label");
+  const before = parent.childNodes.length;
+  renderFlow(ctx, Array.from(fn.childNodes).filter((n) => n !== label), parent, depth);
+  let first = parent.childNodes[before] as Element | undefined;
+  if (label && textOf(label) !== "") {
+    const mark = ctx.out.createDocumentFragment();
+    renderInline(ctx, label, mark);
+    append(mark, " ");
+    if (first?.localName === "p") first.insertBefore(mark, first.firstChild);
+    else {
+      const p = make(ctx, "p");
+      p.appendChild(mark);
+      parent.insertBefore(p, first ?? null);
+      first = p;
+    }
+  }
+  const id = fn.getAttribute("id");
+  if (first && id && SAFE_ID.test(id)) {
+    if (!first.id) {
+      first.id = id;
+      ctx.ids.add(id);
+    } else {
+      /* Keep a paragraph's own target as well as its note's. */
+      first.insertBefore(make(ctx, "span", id), first.firstChild);
+    }
+  }
 }
 
 /** A table, rebuilt cell by cell: rows, header and data cells, and their spans. */
@@ -984,6 +1053,48 @@ function meta(ctx: Ctx, head: HTMLElement, attr: "name" | "property", key: strin
   head.appendChild(m);
 }
 
+/** The most a description may hold, in characters: a few sentences, as a page's own usually is. */
+const MAX_DESCRIPTION = 300;
+
+/** Text the segmenter takes for a whole sentence and is not one: an initial (`E. coli`), `e.g.`, `et al.` */
+const NOT_AN_END = /(?<!\p{L})(?:\p{L}|al|vs|spp?|Dr|Prof|Mrs?|Ms|Jr|Sr|St|Figs?|Eqs?)\.\s*$/iu;
+
+/** A rendered abstract's opening sentences, as plain text; "" when it has no prose. */
+function descriptionOf(abstract: Element): string {
+  const words = Array.from(abstract.querySelectorAll("p"))
+    .filter((p) => p.closest("figure, table") === null)
+    .map((p) => {
+      const copy = p.cloneNode(true) as Element;
+      for (const tex of Array.from(copy.querySelectorAll("math annotation"))) tex.remove();
+      for (const math of Array.from(copy.querySelectorAll("math"))) {
+        /* No presentation alternative: name the omission, never print source. */
+        if (textOf(math) === "") math.replaceWith("[formula]");
+      }
+      return plainTitle(textOf(copy));
+    })
+    .filter(Boolean)
+    .join(" ");
+  if (words.length <= MAX_DESCRIPTION) return words;
+  let end = 0;
+  /* Bound ICU and headText's code-point array, not just the returned string.
+     Include the separating space and a full next code point, so a sentence
+     ending exactly at the limit is not mistaken for an unfinished segment.
+     Do not leave half an astral character at the artificial boundary. */
+  const opening = words.slice(0, MAX_DESCRIPTION + 3).replace(/[\uD800-\uDBFF]$/u, "");
+  for (const { index, segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(opening)) {
+    /* ICU also calls an unfinished final segment a sentence. */
+    if (index + segment.length === opening.length) break;
+    const stop = index + segment.trimEnd().length;
+    if (stop > MAX_DESCRIPTION) break;
+    if (!NOT_AN_END.test(segment)) end = stop;
+  }
+  if (end > 0) return words.slice(0, end);
+  /* One long sentence: cut at a word, or anywhere in a script that has no spaces. */
+  const cut = headText(opening, MAX_DESCRIPTION - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${space > 0 ? cut.slice(0, space) : cut}…`;
+}
+
 /**
  * **The page for one JATS article**: a whole HTML document as a string. Pure,
  * apart from the parser. Throws `JatsRefused` for anything it will not
@@ -1030,7 +1141,6 @@ export function jatsToHtml(xml: string, pmcid: string): string {
   }
   meta(ctx, head, "name", "citation_doi", front.doi ?? "");
   meta(ctx, head, "name", "citation_journal_title", front.journal);
-  meta(ctx, head, "name", "citation_publication_date", front.date ?? front.year ?? "");
   meta(ctx, head, "property", "og:site_name", front.journal);
   meta(ctx, head, "property", "article:published_time", front.date ?? "");
 
@@ -1052,10 +1162,9 @@ export function jatsToHtml(xml: string, pmcid: string): string {
   }
 
   const articleMeta = article.getElementsByTagName("article-meta")[0];
-  const abstracts = articleMeta ? children(articleMeta, "abstract") : [];
-  /* A teaser repeats the abstract in a sentence; it is shown only when it is all there is. */
-  const shown = abstracts.filter((a) => !["teaser", "web-summary"].includes(a.getAttribute("abstract-type") ?? ""));
-  for (const abstract of shown.length > 0 ? shown : abstracts) {
+  const abstracts = articleMeta ? kids(articleMeta).filter((a) => ["abstract", "trans-abstract"].includes(a.localName)) : [];
+  const isTeaser = (a: Element) => ["teaser", "web-summary"].includes(a.getAttribute("abstract-type") ?? "");
+  const renderAbstract = (abstract: Element) => {
     const sec = make(ctx, "section", abstract.getAttribute("id"));
     const h = heading(ctx, 1, abstract);
     if (h) sec.appendChild(h);
@@ -1064,9 +1173,41 @@ export function jatsToHtml(xml: string, pmcid: string): string {
       append(fallback, "Abstract");
       sec.appendChild(fallback);
     }
-    renderFlow(ctx, Array.from(abstract.childNodes).filter((n) => !(isJats(n) && n.localName === "title")), sec, 2);
-    page.appendChild(sec);
+    renderFlow(ctx, Array.from(abstract.childNodes).filter((n) => !(isJats(n) && (n.localName === "title" || n.localName === "label"))), sec, 2);
+    const type = abstract.getAttribute("abstract-type") ?? "";
+    return {
+      abstract,
+      sec,
+      description: /graphical/i.test(type) ? "" : descriptionOf(sec),
+    };
+  };
+  /* A picture is not a prose alternative to a teaser. Rendering and choosing
+     the description are separate: translations and graphics remain readable.
+     Do not render a suppressed teaser: its ids and cited floats must not enter
+     the page's bookkeeping. */
+  const beforeAbstracts = { floats: new Map(ctx.floats), ids: new Set(ctx.ids) };
+  const rendered = new Map(abstracts.filter((a) => !isTeaser(a)).map((a) => [a, renderAbstract(a)]));
+  const hasProse = [...rendered.values()].some((a) => a.description !== "");
+  if (!hasProse && abstracts.some(isTeaser)) {
+    /* The teaser now participates in first-citation order. Discard the probe's
+       bookkeeping and render every visible abstract in its original order. */
+    ctx.floats = beforeAbstracts.floats;
+    ctx.ids = beforeAbstracts.ids;
+    rendered.clear();
   }
+  const shown = abstracts.flatMap((a) => {
+    const ready = rendered.get(a);
+    return ready ? [ready] : hasProse ? [] : [renderAbstract(a)];
+  });
+  for (const { sec } of shown) page.appendChild(sec);
+  const prose = shown.filter((a) => a.description !== "");
+  const language = (el: Element) => el.getAttribute("xml:lang")?.toLowerCase();
+  const lang = language(article);
+  const preferred =
+    prose.find((a) => lang && language(a.abstract) === lang) ??
+    prose.find((a) => lang && language(a.abstract)?.split("-")[0] === lang.split("-")[0]) ??
+    prose.find((a) => a.abstract.localName === "abstract") ?? prose[0];
+  meta(ctx, head, "name", "description", preferred?.description ?? "");
 
   renderFlow(ctx, Array.from(body.childNodes), page, 1);
   /* Floats no paragraph cited, at the end of the body rather than nowhere. */

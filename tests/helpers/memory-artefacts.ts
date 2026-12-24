@@ -8,11 +8,8 @@
  * `mkdtemp` directory. None of them is testing the filesystem: they need
  * *somewhere* for a stage to write its product so that the next line can read it
  * back, or so that `stepIsDone` has a stamp to consult, and a filesystem store
- * over a temp directory was the cheapest somewhere to construct. They are the
- * `store-agnostic-fake` rows of
- * [`store-migration-registry.ts`](../store-migration-registry.ts), and that
- * entry's own words are *"a narrow `ArtifactReads` or a purpose-built fake
- * replaces it"*. This is the purpose-built fake, so that stage G of
+ * over a temp directory was the cheapest somewhere to construct. This is the
+ * purpose-built fake that replaced it, so that stage G of
  * docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * can delete `src/store/artifacts-fs.ts` without those ten files noticing.
  *
@@ -28,10 +25,7 @@
  * the repository is moving: a fake that reproduced the filesystem's aliasing
  * would be a fake **of the thing being deleted**, and would keep a
  * filesystem-shaped assumption alive in ten suites after the filesystem was
- * gone. If a suite genuinely depends on the aliasing, its subject is the
- * filesystem adapter and it belongs in the `filesystem-adapter-behaviour`
- * category instead — which is the question worth asking rather than the
- * behaviour worth copying.
+ * gone.
  *
  * ## What it does keep, because tests depend on all of it
  *

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Not a real paper. Written by hand for tests/jats.test.ts: the JATS shapes the six real fixtures do not hold. -->
+<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" article-type="research-article">
+<front>
+<journal-meta><journal-title-group><journal-title>Journal of Invented Results</journal-title></journal-title-group></journal-meta>
+<article-meta>
+<article-id pub-id-type="doi">10.5555/invented.2024.1</article-id>
+<title-group><article-title>Moss growth on north-facing walls</article-title></title-group>
+<contrib-group>
+<contrib contrib-type="author"><name><surname>Example</surname><given-names>Ada</given-names></name><xref ref-type="aff" rid="aff1">1</xref><xref ref-type="aff" rid="aff2">2</xref></contrib>
+<contrib contrib-type="author"><collab>The Wall Survey Consortium<contrib-group><contrib><name><surname>Jones</surname><given-names>Bob</given-names></name></contrib><contrib><name><surname>Lee</surname><given-names>Cy</given-names></name></contrib></contrib-group></collab></contrib>
+<aff id="aff1"><label>1</label><institution-wrap><institution-id institution-id-type="ror">https://ror.org/000000000</institution-id><institution-id institution-id-type="GRID">grid.0000.0</institution-id><institution-id institution-id-type="ISNI">0000 0000 0000 0000</institution-id><institution content-type="department">Department of Bryology</institution>, <institution content-type="university">University of Nowhere</institution></institution-wrap>, Nowhere, UK</aff>
+<aff id="aff2"><label>2</label>Institute of Walls, Nowhere, UK</aff>
+</contrib-group>
+<pub-date pub-type="epub"><day>5</day><month>3</month><year>2024</year></pub-date>
+<abstract abstract-type="web-summary"><p>Moss likes the north.</p></abstract>
+<abstract>
+<fig id="ga"><caption><p>Graphical abstract: a wall.</p></caption><graphic xlink:href="ga.jpg"/></fig>
+<sec><title>Background</title><p>Moss is often said to grow on the <italic>north</italic> side of walls, but the claim is seldom tested by anybody with a ruler.</p></sec>
+<sec><title>Methods</title><p>We measured moss cover on 412 walls in E. Anglia, with depth <inline-formula><alternatives><tex-math>\documentclass{article}\begin{document}$d^2$\end{document}</tex-math><mml:math><mml:msup><mml:mi>d</mml:mi><mml:mn>2</mml:mn></mml:msup></mml:math></alternatives></inline-formula> recorded for each.</p></sec>
+<sec><title>Results</title><p>Moss covered more of the north faces than the south faces in every county that we visited, and the difference was larger on older walls than on walls built since 1950.</p></sec>
+</abstract>
+</article-meta>
+</front>
+<body>
+<sec id="s1"><title>Introduction</title>
+<p id="p1">Walls stand in the weather for a long time, and the moss that settles on them is a slow record of where the damp has been. Builders have repeated the saying about the north side for generations<fn id="fn0"><p>Heard by the authors in four counties.</p></fn> and it is printed in most guides to the countryside, usually without a source.</p>
+<p>We set out to test it with a tape measure, a compass and a large number of walls, and to say how strong the pattern is where it holds. The result matters a little to anybody who has to repoint one.</p>
+</sec>
+<sec id="s2"><title>Results</title>
+<p>Cover on the north face was higher in every county, as <xref ref-type="table" rid="t1">Table 1</xref> shows. The pattern was clearest on walls of soft stone, and weakest on walls that stood under trees, where every face was damp for most of the year.</p>
+<table-wrap id="t1"><label>Table 1</label><caption><p>Moss cover by face.</p></caption>
+<table><thead><tr><th>Face</th><th>Cover</th></tr></thead><tbody><tr><td>North</td><td>31%<xref ref-type="table-fn" rid="tf1">a</xref></td></tr><tr><td>South</td><td>9%<xref ref-type="table-fn" rid="tf2">b</xref></td></tr></tbody></table>
+<table-wrap-foot><p>Cover is the mean of three readings.</p><fn id="tf0"><p>CI = confidence interval.</p></fn><fn id="tf1"><label>a</label><p>Serbia and Montenegro were visited twice.</p><p>Both visits are included.</p></fn><fn id="tf2"><label><sup>b</sup></label><p>One wall fell down.</p></fn></table-wrap-foot>
+</table-wrap>
+</sec>
+</body>
+<back>
+<ref-list><title>References</title>
+<ref id="r1"><mixed-citation>Example A. Damp walls. <source>J Invent Res</source>. <year>2013</year>;4:1–9. <pub-id pub-id-type="doi">10.5555/damp.2013</pub-id><pub-id pub-id-type="pmid">23746901</pub-id><pub-id pub-id-type="pmcid">PMC7159289</pub-id></mixed-citation></ref>
+<ref id="r2"><mixed-citation>Lee C. Dry walls. <year>2014</year>. <pub-id pub-id-type="doi">10.5555/dry.2014</pub-id> <pub-id pub-id-type="pmid">23746902</pub-id> (<pub-id pub-id-type="pmcid">PMC7159290</pub-id>)</mixed-citation></ref>
+</ref-list>
+</back>
+</article>

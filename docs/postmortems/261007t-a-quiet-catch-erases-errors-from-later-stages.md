@@ -26,3 +26,5 @@ tests checked the card and never the reporting seam.
    gap without changing the optional summary's product behavior.
 
 Up: [Postmortems](../project/postmortems.md).
+
+**Seen again, 2026-12-24:** the [eighth sweep](../plans/261224h-eighth-codebase-sweep-umbrella.md) found one in the search for text a page hides, from `bc14faa8d`. The catch around a whole style sheet was there for sheets we cannot read. It also caught our own error on an `@page :first` rule, and so skipped every rule after it. Print rules are now stepped over.

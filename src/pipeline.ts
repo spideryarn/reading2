@@ -172,6 +172,7 @@ import { CITATION_BLURBS_PROMPT_VERSION, citationBlurbsExpectedHash, sourcePolic
 import { optionalSources } from "./registry-keys.js";
 import { openRouterJson } from "./ai-call.js";
 import {
+  checkedYearMoved as situateCheckedYearMoved,
   generateSituate,
   inputFingerprint as situateFingerprint,
   phasesOutdated as situatePhasesOutdated,
@@ -253,7 +254,6 @@ import {
   type ModelPower,
   modelFor,
   powerFor,
-  sameGenerator,
   STAGE_EFFORT,
 } from "./models.js";
 import type { AnthropicJsonSchema } from "./messages-structured-output.js";
@@ -870,6 +870,12 @@ export interface StepContext {
    * itself inside it. `undefined` from a command line or a test.
    */
   stepBudgetMs?: number;
+  /**
+   * **Somebody asked for this step to be done again**, and this job has not
+   * done it yet (src/jobs.ts § `stillForced`). Only a step that can keep part of
+   * its stored artefact needs it: `citation-blurbs` keeps nothing under it.
+   */
+  forced?: true;
   /**
    * Which lease window of its job this step is running in, and whether the
    * queue would grant one more (src/another-window.ts § `LeaseWindow`). Absent
@@ -3107,10 +3113,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       /* **No directory.** `writeRaw` puts the bytes in the content-addressed
          `sources` bucket and hands back the manifest that names them; where the
          manifest itself goes is this caller's business, and for the queue that
-         is the store. `writeRawFiles` in the same module still writes the two
-         files, and since `npm run fetch` was replaced by `npm run ingest` on
-         2026-09-05 its only remaining caller is a test — it dies in stage G.
-         docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md. */
+         is the store. */
       /* A page built from what arrived (Europe PMC's JATS) goes through its own
          seam, which stores the page and describes the XML: src/fetch.ts §
          `ConvertedHtml`. */
@@ -6493,9 +6496,10 @@ const SITUATE_ALLOWANCE_REFUSALS: Record<Exclude<AllowanceTaken["kind"], "allowe
  *
  * **The stamp** is the article the read is sent (`inputFingerprint`), the
  * prompt version, the capable model and the reader's profile — Skim's shape,
- * because the read ranks for the reader. The searches are not in it: the web
- * moves on its own, and only a press (forced, `FORCE_ONLY_WHEN_NAMED`) asks it
- * again.
+ * because the read ranks for the reader. A dossier whose findings were checked
+ * against another publication year is not current either (`checkedYearMoved`).
+ * The searches are not in it: the web moves on its own, and only a press
+ * (forced, `FORCE_ONLY_WHEN_NAMED`) asks it again.
  *
  * It reads the Bibliography and the notes on cited works when they are there
  * and never makes them: without them the plan has no list of the works it leans
@@ -6533,6 +6537,8 @@ export function situateStep(deps?: () => Promise<SituateStepDeps>): PipelineStep
          `isCurrent` arm asks the same (src/store/pg.ts). */
       const stored = await store.read(ctx.slug, "situate", "situate");
       if (stored && situatePhasesOutdated(stored)) return null;
+      /* Nor can it carry the year the findings were checked against. */
+      if (stored && situateCheckedYearMoved(stored, article.meta)) return null;
       return {
         /* The real, nullable meta, as `generateSituate` hashes it. */
         inputHash: situateFingerprint(article.blocks, article.tree, article.meta),
@@ -6820,9 +6826,7 @@ export function sourcesDigestStep(deps?: () => Promise<SourcesDigestStepDeps>): 
  * "nothing" made without it is asked again.
  *
  * **A forced run asks everything again; an unforced one keeps what is still
- * true.** The step is not told it was forced, so it infers it: it runs only
- * when its stamp is not current or it was forced, so a stored artefact that IS
- * current means somebody forced it.
+ * true** (`StepContext.forced`).
  */
 export function citationBlurbsStep(
   deps?: () => Promise<CitationBlurbsDeps>,
@@ -6856,12 +6860,7 @@ export function citationBlurbsStep(
       const previous = await store.read(ctx.slug, "citation-blurbs", "citation-blurbs");
       const meta = await store.read(ctx.slug, "extract", "meta");
       const d = await depsFor();
-      const forced =
-        previous !== null &&
-        previous.sourceHash ===
-          citationBlurbsExpectedHash(bibliography.citations, previous, d.model.now(), sourcePolicy(d.evidence.sources)) &&
-        previous.version === CITATION_BLURBS_PROMPT_VERSION &&
-        sameGenerator(previous.generator, CITATION_BLURBS_MODEL);
+      const forced = ctx.forced === true;
       const run = await generateCitationBlurbs(
         {
           slug: ctx.slug,

@@ -22,21 +22,28 @@
  * the same day, which is why it is spelled out here.
  */
 import { JSDOM, VirtualConsole } from "jsdom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { pageText } from "../src/author-page.js";
+import { splitIntoBlocks } from "../src/blocks.js";
+import { runTool, type ToolContext } from "../src/chat-tools.js";
+import { extractPreview } from "../src/link-previews.js";
+import { htmlDocumentText, readPaperText } from "../src/paper-text.js";
+import { defaultFirstPages } from "../src/source-guess-run.js";
 
 /** An `@import` href `new URL()` genuinely rejects: unterminated IPv6 bracket. */
 const PAGE = `<html><head><style>@import "http://[LEAKED-PAGE-TEXT";</style></head><body><p>hi</p></body></html>`;
 const SOURCE = "https://source.example/article?token=LEAKED-URL";
 
 /** Everything written to console.error / console.warn while `run` executes. */
-async function consoleFrom(run: () => void): Promise<string[]> {
+async function consoleFrom(run: () => unknown): Promise<string[]> {
   const lines: string[] = [];
   const error = console.error;
   const warn = console.warn;
   console.error = (...a: unknown[]) => void lines.push(a.map(String).join(" "));
   console.warn = (...a: unknown[]) => void lines.push(a.map(String).join(" "));
   try {
-    run();
+    await run();
     // The scan runs during parse, but give any queued emit a turn regardless.
     await new Promise((r) => setTimeout(r, 50));
   } finally {
@@ -69,5 +76,53 @@ describe("JSDOM's console, on a page we did not write", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync(new URL("../src/read-article.ts", import.meta.url), "utf8");
     expect(src).toMatch(/virtualConsole:\s*new VirtualConsole\(\)/);
+  });
+});
+
+/**
+ * **Every other place that parses a whole page**, each run rather than read:
+ * a `virtualConsole` typed into the wrong constructor would satisfy a regex.
+ */
+describe("no reader of a whole page prints it", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const served = async () => new Response(PAGE, { status: 200, headers: { "content-type": "text/html" } });
+
+  const READERS: [string, () => unknown][] = [
+    ["author-page § pageText", () => expect(pageText(PAGE).text).toContain("hi")],
+    ["blocks § splitIntoBlocks", () => expect(splitIntoBlocks(PAGE).blocks.map((b) => b.text)).toEqual(["hi"])],
+    ["link-previews § extractPreview", () => void extractPreview(PAGE, SOURCE)],
+    ["paper-text § htmlDocumentText", () => void htmlDocumentText(PAGE)],
+    [
+      "paper-text § readPaperText",
+      async () => {
+        const fetchImpl = vi.fn(served);
+        await readPaperText(SOURCE, { fetch: { fetchImpl, resolve: async () => ["93.184.216.34"] } });
+        expect(fetchImpl).toHaveBeenCalledOnce();
+      },
+    ],
+    [
+      "source-guess-run § defaultFirstPages",
+      async () =>
+        expect(
+          await defaultFirstPages({ kind: "html", bytes: new TextEncoder().encode(PAGE) } as Parameters<typeof defaultFirstPages>[0]),
+        ).toBe("hi"),
+    ],
+    [
+      "chat-tools § read_web_page",
+      async () => {
+        const fetchImpl = vi.fn(served);
+        vi.stubGlobal("fetch", fetchImpl);
+        /* A literal address, so no name is looked up. */
+        await runTool("read_web_page", { url: "https://93.184.216.34/page" }, { meta: {}, blocks: [] } as unknown as ToolContext);
+        expect(fetchImpl).toHaveBeenCalledOnce();
+      },
+    ],
+  ];
+
+  it.each(READERS)("%s", async (_where, read) => {
+    expect(await consoleFrom(read)).toEqual([]);
   });
 });

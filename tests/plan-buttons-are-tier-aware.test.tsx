@@ -283,6 +283,48 @@ describe("a summary from a server this bundle does not match", () => {
     const page = await show("profile", empty);
     expect(page.textContent).toContain("Couldn't read your plan");
   });
+
+  /** `describePlan`'s switch has no default, so any of these drew nothing it could read. */
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+    ["of no kind", {}],
+    ["of a kind added since", { kind: "team" }],
+    ["named after something every object has", { kind: "toString" }],
+  ])("refuses a plan that is %s", async (_what, plan) => {
+    const page = await show("profile", { ...ON_READER, plan } as unknown as BillingSummary);
+    expect(page.textContent).toContain("Couldn't read your plan");
+    expect([...page.querySelectorAll("button")].map((b) => b.textContent)).toContain("Try again");
+  });
+
+  it("keeps the plan already on screen when a later read has a plan it does not know", async () => {
+    /* A confirmed Checkout reads the plan again, which is the second read. */
+    history.replaceState(null, "", "/profile?checkout=cs_test_1");
+    let confirm: () => void = () => {};
+    let reads = 0;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/api/billing/confirm")) {
+        await new Promise<void>((go) => {
+          confirm = go;
+        });
+        return jsonOk({ status: "active" });
+      }
+      reads += 1;
+      return jsonOk(reads === 1 ? ON_READER : { ...ON_READER, plan: { kind: "team" } });
+    });
+    await act(async () => {
+      root.render(<BillingSection />);
+    });
+    await settle();
+    expect(host.textContent).toContain("Spideryarn Reader");
+
+    confirm();
+    await settle();
+    expect(reads).toBe(2);
+    expect(host.textContent).toContain("Spideryarn Reader");
+    expect(host.textContent).toContain("out of step");
+  });
 });
 
 describe("/pricing, for a reader who already pays", () => {
