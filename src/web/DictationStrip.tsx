@@ -69,9 +69,10 @@ export function deviceUnavailableWords(wanted: string | null, using: string | nu
  * does with the phrase: run the row it names, or ask what it meant. So it says
  * Enter, which is true of both (Greg's yes to the bar, 2026-10-05, plan 261005a).
  * The annotate box neither sends nor presses Enter: its done action is Save
- * (GPT Sol's review of 261009g, F1, after its card said "send").
+ * (GPT Sol's review of 261009g, F1, after its card said "send"). The note under
+ * an Illustrated picture paints: its button is Paint again (plan 261223b).
  */
-export type DoneAction = "send" | "enter" | "save";
+export type DoneAction = "send" | "enter" | "save" | "paint";
 const DONE_WORDS: Record<DoneAction, { button: string; strip: string; notDone: string }> = {
   send: {
     button: "Turning your words into text, then sending",
@@ -87,6 +88,11 @@ const DONE_WORDS: Record<DoneAction, { button: string; strip: string; notDone: s
     button: "Turning your words into text, then saving",
     strip: "Turning that into text, then saving…",
     notDone: "Nothing was saved.",
+  },
+  paint: {
+    button: "Turning your words into text, then painting again",
+    strip: "Turning that into text, then painting again…",
+    notDone: "Nothing was painted.",
   },
 };
 
@@ -225,10 +231,12 @@ export const DICTATION_TIP = {
 } as const;
 
 /** The `press` line, where the box takes a double press on Stop. */
-export const DICTATION_DOUBLE_STOP: Record<DoneAction, string> = {
+export const DICTATION_DOUBLE_STOP: Record<DoneAction, string | undefined> = {
   send: "Press Stop twice quickly to send as soon as the words arrive.",
   enter: "Press Stop twice quickly to press Enter as soon as the words arrive.",
   save: "Press Stop twice quickly to save as soon as the words arrive.",
+  /* A paid repaint, which a double press must not start (`doubleStop: false`). */
+  paint: undefined,
 };
 
 /** Ids have to be unique on a page with four of these. */

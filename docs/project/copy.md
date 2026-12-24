@@ -33,7 +33,7 @@ Someone who came here to read an article. They did not come to operate an AI
 application, they are not necessarily technical, and they have no idea what
 sits behind the button they pressed. That is the whole design constraint.
 
-It follows from [vision.md](vision.md): a tool that *augments* reading has to be
+It follows from [product-vision.md](product-vision.md): a tool that *augments* reading has to be
 legible to the person reading. A message that only a developer can act on has
 handed them a problem they cannot hold.
 
@@ -641,4 +641,4 @@ Nothing here is about tone in the *documentation*, which is
 
 - [`src/messages.ts`](../../src/messages.ts) — every sentence, and the `kind` on each
 - [logging.md](logging.md) — why the provider's own words reach neither the reader nor a log
-- [vision.md](vision.md) — who this is for
+- [product-vision.md](product-vision.md) — who this is for

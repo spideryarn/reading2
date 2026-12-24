@@ -17,17 +17,16 @@ so it stays short. Everything real lives in `docs/project/`.
 
 ## Docs
 
-Start with [vision.md](docs/project/vision.md) — what we're trying to do, and what we're
-deliberately not doing.
+Start with [product-vision.md](docs/project/product-vision.md) — what we're trying to do, and what
+we're deliberately not doing.
 
-Then there are seven **entry-point docs**, and they are the way in. Each is a map of its area with a
-line on every doc beneath it, saying what is in it and why you'd open it. Only these seven are
+Then there are eight **entry-point docs**, and they are the way in. Each is a map of its area with a
+line on every doc beneath it, saying what is in it and why you'd open it. Only these eight are
 listed here; the names under each are files in `docs/project/`.
 
-- **[vision.md](docs/project/vision.md)** — the intent, the principles, the anti-goals, and the two
-  exceptions Greg has made to "prefer boring".
-  <br>↳ `principles.md` (how we build: a few short, general rules, each added only with Greg's
-  yes) · `open-questions.md` · `positioning.md` (the website, the name, who it speaks to first) ·
+- **[product-vision.md](docs/project/product-vision.md)** — the intent, the principles of reading,
+  and the anti-goals.
+  <br>↳ `open-questions.md` · `positioning.md` (the website, the name, who it speaks to first) ·
   `marketing-overview.md` (how people come to hear about it; the hub for the docs after it) ·
   `marketing-author-gifts.md` · `marketing-talks.md` · `marketing-podcasts.md` ·
   `marketing-bloggers.md` ·
@@ -36,6 +35,9 @@ listed here; the names under each are files in `docs/project/`.
   `original-version/` (the larger app this is an offshoot of) · and the five folders that hold the
   project's memory: `plans.md` · `research.md` · `investigations.md` · `postmortems.md` ·
   `tutorials.md`
+- **[principles.md](docs/project/principles.md)** — how we build: a few short, general rules,
+  each added only with Greg's yes — prefer boring and its two exceptions, simpler first, improve
+  forwards.
 - **[architecture.md](docs/project/architecture.md)** — the pipeline stage by stage, what a block
   is, who owns which stage, where the data lives.
   <br>↳ `block-ids.md` · `fetching.md` (stage 1) · `content-extraction.md` (stage 2, and there are
@@ -465,7 +467,7 @@ nothing else has a copy of.
   no framework churn while the ideas are still moving. Two exceptions exist, both Greg's, both
   weighed rather than slipped past: **Postgres** (a single writable disk is what serverless doesn't
   have) and **shadcn + Tailwind v4**. Check
-  [vision.md § Principles](docs/project/vision.md#principles) before adding a third.
+  [principles.md § Prefer boring](docs/project/principles.md#4-prefer-boring) before adding a third.
 - **Prefer simple over easy.** Simple means un-braided — each piece does one thing and can be read on
   its own; easy just means quick to write. Reuse the machinery that's already here rather than adding
   a second way to do the same thing — before writing a helper, check
@@ -479,7 +481,7 @@ nothing else has a copy of.
   add the complexity or the optimisation later, once something shows it is needed. When a choice
   would add complexity, a dependency or a trade-off, name it at the point of choosing — in the plan
   and in chat — so Greg decides it rather than inherits it.
-  [vision.md § Simpler first](docs/project/vision.md#simpler-first). **Ask the other way round
+  [principles.md § Simpler first](docs/project/principles.md#5-simpler-first). **Ask the other way round
   too:** when a small product tweak — dropping a case, changing a default — would take a lot of the
   engineering out, ask Greg before you build the hard version. Often that's the route we'll prefer.
 - **Let the types catch it.** Make a wrong state something the compiler refuses, not something a

@@ -22,7 +22,7 @@ section, following the scroll, in the sticky bar a visitor's read-only chip sits
 
 One of the features the app is for is the article at several levels of compression — the tree in
 **[granularity-zoom.md](granularity-zoom.md)**, which [Structure](structure.md) now draws. It is one
-of several, not the reason the app exists; [vision.md](vision.md) has the rest.
+of several, not the reason the app exists; [product-vision.md](product-vision.md) has the rest.
 
 ## In this doc
 

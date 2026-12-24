@@ -36,8 +36,6 @@ const NO_DONE: Record<string, string> = {
   "src/web/ProfileBox.tsx#ProfileBox": "no Send: the profile box saves itself once the words land",
   "src/web/AddPage.tsx#useBusyDictation": "the add page's two boxes have no Send: they save themselves, and the page holds its exits while a box is busy",
   "src/web/CommentDialog.tsx#CommentBody": "the comment's own note has no Send: it saves itself once the words land (onCommit)",
-  "src/web/IllustratedView.tsx#useSteerNote":
-    "Repaint is a paid run on words the reader has not seen; the double press there waits on Greg's yes (qi-wd4mg6p6), and so does this",
 };
 
 interface SyntaxNode {

@@ -10,7 +10,7 @@
  *
  * **The source line is the reason this file exists.** A thread copied out of
  * here can end up on the internet, and a generated summary with no path back to
- * what it summarises is one of vision.md's anti-goals by name — so the URL
+ * what it summarises is one of product-vision.md's anti-goals by name — so the URL
  * being in the copy is a product decision (docs/plans/260825g-tweet-thread-page.md),
  * not a formatting detail, and it should break a test if it goes.
  *

@@ -147,7 +147,7 @@ is the cadence [engineering-manager.md](../reusable/engineering-manager.md) alre
   ([codex-cli-as-subagent.md](../reusable/codex-cli-as-subagent.md)); Opus for wording, defaults, and
   whether two options that both work are really the same option.
 - **Product questions you default and log.** Take the simplest thing that works end to end
-  ([vision.md § Simpler first](vision.md#simpler-first)), record it as an **assumption pending Greg**,
+  ([principles.md § Simpler first](principles.md#5-simpler-first)), record it as an **assumption pending Greg**,
   and let him veto it. You are not deciding; you are unblocking under a standing decision he already
   made.
 - **Low-stakes decisions you make, and record so he can review them.** Greg, 2026-09-09: *"For

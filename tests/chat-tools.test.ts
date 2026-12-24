@@ -1027,7 +1027,7 @@ describe("the tool definitions", () => {
   });
 
   it("names no tool that would do the reader's reading for them", () => {
-    /* vision.md's anti-goal, as a check rather than as a comment. A
+    /* product-vision.md's anti-goal, as a check rather than as a comment. A
        `summarise_article` tool is the whole objection in one call, and the
        article is in the prompt anyway. */
     for (const name of TOOL_NAMES) expect(name).not.toMatch(/summar/i);

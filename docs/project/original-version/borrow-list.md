@@ -182,7 +182,7 @@ there.
 
 - [overview.md](overview.md) — the map to that codebase, and every doc in this folder
 - [../open-questions.md](../open-questions.md) — where several of these decisions land
-- [../vision.md](../vision.md) — the tiebreak for anything in the "not borrowing" list
+- [../product-vision.md](../product-vision.md) — the tiebreak for anything in the "not borrowing" list
 
 ---
 

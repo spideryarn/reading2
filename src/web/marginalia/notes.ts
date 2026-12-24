@@ -7,7 +7,7 @@
  * has made them. The one call it makes is its own: the relation words, and
  * since 2026-10-11 a few notes the same call may write (plan 261011o).
  *
- * **Sparse on purpose.** The risk this mode runs against vision.md is a second
+ * **Sparse on purpose.** The risk this mode runs against product-vision.md is a second
  * article down the margin, so it never draws a gist or a label per paragraph:
  * one question per part, a stamp where an idea occurs, and a few model-written
  * notes across the whole article.

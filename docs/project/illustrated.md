@@ -156,6 +156,12 @@ two paintings: [reader-profile.md § Regenerate waits for its own result](reader
 While it is held with nothing running, the band says *The new picture hasn't loaded yet.* and offers
 *Try again*, which only reads.
 
+**Pressed while dictating, *Paint again* stops the microphone, waits for the words, then paints with
+them.** If the words do not come, or make the note too long, nothing is painted and the strip says
+so. A double press on Stop paints nothing
+([dictation.md § Send while dictating](dictation.md#send-while-dictating-stops-and-sends); Greg's "A"
+to [`q-eqajp0`](../user-feedback/questions/q-eqajp0.md)).
+
 Four things to know before touching it:
 
 - **The note is the job's, not the article's.** It is a field of `POST /api/jobs`

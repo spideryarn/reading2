@@ -129,7 +129,7 @@ neither, and a live call is gated by what Live offers (`spokenToolsFor`), not by
 
 **There is no `summarise_article` tool and there should never be one.** The whole article is in the
 prompt on every turn, so it would be a model call to do a thing the model can already do — wearing a
-badge that says it did research. It is [the anti-goal](vision.md#anti-goals) with a spinner in front
+badge that says it did research. It is [the anti-goal](product-vision.md#anti-goals) with a spinner in front
 of it. `tests/chat-tools.test.ts` asserts no tool name matches `/summar/i`, which is a blunt check
 and is meant to be.
 

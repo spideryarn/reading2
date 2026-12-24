@@ -18,7 +18,7 @@ The clause after the bracket is the whole feature. **A mode that only handled cl
 
 **A timeline is the most summary-shaped thing we have yet built.** A reader who opens it, reads
 fourteen rows, and closes the tab has been handed the article's plot with the prose removed — which
-is [the anti-goal](../project/vision.md#anti-goals) stated almost word for word. Glossary and Ideas
+is [the anti-goal](../project/product-vision.md#anti-goals) stated almost word for word. Glossary and Ideas
 are defensible because a list of terms is not the piece; a list of *what happened in order* very
 nearly is.
 

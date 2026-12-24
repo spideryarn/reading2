@@ -5,7 +5,7 @@ MetaMuse podcast with Adam Wiggins would have been perfect, and I know him a lit
 they've shut it down. So stuff like that, Tools for Thought, that kind of thing. Maybe tips for
 scientists and academics."*
 
-Up: [marketing-overview.md](marketing-overview.md) · [vision.md](vision.md)
+Up: [marketing-overview.md](marketing-overview.md) · [product-vision.md](product-vision.md)
 
 **The shows are not here.** The ranked list, with hosts, last-episode dates and how to reach each,
 is in `outreach-private/podcasts.md`, which is gitignored because this repo is public

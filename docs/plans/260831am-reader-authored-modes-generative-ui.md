@@ -179,7 +179,7 @@ cross-reader cache reuse is wrong by default, because
 [a cache hit is itself a disclosure](../../src/db/schema.ts) and reuse must be scoped by owner,
 article revision, definition version, prompt version, model and profile; and gallery metrics like
 "kept in the bar after a week" drift uncomfortably close to the engagement mechanics
-[vision.md § Anti-goals](../project/vision.md#anti-goals) rules out.
+[vision.md § Anti-goals](../project/product-vision.md#anti-goals) rules out.
 
 ## References
 
@@ -201,5 +201,5 @@ article revision, definition version, prompt version, model and profile; and gal
 - [experimental-features.md](../project/experimental-features.md) — where any of this would live
   first.
 - [ai-gateway.md](../project/ai-gateway.md) — the spend accounting, and the limit that does not exist.
-- [vision.md § Simpler first](../project/vision.md#simpler-first) — the rule this status is an
+- [vision.md § Simpler first](../project/principles.md#5-simpler-first) — the rule this status is an
   application of.

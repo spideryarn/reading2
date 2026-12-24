@@ -32,7 +32,7 @@ been doing a second job it was never meant to: leaving the word unexplained.
 The fix (Fable's framing, adopted): **keep the name as a handhold, and never leave it bare.** A term a
 well-read non-specialist would not know is either said in ordinary words instead, or kept with a short
 plain gloss beside it. And a guard in the same breath, because the product is about augmenting
-reading, not replacing it ([vision.md](../project/vision.md)): **plainer is the same claim in commoner
+reading, not replacing it ([vision.md](../project/product-vision.md)): **plainer is the same claim in commoner
 words, never a looser claim.** "Uses a clever method" for "uses gradient descent" is vaguer, not
 plainer.
 

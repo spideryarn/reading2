@@ -14,7 +14,7 @@ These quotations are from the Codex design conversation on 2026-10-23/24. They r
 >
 > — Greg, 2026-10-24
 
-The [vision](../project/vision.md) is reading deeply and efficiently: helping a human understand, interrogate, connect and remember writing. [Positioning](../project/positioning.md) also preserves the name's origin in ideas and stories weaving together. The design interpretation was a capable, curious companion, with the yarn/knot doing real work in its identity.
+The [vision](../project/product-vision.md) is reading deeply and efficiently: helping a human understand, interrogate, connect and remember writing. [Positioning](../project/positioning.md) also preserves the name's origin in ideas and stories weaving together. The design interpretation was a capable, curious companion, with the yarn/knot doing real work in its identity.
 
 The exploration began with twenty close refinements of the orange mark, then six guided by that vision, then twelve more anthropomorphic characters. Greg preferred J (thinking), K (reading over a book), M (seated reading), P (wool) and R (a thoughtful lean), then pulled the expression back:
 

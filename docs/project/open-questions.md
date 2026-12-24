@@ -1,6 +1,6 @@
 # Open questions
 
-Up: [vision.md](vision.md)
+Up: [product-vision.md](product-vision.md)
 
 Undecided calls, each with a recommendation so work isn't blocked. When one gets decided, write the
 decision into the doc that owns it and delete it from here — this file should shrink over time.
@@ -11,13 +11,13 @@ each of the others went.
 
 ## Q6 — How do we know it's working? <a id="q6"></a>
 
-[vision.md](vision.md) claims we're augmenting rather than replacing cognition. That claim needs a
+[product-vision.md](product-vision.md) claims we're augmenting rather than replacing cognition. That claim needs a
 test, or it's just a slogan. Candidate signals: do readers actually scroll right? Can they
 reconstruct the argument afterwards? Do they quote the piece?
 
 **Recommendation:** unresolved, and worth resolving early — it's the difference between this being an
 experiment and a demo. Explicitly *not* time-in-app or articles-completed
-([anti-goals](vision.md#anti-goals)).
+([anti-goals](product-vision.md#anti-goals)).
 
 A study that would answer it, for Greg to run:
 [260910a-reader-study-protocol-do-the-reading-tools-help-understanding.md](../investigations/260910a-reader-study-protocol-do-the-reading-tools-help-understanding.md)

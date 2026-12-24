@@ -19,7 +19,7 @@ all three are gone.
 ## What an FAQ is, in this product
 
 The obvious FAQ — *"What is this article about? What are the main points?"* with a paragraph under
-each — is a summary wearing question marks, and it is [vision.md](../project/vision.md)'s anti-goal
+each — is a summary wearing question marks, and it is [vision.md](../project/product-vision.md)'s anti-goal
 exactly: it replaces the reading. Fable was asked what an FAQ should be for a reader who is trying to
 read deeply (2026-09-16), and this plan takes its answer:
 
@@ -130,7 +130,7 @@ The first draft kept a collapsed, model-written short answer under each question
 Greg asked for an *FAQ* and a list of questions with no answer written anywhere might read as a
 broken one. **Fable and GPT Sol both argued against it independently**, and this plan now agrees: the
 passages *are* the answer; a written one is generated text standing in for prose the view could show
-([vision.md § Principles](../project/vision.md#principles) 1), and "may not say anything the passages
+([vision.md § Principles](../project/product-vision.md#principles) 1), and "may not say anything the passages
 do not support" is a request to the model that nothing here can check. Quiz's reference answer is not
 a precedent, because it is shown only after the reader has written their own. A reader who still does
 not get it has Chat one press away.

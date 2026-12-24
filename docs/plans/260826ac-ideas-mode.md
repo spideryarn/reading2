@@ -221,7 +221,7 @@ And then the rule that is *not* the glossary's: **an idea left with zero occurre
 kept.** The glossary deliberately keeps a term that matched nothing and says so, because an unmatched
 entry is still a definition you can read and the emptiness is a signal worth seeing. An idea with no
 occurrence is a claim with no evidence and no way back to the page —
-[principle 4](../project/vision.md#principles) says anything the model asserts is anchored to a block
+[principle 4](../project/product-vision.md#principles) says anything the model asserts is anchored to a block
 id the reader can reach in one action. An idea that points nowhere fails that outright, and it is also
 exactly the failure mode to expect: the model naming a general topic instead of finding a load-bearing
 assumption. The count goes in the log line beside the other three.
@@ -585,7 +585,7 @@ Full text in the implementation. The parts that are decisions rather than wordin
 > follow every sentence and still miss the piece.
 
 **The anti-summary rule**, which is the guard rail against
-["Read this in 2 minutes"](../project/vision.md#anti-goals):
+["Read this in 2 minutes"](../project/product-vision.md#anti-goals):
 
 > Never write an idea whose content is "the article's section about X". An idea is something the
 > reader could carry OUT of this article and use on a different one. If your statement only makes
@@ -702,7 +702,7 @@ lists, and that risk is stated rather than engineered away. → [question 4](#qu
 its own section rather than in a footnote.
 
 Four things keep it on the right side of
-[the anti-goal](../project/vision.md#anti-goals), and one of them does not:
+[the anti-goal](../project/product-vision.md#anti-goals), and one of them does not:
 
 1. **Every idea is anchored to blocks you can press.** Principle 4, and the validation drops anything
    that is not.
@@ -751,7 +751,7 @@ is a better argument for the feature than anything in the section above, and it 
 aligned with what this app is for.
 
 **Ducked, against it:** naming "the ideas you need" may replace exactly the synthesis the product
-exists to provoke. [vision.md](../project/vision.md) wants the reader to *"internalize and
+exists to provoke. [vision.md](../project/product-vision.md) wants the reader to *"internalize and
 interrogate"*; handing them a finished inventory of what to understand is doing the interrogating for
 them. The mitigation is the same as everything else here — **present them as hypotheses to test
 against the passages, not as an authoritative list** — and it is a mitigation rather than an answer.
@@ -1080,7 +1080,7 @@ a fact you are being told.
   profile is really for
 - [summaries.md](../project/summaries.md) — the other axis on the same material, and the thing this
   has to stay distinct from
-- [vision.md § Principles](../project/vision.md#principles) — 1 and 4 are the ones this is judged
+- [vision.md § Principles](../project/product-vision.md#principles) — 1 and 4 are the ones this is judged
   against; the **Argument view** on that roadmap is a *different* feature (a claim is what the author
   asserts and defends here; an idea is a tool you carry away)
 - [260826o-streaming-the-slow-two.md](260826o-streaming-the-slow-two.md) — where the "it does not stream" debt is

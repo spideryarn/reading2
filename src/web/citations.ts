@@ -6,7 +6,7 @@
  * A module of its own, DOM-free and testable, for the same reason layout.ts,
  * comment-nav.ts and stats.ts are: **this is the feature.** A chat that cites
  * the article is the only version of chat this project was willing to build
- * (vision.md § Anti-goals), and the whole difference between that and an oracle
+ * (product-vision.md § Anti-goals), and the whole difference between that and an oracle
  * is whether these six characters end up as something you can press. Rules that
  * load-bearing should be checkable without a browser.
  *

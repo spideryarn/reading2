@@ -351,7 +351,7 @@ is a deliberate response to it, and the three places we diverge are called out b
 
 **Nothing new in `package.json`.** Plain `node:http` and one hand-written HTML page. The repo has no
 HTTP framework today; adding Express would be the first, and
-[vision.md § Principles](../project/vision.md#principles) says check before adding a third exception
+[vision.md § Principles](../project/product-vision.md#principles) says check before adding a third exception
 to "prefer boring". The CLI half reuses the colour and column helpers already in `gjd-remote`.
 Sonnet's library research recommended Express 5 on pretraining-data grounds and named `node:http` as
 legitimate at this size; we are taking the smaller option.

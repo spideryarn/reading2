@@ -53,7 +53,7 @@ before                               after
   is a new model call per route (or per quote), a stored field, a prompt version and a staleness
   rule — a pipeline change for a list that is meant to be scanned. And a quote is already the short
   form of its passage: summarising it replaces the author's words with ours, which is the thing
-  [vision.md](../project/vision.md) says we do not do, and which Quotes mode itself refuses
+  [vision.md](../project/product-vision.md) says we do not do, and which Quotes mode itself refuses
   (types.ts: *"The list a reader scans is the author's prose and nothing else"*). The route's
   existing **cue** already says what to look for at a stop, on the current row. **Deferred**: if the
   truncation turns out not to be enough on long quotes, the next step is to let the route call return

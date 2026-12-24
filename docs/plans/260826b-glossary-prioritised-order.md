@@ -168,7 +168,7 @@ argument for the product in one row.
 In the letter, yes, and it is worth saying so plainly rather than arguing it away. Our own review of
 the original version said to drop these scores because *"here are the important terms, ranked by how
 important we think they are"* is the model doing the reader's prioritising, which
-[vision.md](../project/vision.md#principles) is against. Greg overrode that on 2026-08-25 with a
+[vision.md](../project/product-vision.md#principles) is against. Greg overrode that on 2026-08-25 with a
 condition — **keep them, never sort by them silently** — and a default ranked order is, in the
 letter, sorting by them unasked.
 
@@ -193,7 +193,7 @@ So `PRIORITY_GATE` is now a **starting position rather than a verdict**: the pan
 prioritised order, `?gate=` carries wherever it was moved to, and `0.30` is what an absent parameter
 means. That is a small change to the arithmetic and a large one to the argument — the last number
 this feature decided on the reader's behalf is now theirs, which is about as close to the letter of
-[vision.md § Principles](../project/vision.md#principles) as a default ranked order is going to get.
+[vision.md § Principles](../project/product-vision.md#principles) as a default ranked order is going to get.
 
 Four decisions inside it, each with the alternative it beat.
 
@@ -351,4 +351,4 @@ the artefact* — is unaffected and still stands.
 - [original-version/glossary.md](../project/original-version/glossary.md) — where the scores came
   from, and the review that said to drop them
 - [url-state.md](../project/url-state.md) — `?sort=` and why it pushes history
-- [vision.md § Principles](../project/vision.md#principles) — the principle this override is against
+- [vision.md § Principles](../project/product-vision.md#principles) — the principle this override is against

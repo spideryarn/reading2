@@ -93,7 +93,7 @@ every remaining tab, and the honest form of the trade is that the general versio
 cost of the narrow one and is worth it only if the tabs after the pilots actually get done.
 
 **A second simpler option passed over:** adopt a third-party design system (Carbon, Polaris, shadcn
-proper). Rejected on [vision.md § Principles](../project/vision.md#principles) — *prefer boring*,
+proper). Rejected on [vision.md § Principles](../project/product-vision.md#principles) — *prefer boring*,
 and a third exception to it is Greg's to make, not mine — and because `tests/fleet-imports.test.ts`
 already forbids the fleet reaching into `src/`, so a dependency here is a dependency this tool
 carries alone.

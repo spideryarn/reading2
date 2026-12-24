@@ -1,4 +1,4 @@
-# Vision
+# Product vision
 
 ## Intent
 
@@ -124,65 +124,10 @@ quality usually feeds all of them, which is the stronger argument for it.
    2026-10-07: *"try hard to avoid ever losing/throwing away (especially important) user
    data/input"*. Production data has its own rule in AGENTS.md § Real data belongs to the reader.
 
-## Prefer boring
+## How we build
 
-The principles above are about reading. This one is about building, and it is the tiebreak whenever
-a tool or a layer is up for discussion.
-
-**Prefer boring**: one server process, TypeScript + ESM throughout, `tsx` to run. (It began
-"filesystem over database"; that half was reversed, as the first exception below says.) *"It can be a simple one at first"* — no framework churn while the ideas are still moving.
-Every hour spent on infrastructure is an hour not spent on the reading experience, and a tool
-adopted early is a tool you are stuck with once four agents have written against it.
-
-**Two deliberate exceptions, both 2026-08-25, both Greg's call.** They are recorded here rather than
-quietly absorbed, because a principle that gets overridden without anybody noticing stops governing
-anything.
-
-### One — the database
-
-"Filesystem over database" is being reversed. Storage moves to Supabase Postgres,
-
-> in readiness for deploying this properly to the web
->
-> — Greg, 2026-08-25
-
-The principle did not lose an argument; it ran out of runway. A single writable disk is the thing
-serverless hosting does not have, so the choice is a database or no deploy. Planned in
-[260825f-postgres-migration.md](../plans/260825f-postgres-migration.md) and finished on 2026-09-05,
-when the filesystem store was deleted; Postgres and Supabase Storage are now the only store
-([database.md](database.md)). "One server process" goes with it. Everything else
-in the bullet — TypeScript, ESM, `tsx`, no framework churn — is untouched.
-
-### Two — shadcn
-
-Tailwind v4 and shadcn components went in at Greg's request:
-
-> Let's switch to using Shadcn.
->
-> — Greg, 2026-08-25
-
-That is framework churn, and it was weighed against this principle rather than slipped past it:
-[260825a-shadcn-migration.md § Honest assessment](../plans/260825a-shadcn-migration.md#honest-assessment) states the
-cost in full and recommends only the cheap half of it. The principle was not forgotten; its owner
-overrode it.
-
-### Simpler first
-
-The same tiebreak applies to product decisions, not only to tools. When two versions of a feature
-would both work, build the simpler one first and let use, not foresight, decide whether the fuller
-one is needed. A plan says which simpler option it passed over, and why
-([AGENTS.md § Writing code](../../AGENTS.md#writing-code)).
-
-> prefer the simpler product decision first, get a v1 working and then gradually layer in
-> complexity/optimisations afterwards as needed, to highlight when a product decision will add
-> extra complexity or other tradeoffs
->
-> — Greg, 2026-08-31
-
-It still governs how far shadcn is allowed to spread.
-[web-client.md § Tailwind and shadcn](web-client.md#tailwind-and-shadcn-components) says what is
-deliberately staying hand-written, and
-[design-css-overview.md](design-css-overview.md) is the map for anything visual.
+The principles above are about reading. The ones about building — Prefer boring, with its two
+exceptions, and Simpler first — are in [principles.md](principles.md).
 
 ## Anti-goals
 
@@ -269,7 +214,7 @@ Two of Greg's, 2026-09-05, recorded so they aren't lost — neither is on the ne
 
 ## Under this doc
 
-`vision.md` is one of the seven entry points listed in [AGENTS.md](../../AGENTS.md). Six things sit
+`product-vision.md` is one of the eight entry points listed in [AGENTS.md](../../AGENTS.md). Five things sit
 under it, and then the five folders that hold the project's memory.
 
 - **[positioning.md](positioning.md)** — what the website says, who it says it to first, and what
@@ -285,8 +230,6 @@ under it, and then the five folders that hold the project's memory.
 - **[reading-research-overview.md](reading-research-overview.md)** — the peer-reviewed evidence on
   reading and learning deeply, and what it says about each mode: what is well founded, what is
   untested, and where the evidence says we built something the wrong way.
-- **[principles.md](principles.md)** — how we build: a few short, general rules, each added only
-  with Greg's yes. The first: improve forwards, and backfill only when it is cheap or simpler.
 - **[open-questions.md](open-questions.md)** — the calls nobody has made yet, each with a
   recommendation so nobody is blocked. It should shrink: when a question gets decided, the answer
   goes into the doc that owns it and the question is deleted.

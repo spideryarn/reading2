@@ -54,7 +54,7 @@ code.
 **This fits our principles well.** It is a lens over prose the reader still reads — the text is not
 replaced, summarised or reordered, it is *pointed at*. And it makes the model's judgment
 inspectable: a confidence and a reason attached to each mark is exactly the "legible provenance" of
-[vision.md § Principles](../vision.md#principles). Compare our
+[product-vision.md § Principles](../product-vision.md#principles). Compare our
 [comments](../comments.md) feature, which already prints how many web searches the model actually
 ran, for the same reason.
 

@@ -2,7 +2,7 @@
 
 What kind of talk Greg could give, and where to look for rooms near London.
 
-Up: [marketing-overview.md](marketing-overview.md) · [vision.md](vision.md)
+Up: [marketing-overview.md](marketing-overview.md) · [product-vision.md](product-vision.md)
 
 **The venues are not here.** The ranked list, with dates, deadlines and who to contact, is in
 `outreach-private/talks.md`, which is gitignored because this repo is public

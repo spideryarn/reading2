@@ -35,7 +35,7 @@ every stage below follows from them.
 
 | | Decision |
 |---|---|
-| **The prose** | A public visitor sees **the full article, same as the owner**. Not a scaffold with the paragraphs cut out. Principle 1 in [vision.md](../project/vision.md#principles) says the text is the destination; a public page without it would be advertising a product we are not shipping. |
+| **The prose** | A public visitor sees **the full article, same as the owner**. Not a scaffold with the paragraphs cut out. Principle 1 in [vision.md](../project/product-vision.md#principles) says the text is the destination; a public page without it would be advertising a product we are not shipping. |
 | **What a link is worth** | A **marketing surface** — real link previews when pasted into Slack or Twitter, and pages a search engine may index. Not a private one-to-one handoff. |
 | **AI spend** | **Zero, for now.** No logged-out visitor causes a paid call. A small metered budget is a later stage, deliberately, not a thing we quietly leave the door open for. |
 | **Prompt variants** | Storing the default-prompt *and* the personalised version of an artefact side by side, switchable, is the **long-term goal and not v1**. |

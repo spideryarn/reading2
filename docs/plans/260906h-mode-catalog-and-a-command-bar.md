@@ -474,7 +474,7 @@ read-only accessor exported from `activation.ts`, not the table itself.
 A word rather than a glyph, on Fable's reasoning: a glyph needs a tooltip to mean anything and
 "a tooltip is not read by anybody in a hurry" (this repo's own words, 260906b); a coin would make it
 about money, which readers do not pay per call since they hold slots; a spark would read as "AI
-magic", which is the flattening voice [vision.md](../project/vision.md) rejects. `generates` is a
+magic", which is the flattening voice [vision.md](../project/product-vision.md) rejects. `generates` is a
 plain verb naming what happens.
 
 **Known imprecision, recorded rather than fixed:** if the artefact already exists, opening the mode

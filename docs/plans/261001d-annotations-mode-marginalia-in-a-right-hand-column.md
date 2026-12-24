@@ -76,7 +76,7 @@ answered independently — [Opus](261001d-annotations-mode-product-opus.md),
    reader's behalf.
 5. **Narrow windows: hide the notes, do not put them inline.** Inline notes mix the machine's voice
    into the author's sequence and risk landing in what a reader copies.
-6. **The risk against [vision.md](../project/vision.md) is a second article down the margin.**
+6. **The risk against [vision.md](../project/product-vision.md) is a second article down the margin.**
    Keep it sparse: questions per top-level section, never a gist or label per paragraph.
 
 They differed on breadcrumbs (Opus: yes; Sol: at most the current section title, since the spine

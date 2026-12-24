@@ -13,7 +13,7 @@
  * 2026-09-01 (docs/project/ingest-queue.md § The pipeline is a list, not a function;
  * docs/plans/260831b-finish-the-database-move.md § sub-stage I).
  *
- * [vision.md](docs/project/vision.md#where-this-goes-after-granularity-zoom)
+ * [product-vision.md](docs/project/product-vision.md#where-this-goes-after-granularity-zoom)
  * has listed an *author's glossary* as a thing to build since the beginning.
  * The version this project is an offshoot of built one, and
  * docs/project/original-version/glossary.md is an account of what it got right
@@ -41,7 +41,7 @@
  * **Nothing here marks up the prose on the model's initiative.** The original
  * put a dotted underline and a small book icon on every term, inline, on every
  * article. That is the prose acquiring marks the author did not write, which is
- * the small version of what vision.md § Principles refuses. The glossary is a
+ * the small version of what product-vision.md § Principles refuses. The glossary is a
  * list you open; the underlines appear in the article only while the reader has
  * a term selected. See docs/project/glossary.md.
  */

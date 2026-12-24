@@ -19,7 +19,7 @@ as distant possibilities. The full quotation, decision provenance, and implement
 in the companion [Mode catalog and command bar](260905e-mode-catalog-and-command-bar.md).
 
 The deliverable is a reviewed architecture assessment and a staged implementation proposal. It
-preserves the reading intent in [vision.md](../project/vision.md), the stable
+preserves the reading intent in [vision.md](../project/product-vision.md), the stable
 [block-id contract](../project/block-ids.md), and the single tree behind
 [granularity zoom](../project/granularity-zoom.md). Implementation remains future work.
 
