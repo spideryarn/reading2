@@ -119,7 +119,7 @@ describe("the default, unconfigured health read", () => {
         log: () => {},
       },
       root: "/home/greg/code/spideryarn2",
-      target: () => ({ ok: true, target: { dir: "/home/greg/code/spideryarn2", slug: "spideryarn/reading2", trunk: "dev" } }),
+      target: () => ({ ok: true, target: { dir: "/home/greg/code/spideryarn2", slug: "spideryarn/reading2", trunk: "dev", primary: true } }),
       roots: ["/home/greg"],
     });
 

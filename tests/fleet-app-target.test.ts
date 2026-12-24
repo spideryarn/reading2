@@ -9,14 +9,14 @@
  * no Claude is ever run.**
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { APP_DIR_VAR, APP_SLUG, APP_TRUNK, checkAppCheckout, resolveAppTarget, toolRoot, type AppTargetReading } from "../tools/fleet/app-target.js";
+import { APP_DIR_VAR, APP_SLUG, APP_TRUNK, checkAppCheckout, resolveAppTarget, resolveLaunchTarget, toolRoot, trustedAppCheckout, type AppTargetReading, type LaunchTargetReading } from "../tools/fleet/app-target.js";
 import { REPO_WEB_URL } from "../tools/fleet/artefact-ref.js";
 import { makeDeploys } from "../tools/fleet/deploys-wiring.js";
 import { createNewSessionRoutes, newSessionTarget, realIo, type NewSessionRoutes } from "../tools/fleet/routes-new.js";
@@ -36,7 +36,7 @@ function git(cwd: string, ...args: string[]): string {
 function repo(name: string, origin: string | null): string {
   const dir = path.join(scratch, name);
   mkdirSync(path.join(dir, "docs"), { recursive: true });
-  git(dir, "init", "-q");
+  git(dir, "init", "-q", "-b", "dev");
   if (origin !== null) git(dir, "remote", "add", "origin", origin);
   writeFileSync(path.join(dir, "docs", `only-in-${name}.md`), name);
   git(dir, "add", ".");
@@ -63,7 +63,7 @@ const TSX = path.join(TOOL, "node_modules", ".bin", "tsx");
 writeFileSync(TSX, `#!/bin/sh\n{ pwd -P; printf '%s\\n' "$0" "$1"; } > '${OVERSEER_SAW}.tmp' && mv '${OVERSEER_SAW}.tmp' '${OVERSEER_SAW}'\n`);
 chmodSync(TSX, 0o755);
 
-const target = (env: NodeJS.ProcessEnv = { [APP_DIR_VAR]: APP }): AppTargetReading => resolveAppTarget({ env, toolRoot: TOOL });
+const target = (env: NodeJS.ProcessEnv = { [APP_DIR_VAR]: APP }): LaunchTargetReading => resolveLaunchTarget({ env, toolRoot: TOOL });
 
 async function until(done: () => boolean): Promise<void> {
   const deadline = Date.now() + 15_000;
@@ -77,7 +77,7 @@ async function until(done: () => boolean): Promise<void> {
  * The dashboard.
  * ---------------------------------------------------------------- */
 
-function dashboard(read: () => AppTargetReading): NewSessionRoutes {
+function dashboard(read: () => LaunchTargetReading): NewSessionRoutes {
   return createNewSessionRoutes({
     io: { ...realIo(), healthLevel: () => "ok", log: () => {}, notifyOverseer: async () => ({ kind: "no-holder" }) },
     root: TOOL,
@@ -159,7 +159,7 @@ const tmux: TmuxRun = (args) => {
   return { status: 0, stdout: "", stderr: "" };
 };
 
-const LAUNCHERS: readonly [string, "tmux" | "headless" | "tmux-headless", string, (app: () => AppTargetReading) => Launcher][] = [
+const LAUNCHERS: readonly [string, "tmux" | "headless" | "tmux-headless", string, (app: () => LaunchTargetReading) => Launcher][] = [
   ["gjdRemoteLauncher", "tmux", "gjd-remote.ts", (app) => gjdRemoteLauncher({ toolRoot: TOOL, app })],
   ["headlessLauncher", "headless", "run-claude.ts", (app) => headlessLauncher({ toolRoot: TOOL, app, wrapper: "run-claude" })],
   // `node: "/bin/sh"` because the stand-in tsx is a shell script.
@@ -258,7 +258,92 @@ describe("the app target", () => {
     }
   });
 
+  /* A git hook sets these, and they outrank `cwd`: the check read one repository
+     while the launch, whose environment is cleaned, would have used another. */
+  it("asks the directory it was given, whatever GIT_DIR and GIT_WORK_TREE say", () => {
+    const plain = path.join(scratch, "not-a-repo");
+    mkdirSync(plain);
+    const before = { GIT_DIR: process.env["GIT_DIR"], GIT_WORK_TREE: process.env["GIT_WORK_TREE"] };
+    process.env["GIT_DIR"] = path.join(APP, ".git");
+    process.env["GIT_WORK_TREE"] = plain;
+    try {
+      expect(checkAppCheckout(plain, "X")).toMatchObject({ ok: false, why: expect.stringMatching(/not a git checkout/) });
+      expect(checkAppCheckout(TOOL, "X")).toMatchObject({ ok: false, why: expect.stringMatching(/gregdetre\/coordinator/) });
+    } finally {
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+
   it("is the repository the dashboard links to", () => {
     expect(REPO_WEB_URL).toBe(`https://github.com/${APP_SLUG}`);
+  });
+});
+
+/* ---------------------------------------------------------------- *
+ * Where work may be started, and what may be trusted: the primary, on dev.
+ * ---------------------------------------------------------------- */
+
+describe("the checkout unattended work starts in", () => {
+  const PRIMARY = repo("primary", "https://github.com/spideryarn/reading2.git");
+  const LINKED = path.join(scratch, "linked");
+  git(PRIMARY, "worktree", "add", "-q", "-b", "feature", LINKED);
+
+  it("is the primary, on dev", () => {
+    expect(resolveLaunchTarget({ env: { [APP_DIR_VAR]: PRIMARY }, toolRoot: TOOL })).toMatchObject({ ok: true, target: { dir: PRIMARY, primary: true } });
+  });
+
+  it("is never a linked worktree, which can still be read about", () => {
+    expect(checkAppCheckout(LINKED, "X").ok).toBe(true);
+    const read = resolveLaunchTarget({ env: { [APP_DIR_VAR]: LINKED }, toolRoot: TOOL });
+    expect(read).toMatchObject({ ok: false, why: expect.stringMatching(/linked worktree/) });
+    expect(JSON.stringify(read)).toContain(PRIMARY);
+  });
+
+  it("is refused on another branch and on a detached HEAD, and allowed again once it is back", () => {
+    const at = () => resolveLaunchTarget({ env: { [APP_DIR_VAR]: PRIMARY }, toolRoot: TOOL });
+    git(PRIMARY, "checkout", "-q", "-b", "other");
+    expect(at()).toMatchObject({ ok: false, why: expect.stringMatching(/is on other, not dev/) });
+    git(PRIMARY, "checkout", "-q", "--detach");
+    expect(at()).toMatchObject({ ok: false, why: expect.stringMatching(/detached HEAD, not dev/) });
+    git(PRIMARY, "checkout", "-q", "dev");
+    expect(at().ok).toBe(true);
+  });
+
+  it("is looked at again for each launch, so a directory replaced since startup is caught", async () => {
+    const dir = repo("replaced", "https://github.com/spideryarn/reading2.git");
+    const before = process.env["FLEET_NEW_DIR"];
+    process.env["FLEET_NEW_DIR"] = dir;
+    try {
+      expect(newSessionTarget().ok).toBe(true);
+      rmSync(dir, { recursive: true });
+      repo("replaced", "https://github.com/gregdetre/coordinator.git");
+      rmSync(DASHBOARD_SAW, { force: true });
+      const answer = await post(dashboard(newSessionTarget), { prompt: "fix the thing" });
+      expect(answer).toMatchObject({ status: 503, json: { error: expect.stringMatching(/FLEET_NEW_DIR .*gregdetre\/coordinator/) } });
+      expect(existsSync(DASHBOARD_SAW)).toBe(false);
+    } finally {
+      if (before === undefined) delete process.env["FLEET_NEW_DIR"];
+      else process.env["FLEET_NEW_DIR"] = before;
+    }
+  });
+
+  it("tells the person who asked for the launch why it was refused", async () => {
+    const answer = await post(dashboard(() => resolveLaunchTarget({ env: { [APP_DIR_VAR]: LINKED }, toolRoot: TOOL })), { prompt: "fix the thing" });
+    expect(answer).toMatchObject({ status: 503, json: { error: expect.stringMatching(/linked worktree/) } });
+  });
+
+  it("is what a pool home is told to trust, found from a worktree, and nothing at all when it cannot be established", () => {
+    expect(trustedAppCheckout({ env: { [APP_DIR_VAR]: LINKED }, toolRoot: TOOL })).toMatchObject({ ok: true, target: { dir: PRIMARY } });
+    git(PRIMARY, "checkout", "-q", "other");
+    expect(trustedAppCheckout({ env: { [APP_DIR_VAR]: LINKED }, toolRoot: TOOL })).toMatchObject({ ok: false, why: expect.stringMatching(/is on other, not dev/) });
+    git(PRIMARY, "checkout", "-q", "dev");
+    // A worktree whose repository has gone: git cannot say, and the worktree is not the answer.
+    const orphan = path.join(scratch, "orphan");
+    cpSync(LINKED, orphan, { recursive: true });
+    writeFileSync(path.join(orphan, ".git"), `gitdir: ${path.join(scratch, "gone", ".git", "worktrees", "orphan")}\n`);
+    expect(trustedAppCheckout({ env: { [APP_DIR_VAR]: orphan }, toolRoot: TOOL }).ok).toBe(false);
   });
 });

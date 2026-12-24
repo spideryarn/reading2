@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { APP_SLUG, APP_TRUNK, type AppTargetReading } from "../tools/fleet/app-target.js";
+import { APP_SLUG, APP_TRUNK, type LaunchTargetReading } from "../tools/fleet/app-target.js";
 import {
   checkDir,
   checkRequest,
@@ -62,7 +62,7 @@ import type { NotifyOutcomeView } from "../tools/fleet/wire.js";
 const ROOT = "/home/greg/code/spideryarn2";
 const DIR = "/home/greg/code/spideryarn2";
 /** The app, already known. Whether it is refused when it is not: tests/fleet-app-target.test.ts. */
-const TARGET = (): AppTargetReading => ({ ok: true, target: { dir: DIR, slug: APP_SLUG, trunk: APP_TRUNK } });
+const TARGET = (): LaunchTargetReading => ({ ok: true, target: { dir: DIR, slug: APP_SLUG, trunk: APP_TRUNK, primary: true } });
 
 type FakeRes = {
   status: number | null;

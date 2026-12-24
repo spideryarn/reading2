@@ -18,6 +18,8 @@
  */
 import { execFileSync } from "node:child_process";
 
+import { GIT_TIMEOUT_MS, gitEnv } from "../tools/fleet/git-env.js";
+
 // ---------------------------------------------------------------- the slug
 
 /**
@@ -121,12 +123,15 @@ export type LocalRepo =
  */
 export type GitRunner = (args: string[], cwd: string) => string | undefined;
 
-const runGit: GitRunner = (args, cwd) => {
+/** The variables that outrank `cwd` are left out: the question is always about the directory given. */
+export const runGit: GitRunner = (args, cwd) => {
   try {
     return execFileSync("git", args, {
       cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      timeout: GIT_TIMEOUT_MS,
+      env: gitEnv(),
     }).trim();
   } catch {
     return undefined;

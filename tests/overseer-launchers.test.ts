@@ -43,7 +43,7 @@ import {
   writeStartFile,
   type ExitRecord,
 } from "../tools/overseer/launch-artefacts.js";
-import { APP_SLUG, APP_TRUNK, checkAppCheckout, type AppTargetReading } from "../tools/fleet/app-target.js";
+import { APP_SLUG, APP_TRUNK, type LaunchTargetReading } from "../tools/fleet/app-target.js";
 import { pinOf, type LaunchInput } from "../tools/overseer/launch-protocol.js";
 import {
   GJD_REMOTE_MAX_PROMPT_BYTES,
@@ -62,7 +62,8 @@ import { hostileParent, makeLaunchDir, type LaunchFixture } from "./helpers/laun
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The app the launches work in, already known. That it is a different directory from the tool's, and refused when it is not known: tests/fleet-app-target.test.ts. */
 const APP_DIR = mkdtempSync(join(tmpdir(), "launch-app-"));
-const APP = (): AppTargetReading => ({ ok: true, target: { dir: APP_DIR, slug: APP_SLUG, trunk: APP_TRUNK } });
+const APP_AT = (dir: string) => (): LaunchTargetReading => ({ ok: true, target: { dir, slug: APP_SLUG, trunk: APP_TRUNK, primary: true } });
+const APP = APP_AT(APP_DIR);
 const linux = process.platform === "linux";
 
 function inputOf(fixture: LaunchFixture, material?: string): LaunchInput {
@@ -703,7 +704,7 @@ describe.runIf(tmuxUsable())("against a real tmux on a disposable socket", () =>
     const lonely = join(base, "lonely");
     sockets.push(lonely);
     const f = makeLaunchDir({ parent: base, launcherKind: "tmux-headless" });
-    const answer = tmuxHeadlessLauncher({ toolRoot: REPO, app: () => checkAppCheckout(REPO, "this checkout"), socket: lonely }).launch(inputOf(f));
+    const answer = tmuxHeadlessLauncher({ toolRoot: REPO, app: APP_AT(REPO), socket: lonely }).launch(inputOf(f));
     expect(answer).toMatchObject({ kind: "refused-before-effect", why: expect.stringMatching(/no tmux server/) });
     expect(existsSync(lonely)).toBe(false);
   });
@@ -734,7 +735,7 @@ describe.runIf(tmuxUsable())("against a real tmux on a disposable socket", () =>
     expect(execFileSync("tmux", ["-S", serverSock, "show-environment", "-g", "SPIDERYARN_ENV_PINNED"], { encoding: "utf8" })).toMatch(/[=,]PATH(,|\n)/);
 
     const f = makeLaunchDir({ parent: base, launcherKind: "tmux-headless", run: { timeoutMinutes: 2, access: "read-only", account: "pool-nowhere" } });
-    expect(tmuxHeadlessLauncher({ toolRoot: REPO, app: () => checkAppCheckout(REPO, "this checkout"), socket: serverSock, env }).launch(inputOf(f)).kind).toBe("started");
+    expect(tmuxHeadlessLauncher({ toolRoot: REPO, app: APP_AT(REPO), socket: serverSock, env }).launch(inputOf(f)).kind).toBe("started");
     const log = join(f.dir, "launcher.log");
     // If the wrapper never gets as far as exit.json, say why: its console is in the attempt's launcher.log.
     await until(() => existsSync(join(f.dir, EXIT_FILE)), 60_000).catch((cause: unknown) => {

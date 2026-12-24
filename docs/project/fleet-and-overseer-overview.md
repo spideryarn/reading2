@@ -88,6 +88,9 @@ cites is then the best account of it.
 repo. Each side runs the other's commands, and one setting each says where the other is:
 `SPIDERYARN_APP_DIR` ([`app-target.ts`](../../tools/fleet/app-target.ts)) and `COORDINATOR_DIR`
 ([`control-plane.ts`](../../scripts/control-plane.ts)). Unset means this checkout.
+A linked worktree of the app will do for reading about it. **A session starts, and a pool account trusts,
+only the app's primary checkout, on `dev`**, checked each time: anything else refuses and says why, on the
+page or in the terminal that asked. A request that names its own directory is not held to that.
 
 ### The dashboard server, `tools/fleet/`
 

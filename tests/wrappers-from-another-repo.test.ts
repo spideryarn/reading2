@@ -34,7 +34,7 @@ function write(file: string, text: string, mode?: number): void {
 function repo(name: string, origin: string): string {
   const dir = path.join(scratch, name);
   mkdirSync(dir, { recursive: true });
-  git(dir, "init", "-q");
+  git(dir, "init", "-q", "-b", "dev");
   git(dir, "remote", "add", "origin", origin);
   git(dir, "commit", "-q", "--allow-empty", "-m", name);
   return dir;

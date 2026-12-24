@@ -121,7 +121,7 @@ import { existsSync, statSync } from "node:fs";
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 
-import { appTarget, checkAppCheckout, toolRoot, type AppTargetReading } from "./app-target.js";
+import { checkLaunchCheckout, resolveLaunchTarget, toolRoot, type LaunchTargetReading } from "./app-target.js";
 import { computeVerdict, type HealthLevel, type HealthReport } from "./health.js";
 import { addressableHost } from "./origin.js";
 import type {
@@ -769,7 +769,7 @@ export function realIo(): NewSessionIo {
 export type NewSessionOptions = {
   io?: NewSessionIo;
   /** The app: where a request with no `dir` starts, or why it cannot. {@link newSessionTarget} by default. */
-  target?: () => AppTargetReading;
+  target?: () => LaunchTargetReading;
   /** Directories a session may be started under. */
   roots?: readonly string[];
   /** How long to wait for `new-claude` before killing it. */
@@ -798,32 +798,27 @@ export type NewSessionRoutes = {
 /** How many attempts we remember. A live view, not a history — the store is the Overseer's job. */
 const KEEP = 20;
 
-let sharedTarget: AppTargetReading | undefined;
-
 /**
  * Where a prompt with no directory goes: the app, or the checkout of it that
  * `FLEET_NEW_DIR` names. That variable used to be taken as it came; it is now
- * held to the app's origin like any other default, because a prompt that lands
- * in the wrong repo reports success. A request that names its own `dir` is not
- * asked this.
+ * held to the app's origin, and to being its primary checkout on dev, because a
+ * prompt that lands in the wrong place reports success. A request that names its
+ * own `dir` is not asked this.
  *
- * With no argument it is this process's answer, read once — `server.ts` asks at
- * startup, so the git behind it never runs inside a request.
+ * **Asked afresh for each launch**, so a checkout replaced or switched since
+ * startup is refused. That is a few bounded git calls inside a request, for the
+ * one request in a while that starts a session. `server.ts` also asks at startup,
+ * to say so in its log.
  */
-export function newSessionTarget(env?: NodeJS.ProcessEnv): AppTargetReading {
-  const read = (from: NodeJS.ProcessEnv): AppTargetReading => {
-    const named = (from["FLEET_NEW_DIR"] ?? "").trim();
-    return named === "" ? appTarget() : checkAppCheckout(named, "FLEET_NEW_DIR");
-  };
-  if (env !== undefined) return read(env);
-  sharedTarget ??= read(process.env);
-  return sharedTarget;
+export function newSessionTarget(env: NodeJS.ProcessEnv = process.env): LaunchTargetReading {
+  const named = (env["FLEET_NEW_DIR"] ?? "").trim();
+  return named === "" ? resolveLaunchTarget({ env }) : checkLaunchCheckout(named, "FLEET_NEW_DIR");
 }
 
 export function createNewSessionRoutes(options: NewSessionOptions = {}): NewSessionRoutes {
   const io = options.io ?? realIo();
   const root = options.root ?? toolRoot();
-  const target = options.target ?? newSessionTarget;
+  const target = options.target ?? (() => newSessionTarget());
   const defaultDir = (): Parsed<string> => {
     const app = target();
     return app.ok ? { ok: true, value: app.target.dir } : { ok: false, status: 503, why: `not starting anything: ${app.why}` };

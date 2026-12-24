@@ -49,7 +49,7 @@ import { spawn as spawnChild, spawnSync, type SpawnOptions } from "node:child_pr
 import { closeSync, existsSync, fsyncSync, openSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { AppTargetReading } from "../fleet/app-target.js";
+import type { LaunchTargetReading } from "../fleet/app-target.js";
 import { TSX_RELATIVE_PATH, type ChildSpawner } from "./dispatch.js";
 import { LAUNCH_DIR_VAR, LAUNCH_ID_VAR, exitArtefactLine, launchDirProblem, shellQuote, startArtefactLine } from "./launch-artefacts.js";
 import { isCorrelationId, type CorrelationId, type LaunchInput, type Launcher, type LauncherAnswer, type RunAccess, type RunSpec, type TmuxReading } from "./launch-protocol.js";
@@ -164,8 +164,8 @@ function spawnDetached(
 export type GjdRemoteLauncherOptions = {
   /** The TOOL's checkout: whose tsx and scripts run. Never where the work happens. */
   readonly toolRoot: string;
-  /** The app the session works in: the child's cwd, or why nothing may start. `appTarget` in production. */
-  readonly app: () => AppTargetReading;
+  /** The app the session works in: the child's cwd, or why nothing may start. `resolveLaunchTarget` in production. */
+  readonly app: () => LaunchTargetReading;
   /** A registry handle or `auto`, as `gjd-remote --account` takes it. */
   readonly account?: string;
   /** Injected by tests. Nothing in production passes it. */
@@ -239,8 +239,8 @@ export function gjdRemoteLauncher(options: GjdRemoteLauncherOptions): Launcher {
 export type HeadlessLauncherOptions = {
   /** The TOOL's checkout: whose tsx and scripts run. Never where the work happens. */
   readonly toolRoot: string;
-  /** The app the session works in: the child's cwd, or why nothing may start. `appTarget` in production. */
-  readonly app: () => AppTargetReading;
+  /** The app the session works in: the child's cwd, or why nothing may start. `resolveLaunchTarget` in production. */
+  readonly app: () => LaunchTargetReading;
   readonly wrapper: WrapperName;
   /** Injected by tests. Nothing in production passes it. */
   readonly spawnProcess?: ChildSpawner;
@@ -349,8 +349,8 @@ function createSession(run: TmuxRun, args: readonly string[], name: string): Lau
 export type TmuxHeadlessLauncherOptions = TmuxTarget & {
   /** The TOOL's checkout: whose tsx and scripts run. Never where the work happens. */
   readonly toolRoot: string;
-  /** The app the session works in: the child's cwd, or why nothing may start. `appTarget` in production. */
-  readonly app: () => AppTargetReading;
+  /** The app the session works in: the child's cwd, or why nothing may start. `resolveLaunchTarget` in production. */
+  readonly app: () => LaunchTargetReading;
   /** The node that runs tsx: the daemon's own by default, named by path rather than found on a PATH. */
   readonly node?: string;
   /** Injected by tests. */

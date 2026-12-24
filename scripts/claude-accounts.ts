@@ -43,8 +43,7 @@ import {
   type RegistryReading,
 } from "../tools/overseer/accounts.js";
 import { releaseLock, takeLock } from "../tools/overseer/lock.js";
-import { appTarget } from "../tools/fleet/app-target.js";
-import { GIT_TIMEOUT_MS, gitEnv } from "../tools/fleet/git-env.js";
+import { trustedAppCheckout } from "../tools/fleet/app-target.js";
 import {
   readCodexAuth,
   type CodexAuthReading,
@@ -101,33 +100,6 @@ export interface ClaudeAccountsDeps {
 
 export type TrustedRepo = { readonly ok: true; readonly dir: string } | { readonly ok: false; readonly why: string };
 
-/** The primary checkout `cwd` belongs to, or why git could not say. A copy of the app's
- *  (tools/readiness/readiness-git.ts), which stays there when this tool moves. */
-export function primaryCheckout(cwd: string): { path: string } | { why: string } {
-  const ran = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-    cwd,
-    encoding: "utf8",
-    timeout: GIT_TIMEOUT_MS,
-    maxBuffer: 1024 * 1024,
-    env: gitEnv(),
-  });
-  if (ran.error !== undefined) return { why: `git rev-parse: ${ran.error.message}` };
-  if (ran.status !== 0) return { why: `git rev-parse exited ${ran.status ?? "on a signal"}: ${ran.stderr.trim().split("\n")[0] ?? ""}` };
-  const common = ran.stdout.trim();
-  return common === "" ? { why: "git printed no common directory" } : { path: path.dirname(common) };
-}
-
-/**
- * The primary checkout `checkout` belongs to: what a pool home's Codex trust list
- * gets, so it has to be the repository and not a worktree that is deleted when
- * its work lands. Asked of git, never cut out of the path, because worktrees also
- * live outside the repo. A git that cannot answer leaves the checkout as given.
- */
-export function primaryRepoRoot(checkout: string, primary: typeof primaryCheckout = primaryCheckout): string {
-  const found = primary(checkout);
-  return "path" in found ? found.path : checkout;
-}
-
 const realDeps = (): ClaudeAccountsDeps => {
   const homeDir = homedir();
   return {
@@ -155,8 +127,8 @@ const realDeps = (): ClaudeAccountsDeps => {
     codexDoctor: runCodexDoctor,
     codexConfigSource: path.join(homeDir, ".codex", "config.toml"),
     trustedRepo: () => {
-      const app = appTarget();
-      return app.ok ? { ok: true, dir: primaryRepoRoot(app.target.dir) } : app;
+      const app = trustedAppCheckout();
+      return app.ok ? { ok: true, dir: app.target.dir } : app;
     },
   };
 };
