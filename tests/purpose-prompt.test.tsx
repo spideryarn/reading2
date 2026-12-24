@@ -64,15 +64,11 @@ vi.mock("../src/web/lib/api.js", async () => {
   return { ...real, apiFetch, leavingFetch: () => Promise.resolve() };
 });
 
-/* The microphone is not what this file is about; feedback-dialog.test.tsx stubs it the same way. */
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({
-    dictation: { supported: false, armed: false, transcribing: false },
-    readOnly: false,
-    busy: false,
-    toggle: () => {},
-  }),
-}));
+/* The microphone is not what this file is about. */
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return { useDictationField: fakeDictationField };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

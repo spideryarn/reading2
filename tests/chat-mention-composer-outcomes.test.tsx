@@ -26,20 +26,15 @@ import { settleChat } from "./helpers/settle-chat.js";
 /** What the dictation hook was last told to call with new words. */
 let dictateInto: ((next: string) => void) | undefined;
 
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (opts: { onDone?(): unknown; onChange(next: string): void }) => {
-    dictateInto = opts.onChange;
-    return {
-      dictation: { supported: false, armed: false, transcribing: false, toggle: () => {} },
-      readOnly: false,
-      busy: false,
-      toggle: () => {},
-      submit: () => opts.onDone?.(),
-      sendingAfter: false,
-      doubleStop: true,
-    };
-  },
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { onDone?(): unknown; onChange(next: string): void }) => {
+      dictateInto = options.onChange;
+      return fakeDictationField(options);
+    },
+  };
+});
 
 const SLUG = "open-one";
 const AT = "2026-10-12T10:00:00.000Z";

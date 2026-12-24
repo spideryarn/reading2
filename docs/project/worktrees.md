@@ -419,6 +419,9 @@ without touching what other agents have uncommitted there.
 has once left them at `HEAD`. The shared primary is the exception just described: commit your own
 files there, never a peer's unfinished ones, and take the fast-forward — [version-control.md § Always merge, never rebase](version-control.md#always-merge-never-rebase).
 
+`npm run test:which` names the suites your change touches, the ones that mock a changed file
+included — [testing.md § Which suites does my change touch](testing.md#which-suites-does-my-change-touch).
+
 **Do not wait for a green full suite on a busy trunk.** Each merge of `dev` can bring a different
 session's breakage: three merges in one afternoon on 2026-09-08 met three unrelated reds, each
 fixed upstream within the hour by the session that caused it. Show that your own files are

@@ -95,17 +95,15 @@ vi.mock("../src/web/lib/supabase.js", () => ({
 }));
 /** The upload callback of the Feedback dialog drawn last: what a draining tape calls. */
 let mountedTranscriber: Transcriber<DictationContext> | null = null;
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (options: { transcribe?: Transcriber<DictationContext> }) => {
-    if (options.transcribe) mountedTranscriber = options.transcribe;
-    return {
-      dictation: { supported: false, armed: false, transcribing: false },
-      readOnly: false,
-      busy: false,
-      toggle: () => {},
-    };
-  },
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { transcribe?: Transcriber<DictationContext> }) => {
+      if (options.transcribe) mountedTranscriber = options.transcribe;
+      return fakeDictationField();
+    },
+  };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

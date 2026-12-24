@@ -21,14 +21,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enclosing, readerCssNoComments } from "./helpers/stylesheets.js";
 
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({
-    dictation: { supported: false, armed: false, transcribing: false, toggle: () => {} },
-    readOnly: false,
-    busy: false,
-    toggle: () => {},
-  }),
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return { useDictationField: fakeDictationField };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

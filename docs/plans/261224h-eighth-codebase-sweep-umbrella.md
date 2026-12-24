@@ -33,9 +33,9 @@ suites to run?*
 ## Scope line
 
 - **Read properly:** the server and browser code new since `4e0d0ff24`, by GPT Sol, one zone each
-  (§ The readers); the 92 postmortems since 2026-10-08, the leftovers of sweeps six and seven, and
+  (reports below); the 92 postmortems since 2026-10-08, the leftovers of sweeps six and seven, and
   the schema's added lines, by Opus; test doubles, slow tests and the extraction path, by the
-  orchestrator, with measurements.
+  orchestrator, with measurements; the import path, by Opus.
 - **Tools:** typecheck clean; import cycles none; biome 125 errors, 193 warnings; knip 13 unused
   files, all dated spikes under `scripts/spikes/`; jscpd 1.33% duplicated lines.
 - **Excluded:** `tools/fleet`, `tools/overseer`, `scripts/gjd-remote`
@@ -43,7 +43,7 @@ suites to run?*
   them); Marginalia and Quiz (session `fbz9qkzq` is in them); the readiness loop and its timeout
   (`fix-readiness-slow`); names covered by `q-gfxrj3` and `q-vs5rct`.
 - **Not read:** `evals/`; most prompt wording; code older than 2026-10-08 except where a finding led
-  there; `src/matter.ts` heuristics in full; enum values nothing produces.
+  there; enum values nothing produces.
 - **What the method cannot see:** races between two servers, deployed frequency, anything visual.
   No browser pass, no paid call, no production read.
 
@@ -56,7 +56,7 @@ suites to run?*
 
 ## The clusters
 
-Built in two waves in one worktree: **S1, B1 and D1+D2** first, then **O1, P1 and T1**, because S1
+Built in two waves in one worktree: **S1, B1 and D1+D2** first, then **O1, P1, T1 and J1**, because S1
 shares `pg.ts` with O1 and `pipeline.ts` with T1. Ease and value are 1–5.
 
 | # | Cluster | Tier | Ease | Value | Risk |
@@ -68,6 +68,7 @@ shares `pg.ts` with O1 and `pipeline.ts` with T1. Ease and value are 1–5.
 | **D2** | One typed dictation double | 1 | 4 | 3 | low |
 | **P1** | Import: two slow spots | 1 | 3 | 4 | med |
 | **T1** | Deletions and false comments | 1 | 5 | 3 | low |
+| **J1** | Europe PMC papers and declared dates | 0 | 5 | 4 | low |
 
 ### S1 — server safeguards
 
@@ -119,13 +120,13 @@ unlocked writes stay queued.
 
 `npm run test:which` prints, for the files changed against `origin/dev` or for files named, three
 lists: suites that import, mock or name the file; suites within two imports of it; and guards that
-read its folder as text. `-- --run` runs the first two. Measured on the night's misses:
+read its folder as text. `-- --run` runs the first two; the third is for reading. Measured on the night's misses:
 
 | Commit | Missed suite | Found as |
 |---|---|---|
 | `9e031cb45` | `rewrite-hold` | mocks the changed file |
 | `e3ccfd3ea` | three chat suites | two imports away |
-| `e3ccfd3ea` | `reading-comfort` | names the file |
+| `e3ccfd3ea` | `reading-comfort` | reads the folder as text |
 
 Why not the simpler things: `vitest related` is too slow and cannot see a guard that reads text;
 `vitest list --changed` was measured in October at 1,051 of 1,866 files
@@ -136,7 +137,7 @@ proof**: the printed text says so. Pointed to from `worktrees.md` § The workflo
 ### D2 — one typed dictation double
 
 Of 1,162 `vi.mock` calls, 691 replace the module by hand and almost none is typed against it. The one that
-bit is `useDictationField`: 29 hand-written copies, several without `submit`, `unsent` or
+bit is `useDictationField`: 30 hand-written copies, several without `submit`, `unsent` or
 `doubleStop`. One helper, typed as returning `UseDictationField`, turns the next new member into a
 compile error in one place, and typecheck is the gate everybody runs. Convert the copies that are
 plain stand-ins; leave the ones that act out a scenario; leave Marginalia's and Quiz's.
@@ -163,6 +164,27 @@ built. The corpus is also most of the slowest test (`extract-protect`, 273 s in 
   `schema === undefined` checks in `src/vercel-health.ts`; `--depth-0`; a false comment in
   `search.css`.
 - `useBilling.ts` § `checkedSummary` accepts a plan kind it does not know (**C**; no server sends one).
+
+### J1 — Europe PMC papers and declared dates
+
+Found after the plan's review, by the [import read](../investigations/261224h-eighth-sweep-import-opus.md),
+which ran 27 live open-access papers through the reader. So these fixes get their only cross-family
+check at code review.
+
+- **IMP-1 (R, 27 of 27).** With no description in the page we write from the paper, the stored blurb
+  is the author list. Write one from the abstract.
+- **IMP-2 (R, 7 of 27).** Registry numbers are glued to affiliations: *https://ror.org/01jmxt844Department
+  of Anatomy*. Drop them; also stop a group's members running into the group's name.
+- **IMP-3 (R, 6 and 4 of 27).** A table's footnotes run together, and a DOI runs into the PubMed id
+  after it.
+- **IMP-4 (R; frequency H).** A page that declares the year 1, or a day that has not come, is
+  believed, and that blocks better sources. Refuse both.
+- **IMP-6 (C).** Two misplaced doc comments in `extract.ts`, two old names in `ai-call.ts`, and a year
+  written for nobody.
+
+**Not built: IMP-5 (R, synthetic).** Three thousand nested `<div>`s hold the server for 27 seconds,
+nearly all of it inside Readability. The Europe PMC reader refuses past a depth of 512. Measure how
+deep stored pages go before refusing anything.
 
 ## What the review changed
 

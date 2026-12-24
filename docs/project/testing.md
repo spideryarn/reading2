@@ -4,6 +4,7 @@ Up: [code-quality-overview.md](code-quality-overview.md)
 
 ## In this doc
 
+- [§ Which suites does my change touch](#which-suites-does-my-change-touch) — `npm run test:which`, what to run first
 - [§ The runner: Vitest](#the-runner-vitest) — why vitest, and where its config lives
 - [§ A run is not the only thing on the machine](#a-run-is-not-the-only-thing-on-the-machine) — the worker cap, `NO TESTS RAN` / `REFUSING TO START`, `VITEST_MAX_WORKERS`, and why a run takes one worker while a deploy runs
 - [§ A test's temp files](#a-tests-temp-files) — `os.tmpdir()` is a per-run directory, removed when the run ends
@@ -46,6 +47,23 @@ a bare `npm test` in a fresh clone does not.
 Run [`npm run typecheck`](typechecking.md) alongside it before committing. The two catch different
 things and neither is a substitute for the other — vitest never looks at the types, and `tsc` never
 runs the code.
+
+## Which suites does my change touch
+
+```bash
+npm run test:which                    # everything changed since origin/dev, committed or not
+npm run test:which -- src/web/foo.ts  # or name the files
+npm run test:which -- --run           # and run lists 1 and 2
+```
+
+It prints three lists: suites that import, **mock** or name a changed file; suites within two imports
+of one; and suites that read a folder holding one as text. The suite that goes red on `dev` is
+usually one its author never thought to run, a hand-written mock above all.
+
+**It says what to run first, and is not a proof that the rest pass.** `--run` leaves the third list
+out, and that is where a guard over a whole folder lives: read it. A change to something like
+`src/types.ts` selects hundreds of suites, and it says so.
+[`scripts/test-which.ts`](../../scripts/test-which.ts).
 
 ## The runner: Vitest
 

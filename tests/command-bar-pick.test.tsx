@@ -60,20 +60,16 @@ const mic: { supported: boolean; armed: boolean; transcribing: boolean; say: (te
   transcribing: false,
   say: () => {},
 };
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (options: { onDone?(): unknown; onChange: (text: string) => void }) => {
-    mic.say = options.onChange;
-    return {
-      dictation: { supported: mic.supported, armed: mic.armed, transcribing: mic.transcribing, toggle: () => {} },
-      readOnly: mic.transcribing,
-      busy: mic.transcribing || mic.armed,
-      toggle: () => {},
-      submit: () => {
-        if (!(mic.transcribing || mic.armed)) options.onDone?.();
-      },
-    };
-  },
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { onDone?(): unknown; onChange: (text: string) => void }) => {
+      mic.say = options.onChange;
+      const { supported, armed, transcribing } = mic;
+      return fakeDictationField(options, { supported, armed, transcribing });
+    },
+  };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => createElement("button", { type: "button", className: "dictation-button" }),
   DictationStrip: () => null,

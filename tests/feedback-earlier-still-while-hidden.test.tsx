@@ -23,16 +23,10 @@ vi.mock("../src/web/router.js", async (importOriginal) => ({
   useRoute: () => ({ kind: "read", slug: "a-piece", view: "article" }),
   navigate: vi.fn(),
 }));
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({
-    dictation: { supported: false, armed: false, transcribing: false, recording: null, toggle: () => {}, artifact: () => 0, dismiss: () => {} },
-    readOnly: false,
-    busy: false,
-    toggle: () => {},
-    finishThenDone: () => {},
-    sendingAfter: false,
-  }),
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return { useDictationField: fakeDictationField };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

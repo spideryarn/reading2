@@ -39,16 +39,11 @@ vi.mock("../src/web/router.js", () => ({
 }));
 
 /* The microphone opens a device and the strip reads a Floating UI tooltip.
-   Neither is this file's subject; the same stand-ins tests/feedback-dialog.test.tsx
-   uses, for the same reason. */
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({
-    dictation: { supported: false, armed: false, transcribing: false, toggle: () => {} },
-    readOnly: false,
-    busy: false,
-    toggle: () => {},
-  }),
-}));
+   Neither is this file's subject. */
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return { useDictationField: fakeDictationField };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,

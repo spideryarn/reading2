@@ -50,17 +50,13 @@ const mic = { armed: false, readOnly: false };
 /* The dictation hook is replaced so a case can pose "the microphone is armed"
    without a MediaRecorder. What is under test is what this box does with those
    two flags, not how they come to be set (tests/dictation-recording.test.ts). */
-vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: (opts: { onDone?(): unknown }) => ({
-    dictation: { supported: false, armed: mic.armed },
-    readOnly: mic.readOnly,
-    busy: mic.readOnly || mic.armed,
-    toggle: () => {},
-    submit: () => {
-      if (!(mic.readOnly || mic.armed)) opts.onDone?.();
-    },
-  }),
-}));
+vi.mock("../src/web/useDictationField.js", async () => {
+  const { fakeDictationField } = await import("./helpers/dictation-field-fake.js");
+  return {
+    useDictationField: (options: { onDone?(): unknown }) =>
+      fakeDictationField(options, { armed: mic.armed, transcribing: mic.readOnly }),
+  };
+});
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
   DictationStrip: () => null,
