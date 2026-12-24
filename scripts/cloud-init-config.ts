@@ -5,6 +5,7 @@
  *
  * cloud-init answers a file it cannot parse by ignoring ALL of it: no user, no
  * ssh hardening, and only a warning in its log.
+ * docs/postmortems/261224a-a-rebuild-path-nobody-had-run-since-it-changed.md
  */
 import { parseDocument } from "yaml";
 

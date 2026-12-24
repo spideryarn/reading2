@@ -1481,8 +1481,10 @@ it on the PNGs a `git commit` carries, so nobody has to remember —
 immediate Claude failure — a bad option, an auth problem — leaves a live login shell and still
 prints `✓ started`. Undecided; raised with Greg 2026-08-31.
 
-**The fresh-boot path has not been run since provisioning was split out of cloud-init**
+**The fresh-boot path has not been shown to work since provisioning was split out of cloud-init**
 (2026-09-01). `gjd-remote provision` has been exercised against the live box; what has not is a
 server built from the new `cloud-init.yaml`, because that needs creating one. Until somebody
 rebuilds, or spends a few cents on a throwaway box, the bootstrap half is verified only by the
-preflight and by reading.
+preflight and by reading. The first try, in December 2026, found `cloud-init.yaml` unreadable
+([261224a](../postmortems/261224a-a-rebuild-path-nobody-had-run-since-it-changed.md)); that is fixed.
+Delete this paragraph once a throwaway server has reached `PROVISION OK`.

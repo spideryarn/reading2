@@ -21,10 +21,15 @@ box, because it found `FLEET_ACT_ENABLED` in the unit's comment. A cross-family 
 seven more, now fixed ([below](#found-by-the-review)). `tests/provision-blocks.test.ts` runs the fixed
 pieces against stubs, which is not the same as building a server.
 
+The first attempt to build one then failed at the first step: `cloud-init.yaml` was not valid YAML, so
+the new server ignored all of it. This audit missed that, because it compared files and never parsed
+that one. Fixed, and written up in
+[261224a](../postmortems/261224a-a-rebuild-path-nobody-had-run-since-it-changed.md).
+
 **How.** Read-only over ssh: each file `provision.sh` writes was extracted, hashed and compared with
 the box's, then package versions, enabled units, settings keys and the files under `/etc` that no
-package owns. `provision.sh` was **not** run, and no server was built, so the first-boot path is
-still unproven ([Known holes](../project/hetzner-remote-server-box.md#known-holes)).
+package owns. For this comparison `provision.sh` was **not** run and no server was built, so it says
+nothing about the first-boot path ([Known holes](../project/hetzner-remote-server-box.md#known-holes)).
 
 ## Same on both
 

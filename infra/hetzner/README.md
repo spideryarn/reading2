@@ -112,7 +112,7 @@ Then, in this order, from the repo root on the laptop:
 npx tsx scripts/check-cloud-init.ts
 ```
 
-Seconds, no dependencies, no VM. Every bug that has cost us a rebuild was findable here: an
+Seconds, no VM; it needs only `npm ci`. Every bug that has cost us a rebuild was findable here: an
 unescaped `${...}` that Terraform errors on at plan time, a pipe inside a `runcmd` string whose exit
 status is `tee`'s rather than the script's, a `check` whose nested quoting made it unrunnable so it
 passed by never running, and plain bash syntax errors.
@@ -120,6 +120,13 @@ passed by never running, and plain bash syntax errors.
 It is mutation-tested — break the file any of those five ways and it goes red — and it fails rather
 than passes if its own parser stops finding things, because a preflight that quietly checks zero
 things is worse than none.
+
+**It is not a build.** If `cloud-init.yaml` or `provision.sh` has changed since a server was last
+built from them, build a throwaway one first, on its own empty volume, and provision it. Both files
+have been broken for months with this check passing
+([261224a](../../docs/postmortems/261224a-a-rebuild-path-nobody-had-run-since-it-changed.md)). On a
+new server, `cloud-init status --long` must show no errors: cloud-init answers a file it cannot read
+by ignoring all of it.
 
 **Then read the plan, and read it for a replacement.** As of 2026-08-31 `tofu plan` reports
 `hcloud_server.box must be replaced`, because the live box was built before a round of cloud-init
