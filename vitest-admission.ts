@@ -420,7 +420,7 @@ export const DEPLOY_YIELD_WORKERS = 1;
 
 /**
  * Half the cores, at least two — the default {@link resolveParallelWorkers} falls back to, and what
- * the readiness loop asks for on a quiet box (tools/fleet/readiness-loop.ts § quietBoxWorkers).
+ * the readiness loop asks for on a quiet box (tools/readiness/readiness-loop.ts § quietBoxWorkers).
  */
 export function halfTheMachine(): number {
   return Math.max(2, Math.floor(availableParallelism() / 2));

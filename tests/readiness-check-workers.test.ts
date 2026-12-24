@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 import { checkWorkersEnv } from "../scripts/readiness-loop.js";
-import { quietBoxWorkers } from "../tools/fleet/readiness-loop.js";
+import { quietBoxWorkers } from "../tools/readiness/readiness-loop.js";
 import { halfTheMachine } from "../vitest-admission.js";
 
 const cores = 16;
