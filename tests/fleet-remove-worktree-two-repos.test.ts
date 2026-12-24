@@ -29,7 +29,7 @@ git(APP, "remote", "add", "origin", "git@github.com:spideryarn/reading2.git");
 git(APP, "commit", "-q", "--allow-empty", "-m", "one");
 git(APP, "worktree", "add", "-q", "-b", "worktree-finished", TREE);
 mkdirSync(path.join(APP, "node_modules", ".bin"), { recursive: true });
-writeFileSync(path.join(APP, "node_modules", ".bin", "tsx"), `#!/bin/sh\necho "$PWD $*" >> '${RAN}'\n`);
+writeFileSync(path.join(APP, "node_modules", ".bin", "tsx"), `#!/bin/sh\nenv | grep '^GIT_DIR=\\|^GIT_WORK_TREE=' >> '${RAN}'\necho "$PWD $*" >> '${RAN}'\n`);
 chmodSync(path.join(APP, "node_modules", ".bin", "tsx"), 0o755);
 
 /** The routes as the server makes them, with only the switch turned on. */
@@ -57,6 +57,20 @@ it("runs the app's check and the app's remover, for a tree the app has registere
     `${APP} ${APP}/scripts/worktree-check.ts --root ${TREE}`,
     `${TREE} ${APP}/scripts/worktree-remove.ts`,
   ]);
+});
+
+/* A dashboard started from a git hook: these outrank the cwd each step is given. */
+it("runs its git in the app, whatever GIT_DIR and GIT_WORK_TREE say", async () => {
+  const other = path.join(scratch, "the-tool");
+  git(scratch, "init", "-q", "-b", "dev", other);
+  rmSync(RAN, { force: true });
+  vi.stubEnv(APP_DIR_VAR, APP);
+  vi.stubEnv("GIT_DIR", path.join(other, ".git"));
+  vi.stubEnv("GIT_WORK_TREE", other);
+  expect(await removeTree("run")).toMatchObject({ status: 200, json: { ok: true } });
+  const ran = readFileSync(RAN, "utf8");
+  expect(ran).toContain("worktree-remove.ts");
+  expect(ran).not.toContain("GIT_");
 });
 
 it("refuses, and says why, when it does not know where the app is", async () => {

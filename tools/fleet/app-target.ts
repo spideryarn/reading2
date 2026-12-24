@@ -27,7 +27,9 @@ import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { localRepo, runGit } from "../../scripts/gjd-remote-repo.js";
+import { localRepo, runGit, type GitRunner } from "../../scripts/gjd-remote-repo.js";
+import { limit, processProbeOwner, type ProbeOwner } from "./child.js";
+import { GIT_TIMEOUT_MS, gitEnv } from "./git-env.js";
 
 /** The app's git origin, in `remoteSlug`'s lower-cased form. Never a folder name: the box's checkout is `spideryarn2`. */
 export const APP_SLUG = "spideryarn/reading2";
@@ -52,10 +54,10 @@ export function toolRoot(): string {
  * Is `dir` the root of a checkout of the app? `from` says who named it and `fix`
  * which variable to change, so a refusal says what to do.
  *
- * Synchronous git, each call bounded, so a long-running process asks at startup
- * and keeps the answer ({@link appTarget}). Only a launch asks inside a request.
+ * Synchronous git unless told otherwise, each call bounded: for startup and for
+ * a command. Inside a request, {@link askGitAside}.
  */
-export function checkAppCheckout(dir: string, from: string, fix: string = from): AppTargetReading {
+export function checkAppCheckout(dir: string, from: string, fix: string = from, git: GitRunner = runGit): AppTargetReading {
   const no = (what: string): AppTargetRefusal => ({
     ok: false,
     why: `${from} ${what}, so it is not known where ${APP_SLUG} is checked out. Set ${fix} to its absolute path and restart`,
@@ -66,7 +68,7 @@ export function checkAppCheckout(dir: string, from: string, fix: string = from):
   } catch {
     return no(`(${dir}) does not exist or cannot be read`);
   }
-  const repo = localRepo(dir);
+  const repo = localRepo(dir, git);
   switch (repo.kind) {
     case "not-git":
       return no(`(${dir}) is not a git checkout, or git could not say`);
@@ -88,12 +90,14 @@ export function checkAppCheckout(dir: string, from: string, fix: string = from):
   }
 }
 
+export type AppTargetOptions = { env?: NodeJS.ProcessEnv; toolRoot?: string; git?: GitRunner };
+
 /** The target from an environment and a tool checkout: the override if there is one, else the tool's own checkout if that really is the app. */
-export function resolveAppTarget(options: { env?: NodeJS.ProcessEnv; toolRoot?: string } = {}): AppTargetReading {
+export function resolveAppTarget(options: AppTargetOptions = {}): AppTargetReading {
   const named = ((options.env ?? process.env)[APP_DIR_VAR] ?? "").trim();
   return named === ""
-    ? checkAppCheckout(options.toolRoot ?? toolRoot(), "this tool's own checkout", APP_DIR_VAR)
-    : checkAppCheckout(named, APP_DIR_VAR);
+    ? checkAppCheckout(options.toolRoot ?? toolRoot(), "this tool's own checkout", APP_DIR_VAR, options.git)
+    : checkAppCheckout(named, APP_DIR_VAR, APP_DIR_VAR, options.git);
 }
 
 let read: AppTargetReading | undefined;
@@ -105,20 +109,20 @@ export function appTarget(): AppTargetReading {
 }
 
 /** Which checkout `dir` is, and what it is on. Null when git cannot say. */
-function headOf(dir: string): { linked: boolean; primary: string; branch: string | null } | null {
-  const [gitDir, commonDir, ref, ...rest] = (runGit(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--symbolic-full-name", "HEAD"], dir) ?? "").split("\n");
+function headOf(dir: string, git: GitRunner = runGit): { linked: boolean; primary: string; branch: string | null } | null {
+  const [gitDir, commonDir, ref, ...rest] = (git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--symbolic-full-name", "HEAD"], dir) ?? "").split("\n");
   if (!gitDir || !commonDir || !ref || rest.length > 0) return null;
   const branch = ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
   return { linked: realpathSync(gitDir) !== realpathSync(commonDir), primary: path.dirname(commonDir), branch };
 }
 
-function launchable(read: AppTargetReading, from: string): LaunchTargetReading {
+function launchable(read: AppTargetReading, from: string, git?: GitRunner): LaunchTargetReading {
   if (!read.ok) return read;
   const { dir } = read.target;
   const no = (what: string): AppTargetRefusal => ({ ok: false, why: `${from} (${dir}) ${what}` });
   let head: ReturnType<typeof headOf>;
   try {
-    head = headOf(dir);
+    head = headOf(dir, git);
   } catch (cause) {
     return no(`could not be read: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
@@ -129,14 +133,14 @@ function launchable(read: AppTargetReading, from: string): LaunchTargetReading {
 }
 
 /** {@link checkAppCheckout}, and that it is the primary checkout on the trunk. */
-export function checkLaunchCheckout(dir: string, from: string, fix: string = from): LaunchTargetReading {
-  return launchable(checkAppCheckout(dir, from, fix), from);
+export function checkLaunchCheckout(dir: string, from: string, fix: string = from, git?: GitRunner): LaunchTargetReading {
+  return launchable(checkAppCheckout(dir, from, fix, git), from, git);
 }
 
 /** Where unattended work may start, or why nowhere. Never kept: a checkout can be moved, replaced or switched while this process runs. */
-export function resolveLaunchTarget(options: { env?: NodeJS.ProcessEnv; toolRoot?: string } = {}): LaunchTargetReading {
+export function resolveLaunchTarget(options: AppTargetOptions = {}): LaunchTargetReading {
   const named = ((options.env ?? process.env)[APP_DIR_VAR] ?? "").trim();
-  return launchable(resolveAppTarget(options), named === "" ? "this tool's own checkout" : APP_DIR_VAR);
+  return launchable(resolveAppTarget(options), named === "" ? "this tool's own checkout" : APP_DIR_VAR, options.git);
 }
 
 /**
@@ -144,10 +148,47 @@ export function resolveLaunchTarget(options: { env?: NodeJS.ProcessEnv; toolRoot
  * worktree there would be trusted after it is deleted. Found from a linked
  * worktree by asking git, then held to every check itself.
  */
-export function trustedAppCheckout(options: { env?: NodeJS.ProcessEnv; toolRoot?: string } = {}): LaunchTargetReading {
+export function trustedAppCheckout(options: AppTargetOptions = {}): LaunchTargetReading {
   const read = resolveAppTarget(options);
   if (!read.ok) return read;
-  const head = headOf(read.target.dir);
+  const head = headOf(read.target.dir, options.git);
   if (head === null) return { ok: false, why: `git could not say which primary checkout ${read.target.dir} belongs to` };
-  return checkLaunchCheckout(head.primary, "the app's primary checkout", APP_DIR_VAR);
+  return checkLaunchCheckout(head.primary, "the app's primary checkout", APP_DIR_VAR, options.git);
+}
+
+/** One lookup at a time: they share a probe key, and a second child under it would be refused. */
+const oneLookup = limit(1);
+
+/**
+ * One of the readings above, for inside a request: git runs beside the event
+ * loop, and the whole lookup, its wait for another one included, has a single deadline.
+ *
+ * `judge` is run again after each answer until it has asked nothing new, so
+ * there is one judge and not a second, asynchronous copy of it. A git that did
+ * not finish is a refusal; one that said no is an answer, as for {@link runGit}.
+ */
+export async function askGitAside(
+  judge: (git: GitRunner) => LaunchTargetReading,
+  { deadlineMs = GIT_TIMEOUT_MS, owner = processProbeOwner() }: { deadlineMs?: number; owner?: ProbeOwner } = {},
+): Promise<LaunchTargetReading> {
+  const endsAt = performance.now() + deadlineMs;
+  return oneLookup(async () => {
+    const answers = new Map<string, string | undefined>();
+    for (;;) {
+      const unanswered: { key: string; args: string[]; cwd: string }[] = [];
+      const reading = judge((args, cwd) => {
+        const key = JSON.stringify([cwd, args]);
+        if (!answers.has(key)) unanswered.push({ key, args, cwd });
+        return answers.get(key);
+      });
+      const next = unanswered[0];
+      if (next === undefined) return reading;
+      const left = Math.ceil(endsAt - performance.now());
+      if (left <= 0) return { ok: false, why: `git did not say within ${deadlineMs}ms which checkout the app is` };
+      const ran = await owner.run({ key: "app-checkout", cmd: "git", args: next.args, cwd: next.cwd, env: gitEnv(), timeoutMs: left, graceMs: 200 });
+      if (ran.kind === "ok") answers.set(next.key, ran.stdout.trim());
+      else if (ran.kind === "failed" && ran.exitCode !== null) answers.set(next.key, undefined);
+      else return { ok: false, why: `git did not say within ${deadlineMs}ms which checkout the app is: ${ran.why}` };
+    }
+  });
 }

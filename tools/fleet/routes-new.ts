@@ -121,7 +121,9 @@ import { existsSync, statSync } from "node:fs";
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 
-import { checkLaunchCheckout, resolveLaunchTarget, toolRoot, type LaunchTargetReading } from "./app-target.js";
+import type { GitRunner } from "../../scripts/gjd-remote-repo.js";
+import { askGitAside, checkLaunchCheckout, resolveLaunchTarget, toolRoot, type LaunchTargetReading } from "./app-target.js";
+import { withoutGitRedirects } from "./git-env.js";
 import { computeVerdict, type HealthLevel, type HealthReport } from "./health.js";
 import { addressableHost } from "./origin.js";
 import type {
@@ -314,9 +316,8 @@ export function checkDir(dir: string, roots: readonly string[]): Parsed<string> 
  */
 export function parseNewSessionBody(
   raw: string,
-  /** `defaultDir` is asked only when the body names no directory, so an unknown app refuses that request and no other. */
-  opts: { defaultDir: () => Parsed<string>; roots: readonly string[] },
-): Parsed<NewSessionRequest> {
+  opts: { roots: readonly string[] },
+): Parsed<Omit<NewSessionRequest, "dir"> & { dir: string | null }> {
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -354,11 +355,12 @@ export function parseNewSessionBody(
   if (dirGiven !== undefined && dirGiven !== null && typeof dirGiven !== "string") {
     return { ok: false, status: 400, why: "dir must be a string" };
   }
-  const dirWanted: Parsed<string> =
-    dirGiven === undefined || dirGiven === null || dirGiven === "" ? opts.defaultDir() : { ok: true, value: dirGiven };
-  if (!dirWanted.ok) return dirWanted;
-  const dirChecked = checkDir(dirWanted.value, opts.roots);
-  if (!dirChecked.ok) return dirChecked;
+  // `null` is "the app", which the route has to ask git about.
+  const dir = dirGiven === undefined || dirGiven === null || dirGiven === "" ? null : dirGiven;
+  if (dir !== null) {
+    const dirChecked = checkDir(dir, opts.roots);
+    if (!dirChecked.ok) return dirChecked;
+  }
 
   // A BOOLEAN OR NOTHING. `"false"`, `0` and `"no"` are all truthy-or-falsy in
   // some reading, and this flag turns off a safety check — so anything that is
@@ -369,7 +371,7 @@ export function parseNewSessionBody(
   }
   const unsafeDir = unsafeGiven === true;
 
-  return { ok: true, value: { prompt, dir: dirChecked.value, name, unsafeDir } };
+  return { ok: true, value: { prompt, dir, name, unsafeDir } };
 }
 
 /**
@@ -662,6 +664,7 @@ export function realIo(): NewSessionIo {
         // declaration is short of it" instead of casting the call.
         const options: ExecFileOptionsWithStringEncoding & { detached: boolean } = {
           cwd: req.cwd,
+          env: withoutGitRedirects(),
           // No `timeout:` — see the header above; ours is below and it is
           // aimed at the group.
           killSignal: "SIGTERM",
@@ -769,7 +772,7 @@ export function realIo(): NewSessionIo {
 export type NewSessionOptions = {
   io?: NewSessionIo;
   /** The app: where a request with no `dir` starts, or why it cannot. {@link newSessionTarget} by default. */
-  target?: () => LaunchTargetReading;
+  target?: () => LaunchTargetReading | Promise<LaunchTargetReading>;
   /** Directories a session may be started under. */
   roots?: readonly string[];
   /** How long to wait for `new-claude` before killing it. */
@@ -806,22 +809,21 @@ const KEEP = 20;
  * own `dir` is not asked this.
  *
  * **Asked afresh for each launch**, so a checkout replaced or switched since
- * startup is refused. That is a few bounded git calls inside a request, for the
- * one request in a while that starts a session. `server.ts` also asks at startup,
- * to say so in its log.
+ * startup is refused; the route asks through `askGitAside`. `server.ts` also asks
+ * at startup, to say so in its log.
  */
-export function newSessionTarget(env: NodeJS.ProcessEnv = process.env): LaunchTargetReading {
+export function newSessionTarget(env: NodeJS.ProcessEnv = process.env, git?: GitRunner): LaunchTargetReading {
   const named = (env["FLEET_NEW_DIR"] ?? "").trim();
-  return named === "" ? resolveLaunchTarget({ env }) : checkLaunchCheckout(named, "FLEET_NEW_DIR");
+  return named === "" ? resolveLaunchTarget({ env, ...(git === undefined ? {} : { git }) }) : checkLaunchCheckout(named, "FLEET_NEW_DIR", undefined, git);
 }
 
 export function createNewSessionRoutes(options: NewSessionOptions = {}): NewSessionRoutes {
   const io = options.io ?? realIo();
   const root = options.root ?? toolRoot();
-  const target = options.target ?? (() => newSessionTarget());
-  const defaultDir = (): Parsed<string> => {
-    const app = target();
-    return app.ok ? { ok: true, value: app.target.dir } : { ok: false, status: 503, why: `not starting anything: ${app.why}` };
+  const target = options.target ?? (() => askGitAside((git) => newSessionTarget(process.env, git)));
+  const appDir = async (): Promise<Parsed<string>> => {
+    const app = await target();
+    return app.ok ? checkDir(app.target.dir, roots) : { ok: false, status: 503, why: `not starting anything: ${app.why}` };
   };
   const roots =
     options.roots ??
@@ -1018,12 +1020,18 @@ export function createNewSessionRoutes(options: NewSessionOptions = {}): NewSess
     const body = await readBody(req, MAX_BODY_BYTES);
     if (!body.ok) return refuse(res, body);
 
-    const parsed = parseNewSessionBody(body.value, { defaultDir, roots });
+    const parsed = parseNewSessionBody(body.value, { roots });
     if (!parsed.ok) {
       io.log(`new-session refused: ${parsed.why}`);
       return refuse(res, parsed);
     }
-    const want = parsed.value;
+    // Asked only when the body names no directory, so an unknown app refuses that request and no other.
+    const dir: Parsed<string> = parsed.value.dir === null ? await appDir() : { ok: true, value: parsed.value.dir };
+    if (!dir.ok) {
+      io.log(`new-session refused: ${dir.why}`);
+      return refuse(res, dir);
+    }
+    const want: NewSessionRequest = { ...parsed.value, dir: dir.value };
 
     if (!io.dirExists(want.dir)) {
       io.log(`new-session refused: ${want.dir} is not a directory on this box`);

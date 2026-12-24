@@ -53,7 +53,7 @@ import { execFile } from "node:child_process";
 import { readlinkSync } from "node:fs";
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 
-import { toolRoot, trustedAppCheckout, type AppTargetRefusal } from "./app-target.js";
+import { askGitAside, toolRoot, trustedAppCheckout, type AppTargetRefusal } from "./app-target.js";
 import { processProbeOwner, type ProbeOwner } from "./child.js";
 
 import {
@@ -91,6 +91,7 @@ import {
   type BootIdentity,
   type ProcessStartTicks,
 } from "./execution-identity.js";
+import { gitEnv } from "./git-env.js";
 import { serverInstanceId } from "./instance.js";
 import { sharedQuarantineBook, type ReleaseRefusalRule } from "./quarantine.js";
 import {
@@ -1421,6 +1422,7 @@ export function realActionIo(probe: ProcessListProbe = {}): ActionIo {
         let deadlinePassed = false;
         const options = {
           cwd: step.cwd,
+          env: gitEnv(),
           killSignal: "SIGTERM" as const,
           encoding: "utf8" as const,
           maxBuffer: 8 * 1024 * 1024,
@@ -1554,7 +1556,7 @@ export type ActionDeps = {
    * browser has no business naming: `dir` and `branch` describe the row the
    * person tapped, but the directories we run commands from are ours.
    */
-  appPrimary: () => { readonly ok: true; readonly dir: string } | AppTargetRefusal;
+  appPrimary: () => Promise<{ readonly ok: true; readonly dir: string } | AppTargetRefusal>;
   toolDir: () => string;
 };
 
@@ -1587,8 +1589,8 @@ export function realActionDeps(): ActionDeps {
     log: (line) => console.log(line),
     actEnabled: () => process.env["FLEET_ACT_ENABLED"] === "1",
     yieldToLoop: () => new Promise<void>((r) => setImmediate(r)),
-    appPrimary: () => {
-      const read = trustedAppCheckout();
+    appPrimary: async () => {
+      const read = await askGitAside((git) => trustedAppCheckout({ git }));
       return read.ok ? { ok: true, dir: read.target.dir } : read;
     },
     toolDir: toolRoot,
@@ -2037,12 +2039,12 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
    * such bound: a path there says which tree, not whose. That is the plan's
    * first step, which asks git — scripts/worktree-roots.ts has the list.
    */
-  function planFor(req: SessionActionRequest, action: EnactedAction): { ok: true; plan: Plan } | { ok: false; code: ActionErrorCode; why: string } {
+  async function planFor(req: SessionActionRequest, action: EnactedAction): Promise<{ ok: true; plan: Plan } | { ok: false; code: ActionErrorCode; why: string }> {
     if (action.id === "remove-worktree") {
       if (req.worktreeDir === null || req.branch === null) {
         return { ok: false, code: "bad-request", why: "removing a worktree needs worktreeDir and branch, from the row you tapped" };
       }
-      const app = deps.appPrimary();
+      const app = await deps.appPrimary();
       if (!app.ok) return { ok: false, code: "plan-refused", why: `not removing a worktree: ${app.why}` };
       const primaryDir = app.dir;
       if (!isWorktreeOfCheckout(req.worktreeDir, primaryDir)) {
@@ -2241,13 +2243,14 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
       refuse(res, "bad-request-id", key.why);
       return;
     }
-    if (key.kind === "keyed") {
+    const answeredBefore = (): boolean => {
+      if (key.kind !== "keyed") return false;
       const found = lookupRequest(deps.queue.receiptJournal(), key, deps.now());
-      if (found.kind !== "fresh") {
-        answerRequestLookup(res, found, deps.log);
-        return;
-      }
-    }
+      if (found.kind === "fresh") return false;
+      answerRequestLookup(res, found, deps.log);
+      return true;
+    };
+    if (answeredBefore()) return;
     const body = parseSessionBody(parsed);
     if (!body.ok) {
       deps.log(`action session: refused code=bad-request why=${body.why}`);
@@ -2293,7 +2296,9 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
       return;
     }
 
-    const built = planFor(r, action);
+    const built = await planFor(r, action);
+    // Planning may have waited on git, and the same request can have been accepted meanwhile.
+    if (answeredBefore()) return;
     if (!built.ok) {
       deps.log(`action session: refused code=${built.code} action=${action.id} why=${built.why}`);
       refuse(res, built.code, built.why);
@@ -2333,7 +2338,7 @@ export function makeActionRoutes(overrides: Partial<ActionDeps> = {}): ActionRou
     deps.limiter.record(target.sessionId, deps.now());
 
     /* ACCEPTED HERE, SYNCHRONOUSLY, RIGHT AFTER THE LIMITER — plan 260910d
-       Stage 3. The request id was looked up at the top of this function and
+       Stage 3. The request id was looked up again after the plan was built and
        nothing since has awaited, so no second request can have accepted the
        same id in between. This is what lets a keyed run be honoured at all:
        Stage 2 refused one, because nothing recorded an enacted run and a retry

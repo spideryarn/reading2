@@ -414,7 +414,7 @@ describe("an unnamed launch gets an opaque name, not the first words of the prom
  * ---------------------------------------------------------------- */
 
 describe("the body is checked before anything is run", () => {
-  const parse = (raw: string) => parseNewSessionBody(raw, { defaultDir: () => ({ ok: true, value: DIR }), roots: ["/home/greg"] });
+  const parse = (raw: string) => parseNewSessionBody(raw, { roots: ["/home/greg"] });
 
   it("refuses an empty or whitespace-only prompt", async () => {
     const f = fake();
@@ -461,10 +461,9 @@ describe("the body is checked before anything is run", () => {
     expect(parse(JSON.stringify({ prompt: "p", name: "wf-new-1" }))).toMatchObject({ ok: true });
   });
 
-  it("defaults the directory rather than making the client know one", () => {
-    const r = parse(JSON.stringify({ prompt: "p" }));
-    expect(r).toMatchObject({ ok: true });
-    if (r.ok) expect(r.value.dir).toBe(DIR);
+  it("defaults the directory rather than making the client know one", async () => {
+    expect(parse(JSON.stringify({ prompt: "p" }))).toMatchObject({ ok: true, value: { dir: null } });
+    expect((await fake().post({ prompt: "p" })).json().launch.dir).toBe(DIR);
   });
 });
 
@@ -743,13 +742,13 @@ describe("a repo launch goes through gjd-remote's setup admission, not around it
 
   it("refuses an unsafeDir that is not a boolean rather than reading it as one", () => {
     const parse = (v: unknown) =>
-      parseNewSessionBody(JSON.stringify({ prompt: "p", unsafeDir: v }), { defaultDir: () => ({ ok: true, value: DIR }), roots: ["/home/greg"] });
+      parseNewSessionBody(JSON.stringify({ prompt: "p", unsafeDir: v }), { roots: ["/home/greg"] });
     for (const v of ["true", "false", 1, 0, null]) expect(parse(v)).toMatchObject({ ok: false, status: 400 });
     expect(parse(true)).toMatchObject({ ok: true, value: { unsafeDir: true } });
     expect(parse(false)).toMatchObject({ ok: true, value: { unsafeDir: false } });
     // Absent is the safe default, which is the whole point of the flag's name.
     expect(
-      parseNewSessionBody(JSON.stringify({ prompt: "p" }), { defaultDir: () => ({ ok: true, value: DIR }), roots: ["/home/greg"] }),
+      parseNewSessionBody(JSON.stringify({ prompt: "p" }), { roots: ["/home/greg"] }),
     ).toMatchObject({ ok: true, value: { unsafeDir: false } });
   });
 

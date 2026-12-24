@@ -58,6 +58,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { gitEnv } from "./git-env.js";
 import type { AncestryReading, CountReading, GitSnapshot, MainRef, Watermark } from "./wire.js";
 
 /**
@@ -144,9 +145,8 @@ async function git(repoRoot: string, args: string[], timeoutMs: number): Promise
       timeout: timeoutMs,
       encoding: "utf8",
       maxBuffer: MAX_OUTPUT_BYTES,
-      /* No shell, so nothing here is parsed by one. `env` is inherited: git
-         needs PATH, and this is a read-only call in a checkout this process
-         already lives in. */
+      /* No shell, so nothing here is parsed by one. */
+      env: gitEnv(),
       windowsHide: true,
     });
     return { ok: true, stdout: stdout.trim() };

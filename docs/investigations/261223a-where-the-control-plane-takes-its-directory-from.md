@@ -44,8 +44,8 @@ remain, for 1d and 1e:
 
 `scripts/attention-eval.ts` and `scripts/feedback-unswept.ts` import `tools/overseer/` too, and need an
 owner. Slice 1d's list, both directions with owners proposed, is
-[261224a](261224a-what-crosses-between-the-app-and-the-control-plane.md). `scripts/claude-accounts.ts` and `tools/fleet/git-env.ts` hold small copies of
-`tools/readiness/readiness-git.ts`, on purpose.
+[261224a](261224a-what-crosses-between-the-app-and-the-control-plane.md). `scripts/claude-accounts.ts` and `tools/fleet/git-env.ts` each hold
+what they need of `tools/readiness/readiness-git.ts`, on purpose; the second is now the stricter.
 
 ## Tool
 

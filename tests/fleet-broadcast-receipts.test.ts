@@ -123,7 +123,7 @@ function boot(dir: string, runId: string, options: { disk?: FrozenDisk; transpor
     limiter: createRateLimiter({ minIntervalMs: 0, burstMax: 1_000, burstWindowMs: 1 }),
     log: () => {},
     actEnabled: () => true,
-    appPrimary: () => ({ ok: true, dir: "/nonexistent/fixture-broadcast-checkout" }),
+    appPrimary: async () => ({ ok: true, dir: "/nonexistent/fixture-broadcast-checkout" }),
     toolDir: () => "/nonexistent/fixture-broadcast-checkout",
     yieldToLoop: () => Promise.resolve(),
   });

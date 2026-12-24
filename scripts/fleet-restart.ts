@@ -60,6 +60,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { fleetBundleProblem } from "../tools/fleet/build-files.js";
+import { gitEnv } from "../tools/fleet/git-env.js";
 import {
   type Check,
   DIST_INDEX,
@@ -129,7 +130,7 @@ export const realIo: Io = {
     const [command, ...args] = argv;
     if (command === undefined) return { status: null, stdout: "", stderr: "empty argv" };
     try {
-      const stdout = execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+      const stdout = execFileSync(command, args, { cwd, env: gitEnv(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
       return { status: 0, stdout, stderr: "" };
     } catch (error) {
       const e = error as { status?: number | null; stdout?: string; stderr?: string; message?: string };

@@ -102,7 +102,7 @@ function root(): string {
   return dir;
 }
 
-function boot(dir: string, runId: string, options: { disk?: FrozenDisk; box?: FakeIo } = {}): Boot {
+function boot(dir: string, runId: string, options: { disk?: FrozenDisk; box?: FakeIo; minIntervalMs?: number } = {}): Boot {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const lockPath = join(dir, "writer.lock");
   const taken = takeLock(lockPath, () => new Date(NOW));
@@ -136,10 +136,10 @@ function boot(dir: string, runId: string, options: { disk?: FrozenDisk; box?: Fa
     send,
     io: box.io,
     now,
-    limiter: createRateLimiter({ minIntervalMs: 0, burstMax: 1_000, burstWindowMs: 1 }),
+    limiter: createRateLimiter({ minIntervalMs: options.minIntervalMs ?? 0, burstMax: 1_000, burstWindowMs: 1 }),
     log: (line) => logs.push(line),
     actEnabled: () => true,
-    appPrimary: () => ({ ok: true, dir: PRIMARY }),
+    appPrimary: async () => ({ ok: true, dir: PRIMARY }),
     toolDir: () => PRIMARY,
     yieldToLoop: () => Promise.resolve(),
   });
@@ -289,6 +289,15 @@ describe("an enacted session run writes its receipt around the plan", () => {
       target: { sessionId: SESSION, paneId: PANE, claudeSessionId: CONVERSATION },
     });
     expect(box.ran).toHaveLength(4);
+  });
+
+  it("the same request sent twice at once runs once, though planning waits on git", async () => {
+    const one = boot(root(), "e1a1e1a2", { minIntervalMs: 60_000 });
+    const body = removeBody({ requestId: requestId("enactedtwice") });
+    const both = await Promise.all([post(one.routes, "/api/actions/session", body), post(one.routes, "/api/actions/session", body)]);
+    expect(both.map((answer) => answer.json.receiptId ?? (answer.json.receipt as { receiptId?: string } | undefined)?.receiptId)).toEqual(Array(2).fill(only(one.receipts, "enacted-session").receiptId));
+    expect(both.map((answer) => answer.json.code)).not.toContain("rate-limited");
+    expect(one.box.ran).toHaveLength(4);
   });
 
   it("a gate that refuses at step k is plan-stopped, and its code names k", async () => {

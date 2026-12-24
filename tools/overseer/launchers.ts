@@ -50,6 +50,7 @@ import { closeSync, existsSync, fsyncSync, openSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { LaunchTargetReading } from "../fleet/app-target.js";
+import { withoutGitRedirects } from "../fleet/git-env.js";
 import { TSX_RELATIVE_PATH, type ChildSpawner } from "./dispatch.js";
 import { LAUNCH_DIR_VAR, LAUNCH_ID_VAR, exitArtefactLine, launchDirProblem, shellQuote, startArtefactLine } from "./launch-artefacts.js";
 import { isCorrelationId, type CorrelationId, type LaunchInput, type Launcher, type LauncherAnswer, type RunAccess, type RunSpec, type TmuxReading } from "./launch-protocol.js";
@@ -143,7 +144,7 @@ function spawnDetached(
 ): LauncherAnswer | { readonly kind: "spawned"; readonly pid: number } {
   let child: ReturnType<ChildSpawner>;
   try {
-    child = spawnProcess(command, args, options);
+    child = spawnProcess(command, args, { ...options, env: withoutGitRedirects() });
   } catch (cause) {
     return refused(`${what} could not be started: ${messageOf(cause)}`);
   } finally {
@@ -305,7 +306,7 @@ export function tmuxRunner(target: TmuxTarget = {}): TmuxRun {
       encoding: "utf8",
       timeout: target.timeoutMs ?? 5000,
       stdio: ["ignore", "pipe", "pipe"],
-      ...(target.env === undefined ? {} : { env: target.env }),
+      env: withoutGitRedirects(target.env),
     });
     return r.error === undefined ? { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" } : { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", error: r.error };
   };

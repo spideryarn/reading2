@@ -36,6 +36,7 @@ import path from "node:path";
 import { APP_TRUNK, type AppTargetReading } from "../fleet/app-target.js";
 import { untrustedTextProblem, type ArtefactCheck, type ArtefactRef } from "../fleet/artefact-ref.js";
 import { processProbeOwner, type ProbeOwner } from "../fleet/child.js";
+import { gitEnv } from "../fleet/git-env.js";
 import { readDecisions } from "./decisions.js";
 import { readQueue } from "./idea-queue.js";
 
@@ -69,6 +70,7 @@ function gitIn(repoDir: string, probe: GitProbeOptions = {}): GitRun {
       args,
       timeoutMs,
       cwd: repoDir,
+      env: gitEnv(),
       ...(probe.graceMs === undefined ? {} : { graceMs: probe.graceMs }),
     });
     switch (outcome.kind) {

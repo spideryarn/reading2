@@ -14,9 +14,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { APP_DIR_VAR, APP_SLUG, APP_TRUNK, checkAppCheckout, resolveAppTarget, resolveLaunchTarget, toolRoot, trustedAppCheckout, type AppTargetReading, type LaunchTargetReading } from "../tools/fleet/app-target.js";
+import { APP_DIR_VAR, APP_SLUG, APP_TRUNK, askGitAside, checkAppCheckout, resolveAppTarget, resolveLaunchTarget, toolRoot, trustedAppCheckout, type AppTargetReading, type LaunchTargetReading } from "../tools/fleet/app-target.js";
 import { REPO_WEB_URL } from "../tools/fleet/artefact-ref.js";
 import { makeDeploys } from "../tools/fleet/deploys-wiring.js";
 import { createNewSessionRoutes, newSessionTarget, realIo, type NewSessionRoutes } from "../tools/fleet/routes-new.js";
@@ -54,13 +54,13 @@ mkdirSync(path.join(TOOL, "node_modules", "tsx", "dist"), { recursive: true });
 writeFileSync(
   path.join(TOOL, "node_modules", "tsx", "dist", "cli.mjs"),
   `import { readFileSync, writeFileSync } from "node:fs";
-writeFileSync(${JSON.stringify(DASHBOARD_SAW)}, JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(1), stdin: readFileSync(0, "utf8") }));
+writeFileSync(${JSON.stringify(DASHBOARD_SAW)}, JSON.stringify({ cwd: process.cwd(), gitDir: process.env.GIT_DIR, argv: process.argv.slice(1), stdin: readFileSync(0, "utf8") }));
 console.log("✓ started 'stand-in'");\n`,
 );
 const OVERSEER_SAW = path.join(scratch, "overseer-child.txt");
 mkdirSync(path.join(TOOL, "node_modules", ".bin"), { recursive: true });
 const TSX = path.join(TOOL, "node_modules", ".bin", "tsx");
-writeFileSync(TSX, `#!/bin/sh\n{ pwd -P; printf '%s\\n' "$0" "$1"; } > '${OVERSEER_SAW}.tmp' && mv '${OVERSEER_SAW}.tmp' '${OVERSEER_SAW}'\n`);
+writeFileSync(TSX, `#!/bin/sh\n{ pwd -P; printf '%s\\n' "$0" "$1"; env | sed -n '/^GIT_DIR=/p'; } > '${OVERSEER_SAW}.tmp' && mv '${OVERSEER_SAW}.tmp' '${OVERSEER_SAW}'\n`);
 chmodSync(TSX, 0o755);
 
 const target = (env: NodeJS.ProcessEnv = { [APP_DIR_VAR]: APP }): LaunchTargetReading => resolveLaunchTarget({ env, toolRoot: TOOL });
@@ -121,6 +121,19 @@ describe("a prompt-only launch from the dashboard", () => {
     expect(routes.launches()[0]).toMatchObject({ dir: APP, progress: { state: "started" } });
   });
 
+  it("starts it with no GIT_DIR of ours", async () => {
+    rmSync(DASHBOARD_SAW, { force: true });
+    vi.stubEnv("GIT_DIR", path.join(TOOL, ".git"));
+    try {
+      const routes = dashboard(() => target());
+      expect((await post(routes, { prompt: "fix the thing" })).status).toBe(202);
+      await until(() => routes.launches()[0]?.finishedAt !== null);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(JSON.parse(readFileSync(DASHBOARD_SAW, "utf8"))).not.toHaveProperty("gitDir");
+  });
+
   it.each([
     ["the app is not there", { [APP_DIR_VAR]: path.join(scratch, "nowhere") }, /nowhere\) does not exist/],
     ["the tool has moved and nobody has named the app", {}, /this tool's own checkout .* is a checkout of gregdetre\/coordinator, not spideryarn\/reading2/],
@@ -159,6 +172,11 @@ const tmux: TmuxRun = (args) => {
   return { status: 0, stdout: "", stderr: "" };
 };
 
+/** The same as an executable, for the real runner: the environment is the runner's to give. */
+const FAKE_TMUX = path.join(scratch, "tmux");
+writeFileSync(FAKE_TMUX, `#!/bin/bash\n[ "$1" = list-sessions ] && { echo '$0'; exit 0; }\nexec bash -c "\${@: -1}"\n`);
+chmodSync(FAKE_TMUX, 0o755);
+
 const LAUNCHERS: readonly [string, "tmux" | "headless" | "tmux-headless", string, (app: () => LaunchTargetReading) => Launcher][] = [
   ["gjdRemoteLauncher", "tmux", "gjd-remote.ts", (app) => gjdRemoteLauncher({ toolRoot: TOOL, app })],
   ["headlessLauncher", "headless", "run-claude.ts", (app) => headlessLauncher({ toolRoot: TOOL, app, wrapper: "run-claude" })],
@@ -172,6 +190,19 @@ describe.each(LAUNCHERS)("%s", (_name, kind, script, make) => {
     expect(make(() => target()).launch(input(kind)).kind).toBe("started");
     await until(() => existsSync(OVERSEER_SAW));
     expect(readFileSync(OVERSEER_SAW, "utf8").trim().split("\n")).toEqual([APP, TSX, path.join(TOOL, "scripts", script)]);
+  });
+
+  it("starts it with no GIT_DIR of ours", async () => {
+    rmSync(OVERSEER_SAW, { force: true });
+    vi.stubEnv("GIT_DIR", path.join(TOOL, ".git"));
+    try {
+      const launcher = _name === "tmuxHeadlessLauncher" ? tmuxHeadlessLauncher({ toolRoot: TOOL, app: () => target(), node: "/bin/sh", tmux: FAKE_TMUX }) : make(() => target());
+      expect(launcher.launch(input(kind)).kind).toBe("started");
+      await until(() => existsSync(OVERSEER_SAW));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(readFileSync(OVERSEER_SAW, "utf8")).not.toContain("GIT_DIR");
   });
 
   it("refuses before any effect when the app is absent or is another repo", () => {
@@ -277,6 +308,22 @@ describe("the app target", () => {
     }
   });
 
+  /* Configuration arrives by environment too, and can make another repository's
+     origin read as the app's (Astra's second review of Stage 1, finding 2). */
+  it("is not fooled by a rewrite of the origin in GIT_CONFIG_*", () => {
+    vi.stubEnv("GIT_CONFIG_COUNT", "1");
+    vi.stubEnv("GIT_CONFIG_KEY_0", "url.git@github.com:spideryarn/reading2.git.insteadOf");
+    vi.stubEnv("GIT_CONFIG_VALUE_0", "git@github.com:gregdetre/coordinator.git");
+    try {
+      expect(git(TOOL, "remote", "get-url", "origin"), "git itself is fooled").toContain("spideryarn/reading2");
+      for (const ask of [resolveLaunchTarget, trustedAppCheckout]) {
+        expect(ask({ env: { [APP_DIR_VAR]: TOOL }, toolRoot: TOOL })).toMatchObject({ ok: false, why: expect.stringMatching(/gregdetre\/coordinator/) });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("is the repository the dashboard links to", () => {
     expect(REPO_WEB_URL).toBe(`https://github.com/${APP_SLUG}`);
   });
@@ -329,6 +376,55 @@ describe("the checkout unattended work starts in", () => {
       else process.env["FLEET_NEW_DIR"] = before;
     }
   });
+
+  it("gives a whole lookup one deadline, however many questions it asks", async () => {
+    const asked: number[] = [];
+    const slow = { live: () => [], run: async (spec: { timeoutMs: number }) => {
+      asked.push(spec.timeoutMs);
+      await new Promise((done) => setTimeout(done, 60));
+      return { kind: "ok", stdout: PRIMARY, stderr: "", tookMs: 60 } as const;
+    } };
+    const read = await askGitAside((git) => {
+      for (const n of [1, 2, 3, 4, 5, 6]) git([String(n)], PRIMARY);
+      return resolveLaunchTarget({ env: { [APP_DIR_VAR]: PRIMARY }, toolRoot: TOOL, git });
+    }, { deadlineMs: 150, owner: slow });
+    expect(read).toMatchObject({ ok: false, why: expect.stringMatching(/150ms/) });
+    expect(asked.length).toBeLessThan(4);
+    expect(asked).toEqual([...asked].sort((a, b) => b - a));
+  });
+
+  it("answers the same off the loop as on it", async () => {
+    for (const dir of [PRIMARY, LINKED, TOOL]) {
+      const options = { env: { [APP_DIR_VAR]: dir }, toolRoot: TOOL };
+      expect(await askGitAside((git) => resolveLaunchTarget({ ...options, git }))).toEqual(resolveLaunchTarget(options));
+      expect(await askGitAside((git) => trustedAppCheckout({ ...options, git }))).toEqual(trustedAppCheckout(options));
+    }
+  });
+
+  /* Astra's second review, finding 3: every answer the dashboard owes waited on this git. */
+  it("does not hold up the server while git is slow, whatever git does with SIGTERM", async () => {
+    const bin = path.join(scratch, "slow-git");
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, "git"), "#!/bin/sh\ntrap '' TERM\nsleep 3\nexit 1\n");
+    chmodSync(path.join(bin, "git"), 0o755);
+    vi.stubEnv("PATH", `${bin}:${process.env["PATH"]}`);
+    vi.stubEnv("FLEET_NEW_DIR", PRIMARY);
+    let last = performance.now();
+    let longest = 0;
+    const beat = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 20);
+    try {
+      const routes = createNewSessionRoutes({ io: { ...realIo(), healthLevel: () => "ok", log: () => {} }, root: TOOL, roots: [scratch] });
+      expect(await post(routes, { prompt: "fix the thing" })).toMatchObject({ status: 503, json: { error: expect.stringContaining("FLEET_NEW_DIR") } });
+      await new Promise((done) => setTimeout(done, 50));
+    } finally {
+      clearInterval(beat);
+      vi.unstubAllEnvs();
+    }
+    expect(longest).toBeLessThan(1_000);
+  }, 30_000);
 
   it("tells the person who asked for the launch why it was refused", async () => {
     const answer = await post(dashboard(() => resolveLaunchTarget({ env: { [APP_DIR_VAR]: LINKED }, toolRoot: TOOL })), { prompt: "fix the thing" });

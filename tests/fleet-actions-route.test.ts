@@ -257,7 +257,7 @@ function harness(
     // route's tests: otherwise every test below would silently be a test of the
     // disabled path. The gate has its own block.
     actEnabled: () => true,
-    appPrimary: () => ({ ok: true, dir: PRIMARY }),
+    appPrimary: async () => ({ ok: true, dir: PRIMARY }),
     toolDir: () => PRIMARY,
     ...rest,
   });
@@ -1940,7 +1940,7 @@ describe("POST /api/actions/box — the staggered broadcast", () => {
       log: () => {},
       actEnabled: () => true,
       yieldToLoop: () => Promise.resolve(),
-      appPrimary: () => ({ ok: true, dir: PRIMARY }),
+      appPrimary: async () => ({ ok: true, dir: PRIMARY }),
       toolDir: () => PRIMARY,
       io: fakeIo({}).io,
     });
