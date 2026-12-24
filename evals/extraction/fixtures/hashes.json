@@ -250,5 +250,17 @@
     "bytes": 3038,
     "url": "https://link.springer.com/article/10.1007/s10648-015-9348-9",
     "capturedAt": "2026-10-17"
+  },
+  "fleursdumal-litespeed": {
+    "sha256": "c4aa39399e049eba1542a244bb2631e738cc02a21c3151259154c081f89773ce",
+    "bytes": 1967,
+    "url": "https://fleursdumal.org/poem/191",
+    "capturedAt": "2026-12-24"
+  },
+  "openreview-challenge": {
+    "sha256": "e621760b360b8b0cb0f3a53998337cb8466fad7b51434d704328f610391111d8",
+    "bytes": 4785,
+    "url": "https://openreview.net/pdf?id=BZ5a1r-kVsf",
+    "capturedAt": "2026-12-24"
   }
 }

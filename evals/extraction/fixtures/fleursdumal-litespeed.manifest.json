@@ -1,0 +1,13 @@
+{
+  "fixture": "fleursdumal-litespeed",
+  "file": "fleursdumal_litespeed.html",
+  "note": "NOT AN ARTICLE — LiteSpeed's 'Bot Verification' page, which is what fleursdumal.org answered src/fetch.ts's fetchDocument with on 2026-12-24 (and a reader's import on 2026-10-31). 54 characters of it read as article text, so it was refused by the capability floor, whose sentence sends the reader back to the address, until src/challenge-page.ts recognised form#lsrecaptcha-form posting to /.lsrecap/recaptcha. NO EDIT TO THE BYTES: no IP address, token or personal data in it. docs/plans/261224a-failed-jobs-on-the-shelf-what-each-was-and-three-fixes.md.",
+  "mustContain": [],
+  "mustNotContain": [
+    {
+      "text": "Verifying that you are not a robot",
+      "why": "the check's own words"
+    }
+  ],
+  "notAnArticle": true
+}
