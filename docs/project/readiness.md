@@ -157,6 +157,12 @@ to move to their own repo and readiness stays here
 - `store` says whether anything has ever been recorded (`absent`) or the store could not be read
   (`refused`).
 
+**The loop asks the other way round**, since 2026-12-24: whether the box is well enough to run a check is
+the control plane's judgement, so the loop runs its `scripts/box-health-report.ts`. **No answer counts as
+`unknown`**, which skips the tick like any verdict but `ok`, and the log says why. Everything the app runs
+over there goes through [`scripts/control-plane.ts`](../../scripts/control-plane.ts), which finds it in
+this checkout, or in the one `COORDINATOR_DIR` names.
+
 ## Where it lives
 
 | | |
@@ -164,6 +170,8 @@ to move to their own repo and readiness stays here
 | `scripts/readiness-run.ts` | the wrapper: records before it spawns, so its own death is visible |
 | `tools/readiness/readiness.ts` | the record's shape and its parser |
 | `tools/readiness/readiness-store.ts` | one atomic file per run; no lock, no rotation |
+| `tools/readiness/loop-lock.ts` | one loop at a time. A copy of the Overseer's lock: **its path and record must stay as they are**, because an older loop may be holding one |
+| `tools/readiness/box-health.ts` | what the loop asks the control plane before a check |
 | `tools/readiness/readiness-git.ts` | the tree stamps and the dev snapshot, each git call bounded |
 | `tools/readiness/readiness-parse.ts` | reading a check's own output back, and the two things caught as it streams past: an admission refusal and the failing test files |
 | `tools/readiness/readiness-backfill.ts` | the tmux-log scan, recomputed per collection and never stored |

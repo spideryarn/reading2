@@ -4,9 +4,10 @@
  * docs/postmortems/261002b-a-pipeline-whose-only-consumer-reads-the-lossy-copy.md: the
  * feedback sweep read only Sentry, and 13 of Greg's reports on 2026-10-01 never
  * reached Sentry, so nothing ever looked at them. scripts/feedback-unswept.ts
- * lists production rows nothing has covered yet. These tests pin the coverage
+ * prints production rows no note has covered yet. These tests pin the coverage
  * rule, and above all that **being in Sentry is not coverage** — a mirrored row
- * nobody has queued or written up is still unswept.
+ * nobody has written up is still unswept. What the queue covers is the control
+ * plane's half: tests/overseer-feedback.test.ts.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,22 +19,19 @@ import {
   parseCommand,
   readInReadOnly,
   readListing,
-  renderListing,
   renderShown,
   renderUnsweptAddendum,
   unsweptAddenda,
   parseSince,
-  queueSources,
   readRowsReadOnly,
   renderUntrustedWords,
   renderUnswept,
   SHOW_END,
-  summary,
   type UnsweptRow,
   unswept,
+  unsweptDocument,
 } from "../scripts/feedback-unswept.js";
-import { ADDENDA_NOT_DEPLOYED, type AddendumRow, CannotTell } from "../scripts/feedback-reporter.js";
-import { EMPTY_VIEW, type IdeaItem, type QueueView } from "../tools/overseer/idea-queue.js";
+import { ADDENDA_NOT_DEPLOYED, type AddendumRow } from "../scripts/feedback-reporter.js";
 
 function row(id: string, over: Partial<UnsweptRow> = {}): UnsweptRow {
   return {
@@ -57,66 +55,27 @@ const note = (name: string, reports: string) => ({
   text: `---\nreports: ${reports}\nending: shipped\n---\n# A note\n`,
 });
 
-/** A queue item with only the fields coverage reads; the rest is not this test's business. */
-function item(source: string | null, text = "a report", id = "qi-aaaaaaaa", dispatchedTo: string | null = null): IdeaItem {
-  return { id, text, metadata: { source }, dispatchedTo } as unknown as IdeaItem;
-}
-
-function view(items: IdeaItem[], settled: IdeaItem[] = [], problems: unknown[] = []): QueueView {
-  return { ...EMPTY_VIEW, items, settled, problems } as unknown as QueueView;
-}
-
 describe("coveredReportIds", () => {
-  it("counts every id a note's header names, and every id a queue item's source names", () => {
-    const { covered, problems } = coveredReportIds(
-      [note("261001_1900-a.md", "spya-aaaaaa, spya-bbbbbb"), { name: "261001_1901-no-header.md", text: "# none\n" }],
-      ["SPIDERYARN-READING2-9P spya-cccccc", "spya-dddddd"],
-    );
-    expect([...covered].sort()).toEqual(["spya-aaaaaa", "spya-bbbbbb", "spya-cccccc", "spya-dddddd"]);
+  it("counts every id a note's header names", () => {
+    const { covered, problems } = coveredReportIds([
+      note("261001_1900-a.md", "spya-aaaaaa, spya-bbbbbb"),
+      { name: "261001_1901-no-header.md", text: "# none\n" },
+    ]);
+    expect([...covered].sort()).toEqual(["spya-aaaaaa", "spya-bbbbbb"]);
     expect(problems).toEqual([]);
   });
 
   it("does not take an article's spya- id in a note's body as a report id", () => {
-    const { covered } = coveredReportIds(
-      [{ name: "261001_1900-a.md", text: "---\nreports: none\nending: declined\n---\nat=spya-dddddd\n" }],
-      [],
-    );
+    const { covered } = coveredReportIds([
+      { name: "261001_1900-a.md", text: "---\nreports: none\nending: declined\n---\nat=spya-dddddd\n" },
+    ]);
     expect(covered.has("spya-dddddd")).toBe(false);
   });
 
-  it("does not take a report-id prefix inside a longer queue-source token", () => {
-    const { covered } = coveredReportIds([], ["spya-aaaaaaa", "xspya-bbbbbb"]);
-    expect([...covered]).toEqual([]);
-  });
-
   it("names a note whose header does not parse, rather than quietly covering nothing", () => {
-    const { problems } = coveredReportIds([{ name: "bad.md", text: "---\nreports spya-aaaaaa\n---\n" }], []);
+    const { problems } = coveredReportIds([{ name: "bad.md", text: "---\nreports spya-aaaaaa\n---\n" }]);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("bad.md");
-  });
-});
-
-describe("queueSources", () => {
-  it("reads sources from live and settled items, and never their free text", () => {
-    const sources = queueSources({
-      kind: "queue",
-      path: "/q",
-      view: view([item("spya-aaaaaa"), item(null, "mentions spya-eeeeee in passing")], [item("spya-bbbbbb")]),
-    });
-    expect(sources).toEqual(["spya-aaaaaa", "spya-bbbbbb"]);
-    const { covered } = coveredReportIds([], sources);
-    expect(covered.has("spya-eeeeee")).toBe(false);
-  });
-
-  it("treats a queue nobody has written as no coverage", () => {
-    expect(queueSources({ kind: "never-written", path: "/q" })).toEqual([]);
-  });
-
-  it("refuses an unreadable queue, or one with problems, rather than reading it as empty", () => {
-    expect(() => queueSources({ kind: "unreadable", why: "lost", path: "/q" })).toThrow(CannotTell);
-    expect(() =>
-      queueSources({ kind: "queue", path: "/q", view: view([], [], [{ line: 3, why: "unparseable" }]) }),
-    ).toThrow(CannotTell);
   });
 });
 
@@ -138,7 +97,7 @@ describe("unswept", () => {
   });
 
   it("lists a covered id when more than one owner has filed under it", () => {
-    /* Report ids are unique only per owner. An id-only note or queue source
+    /* Report ids are unique only per owner. An id-only note
        cannot say which row it covered, so suppressing both would lose one. */
     const ambiguous = row("spya-aaaaaa", { idOccurrences: 2 });
     expect(unswept([ambiguous], new Set([ambiguous.id])).map((r) => r.id)).toEqual([
@@ -166,14 +125,11 @@ describe("a report an administrator marked as ignored", () => {
     expect(left[1]?.ownerId).toBe("99999999-2222-3333-4444-555555555555");
   });
 
-  it("is counted in the summary, so nothing listed and three ignored are different sentences", () => {
+  it("is counted, so nothing listed and one ignored are different answers", () => {
     const rows = [row("spya-aaaaaa", { ignoredAt }), row("spya-bbbbbb")];
-    const text = summary(rows, unswept(rows, new Set()), new Date("2026-09-03T00:00:00Z"));
-    expect(text).toContain("2 report(s)");
-    expect(text).toContain("1 marked ignored by an admin");
-    expect(text).toContain("1 named by no note header");
-    /* And says nothing about ignoring when nothing is. */
-    expect(summary([row("spya-bbbbbb")], [row("spya-bbbbbb")], new Date())).not.toContain("ignored");
+    const document = unsweptDocument({ reports: rows, addenda: [] }, [], "production", new Date("2026-09-03T00:00:00Z"));
+    expect(document.read).toEqual({ reports: 2, ignored: 1 });
+    expect(document.reports.map((one) => one.id)).toEqual(["spya-bbbbbb"]);
   });
 
   it("says so on its line when it is shown", () => {
@@ -237,12 +193,12 @@ describe("parseSince", () => {
 describe("parseCommand", () => {
   const now = new Date("2026-10-02T00:00:00Z");
 
-  it("defaults to a 30-day list and accepts each documented command", () => {
-    expect(parseCommand([], now)).toEqual({
+  it("defaults to 30 days and accepts each documented command", () => {
+    expect(parseCommand(["--json"], now)).toEqual({
       kind: "list",
       since: new Date("2026-09-02T00:00:00Z"),
     });
-    expect(parseCommand(["--since", "12h"], now)).toEqual({
+    expect(parseCommand(["--json", "--since", "12h"], now)).toEqual({
       kind: "list",
       since: new Date("2026-10-01T12:00:00Z"),
     });
@@ -257,10 +213,17 @@ describe("parseCommand", () => {
   });
 
   it("refuses missing, malformed, unknown and extra arguments", () => {
-    expect(() => parseCommand(["--since"], now)).toThrow();
+    expect(() => parseCommand(["--json", "--since"], now)).toThrow();
+    expect(() => parseCommand(["--json", "30d"], now)).toThrow();
     expect(() => parseCommand(["--show", "not-an-id"], now)).toThrow();
     expect(() => parseCommand(["--unknown", "30d"], now)).toThrow();
-    expect(() => parseCommand(["--since", "30d", "extra"], now)).toThrow();
+    expect(() => parseCommand(["--json", "--since", "30d", "extra"], now)).toThrow();
+  });
+});
+
+describe("the list this used to print", () => {
+  it.each([[[]], [["--since", "30d"]]])("refuses %j and says who has it, rather than listing without the queue", (argv) => {
+    expect(() => parseCommand(argv)).toThrow(/overseer-feedback\.ts/);
   });
 });
 
@@ -305,9 +268,8 @@ describe("the production read transaction", () => {
 });
 
 /**
- * **The addenda nothing covers** — plan 261010o. Coverage is typed and its
- * own: a note's `addenda:` header or a queue source's `addendum:spya-…`. A
- * bare id in a source covers only a report, and an `addendum:` id never does.
+ * **The addenda no note covers** — plan 261010o. Their coverage is their own: a
+ * note's `addenda:` header, never its `reports:`.
  */
 describe("addenda nothing covers (261010o)", () => {
   const SINCE = new Date("2026-10-01T00:00:00Z");
@@ -331,32 +293,17 @@ describe("addenda nothing covers (261010o)", () => {
     text: `---\nreports: ${reports}\nending: shipped\naddenda: ${addenda}\n---\n# A note\n`,
   });
 
-  it("counts a note's addenda: header and a source's addendum: ids, and nothing else", () => {
-    const covered = coveredAddendumIds(
-      [addendaNote("a.md", "spya-saz0yw", "spya-bbbbbb"), note("b.md", "spya-cccccc")],
-      ["addendum:spya-dddddd", "spya-eeeeee", "SPIDERYARN-READING2-GP addendum:spya-ffffff spya-saz0yw"],
-    );
-    expect([...covered].sort()).toEqual(["spya-bbbbbb", "spya-dddddd", "spya-ffffff"]);
-  });
-
-  it("keeps the two sets apart: an addendum: id never covers a report, a bare id never an addendum", () => {
-    const sources = ["addendum:spya-aaaaaa", "spya-bbbbbb"];
-    const reports = coveredReportIds([addendaNote("a.md", "spya-cccccc", "spya-dddddd")], sources).covered;
-    const addenda = coveredAddendumIds([addendaNote("a.md", "spya-cccccc", "spya-dddddd")], sources);
-    expect([...reports].sort()).toEqual(["spya-bbbbbb", "spya-cccccc"]);
-    expect([...addenda].sort()).toEqual(["spya-aaaaaa", "spya-dddddd"]);
+  it("keeps the two sets apart: a report's id never covers an addendum, nor an addendum's a report", () => {
+    const notes = [addendaNote("a.md", "spya-cccccc", "spya-dddddd"), note("b.md", "spya-eeeeee")];
+    expect([...coveredReportIds(notes).covered].sort()).toEqual(["spya-cccccc", "spya-eeeeee"]);
+    expect([...coveredAddendumIds(notes)]).toEqual(["spya-dddddd"]);
   });
 
   it("lists an addendum whose id equals its own parent's, though the parent is covered", () => {
     /* A browser mints both ids, so they can coincide; the report's coverage must not hide the addendum. */
     const same = addendum("spya-saz0yw", { reportId: "spya-saz0yw" });
-    const reportsCovered = coveredReportIds([note("a.md", "spya-saz0yw")], ["spya-saz0yw"]).covered;
-    expect(reportsCovered.has("spya-saz0yw")).toBe(true);
-    const addendaCovered = coveredAddendumIds([note("a.md", "spya-saz0yw")], ["spya-saz0yw"]);
-    expect(unsweptAddenda([same], addendaCovered, SINCE).map((one) => one.id)).toEqual(["spya-saz0yw"]);
-    /* And named as an addendum, it is covered. */
-    const named = coveredAddendumIds([], ["addendum:spya-saz0yw"]);
-    expect(unsweptAddenda([same], named, SINCE)).toEqual([]);
+    expect(unsweptAddenda([same], coveredAddendumIds([note("a.md", "spya-saz0yw")]), SINCE)).toEqual([same]);
+    expect(unsweptAddenda([same], coveredAddendumIds([addendaNote("a.md", "none", "spya-saz0yw")]), SINCE)).toEqual([]);
   });
 
   it("lists an addendum id two owners share as ambiguous, even when covered", () => {
@@ -366,7 +313,7 @@ describe("addenda nothing covers (261010o)", () => {
     ];
     const left = unsweptAddenda(shared, new Set(["spya-bbbbbb"]), SINCE);
     expect(left).toHaveLength(2);
-    expect(renderUnsweptAddendum(left[0] as ListedAddendum, [])).toContain("id shared by 2 owners; coverage is ambiguous");
+    expect(renderUnsweptAddendum(left[0] as ListedAddendum).about).toContain("id shared by 2 owners; coverage is ambiguous");
   });
 
   it("leaves out an addendum from before --since, and a covered one", () => {
@@ -378,95 +325,61 @@ describe("addenda nothing covers (261010o)", () => {
     ]);
   });
 
-  it("names the parent, and the queue item covering the parent with the session it went to (F6)", () => {
-    const entries = [
-      { id: "qi-7n9nyz3k", source: "SPIDERYARN-READING2-GP spya-saz0yw", dispatchedTo: "fbsaz0yw-addendum" },
-      /* Covering the addendum, not the parent: not a place to send it. */
-      { id: "qi-other000", source: "addendum:spya-saz0yw", dispatchedTo: "elsewhere" },
-    ];
-    const line = renderUnsweptAddendum(addendum("spya-bbbbbb"), entries);
-    expect(line).toContain("addendum spya-bbbbbb");
-    expect(line).toContain("2026-10-10T09:12:00.000Z");
-    expect(line).toContain("to #541 spya-saz0yw");
-    expect(line).toContain("report queued as qi-7n9nyz3k, dispatched to fbsaz0yw-addendum");
-    expect(line).not.toContain("qi-other000");
-    expect(renderUnsweptAddendum(addendum("spya-bbbbbb"), [])).toContain("report queued by no item");
-    expect(
-      renderUnsweptAddendum(addendum("spya-bbbbbb"), [{ id: "qi-q", source: "spya-saz0yw", dispatchedTo: null }]),
-    ).toContain("report queued as qi-q, not dispatched");
-  });
-
-  it("does not hand an addendum to another owner's session when its parent report id is shared", () => {
-    const entries = [
-      { id: "qi-other", source: "spya-saz0yw", dispatchedTo: "another-readers-session" },
-    ];
-    const sharedParent = {
-      ...addendum("spya-bbbbbb"),
-      reportIdOccurrences: 2,
-    } as ListedAddendum;
-    const line = renderUnsweptAddendum(sharedParent, entries);
-    expect(line).toContain("parent report id shared by 2 owners; queue handoff is ambiguous");
-    expect(line).not.toContain("another-readers-session");
+  it("names the parent, and says when its id is another owner's too", () => {
+    const { about, words } = renderUnsweptAddendum(addendum("spya-bbbbbb"));
+    expect(about).toBe("addendum spya-bbbbbb  ·  2026-10-10T09:12:00.000Z  ·  to #541 spya-saz0yw");
+    expect(words).toContain("--show spya-saz0yw");
+    expect(renderUnsweptAddendum(addendum("spya-bbbbbb", { reportIdOccurrences: 2 })).about).toContain(
+      "parent report id shared by 2 owners; queue handoff is ambiguous",
+    );
   });
 
   it("puts a row not written in production first on its line, loudly", () => {
-    const line = renderUnsweptAddendum(addendum("spya-bbbbbb", { environment: "development" }), []);
+    const line = renderUnsweptAddendum(addendum("spya-bbbbbb", { environment: "development" })).about;
     expect(line.startsWith("! NOT WRITTEN IN PRODUCTION (environment: development)")).toBe(true);
-    expect(renderUnsweptAddendum(addendum("spya-bbbbbb"), [])).not.toContain("NOT WRITTEN");
+    expect(renderUnsweptAddendum(addendum("spya-bbbbbb")).about).not.toContain("NOT WRITTEN");
   });
 
-  it("lists the reports with +N addenda, then the addenda nothing covers, and never the words", () => {
-    const report = row("spya-saz0yw", { number: 541, ownerId: ADMIN_OWNER });
-    const lines = renderListing(
+  it("prints what no note covers, marks what is ambiguous, and never the words", () => {
+    const document = unsweptDocument(
       {
-        reports: [report],
-        addenda: [addendum("spya-bbbbbb"), addendum("spya-cccccc")],
+        reports: [
+          row("spya-saz0yw", { number: 541, ownerId: ADMIN_OWNER }),
+          row("spya-zzzzzz"),
+          row("spya-yyyyyy", { idOccurrences: 2 }),
+        ],
+        addenda: [addendum("spya-bbbbbb"), addendum("spya-cccccc"), addendum("spya-dddddd", { reportIdOccurrences: 2 })],
       },
-      [addendaNote("n.md", "spya-zzzzzz", "spya-cccccc")],
-      [],
+      [addendaNote("n.md", "spya-zzzzzz, spya-yyyyyy", "spya-cccccc"), { name: "bad.md", text: "---\nreports x\n---\n" }],
+      "production",
       SINCE,
       () => true,
     );
-    const text = lines.join("\n");
-    expect(text).toContain("#541  ·  spya-saz0yw");
-    expect(text).toContain("+2 addenda");
-    expect(text).toContain("2 addenda since 2026-10-01T00:00:00.000Z; 1 named by no note's addenda: header");
-    expect(lines.filter((line) => line.startsWith("addendum "))).toHaveLength(1);
-    expect(text).toContain("addendum spya-bbbbbb");
-  });
-
-  it("says addenda are not deployed, and still lists the reports, before the table exists (F4)", () => {
-    const lines = renderListing({ reports: [row("spya-aaaaaa")], addenda: null }, [], [], SINCE, () => false);
-    expect(lines.at(-2)).toBe(ADDENDA_NOT_DEPLOYED);
-    expect(lines.at(-1)).toBe("unswept: 1 report, addenda not deployed (since 2026-10-01T00:00:00.000Z)");
-    expect(lines.join("\n")).toContain("spya-aaaaaa");
-  });
-
-  /* The Overseer read the listing through `tail`, saw only the addenda, and
-     missed 17 reports (Greg, 2026-10-24). The last line carries both counts. */
-  it("ends with one line counting the unswept reports and addenda, so a trimmed view still shows them", () => {
-    const lines = renderListing(
-      {
-        reports: [
-          row("spya-aaaaaa"),
-          row("spya-dddddd"),
-          row("spya-eeeeee", { ignoredAt: new Date("2026-10-02") }),
-          row("spya-cccccc"),
+    expect(document).toMatchObject({
+      schema: 1,
+      kind: "feedback-unswept",
+      target: "production",
+      since: "2026-10-01T00:00:00.000Z",
+      problems: [expect.stringContaining("bad.md")],
+      read: { reports: 3, ignored: 0 },
+      reports: [
+        { id: "spya-saz0yw", shared: false, line: expect.stringMatching(/^#541 {2}· {2}spya-saz0yw.*\+3 addenda/) },
+        { id: "spya-yyyyyy", shared: true },
+      ],
+      addenda: {
+        read: 3,
+        left: [
+          { id: "spya-bbbbbb", shared: false, reportId: "spya-saz0yw", reportShared: false },
+          { id: "spya-dddddd", shared: false, reportId: "spya-saz0yw", reportShared: true },
         ],
-        addenda: [addendum("spya-bbbbbb"), addendum("spya-ffffff")],
       },
-      [addendaNote("covered.md", "spya-cccccc", "spya-ffffff")],
-      [],
-      SINCE,
-      () => false,
-    );
-    expect(lines.at(-1)).toBe("unswept: 2 reports, 1 addendum (since 2026-10-01T00:00:00.000Z)");
-    expect(lines.filter((line) => line.startsWith("unswept: "))).toHaveLength(1);
-    expect(lines.some((line) => line.includes("spya-eeeeee"))).toBe(false);
-    expect(lines.some((line) => line.includes("spya-cccccc"))).toBe(false);
-    expect(lines.some((line) => line.includes("addendum spya-ffffff"))).toBe(false);
-    const none = renderListing({ reports: [], addenda: [] }, [], [], SINCE, () => false);
-    expect(none.at(-1)).toBe("unswept: 0 reports, 0 addenda (since 2026-10-01T00:00:00.000Z)");
+    });
+  });
+
+  it("says null, not none, before the addenda table exists (F4)", () => {
+    const document = unsweptDocument({ reports: [row("spya-aaaaaa")], addenda: null }, [], "production", SINCE, () => false);
+    expect(document.addenda).toBeNull();
+    expect(document.reports.map((one) => one.id)).toEqual(["spya-aaaaaa"]);
   });
 
   it("reads the reports and their addenda in one read-only transaction, the table probed first", async () => {

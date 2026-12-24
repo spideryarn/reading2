@@ -86,16 +86,15 @@ is one. A forwarder must name the tool's `node_modules/.bin/tsx`.
 
 ### What needs a forwarding entry point at cutover
 
-Not built: today these paths are the real files. **Run by relative path:**
+Not built: today these paths are the real files. **Since slice 1e the app's own code needs none**: it runs
+the control plane's scripts through `scripts/control-plane.ts`, which reads `COORDINATOR_DIR`. That covers
+`release-notes.ts`, `judge.ts` and `structure-panel.sh`, which were in this table. **Run by relative path:**
 
 | Caller | Runs |
 |---|---|
-| `scripts/changelog/release-notes.ts:231` | `run-claude.ts` |
 | `scripts/changelog/prepare-prompt.md:27`, and the command `scripts/changelog/changelog.ts:916` prints | `run-codex.ts` |
-| `evals/summaries/judge.ts:695` | `run-codex.ts` |
-| `evals/thinking-effort/structure-panel.sh:10` | `tmux-job.ts` |
 | `scripts/overseer-tools/feedback-sweep-once.sh:21` | `run-claude.ts` |
-| `scripts/overseer-tools/prompt-feedback-sweep.md:6` | `gjd-remote.ts` |
+| `scripts/overseer-tools/prompt-feedback-sweep.md` | `gjd-remote.ts`, `overseer-feedback.ts`, `overseer-queue.ts` |
 | `scripts/overseer-tools/tick.sh`, `daemon-launch.sh` | `overseer.ts` |
 | `scripts/overseer-tools/dashboard-refresh.sh:71`, and `package.json` § `fleet:restart` | `fleet-restart.ts` |
 | `tools/fleet/actions.ts:186`, text sent to a session working in the app | `run-codex.ts` |
@@ -110,10 +109,8 @@ cutover.
 `docs/reusable/`. They use `run-claude.ts`, `run-codex.ts`, `tmux-job.ts`, `gjd-remote.ts` and
 `overseer.ts`.
 
-**Not commands, so a forwarder does not help:** `tests/helpers/scrub-secrets.ts` (used by every test
-lane) and `tests/test-workers-hold-no-secrets.test.ts` import `isSecretName` from `subagent-cli.ts`;
-`src/spend-declarations.ts:570` and `:577` list both wrappers by path; `scripts/check-cloud-init.ts:158`
-reads `gjd-remote.ts` as text. Slice 1e's guard will meet the imports.
+**Not commands, so a forwarder does not help:** `src/spend-declarations.ts` lists both wrappers by path, and
+`scripts/check-cloud-init.ts:158` reads `gjd-remote.ts` as text.
 
 ## Mixed or unclear
 

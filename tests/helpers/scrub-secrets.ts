@@ -10,8 +10,8 @@
  * in `tests/`, and grep cannot tell which child prints what it inherited. So the values are taken
  * away instead. A failure message cannot contain a value the worker does not have.
  *
- * **What a secret is, is `isSecretName`'s call** (scripts/subagent-cli.ts), the same rule that
- * decides what a `run-codex`/`run-claude` child may see. One list, not two.
+ * **What a secret is, is `isSecretName`'s call** (secret-names.ts), the same rule that
+ * decides what a `run-codex`/`run-claude` child may see.
  *
  * **Replaced, not deleted.** A *missing* credential can pick a working fallback, `blobStore()`
  * choosing the filesystem being the one this repo has already been bitten by
@@ -35,9 +35,9 @@
  *  - code that reads `.env.local` with its own `readFileSync` rather than through the
  *    environment — `tools/fleet/transcribe.ts` reads `OPENROUTER_API_KEY` that way.
  */
-import { isSecretName } from "../../scripts/subagent-cli.js";
 import { isLocalDatabaseUrl } from "../../src/db/ssl.js";
 import { PINNED, pinnedNames } from "../../src/env.js";
+import { isSecretName } from "./secret-names.js";
 
 /**
  * **What each database lane keeps real**, named here once so the lane's setup and the probe that

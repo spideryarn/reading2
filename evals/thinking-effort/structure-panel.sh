@@ -7,7 +7,7 @@
 set -eu
 C=evals/results/thinking-effort-261001/corpus
 ARMS=(--arm toc10-frozen --arm incumbent --repeat 2)
-npx tsx scripts/tmux-job.ts --name toc11-quality npm run eval:structure-whole-document -- "${ARMS[@]}" \
+npx tsx "${COORDINATOR_DIR:-.}/scripts/tmux-job.ts" --name toc11-quality npm run eval:structure-whole-document -- "${ARMS[@]}" \
   "$C/replication-crisis-spya-hrjamq" \
   "$C/entropy-24-00930-spya-pywwkq" \
   "$C/noema-mythology-of-conscious-ai" \

@@ -55,6 +55,7 @@ import path from "node:path";
 
 import { isBody } from "../../src/block-policy.js";
 import { parseJsonAnswer } from "../../src/parse-json.js";
+import { controlPlaneScript } from "../../scripts/control-plane.js";
 import { splitBlocks } from "../../src/supplement.js";
 import { anchors, isAnchorId, permutationOf } from "./anchors.js";
 import type { LoadedDocument } from "./corpus.js";
@@ -690,9 +691,10 @@ export function codexJudge(opts: CodexJudgeOptions): Judge {
     const answerFile = path.join(opts.dir, `judge-${label}.answer.md`);
     await writeFile(promptFile, prompt, "utf-8");
     const empty = await mkdtemp(path.join(tmpdir(), "summaries-judge-"));
+    const wrapper = controlPlaneScript("run-codex.ts");
+    if (!wrapper.ok) throw new Error(`no judge: ${wrapper.why}`);
     const args = [
-      "tsx",
-      "scripts/run-codex.ts",
+      ...wrapper.value.args,
       "--model",
       opts.model ?? "gpt-5.6-sol",
       "--effort",
@@ -710,7 +712,7 @@ export function codexJudge(opts: CodexJudgeOptions): Judge {
       "--quiet",
     ];
     const code = await new Promise<number>((resolve, reject) => {
-      const child = spawn("npx", args, { stdio: ["ignore", "inherit", "inherit"] });
+      const child = spawn(wrapper.value.cmd, args, { stdio: ["ignore", "inherit", "inherit"] });
       child.on("error", reject);
       child.on("close", (c) => resolve(c ?? 1));
     });

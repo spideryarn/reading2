@@ -64,10 +64,14 @@ the same day, as the Overseer relayed it: the sweep relies on the database, not 
 run starts from the table:
 
 ```
-npx tsx scripts/feedback-unswept.ts            # --since 30d by default; exit 2 = could not read, not "none"
+npx tsx scripts/overseer-feedback.ts           # --since 30d by default; exit 2 = could not read, not "none"
 ```
 
-It lists every production row that no note's `reports:` header and no queue item's `source` names.
+It lists every production row that no note's `reports:` header and no queue item's `source` names. Two
+programs share the work, because the queue is the Overseer's and the database is the app's:
+`scripts/feedback-unswept.ts --json` prints what no note covers, and `overseer-feedback.ts` runs it
+and takes out what the queue covers. Run without `--json` or `--show`, `feedback-unswept.ts` refuses
+(exit 2) rather than list reports somebody is already on.
 **That list is what needs doing**, whether or not Sentry has the report.
 Report ids are unique only per owner; if two owners share one, it lists both as ambiguous even when
 that id is covered, because the coverage record cannot say which row it meant.
@@ -82,7 +86,7 @@ once more with a wider one (`--since 90d`, or an ISO date).
 **A report an admin marked Ignore on `/admin/feedback` is left out**, and the first line says how
 many were. It needs no note and no queue entry: the mark is the ending. Undo on the card lifts the mark, and the
 report is listed again unless a note or a queue entry already names it ([feedback.md § Ignoring a report](feedback.md#ignoring-a-report-since-2026-10-03)).
-`--show <id>` still prints an ignored report, with `ignored by an admin` and the time on its line.
+`feedback-unswept.ts --show <id>` still prints an ignored report, with `ignored by an admin` and the time on its line.
 Read each one's words with `--show <id>`, or, for an admin's report,
 `feedback-reporter.ts --report-id <id>`, which proves provenance. **Both also take the report's
 number**, `212` or `'#212'` (quote the `#` in a shell), and both print it beside the id. The number
@@ -125,7 +129,7 @@ Since 2026-10-10 an admin can add more words to one of their own reports that ha
 `feedback-reporter.ts` and `--show` print a report's addenda under its words, so an agent reading a
 report reads them too. **The one that needs handling is written after the report was taken**: a
 session is already on it, or its note is committed but not yet deployed and the tab still says
-Open. `feedback-unswept.ts` lists those in a section of their own, *addenda nothing covers*, one
+Open. `overseer-feedback.ts` lists those in a section of their own, *addenda nothing covers*, one
 line each, with the report it belongs to and, when a queue item covers that report, the item's id
 and the session it was dispatched to. For each:
 
@@ -700,7 +704,7 @@ comment: Shipped as stage 1. Still waiting on you for stage 2: may Debate use a 
 into N entries. `addenda: spya-…, spya-…` names the admin's addenda to
 those reports that the work took into account
 ([§ An addendum to a report already taken](#an-addendum-to-a-report-already-taken)); it is not compiled
-into anything, and only stops `feedback-unswept.ts` listing them.
+into anything, and only stops the sweep listing them.
 
 **`comment:` is one line for the person who filed the report**, at most 240 characters, plain
 text, in words they can follow without the plan open: why it was set aside, what the open question

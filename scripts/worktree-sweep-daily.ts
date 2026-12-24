@@ -41,15 +41,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import {
-  describeBoxNotify,
-  postEnvelopeWithRetries,
-  prepareEnvelope,
-  type BoxEnvelope,
-  type BoxNotifyOutcome,
-  type NotifyOptions,
-} from "./box-notify.js";
 import { classifyAll, removeAll, renderRemoval, type SweepOutcome } from "./worktree-sweep.js";
+import { boxNotifier, describeNotify, type NotifyOutcome, type SweepEnvelope, type SweepNotifier } from "./worktree-sweep-notify.js";
 import { GIT_LOCATION_ENV } from "../tools/readiness/readiness-git.js";
 
 /** How many trees the message names before "and N more". The journal has them all. */
@@ -67,7 +60,7 @@ export function unowned(o: SweepOutcome): boolean {
 export type SweepState = { seen: string[]; said: string[] };
 type SweepPending =
   | { phase: "waiting"; text: string; after: SweepState }
-  | { phase: "ready"; text: string; after: SweepState; envelope: BoxEnvelope; to: string };
+  | { phase: "ready"; text: string; after: SweepState; envelope: SweepEnvelope; to: string };
 export type StoredSweepState = SweepState & { pending: SweepPending | null };
 const EMPTY_SWEEP_STATE: StoredSweepState = { seen: [], said: [], pending: null };
 
@@ -133,7 +126,7 @@ function readSweepState(file: string): StoredSweepState {
       const cleanAfter = { seen: after.seen.map(String), said: after.said.map(String) };
       if (p.phase === "waiting") return { ...base, pending: { phase: "waiting", text: p.text, after: cleanAfter } };
       if (p.phase === "ready" && typeof p.to === "string" && typeof p.envelope === "object" && p.envelope !== null) {
-        return { ...base, pending: { phase: "ready", text: p.text, after: cleanAfter, to: p.to, envelope: p.envelope as BoxEnvelope } };
+        return { ...base, pending: { phase: "ready", text: p.text, after: cleanAfter, to: p.to, envelope: p.envelope as SweepEnvelope } };
       }
       throw new Error("invalid pending message phase");
     }
@@ -151,29 +144,29 @@ function writeSweepState(file: string, s: StoredSweepState): void {
   renameSync(tmp, file);
 }
 
-type SweepDelivery = { state: StoredSweepState; outcome: BoxNotifyOutcome };
+type SweepDelivery = { state: StoredSweepState; outcome: NotifyOutcome };
 
 /** Resume one durable notification intent. No POST happens before its exact envelope is on disk. */
-export async function deliverSweepPending(
+export function deliverSweepPending(
   file: string,
   state: StoredSweepState,
-  notify: NotifyOptions & { tries?: number; gapMs?: number } = {},
+  notify: SweepNotifier = boxNotifier(),
   log: (line: string) => void = console.log,
-): Promise<SweepDelivery> {
+): SweepDelivery {
   let pending = state.pending;
   if (pending === null) throw new Error("deliverSweepPending called without a pending message");
   if (pending.phase === "waiting") {
-    const prepared = await prepareEnvelope(pending.text, notify);
+    const prepared = notify.prepare(pending.text);
     if (prepared.kind !== "ready") {
-      log(describeBoxNotify(prepared));
+      log(describeNotify(prepared));
       return { state, outcome: prepared };
     }
     pending = { ...pending, phase: "ready", envelope: prepared.envelope, to: prepared.to };
     state = { ...state, pending };
     writeSweepState(file, state);
   }
-  const outcome = await postEnvelopeWithRetries(pending.envelope, pending.to, notify);
-  log(describeBoxNotify(outcome));
+  const outcome = notify.post(pending.envelope, pending.to);
+  log(describeNotify(outcome));
   const next: StoredSweepState =
     outcome.kind === "sent" || outcome.kind === "abandoned"
       ? { ...pending.after, pending: null }
@@ -185,20 +178,20 @@ export async function deliverSweepPending(
 }
 
 /** Queue a new message durably, then try to deliver it. */
-export async function queueSweepMessage(
+export function queueSweepMessage(
   file: string,
   current: SweepState,
   text: string,
   after: SweepState,
-  notify: NotifyOptions & { tries?: number; gapMs?: number } = {},
+  notify: SweepNotifier = boxNotifier(),
   log: (line: string) => void = console.log,
-): Promise<SweepDelivery> {
+): SweepDelivery {
   const state: StoredSweepState = { ...current, pending: { phase: "waiting", text, after } };
   writeSweepState(file, state);
   return deliverSweepPending(file, state, notify, log);
 }
 
-async function main(): Promise<number> {
+function main(): number {
   for (const name of GIT_LOCATION_ENV) delete process.env[name];
   const cwd = process.cwd();
   // --dry-run: remove nothing, tell nobody, write no state — the whole run, said aloud.
@@ -211,7 +204,7 @@ async function main(): Promise<number> {
       console.log("an earlier sweep message is pending and --no-notify was given; not resending");
       return 1;
     }
-    const delivery = await deliverSweepPending(file, stored);
+    const delivery = deliverSweepPending(file, stored);
     stored = delivery.state;
     if (stored.pending !== null || delivery.outcome.kind !== "sent") return 1;
   }
@@ -227,7 +220,7 @@ async function main(): Promise<number> {
     if (!dryRun) writeSweepState(file, { ...withoutUndelivered(next, say), pending: null });
     return refused ? 1 : 0;
   }
-  const delivery = await queueSweepMessage(file, current, text, next);
+  const delivery = queueSweepMessage(file, current, text, next);
   // Every other day, so a message that did not go waits for the next run — and the
   // non-zero exit puts this run in `systemctl --failed` meanwhile.
   return delivery.outcome.kind !== "sent" || refused ? 1 : 0;
@@ -239,11 +232,10 @@ function isMain(): boolean {
 }
 
 if (isMain()) {
-  main().then(
-    (code) => process.exit(code),
-    (e: unknown) => {
-      console.error(`worktree-sweep-daily crashed: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
-      process.exit(2);
-    },
-  );
+  try {
+    process.exitCode = main();
+  } catch (e) {
+    console.error(`worktree-sweep-daily crashed: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+    process.exitCode = 2;
+  }
 }

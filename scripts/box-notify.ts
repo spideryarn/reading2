@@ -2,6 +2,14 @@
  * One line from a scheduled job ON the box to the Overseer — box-health and the
  * worktree sweep. Plan docs/plans/261010d-standing-jobs-survive-a-reboot.md.
  *
+ * box-health imports it. An app's job runs it, one JSON document out each time:
+ *
+ *   npx tsx scripts/box-notify.ts prepare   # stdin: the message.  Sends nothing.
+ *   npx tsx scripts/box-notify.ts post      # stdin: {envelope, to}, from `prepare`
+ *
+ * The caller saves the envelope between the two, so a retry after a crash posts
+ * the same one. `--port <n>` is for a dashboard that is not on the default port.
+ *
  * **The same client as `gjd-remote tell-overseer`, minus the ssh.** Both read
  * the dashboard's `/api/state`, pick the Overseer's row with `overseerTarget`
  * and post it to `POST /api/steer/message`, so every pane check stays on the
@@ -28,6 +36,9 @@
  * exists to prevent.
  */
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
 
 import { DEFAULT_FLEET_PORT, overseerTarget, readTellAnswer, type TellBody } from "./gjd-remote-tell.js";
 
@@ -204,4 +215,46 @@ export function describeBoxNotify(o: BoxNotifyOutcome): string {
       return String(unreachable);
     }
   }
+}
+
+/** What the command prints. A change a reader could misread bumps the schema. */
+export type BoxNotifyDocument = {
+  schema: 1;
+  kind: "box-notify";
+  outcome: BoxNotifyOutcome | { kind: "ready"; envelope: BoxEnvelope; to: string };
+};
+
+/** The command, without its stdin and stdout. Throws on bad use: exit 1 and no document. */
+export async function boxNotifyCommand(argv: readonly string[], stdin: string): Promise<BoxNotifyDocument> {
+  const { positionals, values } = parseArgs({ args: [...argv], allowPositionals: true, options: { port: { type: "string" } } });
+  const port = values.port === undefined ? DEFAULT_FLEET_PORT : Number(values.port);
+  if (!Number.isInteger(port) || port <= 0 || port > 65_535) throw new Error(`not a port: ${values.port}`);
+  const answer = (outcome: BoxNotifyDocument["outcome"]): BoxNotifyDocument => ({ schema: 1, kind: "box-notify", outcome });
+  if (positionals.length === 1 && positionals[0] === "prepare") {
+    if (oneLine(stdin) === "") throw new Error("no message on stdin");
+    return answer(await prepareEnvelope(stdin, { port }));
+  }
+  if (positionals.length === 1 && positionals[0] === "post") {
+    const given: unknown = JSON.parse(stdin);
+    if (!isRecord(given) || typeof given["to"] !== "string" || !isRecord(given["envelope"]) || given["envelope"]["speaker"] !== "box" || typeof given["envelope"]["requestId"] !== "string") {
+      throw new Error("stdin is not {envelope, to} as `prepare` printed it");
+    }
+    return answer(await postEnvelopeWithRetries(given["envelope"] as BoxEnvelope, given["to"], { port }));
+  }
+  throw new Error("usage: box-notify.ts prepare | post   [--port <n>]");
+}
+
+function isMain(): boolean {
+  const entry = process.argv[1];
+  return entry !== undefined && path.resolve(entry).endsWith(path.join("scripts", "box-notify.ts"));
+}
+
+if (isMain()) {
+  boxNotifyCommand(process.argv.slice(2), readFileSync(0, "utf8")).then(
+    (document) => process.stdout.write(`${JSON.stringify(document)}\n`),
+    (e: unknown) => {
+      console.error(`box-notify: ${e instanceof Error ? e.message : String(e)}`);
+      process.exitCode = 1;
+    },
+  );
 }

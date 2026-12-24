@@ -744,6 +744,8 @@ describe("fastForwardTo — prepare's only way of moving HEAD", () => {
 });
 
 describe("prepare after the model stages (external commands stubbed)", () => {
+  const runsClaude = (args: readonly string[]): boolean => args.some((arg) => arg.endsWith("/scripts/run-claude.ts"));
+
   function setup({ fetchFails = false, headMoved = false, remoteMoved = false } = {}) {
     const cwd = scratch();
     mkdirSync(path.join(cwd, ".git"));
@@ -777,7 +779,7 @@ describe("prepare after the model stages (external commands stubbed)", () => {
     const commands: string[][] = [];
     vi.spyOn(childProcess, "spawnSync").mockImplementation(((_cmd: string, args: string[]) => {
       commands.push(args);
-      if (args.includes("scripts/run-claude.ts")) {
+      if (runsClaude(args)) {
         writeFileSync(path.join(cwd, "src/web/changelog-pending.json"), JSON.stringify(pending()));
         modeled = true;
       }
@@ -795,7 +797,7 @@ describe("prepare after the model stages (external commands stubbed)", () => {
   it("finishes one model round when the checkout stays level with dev", async () => {
     const { commands } = setup();
     expect(await releaseNotes(["prepare"])).toBe(0);
-    expect(commands.filter(args => args.includes("scripts/run-claude.ts"))).toHaveLength(1);
+    expect(commands.filter(args => runsClaude(args))).toHaveLength(1);
     expect(commands.filter(args => args[0] === "fetch")).toHaveLength(3);
     expect(commands.some(args => args[0] === "commit")).toBe(true);
     expect(commands.some(args => args[0] === "push")).toBe(true);
@@ -804,7 +806,7 @@ describe("prepare after the model stages (external commands stubbed)", () => {
   it("does one model round and fast-forwards over late release work", async () => {
     const { commands } = setup({ remoteMoved: true });
     expect(await releaseNotes(["prepare"])).toBe(0);
-    expect(commands.filter(args => args.includes("scripts/run-claude.ts"))).toHaveLength(1);
+    expect(commands.filter(args => runsClaude(args))).toHaveLength(1);
     expect(commands.some(args => args[0] === "merge" && args.at(-1) === DOCS)).toBe(true);
     expect(commands.some(args => args[0] === "push")).toBe(true);
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining("1 later release commit(s) roll"));

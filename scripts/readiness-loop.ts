@@ -94,8 +94,8 @@ import {
   type TreeStamp,
 } from "../tools/readiness/readiness.js";
 import { CORPUS_HALVES, describeMaterialise, materialiseCorpus } from "./corpus-materialise.js";
-import { collectHealth } from "../tools/fleet/health.js";
-import { describeLockRefusal, releaseLock, stillOurs, takeLock, type HeldLock } from "../tools/overseer/lock.js";
+import { readBoxHealth } from "../tools/readiness/box-health.js";
+import { describeLockRefusal, releaseLock, stillOurs, takeLock, type HeldLock } from "../tools/readiness/loop-lock.js";
 
 const RUNNER_BRANCH = "readiness-checks";
 const LOOP_LOCK = "readiness-loop.lock";
@@ -798,7 +798,7 @@ async function tick(
     sinceMs: tickMs - WINDOW_HOURS * 3_600_000,
     nowMs: tickMs,
   });
-  const health = collectHealth();
+  const health = readBoxHealth();
   /* Held rather than read inline, for the reason vitest.config.ts states: the
      journal records the readings this decision was made on, and re-reading at
      record time would write a later sample under their name. */

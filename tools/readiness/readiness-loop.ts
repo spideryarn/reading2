@@ -5,7 +5,7 @@
  * expensive check would tell the Readiness tab anything new.
  */
 import { decideAdmission, type AdmissionDecision } from "../../vitest-admission.js";
-import { computeVerdict, type HealthReport } from "../fleet/health.js";
+import type { BoxHealth } from "./box-health.js";
 import type { DevSnapshot } from "./readiness-git.js";
 import type { StoreRead } from "./readiness-store.js";
 import { aboutDevTree, readinessVerdict } from "./readiness-verdict.js";
@@ -55,8 +55,6 @@ export type TickDecision =
   | { kind: "skip"; why: string; cause?: "memory-admission" };
 
 export type AdmissionReadings = Parameters<typeof decideAdmission>[0];
-
-export type HealthReadings = Pick<HealthReport, "load" | "memory" | "swap" | "disk" | "swapActivity">;
 
 export type TickHistory = Pick<StoreRead, "readings" | "unreadable">;
 
@@ -154,7 +152,8 @@ export type TickInput = {
   /** Already read over the Readiness tab's own window by the impure caller. */
   history: TickHistory;
   admission: AdmissionReadings;
-  health: HealthReadings;
+  /** The control plane's verdict. Anything but `ok` skips, and no answer is `unknown`. */
+  health: BoxHealth;
   /** The local database gate's own explanation, or null when it passed. */
   databaseProblem: string | null;
 };
@@ -302,7 +301,7 @@ export function decideTick(input: TickInput): TickDecision {
     };
   }
 
-  const health = computeVerdict(input.health);
+  const { health } = input;
   if (health.level !== "ok") {
     return {
       kind: "skip",

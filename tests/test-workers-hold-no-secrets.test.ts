@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { processError } from "@vitest/utils/error";
 import { describe, expect, it, vi } from "vitest";
 
-import { isSecretName } from "../scripts/subagent-cli.js";
+import { isSecretName } from "./helpers/secret-names.js";
 import { PINNED, parseEnvFile, pinnedNames } from "../src/env.js";
 import {
   keptOnlyIfLocal,

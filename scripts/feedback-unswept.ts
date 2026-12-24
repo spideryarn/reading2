@@ -1,37 +1,30 @@
 /**
- * **Which feedback reports has nothing covered yet — read from the row, not the copy.**
+ * **Which feedback reports no note has covered yet — read from the row, not the copy.**
  *
- *     npx tsx scripts/feedback-unswept.ts [--since 30d | 12h | <ISO date>]
+ *     npx tsx scripts/feedback-unswept.ts --json [--since 30d | 12h | <ISO date>]
  *     npx tsx scripts/feedback-unswept.ts --show spya-xxxxxx
  *     npx tsx scripts/feedback-unswept.ts --show 212        # or '#212': the report's number
  *
- * Lists every production `feedback` row since `--since` (default 30d) whose id
- * is named neither by a `docs/user-feedback/` note's `reports:` header nor by
- * any Overseer queue item's `source`. An id shared by more than one owner is
- * always listed, because an id-only coverage record cannot say which row it
- * meant. Exit 0: the list, possibly empty. Exit 2:
- * production or the queue could not be read, which is **not** "nothing to do".
- * `--show` prints every row under one id, marked untrusted — the way to read a
- * report Sentry never got (exit 1: no such report).
+ * **`--json` is half of the sweep's list.** The Overseer's queue covers reports
+ * too, and belongs to the control plane, whose `overseer-feedback.ts` runs this,
+ * takes out what the queue covers and prints the list to work from
+ * (docs/project/feedback-reports.md § Where the queue lives).
+ *
+ * The document has every production `feedback` row since `--since` (default 30d)
+ * whose id no `docs/user-feedback/` note's `reports:` header names. An id shared
+ * by more than one owner is always in it, and marked, because an id-only coverage
+ * record cannot say which row it meant. Exit 2: production could not be read,
+ * which is **not** "nothing to do". `--show` prints every row under one id, marked
+ * untrusted — the way to read a report Sentry never got (exit 1: no such report).
  *
  * ## And the addenda nothing covers
  *
  * An admin can add to an earlier report of theirs (`feedback_addenda`, plan
- * docs/plans/261010o-addendum-to-an-earlier-feedback-report.md), often after
- * the sweep has already taken the report. So after the reports comes a
- * section of addenda since `--since` that nothing covers. **Coverage is its
- * own, typed set**, never the reports': a note's `addenda:` header, or a queue
- * item's `source` saying `addendum:spya-…` (the prefix is required, and an id
- * under it never counts as covering a report). An addendum id shared by two
- * owners is listed as ambiguous. Each line names the parent report and, when a
- * queue item covers the parent, that item and the session it went to, so the
- * sweep can hand the addendum there. `--show` prints a report's addenda under
- * its words. Before the deploy that creates the table, both say
- * *addenda: not deployed* and carry on.
- *
- * The listing ends with one `unswept:` line carrying both uncovered counts,
- * so a tail-trimmed view still shows them. Before the addenda table exists,
- * the same line says that its count is unavailable rather than claiming zero.
+ * docs/plans/261010o-addendum-to-an-earlier-feedback-report.md), often after the
+ * sweep has already taken the report. So the document also has the addenda since
+ * `--since` that no note's `addenda:` header names: **a coverage set of their
+ * own**, never the reports'. `--show` prints a report's addenda under its words.
+ * Before the deploy that creates the table, both say so and carry on.
  *
  * ## Why it exists
  *
@@ -46,15 +39,13 @@
  *
  * ## What counts as covered, and why it errs towards listing
  *
- * A note's header, or the exact id in a queue item's `source` — structured
- * fields, never free text (`coveredReportIds`). **Being in Sentry is not
- * coverage**: a mirrored report nobody has queued is still unswept. A report
- * queued under its Sentry short id alone is listed again; the sweep looks for
- * that short id in the queue before adding, which is the cheap side to be wrong
- * on. An id shared by two owners is also listed, even when covered: the id alone
- * is ambiguous. Not listing a report is the failure this exists to end.
+ * A note's header, or (the control plane's half) the exact id in a queue item's
+ * `source`: structured fields, never free text. **Being in Sentry is not
+ * coverage**: a mirrored report nobody has queued is still unswept. An id shared
+ * by two owners is listed even when covered: the id alone is ambiguous. Not
+ * listing a report is the failure this exists to end.
  *
- * ## The listing does not print the reader's words
+ * ## The document does not hold the reader's words
  *
  * Ids, times, kind, where they were standing and whether Sentry has it, so a
  * listing in a log is not a copy of everybody's reports. The words are fetched
@@ -71,7 +62,6 @@
 import type { QueryResultRow, default as pg } from "pg";
 
 import { isAdmin } from "../src/admin.js";
-import { type QueueRead, queueRoot, readQueue } from "../tools/overseer/idea-queue.js";
 import { type NoteFile, parseNoteHeader, readNotes } from "./feedback-endings.js";
 import {
   ADDENDA_DEPLOYED_SQL,
@@ -118,51 +108,14 @@ export interface UnsweptRow {
   ignoredAt: Date | null;
 }
 
-/** The feedback row id's shape, as in `feedback-endings.ts`. */
-const REPORT_ID = /(?:^|[^a-z0-9])(spya-[a-z0-9]{6})(?![a-z0-9])/g;
-
 /**
- * **How a queue item's `source` names an addendum** (plan 261010o, F2):
- * `addendum:spya-xxxxxx`, and only so. The prefix is what keeps the two
- * coverage sets apart, so an addendum whose id happens to equal some report's
- * cannot cover that report, and a bare id can never cover an addendum.
- */
-export const ADDENDUM_SOURCE_PREFIX = "addendum:";
-
-/** Whether the id at `index` in `source` is written as an addendum's. */
-const isAddendumMention = (source: string, index: number): boolean =>
-  source.slice(Math.max(0, index - ADDENDUM_SOURCE_PREFIX.length), index) === ADDENDUM_SOURCE_PREFIX;
-
-/** Every id in a source, and whether it was written as an addendum's. */
-function sourceMentions(source: string): { id: string; addendum: boolean }[] {
-  const found: { id: string; addendum: boolean }[] = [];
-  for (const match of source.matchAll(REPORT_ID)) {
-    const id = match[1];
-    if (id === undefined) continue;
-    /* The id starts after the one boundary character the pattern may have taken. */
-    const at = (match.index ?? 0) + match[0].length - id.length;
-    found.push({ id, addendum: isAddendumMention(source, at) });
-  }
-  return found;
-}
-
-/**
- * Every report id a note's header names, and every one a queue item's `source`
- * names.
- *
- * **Structured fields only, on both sides.** A note's body names articles'
- * `spya-` ids too, and a queue item's free text can mention a report in passing
- * ("not the same as spya-…") without being its entry — either would mark a
- * report covered that nobody is working on. So the sweep writes the report id
- * into `--source` (docs/project/feedback-reports.md), and this reads that.
+ * Every report id a note's header names. **The header only**: a note's body names
+ * articles' `spya-` ids too, and would mark a report covered that nobody is on.
  *
  * A note whose header does not parse covers nothing and is **named** in
  * `problems`, so the report it was for is listed again rather than silently.
  */
-export function coveredReportIds(
-  notes: readonly NoteFile[],
-  sources: readonly string[],
-): { covered: Set<string>; problems: string[] } {
+export function coveredReportIds(notes: readonly NoteFile[]): { covered: Set<string>; problems: string[] } {
   const covered = new Set<string>();
   const problems: string[] = [];
   for (const note of notes) {
@@ -174,77 +127,18 @@ export function coveredReportIds(
     }
     for (const id of header.reports) covered.add(id);
   }
-  for (const source of sources) {
-    /* `addendum:spya-…` covers an addendum, never a report. */
-    for (const mention of sourceMentions(source)) if (!mention.addendum) covered.add(mention.id);
-  }
   return { covered, problems };
 }
 
-/**
- * **Every addendum id a note's `addenda:` header names, and every one a queue
- * item's `source` names as `addendum:spya-…`** — a set of its own, never
- * merged with `coveredReportIds`' (plan 261010o, F2). A note whose header does
- * not parse covers nothing; `coveredReportIds` already names it.
- */
-export function coveredAddendumIds(notes: readonly NoteFile[], sources: readonly string[]): Set<string> {
+/** Every addendum id a note's `addenda:` header names: never merged with the reports' (plan 261010o, F2). */
+export function coveredAddendumIds(notes: readonly NoteFile[]): Set<string> {
   const covered = new Set<string>();
   for (const note of notes) {
     const header = parseNoteHeader(note.text);
     if (header === null || typeof header === "string") continue;
     for (const id of header.addenda ?? []) covered.add(id);
   }
-  for (const source of sources) {
-    for (const mention of sourceMentions(source)) if (mention.addendum) covered.add(mention.id);
-  }
   return covered;
-}
-
-/** A queue item as the addenda section needs it: which, what it names, and where it went. */
-export interface QueueEntry {
-  id: string;
-  source: string;
-  /** The session it was dispatched to, or null. */
-  dispatchedTo: string | null;
-}
-
-/**
- * Every queue item with a `source`, live and settled — a dispatched or
- * finished entry still covers its report.
- *
- * **An unreadable queue, or one with problems, is `CannotTell`, never empty.**
- * `readQueue` keeps those apart precisely because a queue two items short reads
- * like a queue with nothing in it; here that would list reports already being
- * worked on, and the sweep would queue them twice. A queue never written is
- * genuinely empty.
- */
-export function queueEntries(read: QueueRead): QueueEntry[] {
-  if (read.kind === "never-written") return [];
-  if (read.kind === "unreadable") {
-    throw new CannotTell(`the Overseer's queue cannot be read: ${read.why}`);
-  }
-  if (read.view.problems.length > 0) {
-    throw new CannotTell(
-      `the Overseer's queue has ${read.view.problems.length} problem(s), so it may be missing items; fix it before trusting this list`,
-    );
-  }
-  return [...read.view.items, ...read.view.settled].flatMap((item) =>
-    item.metadata.source === null
-      ? []
-      : [{ id: item.id, source: item.metadata.source, dispatchedTo: item.dispatchedTo }],
-  );
-}
-
-/** The queue items whose `source` names this report as a report (not as `addendum:`). */
-export function entriesCovering(entries: readonly QueueEntry[], reportId: string): QueueEntry[] {
-  return entries.filter((entry) =>
-    sourceMentions(entry.source).some((mention) => !mention.addendum && mention.id === reportId),
-  );
-}
-
-/** Every queue item's `source`, live and settled, under `queueEntries`' rules. */
-export function queueSources(read: QueueRead): string[] {
-  return queueEntries(read).map((entry) => entry.source);
 }
 
 /**
@@ -257,23 +151,6 @@ export function unswept(rows: readonly UnsweptRow[], covered: ReadonlySet<string
   return rows.filter(
     (row) => row.ignoredAt === null && (row.idOccurrences > 1 || !covered.has(row.id)),
   );
-}
-
-/**
- * The listing's first line. It counts the ignored rows when there are any, so
- * "nothing left to do" and "three were ignored" are different sentences.
- */
-export function summary(
-  rows: readonly UnsweptRow[],
-  left: readonly UnsweptRow[],
-  since: Date,
-): string {
-  const ignored = rows.filter((row) => row.ignoredAt !== null).length;
-  return [
-    `${rows.length} report(s) since ${since.toISOString()}`,
-    ...(ignored > 0 ? [`${ignored} marked ignored by an admin on /admin/feedback and left out`] : []),
-    `${left.length} named by no note header and no queue item's source.`,
-  ].join("; ");
 }
 
 /** One line per report: enough to find it, classify it and fetch its words, and how many addenda it has. */
@@ -563,19 +440,12 @@ export function addendaCount(addenda: readonly ListedAddendum[], row: { id: stri
 }
 
 /**
- * **One line per uncovered addendum** (plan 261010o, F6): its id and time,
- * where it was written when that is not production, its parent's number and
- * id, and the queue items that cover the parent with the session each went
- * to, so the sweep can hand the addendum to that session. No words.
+ * **One uncovered addendum's line, in the two parts the queue's own goes between**
+ * (plan 261010o, F6): its id and time, where it was written when that is not
+ * production, and its parent's number and id; then how to read the words.
  */
-export function renderUnsweptAddendum(addendum: ListedAddendum, entries: readonly QueueEntry[]): string {
-  /* A bare report id in a queue source cannot identify an owner. Never send
-     an addendum to a session chosen through that id when two owners share it:
-     it may be the other reader's session. The globally unique report number
-     on this line gives the sweep enough context to queue the addendum instead. */
-  const parentAmbiguous = addendum.reportIdOccurrences > 1;
-  const covering = parentAmbiguous ? [] : entriesCovering(entries, addendum.reportId);
-  return [
+export function renderUnsweptAddendum(addendum: ListedAddendum): { about: string; words: string } {
+  const about = [
     ...(addendum.environment === "production"
       ? []
       : [`! NOT WRITTEN IN PRODUCTION (environment: ${addendum.environment})`]),
@@ -583,46 +453,14 @@ export function renderUnsweptAddendum(addendum: ListedAddendum, entries: readonl
     addendum.createdAt.toISOString(),
     `to ${addendum.reportNumber === null ? "" : `#${addendum.reportNumber} `}${addendum.reportId}`,
     ...(addendum.idOccurrences > 1 ? [`id shared by ${addendum.idOccurrences} owners; coverage is ambiguous`] : []),
-    ...(parentAmbiguous
+    ...(addendum.reportIdOccurrences > 1
       ? [`parent report id shared by ${addendum.reportIdOccurrences} owners; queue handoff is ambiguous`]
       : []),
     ...(addendum.reportIgnoredAt === null
       ? []
       : [`report ignored by an admin ${addendum.reportIgnoredAt.toISOString()}`]),
-    covering.length === 0
-      ? parentAmbiguous
-        ? "report queued by no unambiguous item"
-        : "report queued by no item"
-      : covering
-          .map(
-            (entry) =>
-              `report queued as ${entry.id}, ${entry.dispatchedTo === null ? "not dispatched" : `dispatched to ${entry.dispatchedTo}`}`,
-          )
-          .join("; "),
-    `words: npx tsx scripts/feedback-unswept.ts --show ${addendum.reportId}`,
   ].join("  ·  ");
-}
-
-/** The addenda section's first line, in `summary`'s style. */
-export function addendaSummary(addenda: readonly ListedAddendum[], left: readonly ListedAddendum[], since: Date): string {
-  const recent = addenda.filter((one) => one.createdAt.getTime() >= since.getTime()).length;
-  return (
-    `${recent} ${recent === 1 ? "addendum" : "addenda"} since ${since.toISOString()}; ` +
-    `${left.length} named by no note's addenda: header and no queue item's ${ADDENDUM_SOURCE_PREFIX}spya-… source.`
-  );
-}
-
-/**
- * **The listing's last line: both counts, whatever was printed above.** The
- * Overseer read the listing through `tail`, saw only the addenda section, and
- * missed 17 reports (Greg, 2026-10-24). Any tail-trimmed view that retains
- * the last line now carries how many reports and addenda nothing covers.
- */
-export function finalTally(reportsLeft: number, addendaLeft: number | null, since: Date): string {
-  const reports = `${reportsLeft} ${reportsLeft === 1 ? "report" : "reports"}`;
-  const addenda =
-    addendaLeft === null ? "addenda not deployed" : `${addendaLeft} ${addendaLeft === 1 ? "addendum" : "addenda"}`;
-  return `unswept: ${reports}, ${addenda} (since ${since.toISOString()})`;
+  return { about, words: `words: npx tsx scripts/feedback-unswept.ts --show ${addendum.reportId}` };
 }
 
 /**
@@ -645,43 +483,70 @@ export async function readListing(
 }
 
 /**
- * The whole listing as lines, with no I/O: the reports nothing covers, each
- * with its `+N addenda`, then the addenda nothing covers, then `finalTally`.
+ * What `--json` prints. **`shared` means the id alone is ambiguous**, so a reader
+ * may not treat an id-only record as covering it. A change a reader could misread
+ * bumps the schema.
  */
-export function renderListing(
+export interface UnsweptDocument {
+  schema: 1;
+  kind: "feedback-unswept";
+  target: string;
+  since: string;
+  /** Notes whose header could not be read, so cover nothing. */
+  problems: string[];
+  /** Every report since `since`, and how many of them an admin ignored. */
+  read: { reports: number; ignored: number };
+  /** Named by no note and not ignored. */
+  reports: { id: string; shared: boolean; line: string }[];
+  /** Null when production has no table for them yet, which is not "none". */
+  addenda: null | {
+    /** Every addendum since `since`. */
+    read: number;
+    /** Named by no note. */
+    left: { id: string; shared: boolean; reportId: string; reportShared: boolean; about: string; words: string }[];
+  };
+}
+
+export function unsweptDocument(
   read: { reports: readonly UnsweptRow[]; addenda: readonly ListedAddendum[] | null },
   notes: readonly NoteFile[],
-  entries: readonly QueueEntry[],
+  target: string,
   since: Date,
   admin: (ownerId: string) => boolean = isAdmin,
-): string[] {
-  const sources = entries.map((entry) => entry.source);
-  const { covered, problems } = coveredReportIds(notes, sources);
-  const left = unswept(read.reports, covered);
-  const lines = [
-    ...problems.map((problem) => `note header unreadable, so it covers nothing: ${problem}`),
-    summary(read.reports, left, since),
-    ...left.map((row) => renderUnswept(row, admin(row.ownerId), addendaCount(read.addenda ?? [], row))),
-    "",
-  ];
-  if (read.addenda === null) return [...lines, ADDENDA_NOT_DEPLOYED, finalTally(left.length, null, since)];
-  const leftAddenda = unsweptAddenda(read.addenda, coveredAddendumIds(notes, sources), since);
-  return [
-    ...lines,
-    addendaSummary(read.addenda, leftAddenda, since),
-    ...leftAddenda.map((one) => renderUnsweptAddendum(one, entries)),
-    finalTally(left.length, leftAddenda.length, since),
-  ];
+): UnsweptDocument {
+  const { covered, problems } = coveredReportIds(notes);
+  return {
+    schema: 1,
+    kind: "feedback-unswept",
+    target,
+    since: since.toISOString(),
+    problems,
+    read: { reports: read.reports.length, ignored: read.reports.filter((row) => row.ignoredAt !== null).length },
+    reports: unswept(read.reports, covered).map((row) => ({
+      id: row.id,
+      shared: row.idOccurrences > 1,
+      line: renderUnswept(row, admin(row.ownerId), addendaCount(read.addenda ?? [], row)),
+    })),
+    addenda:
+      read.addenda === null
+        ? null
+        : {
+            read: read.addenda.filter((one) => one.createdAt.getTime() >= since.getTime()).length,
+            left: unsweptAddenda(read.addenda, coveredAddendumIds(notes), since).map((one) => ({
+              id: one.id,
+              shared: one.idOccurrences > 1,
+              reportId: one.reportId,
+              reportShared: one.reportIdOccurrences > 1,
+              ...renderUnsweptAddendum(one),
+            })),
+          },
+  };
 }
 
 async function list(since: Date): Promise<number> {
-  /* The queue before production: a queue that cannot be read stops the run
-     before anything is printed that could be taken as the list. */
-  const entries = queueEntries(readQueue(queueRoot()));
   const notes = readNotes();
   const { target, read } = await readProductionTogether((query) => readListing(query, since));
-  console.log(`Target: ${target}`);
-  for (const line of renderListing(read, notes, entries, since)) console.log(line);
+  process.stdout.write(`${JSON.stringify(unsweptDocument(read, notes, target, since))}\n`);
   return 0;
 }
 
@@ -760,12 +625,22 @@ export function renderShown(
 type Command = { kind: "list"; since: Date } | { kind: "show"; report: ReportRef };
 
 export function parseCommand(argv: readonly string[], now: Date = new Date()): Command {
-  const [flag, value, ...rest] = argv;
-  if (flag === undefined) return { kind: "list", since: parseSince("30d", now) };
-  if (rest.length > 0 || value === undefined) {
-    throw new Error("usage: feedback-unswept.ts [--since 30d | 12h | <ISO date>] | --show spya-xxxxxx | --show 212");
+  if (argv[0] === "--json") {
+    if (argv.length === 1) return { kind: "list", since: parseSince("30d", now) };
+    if (argv.length === 3 && argv[1] === "--since") return { kind: "list", since: parseSince(argv[2] ?? "", now) };
   }
-  if (flag === "--since") return { kind: "list", since: parseSince(value, now) };
+  const [flag, value, ...rest] = argv;
+  /* What this command was until the Overseer's queue left the app. Listing without
+     the queue would hand out reports somebody is already on. */
+  if (flag === undefined || flag === "--since") {
+    throw new Error(
+      "this no longer prints the list: the Overseer's queue covers reports too, and the app cannot read it. " +
+        "Run the control plane's overseer-feedback.ts, with the same --since: docs/project/feedback-reports.md § Where the queue lives",
+    );
+  }
+  if (rest.length > 0 || value === undefined) {
+    throw new Error("usage: feedback-unswept.ts --json [--since 30d | 12h | <ISO date>] | --show spya-xxxxxx | --show 212");
+  }
   if (flag === "--show") {
     const report = parseReportRef(value);
     if (report === null) throw new Error(`not a report id or number: ${JSON.stringify(value)}`);

@@ -34,20 +34,17 @@ const CONTROL_PLANE_CODE =
  */
 const CROSSINGS: Record<string, { reaches: readonly string[]; why: string }> = {
   /* The app's suite, reaching the control plane. */
-  "tests/changelog-before-deploy.test.ts": { reaches: ["scripts/run-claude.ts"], why: "release notes spawn the wrapper by path; the forwarder of slice 1b answers it" },
   "tests/dictation-codes.test.ts": { reaches: ["tools/"], why: "one [mic-…] code must mean one thing in both programs; each repo keeps its own scan after Stage 2" },
   "tests/doc-links.test.ts": { reaches: ["infra/hetzner/README.md"], why: "that README is one of the docs whose links are checked" },
-  "tests/feedback-unswept.test.ts": { reaches: ["tools/overseer/idea-queue.ts"], why: "scripts/feedback-unswept.ts reads the Overseer's queue; its owner is undecided" },
-  "tests/helpers/scrub-secrets.ts": { reaches: ["scripts/subagent-cli.ts"], why: "isSecretName, used by every lane; a leaf the app should own a copy of" },
   "tests/no-undeclared-spend.test.ts": { reaches: ["scripts/gjd-remote-env.ts", "scripts/gjd-remote.ts", "scripts/overseer-activate.ts", "scripts/overseer.ts", "scripts/run-claude.ts", "tools/fleet/describe.ts", "tools/overseer/accounts.ts", "tools/overseer/attention-classify.ts", "tools/overseer/attention-cli.ts", "tools/overseer/codex-auth.ts", "tools/overseer/launchers.ts"], why: "the spend register covers the whole tree; the control plane needs its own at Stage 2" },
-  "tests/test-workers-hold-no-secrets.test.ts": { reaches: ["scripts/subagent-cli.ts"], why: "isSecretName again" },
   "tests/vitest-memory-admission.test.ts": { reaches: ["infra/hetzner/provision.sh"], why: "the app sets a value that provisioning writes; Stage 2 leaves the box's half with provisioning" },
   "tests/vitest-worker-caps.test.ts": { reaches: ["infra/hetzner/provision.sh"], why: "the app sets a value that provisioning writes; Stage 2 leaves the box's half with provisioning" },
   "tests/worktree-roots.test.ts": { reaches: ["infra/hetzner/provision.sh"], why: "the app sets a value that provisioning writes; Stage 2 leaves the box's half with provisioning" },
-  "tests/worktree-sweep-daily.test.ts": { reaches: ["scripts/box-notify.ts"], why: "the sweep tells the Overseer through the box's notifier" },
 
   /* The control plane's suite, reaching the app. */
   "tests/app-commands.test.ts": { reaches: ["admission-journal.ts", "scripts/admission-report.ts", "scripts/readiness-report.ts", "tools/readiness/readiness-store.ts", "tools/readiness/readiness.ts"], why: "the contract between the two, run end to end; the app's half is tests/app-report-commands.test.ts" },
+  "tests/box-commands.test.ts": { reaches: ["scripts/worktree-sweep-notify.ts", "tools/readiness/box-health.ts"], why: "the other direction of the same contract: the app's own parsers read what box-notify and box-health-report print" },
+  "tests/overseer-feedback.test.ts": { reaches: ["scripts/feedback-unswept.ts"], why: "the app's own code makes the documents the sweep's list is built from" },
   "tests/fleet-actions-route.test.ts": { reaches: ["scripts/worktree-roots.ts"], why: "where worktrees live is the app's rule, and the dashboard and recovery apply it; Stage 2 asks or copies" },
   "tests/overseer-recovery-view.test.ts": { reaches: ["scripts/worktree-roots.ts"], why: "where worktrees live is the app's rule, and the dashboard and recovery apply it; Stage 2 asks or copies" },
   "tests/fleet-admission-explain.test.ts": { reaches: ["vitest-admission.ts"], why: "explains the app's real refusals, so it takes them from the app" },

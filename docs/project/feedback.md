@@ -636,7 +636,7 @@ box shows again.
   list's own snapshot, counted with its report against `FEEDBACK_LIST_BYTES`. A browser that finds
   no `addenda` key (a server from before) shows none and offers no box.
 - **What agents see.** `feedback-reporter.ts` and `feedback-unswept.ts --show` print a report's
-  addenda under its words, from the production rows; `feedback-unswept.ts` lists every addendum
+  addenda under its words, from the production rows; the sweep's list has every addendum
   nothing covers yet, so one written after the sweep took its report is not lost
   ([feedback-reports.md § An addendum](feedback-reports.md#an-addendum-to-a-report-already-taken)).
 - **An addendum is not a report**: never in Sentry, `/admin/feedback`, the endings map or a shipped
@@ -1134,7 +1134,7 @@ stamp. The report itself is never edited. It is the only write on the page
 gate as the reads).
 
 **What it does is take the report out of the agents' queue**: `scripts/feedback-unswept.ts` drops a
-marked row and says how many it dropped ([feedback-reports.md § Where the queue lives](feedback-reports.md#where-the-queue-lives)).
+marked row, and the sweep's list says how many were dropped ([feedback-reports.md § Where the queue lives](feedback-reports.md#where-the-queue-lives)).
 Nothing a reader sees changes. The Earlier tab's shipped status comes from the notes, as before,
 and Sentry's copy is untouched. An admin's own Earlier tab is the one exception, since 2026-10-07:
 it shows their ignored report as *Set aside*

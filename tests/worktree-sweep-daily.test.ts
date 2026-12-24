@@ -1,7 +1,6 @@
 /**
  * What the daily worktree sweep says to the Overseer, and that it says it once.
- * The app's half of what tests/box-jobs.test.ts used to hold: the sweep removes
- * this repo's worktrees, and borrows the box's notifier to say so.
+ * How it reaches the control plane's notifier is tests/control-plane.test.ts.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,41 +8,31 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { FetchLike } from "../scripts/box-notify.js";
-import { deliverSweepPending, NAMED_MAX, queueSweepMessage, sweepMessage, unowned, unownedToSay, withoutUndelivered } from "../scripts/worktree-sweep-daily.js";
+import { deliverSweepPending, NAMED_MAX, queueSweepMessage, type StoredSweepState, sweepMessage, unowned, unownedToSay, withoutUndelivered } from "../scripts/worktree-sweep-daily.js";
 import type { SweepOutcome } from "../scripts/worktree-sweep.js";
+import type { NotifyOutcome, Prepared, SweepEnvelope, SweepNotifier } from "../scripts/worktree-sweep-notify.js";
 
-const NOW_ISO = "2026-10-10T02:00:00.000Z";
-const NOW = Date.parse(NOW_ISO);
-
-const overseer = {
-  id: "$2514",
-  name: "Overseer",
-  paneId: "%2517",
-  panePid: 4039570,
-  claudeSessionId: "af18a711-60cd-41c7-a02c-401f88fdfb74",
-  status: { kind: "working" },
-  role: { kind: "overseer" },
-};
-const SNAPSHOT = { schema: 1, error: null, collectedAt: NOW_ISO, servedAt: NOW_ISO, rows: [overseer] };
-
-type Answer = "throw" | { status: number; body: unknown };
-
-/** A fetch that serves the snapshot for GET /api/state and the scripted answers, in order, for each POST. */
-function scriptedFetch(posts: Answer[], state: Answer = { status: 200, body: SNAPSHOT }): { fetch: FetchLike; posted: string[] } {
-  const posted: string[] = [];
-  const fetch: FetchLike = async (url, init) => {
-    const answer = url.endsWith("/api/state") ? state : posts.shift();
-    if (init?.method === "POST") posted.push(init.body ?? "");
-    if (answer === undefined) throw new Error("the script ran out of answers");
-    if (answer === "throw") throw new Error("socket hang up");
-    return { status: answer.status, text: async () => JSON.stringify(answer.body) };
+/** A notifier that answers `prepare` with a new envelope each time, and `post` from the script, in order. */
+function scripted(posts: NotifyOutcome[], prepared?: Prepared): { notify: SweepNotifier; posted: SweepEnvelope[]; texts: string[] } {
+  const posted: SweepEnvelope[] = [];
+  const texts: string[] = [];
+  return {
+    posted,
+    texts,
+    notify: {
+      prepare(text) {
+        texts.push(text);
+        return prepared ?? { kind: "ready", envelope: { text, requestId: `rq-${texts.length}` }, to: "Overseer" };
+      },
+      post(envelope) {
+        posted.push(envelope);
+        const answer = posts.shift();
+        if (answer === undefined) throw new Error("the script ran out of answers");
+        return answer;
+      },
+    },
   };
-  return { fetch, posted };
 }
-
-const SENT = { status: 200, body: { ok: true, op: "message", verified: {}, sent: [["send-keys", "-t", "%2517", "-l", "--", "x"]] } };
-const replay = (state: string, pending = false) => ({ status: 200, body: { ok: true, op: "receipt", replay: true, receipt: { state, pending } } });
 
 describe("worktree-sweep-daily", () => {
   const removed = (name: string): SweepOutcome => ({ kind: "removed", name, steps: ["removed"] });
@@ -99,35 +88,52 @@ describe("worktree-sweep-daily", () => {
     expect(sweepMessage(many, [])).toContain(", and 3 more");
   });
 
-  it("persists the sweep's exact envelope and reuses it after an uncertain post", async () => {
+  function inScratch(body: (file: string, onDisk: () => StoredSweepState) => void): void {
     const dir = mkdtempSync(path.join(tmpdir(), "sweep-delivery-"));
+    const file = path.join(dir, "state.json");
     try {
-      const file = path.join(dir, "state.json");
-      const { fetch, posted } = scriptedFetch(["throw", replay("keys-submitted")]);
-      const first = await queueSweepMessage(file, { seen: [], said: [] }, "needs judging", { seen: ["a"], said: ["a"] }, { fetch, now: () => NOW, tries: 1, gapMs: 0 }, () => {});
-      expect(first.outcome.kind).toBe("uncertain");
-      const onDisk = JSON.parse(readFileSync(file, "utf8"));
-      expect(onDisk.pending.phase).toBe("ready");
-      const second = await deliverSweepPending(file, onDisk, { fetch, tries: 1, gapMs: 0 }, () => {});
-      expect(second.outcome.kind).toBe("sent");
-      expect(posted).toHaveLength(2);
-      expect(posted[1]).toBe(posted[0]);
-      expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ seen: ["a"], said: ["a"], pending: null });
+      body(file, () => JSON.parse(readFileSync(file, "utf8")) as StoredSweepState);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+  const BEFORE = { seen: [], said: [] };
+  const AFTER = { seen: ["a"], said: ["a"] };
+
+  it("persists the sweep's exact envelope and reuses it after an uncertain post", () => {
+    inScratch((file, onDisk) => {
+      const { notify, posted, texts } = scripted([{ kind: "uncertain", why: "no answer" }, { kind: "sent", to: "Overseer" }]);
+      const said: string[] = [];
+      const first = queueSweepMessage(file, BEFORE, "needs judging", AFTER, notify, (line) => said.push(line));
+      expect(first.outcome.kind).toBe("uncertain");
+      expect(said).toEqual(["delivery to the Overseer UNCERTAIN — no answer"]);
+      expect(onDisk().pending?.phase).toBe("ready");
+      const second = deliverSweepPending(file, onDisk(), notify, () => {});
+      expect(second.outcome.kind).toBe("sent");
+      expect(texts).toEqual(["needs judging"]);
+      expect(posted).toHaveLength(2);
+      expect(JSON.stringify(posted[1])).toBe(JSON.stringify(posted[0]));
+      expect(onDisk()).toEqual({ ...AFTER, pending: null });
+    });
   });
 
-  it("does not post a sweep message when its pending intent cannot be written", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "sweep-delivery-"));
-    try {
-      const blocker = path.join(dir, "not-a-directory");
-      writeFileSync(blocker, "x");
-      const { fetch, posted } = scriptedFetch([SENT]);
-      await expect(queueSweepMessage(path.join(blocker, "state.json"), { seen: [], said: [] }, "x", { seen: [], said: [] }, { fetch }, () => {})).rejects.toThrow();
+  it("keeps a message nobody could be addressed about, says so, and consumes nothing", () => {
+    inScratch((file, onDisk) => {
+      const { notify, posted } = scripted([], { kind: "not-sent", why: "no dashboard" });
+      const said: string[] = [];
+      expect(queueSweepMessage(file, BEFORE, "needs judging", AFTER, notify, (line) => said.push(line)).outcome.kind).toBe("not-sent");
+      expect(said).toEqual(["NOT told the Overseer, nothing typed — no dashboard"]);
       expect(posted).toEqual([]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+      expect(onDisk()).toEqual({ ...BEFORE, pending: { phase: "waiting", text: "needs judging", after: AFTER } });
+    });
+  });
+
+  it("does not post a sweep message when its pending intent cannot be written", () => {
+    inScratch((file) => {
+      writeFileSync(file, "x");
+      const { notify, posted, texts } = scripted([]);
+      expect(() => queueSweepMessage(path.join(file, "state.json"), BEFORE, "x", BEFORE, notify, () => {})).toThrow();
+      expect([posted, texts]).toEqual([[], []]);
+    });
   });
 });

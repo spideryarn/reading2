@@ -172,13 +172,7 @@ function started(over: Partial<StartedRecord> = {}): StartedRecord {
 const reading = (record: FinishedRecord | StartedRecord, alive = false): Reading =>
   resolveRecord(record, NOW_MS, () => alive);
 
-const healthy = {
-  load: { kind: "value", load1: 2, load5: 2, load15: 2, cores: 16, ratio1: 0.125 } as const,
-  memory: { kind: "value", totalBytes: 32 * GB, availableBytes: 20 * GB, availableFraction: 0.625 } as const,
-  swap: { kind: "value", totalBytes: 16 * GB, usedBytes: 2 * GB, usedFraction: 0.125, areas: 1 } as const,
-  disk: { kind: "value", totalKiB: 1000, usedKiB: 400, availableKiB: 600, usePercent: 40 } as const,
-  swapActivity: { kind: "skipped" } as const,
-};
+const healthy: TickInput["health"] = { level: "ok", reasons: ["load, memory and swap all look fine"] };
 
 function knownDev(sha: string): Extract<TickInput["dev"], { kind: "known" }> {
   return {
@@ -469,15 +463,9 @@ describe("decideTick", () => {
     expect(decideTick(input()).kind).toBe("run");
   });
 
-  it("skips when the box's own health verdict is not ok, quoting its reason", () => {
-    const strained = {
-      ...healthy,
-      load: { kind: "value", load1: 48, load5: 40, load15: 32, cores: 16, ratio1: 3 } as const,
-    };
-    const decision = decideTick(input({ health: strained }));
-    expect(decision.kind).toBe("skip");
-    expect(decision.kind === "skip" && decision.why).toContain("Box health is strained:");
-    expect(decision.kind === "skip" && decision.why).toContain("over 2x the 16 cores");
+  it.each(["strained", "critical", "unknown"] as const)("skips when the control plane calls the box %s, quoting its reasons", (level) => {
+    const decision = decideTick(input({ health: { level, reasons: ["load is over 2x the 16 cores", "swap is 91% full"] } }));
+    expect(decision).toEqual({ kind: "skip", why: `Box health is ${level}: load is over 2x the 16 cores; swap is 91% full.` });
   });
 
   it("skips when the database gate failed, quoting the box problem", () => {

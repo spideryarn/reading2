@@ -4,7 +4,7 @@
  *
  *     ~/.fleet-readiness/runs/<startedAtEpochMs>-<runId>.json
  *
- * Written with `writeAtomically` from `tools/overseer/jsonl.ts`: a sibling temp
+ * Written with `writeAtomically` (write-atomically.ts): a sibling temp
  * file, `fsync`, `rename` into place, and a **best-effort** `fsync` of the
  * directory — that last one is swallowed if the platform will not let you open a
  * directory for reading, so what is guaranteed here is that a reader sees either
@@ -61,7 +61,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs"
 import { hostname } from "node:os";
 import { isAbsolute, join } from "node:path";
 
-import { writeAtomically } from "../overseer/jsonl.js";
+import { writeAtomically } from "./write-atomically.js";
 import {
   parseRunRecord,
   resolveRecord,

@@ -37,6 +37,7 @@ import path from "node:path";
 
 import { parseChangelog, parsePending, type PendingRelease } from "../../src/changelog.js";
 import { isMain } from "../../src/is-main.js";
+import { controlPlaneScript } from "../control-plane.js";
 import { LockHeldError, takeLockFile } from "../lockfile.js";
 import { RELEASE_LOCK_FILE } from "../release-lock.js";
 import { main as changelog, Refused } from "./changelog.js";
@@ -215,6 +216,8 @@ async function prepare(cwd: string): Promise<void> {
     log(cwd, `nothing a reader would see up to ${tip.slice(0, 8)} — pending is null`);
     if (pendingNow(cwd).trim() !== "null") writeFileSync(path.join(cwd, PENDING_FILE), "null\n");
   } else {
+    const wrapper = controlPlaneScript("run-claude.ts");
+    if (!wrapper.ok) throw new Stop(`cannot start the model stages: ${wrapper.why}`);
     log(cwd, `${upcoming.release_commits} release commits up to ${tip.slice(0, 8)} — model stages, work ${work}`);
     const before = pendingNow(cwd);
     const prompt = readFileSync(path.join(cwd, "scripts/changelog/prepare-prompt.md"), "utf8")
@@ -226,9 +229,9 @@ async function prepare(cwd: string): Promise<void> {
     /* The box's default login, the one the changelog job has always run under. */
     delete env.CLAUDE_CONFIG_DIR;
     const agent = spawnSync(
-      "npx",
+      wrapper.value.cmd,
       [
-        "tsx", "scripts/run-claude.ts", "--model", "opus", "--effort", "high", "--access", "write",
+        ...wrapper.value.args, "--model", "opus", "--effort", "high", "--access", "write",
         "--tools", "Read,Grep,Glob,Bash,Edit,Write,TodoWrite,Agent",
         "--timeout-minutes", "240", "--prompt-file", promptFile,
         "--output", path.join(work, "debrief.md"), "--activity-log", path.join(work, "activity.jsonl"),

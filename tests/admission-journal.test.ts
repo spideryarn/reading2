@@ -618,13 +618,7 @@ describe("the admission refusal journal", () => {
       runnerTree: { kind: "known", sha: "3".repeat(40), branch: "readiness-checks", dirty: false },
       history: { readings: [], unreadable: [] },
       admission: lowMemory,
-      health: {
-        load: { kind: "value", load1: 2, load5: 2, load15: 2, cores: 16, ratio1: 0.125 },
-        memory: { kind: "value", totalBytes: 32 * GB, availableBytes: 20 * GB, availableFraction: 0.625 },
-        swap: { kind: "value", totalBytes: 16 * GB, usedBytes: 2 * GB, usedFraction: 0.125, areas: 1 },
-        disk: { kind: "value", totalKiB: 1000, usedKiB: 400, availableKiB: 600, usePercent: 40 },
-        swapActivity: { kind: "skipped" },
-      },
+      health: { level: "ok", reasons: ["load, memory and swap all look fine"] },
       databaseProblem: null,
     };
     const admissionSkip = decideTick(base);
