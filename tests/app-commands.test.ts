@@ -160,13 +160,13 @@ describe("the real commands, through the tool's readers", () => {
     expect(answer).toMatchObject({
       ok: true,
       value: {
-        streak: { kind: "known", head: { kind: "red" }, lastReady: null },
+        streak: { kind: "known", head: { kind: "not-ready" }, lastReady: null },
         notReleasePaths: ["src/web/changelog-versions.ndjson", "src/web/changelog-pending.json"],
       },
     });
   }, 60_000);
 
-  it("says ready, with runs its reader accepts as evidence, when dev has passed", async () => {
+  it("says ready when dev has passed", async () => {
     const passed = { outcome: "pass", exit: 0, failedTestFiles: null } as const;
     record(finished(passed));
     record(finished({ ...passed, runId: "aabbccddeef0", check: "typecheck", counts: { kind: "typecheck", projects: null, errors: null } }));
@@ -229,8 +229,8 @@ const FAILURES: readonly (readonly [string, () => AppTargetReading, RegExp])[] =
   ["a non-zero exit", () => standIn("echo 'the store is on fire' >&2; exit 3"), /the store is on fire/],
   ["bad JSON", () => standIn("echo '{\"schema\":1,'"), /did not print one JSON document/],
   ["nothing at all", () => standIn("exit 0"), /did not print one JSON document/],
-  ["an unknown version", () => standIn("echo '{\"schema\":2}'"), /schema 2 and this build reads 1/],
-  ["another document", () => standIn("echo '{\"schema\":1,\"kind\":\"weather\"}'"), /"weather"/],
+  ["an unknown version", () => standIn("echo '{\"schema\":99}'"), /schema 99 and this build reads \d$/],
+  ["another document", () => standIn('case "$1" in *readiness*) v=2 ;; *) v=1 ;; esac; echo "{\\"schema\\":$v,\\"kind\\":\\"weather\\"}"'), /"weather"/],
   ["a timeout", () => standIn("exec sleep 3"), /deadline/],
   ["too much output", () => standIn("yes x | head -c 9000"), /2000|bytes/],
 ];
@@ -289,7 +289,7 @@ describe("every way of not getting an answer", () => {
   }, 60_000);
 
   it("refuses an answer about another commit", () => {
-    const doc = { schema: 1, kind: "readiness-streak", devSha: "b".repeat(40), store: { kind: "absent", dir: "/s" }, windowMs: 1, streak: { kind: "unknown", why: "x" }, notReleasePaths: ["a"] };
+    const doc = { schema: 2, kind: "readiness-streak", devSha: "b".repeat(40), store: { kind: "absent", dir: "/s" }, windowMs: 1, streak: { kind: "unknown", why: "x" }, notReleasePaths: ["a"] };
     expect(parseStreakReport(doc, "b".repeat(40)).ok).toBe(true);
     expect(parseStreakReport(doc, SHA)).toMatchObject({ ok: false, why: expect.stringContaining(`not ${SHA}`) });
   });
@@ -410,7 +410,7 @@ describe("the watchdog's deploy check, asking the app", () => {
       askStreak: async () => ({
         ok: true,
         tookMs: 1,
-        value: { store: { kind: "open", dir: "/s" }, windowMs: HOUR, streak: { kind: "known", head: { kind: "ready", sha: SHA, evidence: [] }, lastReady: null }, notReleasePaths: ["notes/shipped.json"] },
+        value: { store: { kind: "open", dir: "/s" }, windowMs: HOUR, streak: { kind: "known", head: { kind: "ready", sha: SHA }, lastReady: null }, notReleasePaths: ["notes/shipped.json"] },
       }),
     });
     expect(check).toMatchObject({ state: "ok", detail: expect.stringContaining("1 changelog bookkeeping") });

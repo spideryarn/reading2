@@ -28,7 +28,7 @@ import { openReadinessStoreForRead, storeStateOf, type ReadOnlyStore, type Store
 import { READINESS_WINDOW_MS, readReadinessStreak, type ReadinessStreak } from "../tools/readiness/readiness-streak.js";
 import { NOT_RELEASE_PATHS } from "./changelog/release-paths.js";
 
-export const READINESS_REPORT_SCHEMA = 1;
+export const READINESS_REPORT_SCHEMA = 2;
 
 export type ReadinessSnapshotReport = {
   schema: typeof READINESS_REPORT_SCHEMA;

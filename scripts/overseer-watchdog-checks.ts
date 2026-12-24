@@ -342,10 +342,10 @@ function describeStreak(streak: ReadinessStreak, nowMs: number, windowMs: number
   const { head, lastReady } = streak;
   if (head.kind === "ready") return "dev's head is ready to deploy";
   const headLine =
-    head.kind === "red"
+    head.kind === "not-ready"
       ? `dev's head has been red for at least ${hours(nowMs - head.sinceMs, true)} hours (${head.why})`
       : `dev's head is not yet shown ready (${head.why})`;
-  const ended = { failed: "when it failed a rerun", moved: "when dev moved past it", "last-seen": "when it was last seen" } as const;
+  const ended = { "not-ready": "when it failed a rerun", unknown: "when a later run left it undecided", moved: "when dev moved past it", "last-seen": "when it was last seen" } as const;
   const passLine =
     lastReady === null
       ? `the readiness loop has passed no dev commit in the last ${hours(windowMs)} hours`

@@ -6,7 +6,7 @@
  */
 import { primaryCheckout } from "./readiness-git.js";
 import { openReadinessStoreForRead, type ReadOnlyStore } from "./readiness-store.js";
-import { readinessVerdict, type Evidence } from "./readiness-verdict.js";
+import { readinessVerdict } from "./readiness-verdict.js";
 import { readinessRunnerPath, type Reading } from "./readiness.js";
 
 const HOUR = 60 * 60_000;
@@ -32,22 +32,26 @@ export type ReadinessStreak =
       lastReady: ReadyInterval | null;
     };
 
-export type ReadyInterval = { sha: string; untilMs: number; how: "failed" | "moved" | "last-seen" };
+/** A commit readinessVerdict called ready, when it last did, and why it stopped: what that said next, or that dev moved. */
+export type ReadyInterval = { sha: string; untilMs: number; how: "not-ready" | "unknown" | "moved" | "last-seen" };
 
+/**
+ * **readinessVerdict's answer about dev's head, and nobody else's**: `kind` is the
+ * kind it gave. What counts as a pass is decided there and nowhere after it.
+ */
 export type HeadReadiness =
-  /** With the runs behind it, so a reader can hold the claim against them. */
-  | { kind: "ready"; sha: string; evidence: Evidence[] }
+  | { kind: "ready"; sha: string }
   /**
    * `sinceMs` is the first observation in the head's ongoing red interval: a
    * lower bound, since the store has no record of when origin/dev moved.
    */
-  | { kind: "red"; why: string; sinceMs: number }
+  | { kind: "not-ready"; sha: string; why: string; sinceMs: number }
   /**
    * Not shown either way yet — usually a head the loop has not reached. That
    * is the ordinary state for half an hour after every push, so it is not an
    * input failure and does not make the check unknown.
    */
-  | { kind: "unsettled"; why: string };
+  | { kind: "unknown"; sha: string; why: string };
 
 /**
  * Replay the shared verdict over chronological prefixes, grouping equal times
@@ -93,14 +97,14 @@ export function readinessStreak(
 
   let head: HeadReadiness;
   const now = readinessVerdict({ readings: ordered, devSha, caveat: "", unreadable: 0 });
-  if (now.kind === "ready") head = { kind: "ready", sha: now.sha, evidence: now.evidence };
-  else if (now.kind === "unknown") head = { kind: "unsettled", why: now.why };
+  if (now.kind === "ready") head = { kind: "ready", sha: now.sha };
+  else if (now.kind === "unknown") head = { kind: "unknown", sha: devSha, why: now.why };
   else {
     let sinceMs: number | null = null;
     replay(ordered, devSha, (verdict, atMs) => {
       sinceMs = verdict.kind === "not-ready" ? (sinceMs ?? Math.min(atMs, nowMs)) : null;
     });
-    head = { kind: "red", why: now.failing.map((e) => `${e.check}: ${e.why}`).join("; "), sinceMs: sinceMs ?? nowMs };
+    head = { kind: "not-ready", sha: now.sha, why: now.failing.map((e) => `${e.check}: ${e.why}`).join("; "), sinceMs: sinceMs ?? nowMs };
   }
 
   return { kind: "known", head, lastReady: head.kind === "ready" ? null : lastReadyInterval(ordered) };
@@ -112,8 +116,8 @@ const shaOf = (r: Reading): string | null => (r.record.treeAtStart.kind === "kno
  * The ready interval that ended most recently, over all commits the loop ran.
  *
  * Each commit's verdict is replayed over its own readings, so a later failure
- * cannot erase the time it was ready. An interval ends when the commit fails
- * again, or when dev moves on — seen as the loop's first run on another commit
+ * cannot erase the time it was ready. An interval ends when the commit is
+ * ready no longer, or when dev moves on — seen as the loop's first run on another commit
  * after it became ready, since the loop only ever tests dev's head. One with
  * no later evidence either way ends at the newest reading: it was still ready
  * then, and nothing says for how much longer.
@@ -129,13 +133,13 @@ function lastReadyInterval(ordered: readonly Reading[]): ReadyInterval | null {
   let best: ReadyInterval | null = null;
   for (const [sha, list] of bySha) {
     let fromMs: number | null = null;
-    let end: { untilMs: number; how: "failed" | "moved" | "last-seen" } | null = null;
+    let end: Omit<ReadyInterval, "sha"> | null = null;
     replay(list, sha, (verdict, atMs) => {
       if (verdict.kind === "ready") {
         if (fromMs === null) fromMs = atMs;
         end = null;
       } else if (fromMs !== null) {
-        end = { untilMs: atMs, how: "failed" };
+        end = { untilMs: atMs, how: verdict.kind };
         fromMs = null;
       }
     });
@@ -144,7 +148,7 @@ function lastReadyInterval(ordered: readonly Reading[]): ReadyInterval | null {
       const next = ordered.find((r) => shaOf(r) !== null && shaOf(r) !== sha && Date.parse(r.record.startedAt) >= readyFrom);
       end = next !== undefined ? { untilMs: Date.parse(next.record.startedAt), how: "moved" } : { untilMs: newestMs, how: "last-seen" };
     }
-    const ended: { untilMs: number; how: "failed" | "moved" | "last-seen" } | null = end;
+    const ended: Omit<ReadyInterval, "sha"> | null = end;
     if (ended !== null && (best === null || ended.untilMs > best.untilMs)) best = { sha, ...ended };
   }
   return best;

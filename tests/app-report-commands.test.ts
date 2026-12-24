@@ -11,6 +11,8 @@ import path from "node:path";
 import { afterAll, expect, it } from "vitest";
 
 import { readinessReport } from "../scripts/readiness-report.js";
+import { openReadinessStore } from "../tools/readiness/readiness-store.js";
+import type { FinishedRecord, RunRecord, StartedRecord } from "../tools/readiness/readiness.js";
 import { git, temporaryCheckout } from "./helpers/temporary-checkout.js";
 
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "app-report-")));
@@ -23,8 +25,7 @@ git(APP, "update-ref", "refs/remotes/origin/dev", "HEAD");
 /** What the control plane allows a snapshot: tools/fleet/app-reports.ts. Node's own default is 1 MiB. */
 const MAX_BYTES = 32 * 1024 * 1024;
 
-function ask(...args: string[]) {
-  const home = mkdtempSync(path.join(scratch, "home-"));
+function ask({ home = mkdtempSync(path.join(scratch, "home-")) }: { home?: string }, ...args: string[]) {
   const run = spawnSync(path.join(APP, "node_modules/.bin/tsx"), args, {
     cwd: APP,
     encoding: "utf8",
@@ -37,16 +38,16 @@ function ask(...args: string[]) {
 
 it("reads no tmux session and no worktree but the ones it is pointed at", () => {
   mkdirSync(path.join(scratch, "worktrees", "a-tree"), { recursive: true });
-  const { snapshot } = JSON.parse(ask("scripts/readiness-report.ts", "snapshot").stdout);
+  const { snapshot } = JSON.parse(ask({}, "scripts/readiness-report.ts", "snapshot").stdout);
   expect(snapshot.diagnostics).toMatchObject({ checkoutsScanned: 2, tmuxWhy: expect.stringContaining(scratch) });
 }, 90_000);
 
 it.each([
-  [["scripts/readiness-report.ts", "snapshot"], { schema: 1, kind: "readiness-snapshot", store: { kind: "absent" } }],
-  [["scripts/readiness-report.ts", "streak", "--dev-sha", "0".repeat(40)], { schema: 1, kind: "readiness-streak", devSha: "0".repeat(40) }],
+  [["scripts/readiness-report.ts", "snapshot"], { schema: 2, kind: "readiness-snapshot", store: { kind: "absent" } }],
+  [["scripts/readiness-report.ts", "streak", "--dev-sha", "0".repeat(40)], { schema: 2, kind: "readiness-streak", devSha: "0".repeat(40) }],
   [["scripts/admission-report.ts"], { schema: 1, kind: "admission", journal: { kind: "directory-absent" } }],
 ])("%s prints one document at the schema its readers know, and writes nothing", (args, document) => {
-  const run = ask(...args);
+  const run = ask({}, ...args);
   expect(run.status, run.stderr).toBe(0);
   expect(JSON.parse(run.stdout)).toMatchObject(document);
   expect(readdirSync(run.home)).toEqual([]);
@@ -63,3 +64,38 @@ it.each([["snapshot"], ["streak", "--dev-sha", "0".repeat(40)]])("%s looks at th
   if (report.kind === "readiness-streak") expect(report.streak).toEqual({ kind: "unknown", why: "the first look failed" });
   else expect(report.snapshot).toMatchObject({ verdict: { kind: "unknown" }, diagnostics: { storeRefused: "the first look failed" } });
 });
+
+/**
+ * **The command is the only judge of ready**, so nothing after it looks again
+ * (Astra's second review of Stage 1, finding 1). Each of these once read as ready to the watchdog.
+ */
+it("calls dev ready on two whole, clean passes, and on nothing that falls short of that", () => {
+  const sha = git(APP, "rev-parse", "HEAD");
+  const tree = { kind: "known", sha, branch: null, dirty: false } as const;
+  const run = (check: "test" | "typecheck", over: Partial<FinishedRecord> = {}): FinishedRecord => ({
+    schema: 1, runId: check === "test" ? "aabbccddeeff" : "aabbccddeef0", startedAt: new Date(Date.now() - 120_000).toISOString(), pid: 1, host: "box", procStartToken: null,
+    cwd: path.join(APP, ".claude/worktrees/readiness-checks"), check, scope: "full", commandLine: null, treeAtStart: tree, source: "wrapper",
+    state: "finished", at: new Date(Date.now() - 60_000).toISOString(), durationMs: 60_000, outcome: "pass", exit: 0,
+    counts: check === "test" ? { kind: "vitest", files: null, tests: null } : { kind: "typecheck", projects: null, errors: null },
+    treeAtEnd: tree, logPath: null, why: null, failedTestFiles: null, ...over,
+  });
+  const started = (): StartedRecord => {
+    const { state: _s, at: _a, durationMs: _d, outcome: _o, exit: _e, counts: _c, treeAtEnd: _t, logPath: _l, why: _w, failedTestFiles: _f, ...common } = run("test");
+    return { ...common, state: "started" };
+  };
+  const verdicts = (records: readonly RunRecord[]): string[] => {
+    const home = mkdtempSync(path.join(scratch, "store-"));
+    const store = openReadinessStore(path.join(home, ".fleet-readiness"));
+    if (store.kind !== "open") throw new Error(store.why);
+    for (const one of records) store.store.put(one);
+    const { snapshot } = JSON.parse(ask({ home }, "scripts/readiness-report.ts", "snapshot").stdout);
+    const { streak } = JSON.parse(ask({ home }, "scripts/readiness-report.ts", "streak", "--dev-sha", sha).stdout);
+    return [snapshot.verdict.kind, streak.head.kind, String(streak.lastReady)];
+  };
+  expect(verdicts([run("test"), run("typecheck")]), "both passed").toEqual(["ready", "ready", "null"]);
+  expect(verdicts([run("test")]), "no typecheck").toEqual(["unknown", "unknown", "null"]);
+  expect(verdicts([started(), run("typecheck")]), "only started").toEqual(["unknown", "unknown", "null"]);
+  expect(verdicts([run("test", { scope: "narrowed" }), run("typecheck")]), "narrowed").toEqual(["unknown", "unknown", "null"]);
+  expect(verdicts([run("test", { treeAtEnd: { ...tree, dirty: true } }), run("typecheck")]), "dirty at the end").toEqual(["unknown", "unknown", "null"]);
+  expect(verdicts([run("test", { outcome: "fail", exit: 1 }), run("typecheck")]), "failed").toEqual(["not-ready", "not-ready", "null"]);
+}, 240_000);

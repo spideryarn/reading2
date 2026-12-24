@@ -218,14 +218,13 @@ describe("readinessStreak", () => {
 
   it("is ready when dev's head has passed both required checks", () => {
     const passed = green(SHA_A, NOW - HOUR);
-    const evidence = passed.map(({ record }) => ({ check: record.check, state: "pass", record, why: "passed on this commit" }));
-    expect(streakOf(passed, SHA_A)).toEqual({ kind: "known", head: { kind: "ready", sha: SHA_A, evidence }, lastReady: null });
+    expect(streakOf(passed, SHA_A)).toEqual({ kind: "known", head: { kind: "ready", sha: SHA_A }, lastReady: null });
   });
 
   it("bounds the head's red time by its own evidence, and says when dev last had a ready commit", () => {
     const readings = [...green(SHA_A, NOW - 17 * HOUR), loopReading(SHA_B, "test", "fail", NOW - 16 * HOUR), loopReading(SHA_C, "test", "fail", NOW - HOUR)];
     const streak = streakOf(readings, SHA_C);
-    expect(streak).toMatchObject({ kind: "known", head: { kind: "red", sinceMs: NOW - HOUR } });
+    expect(streak).toMatchObject({ kind: "known", head: { kind: "not-ready", sinceMs: NOW - HOUR } });
     // A was ready until dev moved past it: the loop's first run on B started a minute before B's finish.
     if (streak.kind === "known") expect(streak.lastReady).toEqual({ sha: SHA_A, untilMs: NOW - 16 * HOUR - 60_000, how: "moved" });
   });
@@ -233,7 +232,7 @@ describe("readinessStreak", () => {
   it("a commit that stayed ready until it failed a rerun counts as deployable until then", () => {
     // GPT Sol: a pass 17 hours ago and a failure an hour ago do not make 17 hours undeployable.
     const readings = [...green(SHA_C, NOW - 17 * HOUR), loopReading(SHA_C, "test", "fail", NOW - HOUR)];
-    expect(streakOf(readings, SHA_C)).toMatchObject({ kind: "known", lastReady: { sha: SHA_C, untilMs: NOW - HOUR, how: "failed" } });
+    expect(streakOf(readings, SHA_C)).toMatchObject({ kind: "known", lastReady: { sha: SHA_C, untilMs: NOW - HOUR, how: "not-ready" } });
   });
 
   it("a later failure does not erase that the commit was ready", () => {
@@ -243,7 +242,7 @@ describe("readinessStreak", () => {
 
   it("a head the loop has not reached is unsettled, not unknown -- it happens after every push", () => {
     const streak = streakOf(green(SHA_A, NOW - 2 * HOUR), SHA_B);
-    expect(streak).toMatchObject({ kind: "known", head: { kind: "unsettled" }, lastReady: { sha: SHA_A, how: "last-seen" } });
+    expect(streak).toMatchObject({ kind: "known", head: { kind: "unknown" }, lastReady: { sha: SHA_A, how: "last-seen" } });
   });
 
   it("does not count a green run made outside the readiness loop's checkout", () => {
@@ -252,36 +251,36 @@ describe("readinessStreak", () => {
       loopReading(SHA_B, "test", "pass", NOW - 2 * HOUR, "/some/worktree"),
       loopReading(SHA_B, "typecheck", "pass", NOW - 2 * HOUR, "/some/worktree"),
     ];
-    expect(streakOf(readings, SHA_B)).toMatchObject({ kind: "known", head: { kind: "unsettled" }, lastReady: { sha: SHA_A } });
+    expect(streakOf(readings, SHA_B)).toMatchObject({ kind: "known", head: { kind: "unknown" }, lastReady: { sha: SHA_A } });
   });
 
   it("starts the red bound with its first observed failure, and invents no ready commit", () => {
     expect(streakOf([loopReading(SHA_B, "test", "fail", NOW - HOUR)], SHA_B)).toEqual({
       kind: "known",
-      head: { kind: "red", why: expect.any(String), sinceMs: NOW - HOUR },
+      head: { kind: "not-ready", sha: SHA_B, why: expect.any(String), sinceMs: NOW - HOUR },
       lastReady: null,
     });
   });
 
   it("resets the red interval after recovery on the same commit", () => {
     const readings = [loopReading(SHA_C, "test", "fail", NOW - 10 * HOUR), ...green(SHA_C, NOW - 5 * HOUR), loopReading(SHA_C, "test", "fail", NOW - HOUR)];
-    expect(streakOf(readings, SHA_C)).toMatchObject({ head: { kind: "red", sinceMs: NOW - HOUR } });
+    expect(streakOf(readings, SHA_C)).toMatchObject({ head: { kind: "not-ready", sinceMs: NOW - HOUR } });
   });
 
   it("keeps a failure sticky during an unsettled rerun", () => {
     const rerun = { ...loopReading(SHA_C, "test", "pass", NOW - HOUR), state: "void" as const, why: "process ended without a verdict" };
-    expect(streakOf([loopReading(SHA_C, "test", "fail", NOW - 10 * HOUR), rerun], SHA_C)).toMatchObject({ head: { kind: "red", sinceMs: NOW - 10 * HOUR } });
+    expect(streakOf([loopReading(SHA_C, "test", "fail", NOW - 10 * HOUR), rerun], SHA_C)).toMatchObject({ head: { kind: "not-ready", sinceMs: NOW - 10 * HOUR } });
   });
 
   it("an unsettled rerun after green is unsettled, without inventing red time", () => {
     const rerun = { ...loopReading(SHA_C, "test", "pass", NOW - HOUR), state: "void" as const, why: "process ended without a verdict" };
-    expect(streakOf([...green(SHA_C, NOW - 10 * HOUR), rerun], SHA_C)).toMatchObject({ head: { kind: "unsettled" } });
+    expect(streakOf([...green(SHA_C, NOW - 10 * HOUR), rerun], SHA_C)).toMatchObject({ head: { kind: "unknown" } });
   });
 
   it("decomposes whole-check failures using the shared verdict", () => {
     const reading = loopReading(SHA_C, "test", "fail", NOW - HOUR);
     const record: FinishedRecord = { ...(reading.record as FinishedRecord), check: "check", counts: { kind: "check", steps: [{ name: "test", verdict: "failed", gate: "gate", findings: null }, { name: "typecheck", verdict: "clean", gate: "gate", findings: null }] } };
-    expect(streakOf([{ ...reading, record }], SHA_C)).toMatchObject({ head: { kind: "red", sinceMs: NOW - HOUR } });
+    expect(streakOf([{ ...reading, record }], SHA_C)).toMatchObject({ head: { kind: "not-ready", sinceMs: NOW - HOUR } });
   });
 
   it("only accepts the exact runner path, not the same suffix in another repository", () => {
@@ -308,7 +307,7 @@ const knownTrunk = (oldestAgoMs: number | null, undeployed = 3, bookkeeping = 0)
   bookkeeping,
   oldestUndeployed: oldestAgoMs === null ? null : { sha: SHA_B, committedAtMs: NOW - oldestAgoMs },
 });
-const ready: ReadinessStreak = { kind: "known", head: { kind: "ready", sha: SHA_A, evidence: [] }, lastReady: null };
+const ready: ReadinessStreak = { kind: "known", head: { kind: "ready", sha: SHA_A }, lastReady: null };
 
 describe("assessDeployLag", () => {
   it("is ok when production has everything on dev", () => {
@@ -323,14 +322,14 @@ describe("assessDeployLag", () => {
   it("stays ok within the threshold while the loop has not reached dev's new head", () => {
     // After every push, for as long as the loop takes to get there. Calling that
     // unknown would fail the watchdog for half an hour after each push.
-    const unsettled: ReadinessStreak = { kind: "known", head: { kind: "unsettled", why: "nobody has run them here" }, lastReady: null };
+    const unsettled: ReadinessStreak = { kind: "known", head: { kind: "unknown", sha: SHA_A, why: "nobody has run them here" }, lastReady: null };
     expect(assessDeployLag(knownTrunk(HOUR), unsettled, NOW, WINDOW).state).toBe("ok");
   });
 
   it("is unhealthy past 24 hours, and says how long dev has been undeployable", () => {
     const streak: ReadinessStreak = {
       kind: "known",
-      head: { kind: "red", why: "test failed on this commit", sinceMs: NOW - 3 * HOUR },
+      head: { kind: "not-ready", sha: SHA_A, why: "test failed on this commit", sinceMs: NOW - 3 * HOUR },
       lastReady: { sha: SHA_A, untilMs: NOW - 27 * HOUR, how: "moved" },
     };
     const check = assessDeployLag(knownTrunk(27 * HOUR), streak, NOW, WINDOW);
@@ -357,7 +356,7 @@ describe("assessDeployLag", () => {
   });
 
   it("rounds a red lower bound down so it does not overstate the evidence", () => {
-    const streak: ReadinessStreak = { kind: "known", head: { kind: "red", why: "failed", sinceMs: NOW - 14.9 * HOUR }, lastReady: null };
+    const streak: ReadinessStreak = { kind: "known", head: { kind: "not-ready", sha: SHA_A, why: "failed", sinceMs: NOW - 14.9 * HOUR }, lastReady: null };
     expect(assessDeployLag(knownTrunk(30 * HOUR), streak, NOW, WINDOW).detail).toContain("at least 14 hours");
   });
 
