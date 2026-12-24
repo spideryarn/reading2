@@ -85,7 +85,7 @@ export function describeNotify(o: NotifyOutcome): string {
     case "uncertain":
       return `delivery to the Overseer UNCERTAIN — ${o.why}`;
     case "abandoned":
-      return `delivery to the Overseer cannot be confirmed and will not be retried — ${o.why}`;
+      return `delivery to the Overseer cannot be confirmed, and this copy of the message will not be sent again — ${o.why}`;
     default: {
       const unreachable: never = o;
       return String(unreachable);

@@ -117,6 +117,31 @@ describe("worktree-sweep-daily", () => {
     });
   });
 
+  it("sends an abandoned message afresh, since a repeat is harmless and a lost one is never named again", () => {
+    inScratch((file, onDisk) => {
+      const { notify, posted } = scripted([
+        { kind: "uncertain", why: "no answer" },
+        { kind: "abandoned", why: "too old" },
+        { kind: "sent", to: "Overseer" },
+      ]);
+      queueSweepMessage(file, BEFORE, "needs judging", AFTER, notify, () => {});
+      expect(deliverSweepPending(file, onDisk(), notify, () => {}).outcome.kind).toBe("sent");
+      expect(posted.map((e) => (e as { requestId?: string }).requestId)).toEqual(["rq-1", "rq-1", "rq-2"]);
+      expect(onDisk()).toEqual({ ...AFTER, pending: null });
+    });
+  });
+
+  it("keeps an abandoned message when the fresh one cannot be sent, or is abandoned too", () => {
+    for (const last of [{ kind: "not-sent", why: "no box" }, { kind: "abandoned", why: "odd clock" }] as const) {
+      inScratch((file, onDisk) => {
+        const { notify } = scripted([{ kind: "uncertain", why: "no answer" }, { kind: "abandoned", why: "too old" }, last]);
+        queueSweepMessage(file, BEFORE, "needs judging", AFTER, notify, () => {});
+        expect(deliverSweepPending(file, onDisk(), notify, () => {}).outcome.kind).toBe(last.kind);
+        expect(onDisk()).toEqual({ ...BEFORE, pending: { phase: "waiting", text: "needs judging", after: AFTER } });
+      });
+    }
+  });
+
   it("keeps a message nobody could be addressed about, says so, and consumes nothing", () => {
     inScratch((file, onDisk) => {
       const { notify, posted } = scripted([], { kind: "not-sent", why: "no dashboard" });

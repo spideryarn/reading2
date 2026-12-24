@@ -155,6 +155,7 @@ export function deliverSweepPending(
 ): SweepDelivery {
   let pending = state.pending;
   if (pending === null) throw new Error("deliverSweepPending called without a pending message");
+  const resending = pending.phase === "ready";
   if (pending.phase === "waiting") {
     const prepared = notify.prepare(pending.text);
     if (prepared.kind !== "ready") {
@@ -168,12 +169,16 @@ export function deliverSweepPending(
   const outcome = notify.post(pending.envelope, pending.to);
   log(describeNotify(outcome));
   const next: StoredSweepState =
-    outcome.kind === "sent" || outcome.kind === "abandoned"
+    outcome.kind === "sent"
       ? { ...pending.after, pending: null }
-      : outcome.kind === "not-sent"
+      : outcome.kind === "not-sent" || outcome.kind === "abandoned"
         ? { ...state, pending: { phase: "waiting", text: pending.text, after: pending.after } }
         : state;
   writeSweepState(file, next);
+  // `abandoned`: the envelope is past the hour in which the dashboard could say whether it acted. The next
+  // run is a day or two away, so every uncertain message ends here. Say it again: hearing it twice is
+  // harmless, and an in-use tree is only ever named once. Not a loop: the second try starts from "waiting".
+  if (outcome.kind === "abandoned" && resending) return deliverSweepPending(file, next, notify, log);
   return { state: next, outcome };
 }
 
