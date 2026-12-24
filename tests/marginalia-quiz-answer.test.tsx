@@ -757,6 +757,54 @@ describe("right, and time to recall it again", () => {
  * — Greg, 2026-12-20 (spya-z9qkzq, #754)
  */
 describe("a reference answer in the margin", () => {
+  it.each(["disclosure", "evidence"])("Escape from the %s closes the box and restores question focus", async (target) => {
+    await paint();
+    await click(line(1));
+    await click(button(item(1), "Show a reference answer"));
+    const control = target === "disclosure"
+      ? button(item(1), "Hide the reference answer")
+      : item(1).querySelector<HTMLElement>(".quiz-evidence a, .quiz-evidence button")!;
+    act(() => control.focus());
+    await act(async () => {
+      control.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    await settle();
+    expect(box()).toBeNull();
+    expect(document.activeElement).toBe(line(1));
+    await click(line(1));
+    expect(reference()).toBeNull();
+  });
+
+  it("keeps arrow keys on the reference controls away from the window's article navigation", async () => {
+    await paint();
+    await click(line(1));
+    await click(button(item(1), "Show a reference answer"));
+    const navigated = vi.fn();
+    window.addEventListener("keydown", navigated);
+    try {
+      const press = (target: HTMLElement, key: string) => {
+        act(() => {
+          target.focus();
+          target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+        });
+      };
+      /* Positive control: prove the window listener sees unclaimed arrows. */
+      press(document.body, "ArrowDown");
+      expect(navigated).toHaveBeenCalledOnce();
+      navigated.mockClear();
+      const controls = [
+        button(item(1), "Hide the reference answer"),
+        item(1).querySelector<HTMLElement>(".quiz-evidence a, .quiz-evidence button")!,
+      ];
+      for (const control of controls) {
+        for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) press(control, key);
+      }
+      expect(navigated).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", navigated);
+    }
+  });
+
   it("is not there until asked for, and leaves the draft alone", async () => {
     await paint();
     expect(margin().textContent).not.toContain("Reference 1.");
@@ -805,5 +853,100 @@ describe("a reference answer in the margin", () => {
 
     await click(ref.querySelector(".quiz-evidence button, .quiz-evidence a")!);
     expect(jumped).toEqual([BLOCK]);
+  });
+
+  it("replaces a revealed batch with a closed box, even when question ids are reused", async () => {
+    await paint();
+    await click(line(1));
+    await click(button(item(1), "Show a reference answer"));
+    expect(reference()).toBe("Reference 1.");
+    server.batchId = "spya-batch2";
+    await act(async () => latestRead!.refresh());
+    await settle();
+    expect(box()).toBeNull();
+    expect(reference()).toBeNull();
+    await click(line(1));
+    expect(reference()).toBeNull();
+    expect(button(item(1), "Show a reference answer").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it.each([0, 6])("does not reveal a reference when a %s-day-old kept answer arrives late", async (age) => {
+    await paint();
+    await click(line(1));
+    server.attempts = [
+      { questionId: Q1, attemptId: "00000000-0000-4000-8000-00000062f0a1", answer: "Kept words.", reply: "Kept mark.", answeredAt: daysAgo(age), recallAfterDays: 3 },
+    ];
+    await act(async () => latestRead!.refresh());
+    await settle();
+    expect(reference()).toBeNull();
+    expect(box()?.value).toBe(age === 0 ? "Kept words." : "");
+    if (age > 0) {
+      await click(showEarlier(margin()));
+      expect(box()?.value).toBe("Kept words.");
+      expect(reference()).toBeNull();
+    }
+    await click(button(item(1), "Show a reference answer"));
+    expect(reference()).toBe("Reference 1.");
+    await click(line(1));
+    await click(line(1));
+    expect(reference()).toBeNull();
+    expect(box()?.value).toBe(age === 0 ? "Kept words." : "");
+  });
+
+  it("allows disclosure while dictating, without changing its binding or dismissing the box", async () => {
+    dictationSupported = true;
+    await paint();
+    await click(item(1).querySelector('button[aria-label="Answer out loud"]')!);
+    const active = toggled[0]!;
+    expect(active.box).toBe(`quiz:${SLUG}:${Q1}`);
+    act(() => active.onChange("Spoken so far."));
+    dictationBusy = true;
+    await paint();
+    await click(button(item(1), "Show a reference answer"));
+    expect(reference()).toBe("Reference 1.");
+    expect(box()?.value).toBe("Spoken so far.");
+    expect(lastField?.keep?.box).toBe(active.box);
+    await act(async () => {
+      button(item(1), "Hide the reference answer").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(box()).not.toBeNull();
+    await click(button(item(1), "Hide the reference answer"));
+    expect(reference()).toBeNull();
+    act(() => active.onChange("Spoken so far. The rest."));
+    expect(box()?.value).toBe("Spoken so far. The rest.");
+    expect(toggled).toHaveLength(1);
+    expect(server.marks).toEqual([]);
+  });
+
+  it("does not interrupt a mark in flight or submit another one", async () => {
+    server.hold = true;
+    await paint();
+    await click(line(1));
+    type(box()!, "Mine.");
+    await click(answerButton(margin()));
+    const answerBox = box();
+    expect(item(1).querySelector('[aria-label="Marking…"]')).not.toBeNull();
+    await click(button(item(1), "Show a reference answer"));
+    expect(reference()).toBe("Reference 1.");
+    await act(async () => {
+      button(item(1), "Hide the reference answer").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(box()).toBe(answerBox);
+    expect(box()?.value).toBe("Mine.");
+    expect(reply()).toBe("A mark of “Mine.”.");
+    await click(button(item(1), "Hide the reference answer"));
+    expect(reference()).toBeNull();
+    expect(item(1).querySelector('[aria-label="Marking…"]')).not.toBeNull();
+    await act(async () => {
+      for (const go of server.release) go();
+    });
+    await settle();
+    expect(item(1).querySelector('[aria-label="Marking…"]')).toBeNull();
+    expect(reply()).toBe("A mark of “Mine.”.");
+    expect(server.marks).toHaveLength(1);
   });
 });

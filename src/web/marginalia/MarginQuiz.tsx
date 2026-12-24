@@ -332,7 +332,21 @@ function Answerable({
               )}
             </div>
             {isOpen && (
-              <div className="marg-quiz-answer" id={`${boxId}-${q.id}`}>
+              // biome-ignore lint/a11y/noStaticElementInteractions: keyboard boundary for the child controls, not a focusable control itself
+              <div
+                className="marg-quiz-answer"
+                id={`${boxId}-${q.id}`}
+                /* The reference disclosure and its evidence take focus too.
+                   Keep their keys inside the box: article navigation listens
+                   on window, and Escape belongs to the whole open box. */
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    closeFromKeyboard(q.id);
+                  }
+                }}
+              >
                 <textarea
                   ref={box}
                   className="marg-quiz-box"
@@ -343,15 +357,7 @@ function Answerable({
                   readOnly={dictate.readOnly}
                   disabled={marking || stale}
                   onChange={(e) => setTyped(e.target.value)}
-                  /* Stopped from bubbling for the band's reason: the article's
-                     ↑/↓ listen on the window (keynav.ts). */
                   onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Escape") {
-                      e.preventDefault();
-                      closeFromKeyboard(q.id);
-                      return;
-                    }
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                       e.preventDefault();
                       dictate.submit();

@@ -506,8 +506,9 @@ Plan [261029i](../plans/261029i-quiz-answered-in-the-margin-with-voice-and-a-qui
 - **The reference answer is in the box too, shut**, since 2026-12-24. Greg, `spya-z9qkzq`: *"provide
   an option to display a reference answer inline in Marginalia mode without having to open Quiz
   mode"*. It is the band's own *Show a reference answer*, at the foot of the box, and it is shut
-  again every time a box opens, so seeing one never shows the next. It is in the box rather than on
-  the question line so that trying comes before looking.
+  again every time a box opens, so seeing one never shows the next. It is in
+  the box, not on the question line, so that trying comes before looking (an agent's choice, not
+  Greg's).
   [261224g](../plans/261224g-a-reference-answer-in-the-margin-s-quiz-box.md).
 - **One press to talk.** A microphone on each question line opens its box and starts listening in
   the same press. The box is rendered synchronously first, because a dictation is bound to the box

@@ -652,6 +652,8 @@ p.marg-shut {
   outline-offset: 2px;
 }
 .marg-quiz-answer .quiz-reference-text { font-size: inherit; line-height: inherit; }
+/* Outweigh the margin note's paragraph reset above. */
+.marg-quiz-answer .quiz-evidence { margin: 0.45rem 0 0; }
 @media (any-pointer: coarse) {
   .marg-quiz-talk { width: 40px; height: 40px; }
   .marg-quiz-more { min-height: 40px; display: inline-flex; align-items: center; }

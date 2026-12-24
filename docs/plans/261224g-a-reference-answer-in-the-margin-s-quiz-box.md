@@ -44,3 +44,21 @@ for the same one reopened; the evidence chip jumps the prose. Then a browser che
 with the margin at its normal width and at its 200px minimum, there also with a coarse pointer (a
 phone never shows the margin: Sol's F1), looking at the wrapped words, the evidence chips and the
 notes below the grown box.
+
+## What happened
+
+Built as planned. Sol's code review
+([review](261224g-a-reference-answer-in-the-margin-s-quiz-box-code-review-sol.md)) found that Escape
+and the arrow keys were handled only in the textarea, so both now belong to the whole box, and that
+the margin's paragraph reset ate the evidence line's gap
+([261224i](../postmortems/261224i-a-reused-subtree-misses-its-host-boundaries.md)).
+
+Browser check, on a real local quiz: hidden before and after the box opens, draft kept, shut again
+on reopening, the chip jumps the prose, the notes below move down without overlap, 40px under a
+finger, readable in both themes, no console errors. Marking in the browser, and a chip to a
+different block, were not tried; the tests cover marking.
+
+Seen, not fixed: with classic (always-visible) scrollbars, between about 620 and 1000px wide, the
+whole margin column runs 5 to 7px past the page's right edge and clips. It affects question text and
+the column's header as well, so it is not this control's; that it predates this change was not
+proved against an older build.
