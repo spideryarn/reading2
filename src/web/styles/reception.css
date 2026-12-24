@@ -56,9 +56,9 @@
   padding: 0 0.7rem 0.7rem;
 }
 
-/* ---- Bibliography | Not cited | Links | Reception | Claims ----
-   Sources' five sub-modes for the owner, four for a visitor (SourcesMode.tsx § SourcesViews; Debate's
-   Reception | Claims until 2026-10-09), drawn with the part-switcher every mode
+/* ---- Sources' chip row ----
+   Which chips the owner and a visitor see is SourcesMode.tsx § SourcesViews' (it was Debate's
+   Reception | Claims until 2026-10-09). Drawn with the part-switcher every mode
    shares (`.summ-views`, `.summ-view-btn`, mode-band.css § the part-switcher),
    so the segmented controls cannot drift apart. The row is the band's head
    (`.band-head`), which already keeps the (i)'s corner clear, in both panels.
@@ -66,10 +66,10 @@
    under the head, `.rcp-controls`, went with that move. */
 /* **Their side padding is this row's own 0.35rem, not the bar's 0.6**, as
    Search's matchers keep 0.4 (search.css § `.srch-mode`): a padding
-   refinement, never the bar's look. With Not cited the owner's row is five
+   refinement, never the bar's look. On 2026-10-11 the owner's row was five
    chips, each with a count, and at the bar's padding it measured 438px against
-   the ~404px the head leaves in the default 460px band at 1280, so Claims sat
-   under the scroll fade. At 0.35rem the five fit there (plan 261011ac, browser
+   the ~404px the head leaves in the default 460px band at 1280, so the last sat
+   under the scroll fade. At 0.35rem the five fitted there (plan 261011ac, browser
    check). Narrower than that (a 390px phone) the row still scrolls inside
    itself with the fade and the chosen chip kept in view: the part-switcher
    does not wrap, because a joined bar that wraps is two broken halves
@@ -472,10 +472,10 @@
   font: inherit;
   cursor: pointer;
 }
-/* **The crumb takes a second line when it does not fit beside the chips**,
-   whole. It is the only thing in a tool that says which tool it is, so it is
-   not dropped or cut on a phone. The chips never give way to it (shot 08 of
-   the same review: at 1280 *Links 0* was clipped); where they are wider than
+/* **The crumb takes a second line when it does not fit beside the chips**.
+   It is the only thing in a tool that says which tool it is, so it is not
+   dropped on a phone. The chips never give way to it (shot 08 of the
+   2026-10-26 persona review: at 1280 *Links 0* was clipped); where they are wider than
    the line itself they scroll inside their own bar, as every part-switcher
    does. On one line the crumb had nowhere to go once the Digest chip arrived:
    at 390px *Where it sits* ran under the (i) and the tool's name was gone
