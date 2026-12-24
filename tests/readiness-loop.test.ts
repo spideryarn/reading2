@@ -445,6 +445,44 @@ describe("decideTick", () => {
     });
   });
 
+  /* The verdict calls these unknown, so the shortcut for a settled run must not. */
+  describe("a full check whose test pass vitest's reporter does not bear out", () => {
+    const doubted = (runId: string, hoursAgo: number, over: Partial<FinishedRecord> = {}): Reading =>
+      reading(finished({
+        runId,
+        startedAt: new Date(NOW_MS - (hoursAgo + 1) * 60 * 60_000).toISOString(),
+        at: new Date(NOW_MS - hoursAgo * 60 * 60_000).toISOString(),
+        outcome: "pass",
+        exit: 0,
+        why: null,
+        testOutcome: { kind: "unusable", why: "never finalised" },
+        ...over,
+      }));
+    const tick = (...readings: Reading[]) => decideTick(input({ history: { readings, unreadable: [] } }));
+    const failedElsewhere: Partial<FinishedRecord> = {
+      outcome: "fail",
+      exit: 1,
+      counts: { kind: "check", steps: [{ name: "test", gate: "gate", verdict: "clean", findings: null }, { name: "typecheck", gate: "gate", verdict: "clean", findings: null }] },
+    };
+
+    it("is tried again after the cooldown, whether the check as a whole passed or failed", () => {
+      expect(tick(doubted("a", 1))).toEqual({ kind: "run", sha: SHA_A });
+      expect(tick(doubted("a", 1, failedElsewhere))).toEqual({ kind: "run", sha: SHA_A });
+      expect(tick(doubted("a", 0))).toMatchObject({ kind: "skip", why: expect.stringContaining("Wait for that spacing") });
+    });
+
+    it("is not tried for ever: a commit that always ends that way stops at the same limit as a void", () => {
+      const all = Array.from({ length: MAX_VOIDS_PER_WINDOW }, (_, index) => doubted(`doubt${index}`, index + 1, index === 1 ? failedElsewhere : {}));
+      expect(tick(...all.slice(1))).toEqual({ kind: "run", sha: SHA_A });
+      expect(tick(...all)).toMatchObject({ kind: "skip", why: expect.stringContaining("ended without a verdict 3 times") });
+    });
+
+    it("is tried again when it was a run of the tests alone, after a full check that passed", () => {
+      const passed = doubted("whole", 3, { testOutcome: { kind: "pass", files: 9 } });
+      expect(tick(passed, doubted("alone", 2, { check: "test", counts: { kind: "none" } }))).toEqual({ kind: "run", sha: SHA_A });
+    });
+  });
+
   it("quotes memory admission's own refusal", () => {
     const admission = {
       nominalWorkers: 3,

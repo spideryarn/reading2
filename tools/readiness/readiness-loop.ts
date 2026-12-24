@@ -8,7 +8,7 @@ import { decideAdmission, type AdmissionDecision } from "../../vitest-admission.
 import type { BoxHealth } from "./box-health.js";
 import type { DevSnapshot } from "./readiness-git.js";
 import type { StoreRead } from "./readiness-store.js";
-import { aboutDevTree, readinessVerdict } from "./readiness-verdict.js";
+import { aboutDevTree, readinessVerdict, testPassDoubt } from "./readiness-verdict.js";
 import { WINDOW_HOURS } from "./readiness-collect.js";
 import type { Reading, TreeStamp } from "./readiness.js";
 
@@ -237,7 +237,10 @@ export function decideTick(input: TickInput): TickDecision {
     };
   }
 
-  const relevant = input.history.readings.filter((reading) => isFullWrapperCheck(reading, sha));
+  /* A run whose test pass is not believed is treated as the void it amounts to:
+     it is tried again, and counts towards the same limit. */
+  const believed = input.history.readings.map((reading): Reading => (testPassDoubt(reading) === null ? reading : { ...reading, state: "void" }));
+  const relevant = believed.filter((reading) => isFullWrapperCheck(reading, sha));
   const failed = relevant.filter((reading) => reading.state === "fail").sort((a, b) => b.atMs - a.atMs)[0];
   const passed = relevant.filter((reading) => reading.state === "pass").sort((a, b) => b.atMs - a.atMs)[0];
   const settled = failed ?? passed;
@@ -245,13 +248,16 @@ export function decideTick(input: TickInput): TickDecision {
      verdict above applies that rule too; repeating it here matters when an
      unreadable record has conservatively forced the verdict to unknown. A
      failure is ordinarily caught by the verdict first, but this arm also
-     keeps an outer failure sticky when its summary table was incomplete. */
+     keeps an outer failure sticky when its summary table was incomplete.
+     A void of one check alone, from any checkout, unsettles the verdict too. */
   const laterUnsettled =
     settled === undefined || settled.state === "fail"
       ? undefined
-      : relevant.find(
+      : believed.find(
           (reading) =>
-            (reading.state === "running" || reading.state === "void") && reading.atMs >= settled.atMs,
+            reading.atMs >= settled.atMs &&
+            aboutDevTree(reading, sha).ok &&
+            (reading.state === "void" || (reading.state === "running" && reading.record.check === "check")),
         );
   if (settled !== undefined && laterUnsettled === undefined) {
     return {

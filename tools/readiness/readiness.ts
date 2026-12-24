@@ -508,8 +508,9 @@ export type FinishedRecord = RunCommon & {
    * What vitest's own outcome reporter said about the suite inside this run —
    * green, red only in the files it names, or no use — or absent when nothing
    * wrote one (a `typecheck` run, a log reconstruction, a record from before
-   * 2026-10-08). **The deploy reads it, the tab does not**: a later deploy
-   * reruns only those files (scripts/deploy-evidence.ts, docs/plans/261008h).
+   * 2026-10-08). The deploy reruns only those files (scripts/deploy-evidence.ts,
+   * docs/plans/261008h), and the verdict does not believe a pass it contradicts
+   * (`testPassDoubt`).
    * Unlike `failedTestFiles` it comes from the reporter, not from matching
    * text, and it says when a failure belonged to no file.
    *

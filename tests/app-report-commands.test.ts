@@ -99,5 +99,6 @@ it("calls dev ready on two whole, clean passes, and on nothing that falls short 
   expect(verdicts([started(), run("typecheck")]), "only started").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { scope: "narrowed" }), run("typecheck")]), "narrowed").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { treeAtEnd: { ...tree, dirty: true } }), run("typecheck")]), "dirty at the end").toEqual(["unknown", "unknown", "null"]);
+  expect(verdicts([run("test", { testOutcome: { kind: "unusable", why: "never finalised" }, testOutcomeVersion: 3 }), run("typecheck")]), "teardown never ended").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { outcome: "fail", exit: 1 }), run("typecheck")]), "failed").toEqual(["not-ready", "not-ready", "null"]);
 }, 240_000);

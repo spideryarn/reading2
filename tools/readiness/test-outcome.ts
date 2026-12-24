@@ -139,6 +139,16 @@ export function testOutcomeFrom(text: string | null): TestOutcome {
 }
 
 /**
+ * **What a claim that the tests passed is up against**: what vitest's reporter
+ * said instead, or null when it said the same or left nothing. Nothing is not a
+ * contradiction here; a reader that needs the proof itself asks for it.
+ */
+export function reporterAgainstPass(reported: TestOutcome | null | undefined): string | null {
+  if (reported === null || reported === undefined || reported.kind === "pass") return null;
+  return `vitest's reporter says ${reported.kind === "unusable" ? reported.why : reported.kind}`;
+}
+
+/**
  * A whole-suite outcome checked against vitest's exit status as the caller saw
  * it, which must say the same; an outcome that disagrees is no use.
  */

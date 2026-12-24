@@ -23,7 +23,7 @@
  */
 import { aboutDevTree, readinessVerdict } from "../tools/readiness/readiness-verdict.js";
 import { PREPARATION_VERSION, type FinishedRecord, type Reading } from "../tools/readiness/readiness.js";
-import { asTestOutcome, RERUN_FILES_MAX, TEST_OUTCOME_VERSION, type TestOutcome } from "../tools/readiness/test-outcome.js";
+import { asTestOutcome, RERUN_FILES_MAX, TEST_OUTCOME_VERSION, type TestOutcome, reporterAgainstPass } from "../tools/readiness/test-outcome.js";
 import { SUITE_BUILDS } from "./deploy-checks.js";
 
 /**
@@ -163,7 +163,7 @@ function runnerRecordProblem(opts: {
   if (prep.envLocalSha256 !== envLocalSha256) return `.env.local has changed since ${label} read it`;
   if (record.testOutcomeVersion !== TEST_OUTCOME_VERSION) return `${label} has no version-${TEST_OUTCOME_VERSION} outcome proving completed teardown`;
   if (testRow === "clean" && record.testOutcome?.kind !== "pass") {
-    return `${label}'s test row is clean but its reporter says ${record.testOutcome == null ? "nothing" : record.testOutcome.kind === "unusable" ? record.testOutcome.why : record.testOutcome.kind}`;
+    return `${label}'s test row is clean but ${reporterAgainstPass(record.testOutcome) ?? "vitest's reporter left nothing"}`;
   }
 
   /* **Every step the deploy's own gate runs before its tests, clean in this
@@ -482,7 +482,7 @@ export function readinessFullRuns(opts: {
           ? { kind: "unusable", why: "its suite carries no reporter outcome" }
           : reported.kind === "pass"
             ? reported
-            : { kind: "unusable", why: `its test row is clean but vitest's reporter says ${reported.kind === "unusable" ? reported.why : reported.kind}` };
+            : { kind: "unusable", why: `its test row is clean but ${reporterAgainstPass(reported)}` };
     } else if (row === "failed") {
       outcome =
         reported === null

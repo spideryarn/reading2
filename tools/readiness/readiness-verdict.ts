@@ -27,6 +27,7 @@ import {
   type Reading,
   type RunRecord,
 } from "./readiness.js";
+import { reporterAgainstPass } from "./test-outcome.js";
 
 export type Verdict =
   | { kind: "ready"; sha: string; evidence: Evidence[]; caveat: string }
@@ -210,6 +211,24 @@ function rowsOfCheck(reading: Reading): Map<CheckKind, RowVerdict> {
 }
 
 /**
+ * **Why this reading's claim that the tests passed is not believed**, or null
+ * when it makes no such claim or nothing contradicts it.
+ *
+ * An exit status of 0 and a clean row are what `vitest` printed; its own reporter
+ * says whether the run ended, covered the suite and passed in every file. A run
+ * whose teardown never finished exits 0. **A record with nothing from the
+ * reporter keeps its claim**: one from before 2026-10-08, or a run that could not
+ * write one. The deploy asks for more (scripts/deploy-evidence.ts).
+ */
+export function testPassDoubt(reading: Reading): string | null {
+  const record = reading.record;
+  if (record.state !== "finished") return null;
+  const row = record.check === "check" ? rowsOfCheck(reading).get("test") : undefined;
+  const claimed = record.check === "test" || record.check === "check" ? row === "pass" || (row === undefined && reading.state === "pass") : false;
+  return claimed ? reporterAgainstPass(record.testOutcome) : null;
+}
+
+/**
  * Every event a set of readings puts on each required check's timeline.
  *
  * The whole-check substitution is sound for the reason Sol confirmed: under
@@ -280,8 +299,8 @@ function timelines(
 ): Map<CheckKind, Event[]> {
   const out = new Map<CheckKind, Event[]>(required.map((check) => [check, []]));
   const add = (check: CheckKind, event: Event): void => {
-    const line = out.get(check);
-    if (line !== undefined) line.push(event);
+    const doubt = check === "test" && event.state === "pass" ? testPassDoubt(event.reading) : null;
+    out.get(check)?.push(doubt === null ? event : { ...event, state: "unsettled", why: `a run on this commit reported its tests passing, but ${doubt}` });
   };
 
   for (const reading of readings) {

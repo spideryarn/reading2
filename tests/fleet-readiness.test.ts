@@ -13,6 +13,7 @@
  * `logs/` is gitignored, so a test pointed at a live one would pass only on this
  * box tonight.
  */
+import { TEST_OUTCOME_VERSION, type TestOutcome } from "../tools/readiness/test-outcome.js";
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, utimesSync, mkdirSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { hostname, tmpdir } from "node:os";
@@ -977,6 +978,47 @@ describe("the readiness verdict", () => {
       reading(finished({ check: "typecheck", runId: "tc" })),
     ]);
     expect(ready.kind).toBe("ready");
+  });
+
+  /* Astra's third review of Stage 1, P1: vitest exits 0 from a run whose teardown never ended. */
+  describe("a claimed test pass vitest's own reporter does not bear out", () => {
+    const typecheck = reading(finished({ check: "typecheck", runId: "tc" }));
+    const rows = (test: "clean" | "failed"): FinishedRecord["counts"] => ({ kind: "check", steps: (["typecheck", "test"] as const).map((name) => ({ name, gate: "gate", verdict: name === "test" ? test : "clean", findings: null })) });
+    const DOUBTS: [string, TestOutcome][] = [
+      ["never finalised", { kind: "unusable", why: "the outcome file was never finalised" }],
+      ["narrowed", { kind: "unusable", why: "the run was narrowed by shard 1/2" }],
+      ["all skipped", { kind: "unusable", why: "no test file passed — the whole run skipped" }],
+      ["red in files it names", { kind: "red-in-files", failed: ["tests/a.test.ts"], files: 9 }],
+    ];
+    it.each(DOUBTS)("is unknown when it was %s, alone or inside a whole check, passed or failed", (_name, testOutcome) => {
+      const said = { testOutcome, testOutcomeVersion: TEST_OUTCOME_VERSION };
+      for (const readings of [
+        [reading(finished({ check: "test", ...said })), typecheck],
+        [reading(finished({ check: "check", counts: { kind: "check", steps: [] }, ...said }))],
+        [reading(finished({ check: "check", counts: rows("clean"), ...said }))],
+        [reading(finished({ check: "check", counts: rows("clean"), outcome: "fail", exit: 1, ...said }))],
+      ]) {
+        const v = verdict(readings);
+        expect(v.kind).toBe("unknown");
+        expect(v.kind === "unknown" && v.why).toContain("vitest's reporter says");
+        expect(v.evidence.map((e) => [e.check, e.state])).toEqual([["test", "void"], ["typecheck", "pass"]]);
+      }
+    });
+
+    it("unsettles an earlier pass, and neither excuses nor hides a failure", () => {
+      const doubted = { testOutcome: DOUBTS[0]![1] };
+      const early = reading(finished({ check: "test", runId: "early", at: "2026-09-09T08:00:00.000Z" }));
+      expect(verdict([early, typecheck, reading(finished({ check: "test", ...doubted }))]).kind).toBe("unknown");
+      expect(verdict([typecheck, reading(finished({ check: "test", outcome: "fail", exit: 1, ...doubted }))]).kind).toBe("not-ready");
+      expect(verdict([typecheck, reading(finished({ check: "check", counts: rows("failed"), outcome: "fail", exit: 1, ...doubted }))]).kind).toBe("not-ready");
+    });
+
+    it("is ready when the reporter says pass, and when a record has nothing from it", () => {
+      const pass = { testOutcome: { kind: "pass", files: 9 } as const };
+      expect(verdict([reading(finished({ check: "test", ...pass })), typecheck]).kind).toBe("ready");
+      expect(verdict([reading(finished({ check: "check", counts: rows("clean"), outcome: "fail", exit: 1, ...pass }))]).kind).toBe("ready");
+      expect(verdict([reading(finished({ check: "check", counts: rows("clean") }))]).kind).toBe("ready");
+    });
   });
 
   it("REFUSES tests on one commit and typecheck on another", () => {
