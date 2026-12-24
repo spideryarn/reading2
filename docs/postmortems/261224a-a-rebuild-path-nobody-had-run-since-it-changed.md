@@ -95,7 +95,7 @@ The lasting fix is 3, with 4 if the habit does not hold.
 On 2026-12-24, with both faults fixed, throwaway servers reached `PROVISION OK` on an empty volume, on a
 second run, and on a used volume
 ([what was run, and what was not](../investigations/261223b-hetzner-box-versus-provisioning-audit.md#rehearsed-on-2026-12-24)).
-`provision.sh` changed again the same day, so by this file's own argument it is due another.
+`provision.sh` changed again the same day, and the final version was rehearsed too, on an empty volume.
 
 ## The thing I would tell myself
 

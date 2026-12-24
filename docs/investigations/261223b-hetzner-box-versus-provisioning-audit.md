@@ -65,7 +65,8 @@ None of these shows up when a finished box is compared with the script. They app
 
 ## Rehearsed on 2026-12-24
 
-On throwaway servers, Ubuntu 24.04, with `provision.sh` at sha256 `3ab92f6aa290…`:
+On throwaway servers, Ubuntu 24.04, with `provision.sh` at sha256 `3ab92f6aa290…` except in the last
+row:
 
 | What | Result |
 |---|---|
@@ -75,11 +76,11 @@ On throwaway servers, Ubuntu 24.04, with `provision.sh` at sha256 `3ab92f6aa290�
 | A new server on the used volume | OK, 92 checks, files intact. With an old loopback key planted in the user's `known_hosts` the loopback works; without `/etc/ssh/ssh_known_hosts` it is refused |
 | After a clone and `npm ci` | `systemd-analyze verify` passes on the real dashboard unit, and the dashboard answers 200 |
 | Control-plane tests on that server | 8,050 passed. Two failed because of the tests themselves, fixed separately |
+| The final version, `929aedac796f…`, on an empty volume | `PROVISION OK`, 93 checks, and no errors from cloud-init. A second run changed none of the 2,383 lines. Chrome has only `google-chrome.sources`; `/swapfile` is active and in fstab |
 
-**Not rehearsed:** the logins, Tailscale, the Supabase stacks, and a re-run on the older live box.
-
-**`provision.sh` has changed since that hash**, after a second review: how it handles Chrome's source,
-the system `known_hosts` and swap. Those changes need another rehearsal.
+**Not rehearsed:** the logins, Tailscale, the Supabase stacks, and a re-run on the older live box. The
+move of a used volume was rehearsed on the earlier version only; the final one differs in how it
+handles Chrome's source, the system `known_hosts` and swap.
 
 ## Different, and left alone
 
