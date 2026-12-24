@@ -123,8 +123,8 @@ export function fleetBundleProblem(distDir: string, targetSha: string): string |
   }
 }
 
-/** The page as a browser with scripting on reads it, `<noscript>` as text. "outside-only" runs none of the page's own scripts, and nothing is fetched. */
-const parsePage = (html: string): Document => new JSDOM(html, { url: "http://build.invalid/", runScripts: "outside-only" }).window.document;
+/** The page as a browser reads it, but for `<noscript>`, whose contents jsdom takes as part of the page. Nothing on it is run or fetched. */
+const parsePage = (html: string): Document => new JSDOM(html, { url: "http://build.invalid/" }).window.document;
 
 /** What an element's `src` or `href` points at, as a path in the build; null for no such attribute, another origin, a `data:` URL, nonsense, or the page itself. */
 function pathInBuild(element: Element, attribute: "src" | "href"): string | null {
@@ -166,6 +166,7 @@ function bundleProblem(distDir: string, targetSha: string): string | null {
 
   /* What the page asks for. The manifest says what was written, not that it was enough. */
   const page = parsePage(readFileSync(path.join(root, BUILD_ENTRY_FILE), "utf8"));
+  if (page.querySelector("noscript") !== null) return `${BUILD_ENTRY_FILE} has a <noscript>, and what a browser would load from it cannot be told here`;
   const modules = moduleScriptsOf(page);
   if (modules.length !== 1) return `${BUILD_ENTRY_FILE} loads ${modules.length} module scripts, and a built page loads one`;
   if (modules[0] === null) return `${BUILD_ENTRY_FILE}'s module script is not a file of its own`;
