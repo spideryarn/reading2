@@ -299,10 +299,9 @@ wedged `db:migrate` for every tree until the Overseer repaired the ledger by han
 peer's migration is the guard in [§ A watermark is not a ledger](#a-watermark-is-not-a-ledger)
 working; the peer whose migration is in the way is the one who can resolve it.
 
-The schema tests **skip** rather than fail when there is no database, and a skipped test protects
-nothing. `npm test` on a fresh clone reports them as skipped, not passed, so the difference is
-visible; it was not in the first version of that file, which reported nine passes for having checked
-nothing.
+The schema tests **fail** when there is no database, as every suite that needs one does
+([`tests/helpers/pg-ready.ts`](../../tests/helpers/pg-ready.ts)). They skipped until 2026-09-05, and
+a skipped test protects nothing.
 
 **Reads come out of Postgres, and since 2026-09-05 there is nowhere else for them to come from.**
 Every article, the library, the metadata page and the reader's comments. There was an escape hatch

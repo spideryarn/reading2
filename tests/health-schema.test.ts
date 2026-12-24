@@ -9,8 +9,8 @@
  * The database is mocked here on purpose. tests/db-schema-drift.test.ts proves
  * the query against a real Postgres; what is unproven, and what this file is
  * for, is the wiring: that a result becomes a `schema` block, that a rejection
- * becomes `schema.error` and a 503 rather than a clean empty answer, that a
- * filesystem store skips it, and that the cache really does coalesce.
+ * becomes `schema.error` and a 503 rather than a clean empty answer, and that
+ * the cache really does coalesce.
  *
  * Every module is re-imported per test because the cache is module-level state.
  */
@@ -71,7 +71,7 @@ async function healthyRows() {
 
 type Call = { status: number; body: Record<string, any> };
 
-/** Load a fresh handler with `getDb` and `STORE` mocked, then call it. */
+/** Load a fresh handler with the database and article listing mocked, then call it. */
 async function callHealth(opts: {
   execute?: (...args: unknown[]) => Promise<unknown>;
 }): Promise<{

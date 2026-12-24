@@ -300,9 +300,8 @@ describe("the store-migration registry", () => {
       const misordered = orderProblem(file, found);
       if (misordered !== undefined) outOfOrder.push(misordered);
 
-      /* Same floor and the same reasoning as `reason` above: roughly one
-         clause. It catches the marker added to satisfy this test and left
-         empty, not prose it dislikes. */
+      /* Sixty characters is roughly one clause. It catches the marker added
+         to satisfy this test and left empty, not prose it dislikes. */
       for (const { body } of found) {
         if (body.length < 60) thin.push(`${file}: "${body}"`);
         texts.set(body.toLowerCase(), [...(texts.get(body.toLowerCase()) ?? []), file]);
