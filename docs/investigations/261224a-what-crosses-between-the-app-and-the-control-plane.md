@@ -58,4 +58,4 @@ imports of `src/ai-call.ts`, `models.ts` and `cli-ledger.ts`, are gone (D4).
 `provider-guard.ts`, `unit-no-database.ts` and `run-temp-root.ts`; `tests/helpers/scrub-secrets.ts`,
 `unit-lane-poison.ts`, `account-neutral-env.ts`, `ts-ast.ts` and `import-graph.ts`. The control plane's suite
 also takes its memory admission, worker cap and refusal journal from the app by importing
-`vitest.config.ts`. Stage 2 has to replace that, or two repos will start runs without seeing each other.
+`vitest.config.ts`, which `CODE_CROSSINGS` lists. Stage 2 has to replace that, or two repos will start runs without seeing each other.

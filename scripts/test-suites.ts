@@ -7,7 +7,7 @@
  * reads the list of the commit it is deploying, not its own.
  * docs/project/testing.md § Two suites.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 export const CONTROL_PLANE_LIST = "tests/control-plane-tests.json";
@@ -24,14 +24,27 @@ export function readControlPlaneTests(root: string): readonly string[] | null {
   return list as string[];
 }
 
+/** Every test file under `tests/` in the checkout at `root`, of either suite. */
+export function allTestFiles(root: string): string[] {
+  return readdirSync(path.join(root, "tests"), { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.test\.tsx?$/.test(f))
+    .map((f) => `tests/${f.split(path.sep).join("/")}`);
+}
+
+/** Whether vitest's `filter` picks `file`: its own rule (`filterFiles`, vitest 4), a piece of the path in any case. */
+function picks(filter: string, file: string, root: string, cwd: string): boolean {
+  const named = filter.replace(/:\d+$/, "");
+  if (path.isAbsolute(named) && path.join(root, file).startsWith(named)) return true;
+  const relative = path.relative(root, path.resolve(cwd, named)) + (named.endsWith("/") ? "/" : "");
+  return [named, relative].some((piece) => file.toLowerCase().includes(piece.toLowerCase()));
+}
+
 /**
- * The test files named on a vitest command line that the suite it starts does
- * not have. vitest ignores a filter that matches nothing as long as another one
+ * The filters on a vitest command line that find nothing in this suite and something
+ * in the other. vitest ignores a filter that matches nothing as long as another one
  * matches, so naming one file of each suite would be green having run half.
  */
-export function filesOfTheOtherSuite(argv: readonly string[], controlPlane: readonly string[]): string[] {
-  const runningControlPlane = argv.some((a) => a.endsWith(CONTROL_PLANE_CONFIG));
-  return argv
-    .map((a) => /(?:^|\/)(tests\/.+\.test\.tsx?)(?::\d+)?$/.exec(a)?.[1])
-    .filter((f): f is string => f !== undefined && controlPlane.includes(f) !== runningControlPlane);
+export function filtersOfTheOtherSuite(filters: readonly string[], here: readonly string[], there: readonly string[], root: string, cwd: string): string[] {
+  const finds = (filter: string, files: readonly string[]): boolean => files.some((file) => picks(filter, file, root, cwd));
+  return filters.filter((filter) => !finds(filter, here) && finds(filter, there));
 }

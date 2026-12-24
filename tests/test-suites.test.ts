@@ -14,14 +14,14 @@
  * runs nothing of the control plane's, and the control plane only what
  * CODE_CROSSINGS lists. § the code on each side, below.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { createVitest } from "vitest/node";
 import { describe, expect, it } from "vitest";
 
-import { CONTROL_PLANE_LIST, filesOfTheOtherSuite, readControlPlaneTests } from "../scripts/test-suites.js";
+import { CONTROL_PLANE_CONFIG, CONTROL_PLANE_LIST, filtersOfTheOtherSuite, readControlPlaneTests } from "../scripts/test-suites.js";
 import { type AstNode, dynamicImportSpec, parseSource, walkAst } from "./helpers/ts-ast.js";
 import { TEST_LANES } from "./store-migration-registry.js";
 
@@ -29,7 +29,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 /** The code that moves to the control plane's own repo in Stage 2 of plan 261223a. */
 const CONTROL_PLANE_CODE =
-  /^(tools\/(fleet|overseer)\/|infra\/hetzner\/|vite\.fleet\.config\.ts$|scripts\/(gjd-remote|overseer|fleet-|box-|remote-smoke-|run-claude|run-codex|subagent-cli|claude-accounts|tmux-job|launch-dir|check-cloud-init|cloud-init-config|attention-eval))/;
+  /^(tools\/(fleet|overseer)\/|infra\/hetzner\/|vite\.fleet\.config\.ts$|vitest\.control-plane\.config\.ts$|scripts\/(gjd-remote|overseer|fleet-|box-|remote-smoke-|run-claude|run-codex|subagent-cli|claude-accounts|tmux-job|launch-dir|check-cloud-init|cloud-init-config|attention-eval))/;
 
 /**
  * **Every file under `tests/` that reaches across, what it reaches, and why it
@@ -220,6 +220,7 @@ const CODE_CROSSINGS: Record<string, { reaches: readonly string[]; why: string; 
   "scripts/run-claude.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
   "scripts/run-codex.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
   "scripts/subagent-cli.ts": { reaches: ["src/env.ts"], why: "the wrappers load .env.local before they look for a CLI", stage2: "copy, and give the new checkout its own .env.local" },
+  "vitest.control-plane.config.ts": { reaches: ["vitest.config.ts"], why: "importing it is what admits a run and gives it a temp root, setup files and worker cap", stage2: "replace what it supplies, or two repos start runs without seeing each other" },
   "tools/fleet/actions.ts": { reaches: ["scripts/worktree-check.ts", "scripts/worktree-remove.ts", "scripts/worktree-roots.ts"], why: `${WORKTREES.why}, and so is removing one safely`, stage2: `${WORKTREES.stage2}; the two commands are named and run from the app's primary checkout, which tests/fleet-remove-worktree-two-repos.test.ts proves with two repos` },
   "tools/fleet/collect.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
   "tools/fleet/routes-actions.ts": { reaches: ["scripts/worktree-roots.ts"], ...WORKTREES },
@@ -285,6 +286,8 @@ function codeCrossings(file: string, source: string): string[] {
   for (const target of imports) reach(target);
   if (REGISTERS.includes(file)) return [...reached].sort();
   for (const text of [...literals, ...joined]) {
+    /* While the two suites share a repo, the app's side has to know this name to tell them apart. */
+    if (text === CONTROL_PLANE_CONFIG) continue;
     if (!/^[\w./-]+\.(ts|tsx|mts|mjs|js|sh|py)$/.test(text)) continue;
     /* From the checkout's root, or from the file itself as in `new URL("./x.ts", import.meta.url)`. */
     const fromRoot = text.replace(/^(\.{0,2}\/)+/, "");
@@ -355,16 +358,35 @@ describe("the code on each side", () => {
   });
 });
 
-describe("filesOfTheOtherSuite", () => {
-  const list = ["tests/fleet-a.test.ts"];
+describe("filtersOfTheOtherSuite", () => {
+  const app = ["tests/deploy-ready.test.ts", "tests/fleet-readiness.test.ts"];
+  const controlPlane = ["tests/fleet-readiness-route.test.ts", "tests/overseer-queue.test.ts"];
+  const strays = (...filters: string[]) => filtersOfTheOtherSuite(filters, app, controlPlane, "/repo", "/repo");
 
-  it("names a control-plane file asked of `npm test`, however its path is written", () => {
-    expect(filesOfTheOtherSuite(["node", "vitest", "run", "tests/b.test.ts", "/repo/tests/fleet-a.test.ts:12"], list)).toEqual(list);
-    expect(filesOfTheOtherSuite(["node", "vitest", "run", "tests/b.test.ts", "fleet"], list)).toEqual([]);
+  it.each([
+    "tests/fleet-readiness-route.test.ts",
+    "/repo/tests/fleet-readiness-route.test.ts:12",
+    "fleet-readiness-route.test.ts",
+    "./tests/Overseer-Queue",
+    "overseer",
+  ])("names %s, which vitest would drop without a word beside a filter that matches", (filter) => {
+    expect(strays("deploy-ready.test.ts", filter)).toEqual([filter]);
   });
 
-  it("names an app file asked of the control plane's suite", () => {
-    const argv = ["node", "vitest", "run", "--config", "vitest.control-plane.config.ts", "tests/fleet-a.test.ts", "tests/b.test.ts"];
-    expect(filesOfTheOtherSuite(argv, list)).toEqual(["tests/b.test.ts"]);
+  it("leaves alone a filter that finds something here, or nothing anywhere", () => {
+    expect(strays("deploy", "fleet-readiness", "tests/", "no-such-test")).toEqual([]);
   });
+
+  it("reads a relative path from where vitest was started", () => {
+    expect(filtersOfTheOtherSuite(["../tests/overseer-queue.test.ts"], app, controlPlane, "/repo", "/repo/src")).toEqual(["../tests/overseer-queue.test.ts"]);
+  });
+
+  it.each([
+    ["the app's", ["--project", "unit", "deploy-partial-evidence.test.ts", "fleet-readiness-route.test.ts"], "fleet-readiness-route.test.ts"],
+    ["the control plane's", ["--config", CONTROL_PLANE_CONFIG, "fleet-readiness-route.test.ts", "deploy-partial-evidence.test.ts"], "deploy-partial-evidence.test.ts"],
+  ])("stops a real vitest that was given both, in %s suite", (_, argv, stray) => {
+    const ran = spawnSync(process.execPath, [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "list", "--filesOnly", ...argv], { cwd: ROOT, encoding: "utf8" });
+    expect(ran.status).not.toBe(0);
+    expect(ran.stderr).toContain(`not in this suite: ${stray}`);
+  }, 60_000);
 });

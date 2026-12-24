@@ -263,6 +263,8 @@ const TEST_INFRASTRUCTURE = [
   "package-lock.json",
   ".npmrc",
   "vitest.config.ts",
+  /* The app's suite reads it, to check that no file is in both suites or in neither. */
+  "vitest.control-plane.config.ts",
   "vitest-admission.ts",
   "admission-journal.ts",
   "tsconfig.json",

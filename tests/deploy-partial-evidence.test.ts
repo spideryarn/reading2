@@ -188,16 +188,14 @@ describe("partialEvidenceFor", () => {
     expect(e).toMatchObject({ kind: "rerun", files: ["tests/new.test.ts"] });
   });
 
-  it("a run from before the suites were split does not answer for a commit after it", () => {
-    const split = ["package.json", "scripts/test-suites.ts", "tests/control-plane-tests.json", "vitest.config.ts", "vitest.control-plane.config.ts"];
-    const e = evidence([run(C, green)], { [C]: split });
-    expect(e.kind).toBe("run");
-    if (e.kind === "run") expect(e.why).toMatch(/harness changed.*test-suites/);
-  });
-
-  it("a file moving from one suite to the other means the whole suite, though the file itself did not change", () => {
-    expect(evidence([run(C, green)], { [C]: ["tests/control-plane-tests.json"] }).kind).toBe("run");
-  });
+  it.each(["package.json", "scripts/test-suites.ts", "tests/control-plane-tests.json", "vitest.config.ts", "vitest.control-plane.config.ts"])(
+    "a change to %s alone means the whole suite",
+    (file) => {
+      const e = evidence([run(C, green)], { [C]: [file] });
+      expect(e.kind).toBe("run");
+      if (e.kind === "run") expect(e.why).toContain(file);
+    },
+  );
 
   it("a green run on the commit itself leaves nothing to rerun", () => {
     const e = evidence([run(Y, green)]);

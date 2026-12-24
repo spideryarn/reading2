@@ -53,6 +53,8 @@ npm run test:control-plane                             # builds the dashboard's 
 npm run test:control-plane -- tests/fleet-child.test.ts
 ```
 
+Either suite refuses a filter that matches only the other's files, which vitest would drop in silence.
+
 Since 2026-12-24, because that code is moving to its own repo
 ([the plan](../plans/261223a-pull-the-overseer-fleet-dashboard-and-gjd-remote-into-their-own-repo.md),
 slice 1d) and the app's readiness and deploys should not wait on it.

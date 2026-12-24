@@ -1,9 +1,10 @@
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { InlineConfig } from "vitest/node";
 import { defaultExclude, defineConfig } from "vitest/config";
 
 import { recordRefusal } from "./admission-journal.js";
-import { CONTROL_PLANE_LIST, filesOfTheOtherSuite, readControlPlaneTests } from "./scripts/test-suites.js";
+import { allTestFiles, CONTROL_PLANE_CONFIG, CONTROL_PLANE_LIST, filtersOfTheOtherSuite, readControlPlaneTests } from "./scripts/test-suites.js";
 import { TEST_OUTCOME_FILE_ENV } from "./scripts/vitest-outcome-reporter.js";
 import { TEST_LANES, type TestLane } from "./tests/store-migration-registry.js";
 import { ACCOUNT_ROUTING_VARIABLES } from "./tests/helpers/account-neutral-env.js";
@@ -79,7 +80,17 @@ export const CONTROL_PLANE: readonly string[] = (() => {
   return list;
 })();
 
-const elsewhere = filesOfTheOtherSuite(process.argv, CONTROL_PLANE);
+const elsewhere = await (async () => {
+  /* Also evaluated by a test, a worker or a script, whose command line is not vitest's. */
+  if (!/^vitest(\.m?js)?$/.test(path.basename(process.argv[1] ?? ""))) return [];
+  const { parseCLI } = await import("vitest/node");
+  const { filter, options } = parseCLI(["vitest", ...process.argv.slice(2)]);
+  if (filter.length === 0) return [];
+  const root = fileURLToPath(new URL(".", import.meta.url));
+  const app = allTestFiles(root).filter((file) => !CONTROL_PLANE.includes(file));
+  const [here, there] = path.basename(options.config || "") === CONTROL_PLANE_CONFIG ? [CONTROL_PLANE, app] : [app, CONTROL_PLANE];
+  return filtersOfTheOtherSuite(filter, here, there, root, process.cwd());
+})();
 if (elsewhere.length > 0) {
   throw new Error(
     `not in this suite: ${elsewhere.join(" ")}. The control plane's tests run with \`npm run test:control-plane -- <files>\` ` +
