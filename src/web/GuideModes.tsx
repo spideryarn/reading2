@@ -24,7 +24,7 @@
  * of Quotes, whose words are the author's.
  * Plan docs/plans/261224b-first-open-guide-modes-as-buttons-and-a-tour.md.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MODE_CATALOG } from "../mode-catalog.js";
 import type { Mode } from "../modes.js";
 import { MODE_LABEL } from "../title-text.js";
@@ -75,21 +75,35 @@ export function ModeCards({ modes, as = "cards" }: { modes: readonly Mode[]; as?
 
 function ModeCard({ mode, commands, says }: { mode: Mode; commands: CommandExecutor; says: boolean }) {
   const [said, setSaid] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
   const Icon = MODE_ICON[mode];
   const chip = modeChip(mode, commands);
   if (chip === null) return null;
-  const press = () => {
+  const press = async () => {
+    if (inFlight.current) return;
     /* Asked again now, not remembered from the draw (CommandChip.tsx § `press`). */
     const now = modeChip(mode, commands);
-    const outcome = now?.enabled ? runProposal(commands.runners, now.proposal) : null;
-    if (outcome === null) return setSaid(NOT_HERE);
-    void Promise.resolve(outcome).then((o) => setSaid(o.kind === "stay" ? o.message : null));
+    if (!now?.enabled) return setSaid(NOT_HERE);
+    inFlight.current = true;
+    try {
+      const outcome = runProposal(commands.runners, now.proposal);
+      if (outcome === null) return setSaid(NOT_HERE);
+      if (outcome instanceof Promise) setPending(true);
+      const settled = await outcome;
+      setSaid(settled.kind === "stay" ? settled.message : null);
+    } catch {
+      setSaid("That mode didn’t open. Please try again.");
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
   };
   const { description, how } = MODE_CATALOG[mode];
   return (
     <>
       <Tooltip placement="top" content={<ControlTip head={MODE_LABEL[mode]} what={description} how={how} />}>
-        <button type="button" className="guide-mode" disabled={!chip.enabled} onClick={press}>
+        <button type="button" className="guide-mode" disabled={!chip.enabled || pending} aria-busy={pending} onClick={press}>
           <ModeSketch mode={mode} />
           <span className="guide-mode-words">
             <span className="guide-mode-does">{MODE_DOES[mode]}</span>
@@ -102,9 +116,9 @@ function ModeCard({ mode, commands, says }: { mode: Mode; commands: CommandExecu
           </span>
         </button>
       </Tooltip>
-      {said !== null && (
+      {(pending || said !== null) && (
         <span className="cmd-chip-said" role="status">
-          {said}
+          {pending ? "Opening…" : said}
         </span>
       )}
     </>

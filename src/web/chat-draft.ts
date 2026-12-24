@@ -197,6 +197,12 @@ export function createChatDrafts(): ChatDrafts {
       if (row !== undefined) threadRows.set(to, row);
       threadRows.delete(from);
       fresh.delete(from);
+      /* A server-corrected id is still the conversation that was submitted
+         to. Keep the old tombstone too: neither spelling may become fresh. */
+      if (spent.has(from)) {
+        spent.add(to);
+        fresh.delete(to);
+      }
       const origin = origins.get(from);
       if (origin !== undefined) origins.set(to, origin);
       origins.delete(from);

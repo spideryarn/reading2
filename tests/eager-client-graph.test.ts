@@ -978,6 +978,13 @@ describe("the eager client graph", () => {
     expect([...closure.dynamic].map(rel)).toContain("src/web/main.tsx");
   });
 
+  it("keeps the guide's answers and Help's renderer and corpus out of the first download", () => {
+    expect(inClosure("src/web/GuideTour.tsx")).toBe(true);
+    for (const file of ["src/web/GuideAnswers.tsx", "src/web/help/help-markdown.tsx", "src/web/help/help-pages.ts"]) {
+      expect(inClosure(file), why(file)).toBe(false);
+    }
+  });
+
   it("classifies every lazy chunk the reader's graph opens", () => {
     /* `ROUTE_ROOTS` takes every local `import()` target not in
        `NOT_ROUTE_ROOTS`, so a local one cannot fall through; a package cannot

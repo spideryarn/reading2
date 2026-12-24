@@ -490,4 +490,19 @@ describe("coming back to a guide nothing was sent to", () => {
     await mount(`?mode=chat&thread=${id}`);
     expect(guides()).toHaveLength(0);
   });
+
+  it("does not recreate a submitted guide after the server corrects its id and another tab deletes it", async () => {
+    stored = [CHAT];
+    await mount("?mode=chat&guide=1");
+    await vi.waitFor(() => expect(param("guide")).toBeNull());
+    const corrected = "spya-gdsrv9";
+    onPost = () => answered(corrected);
+    await send("Where should I start?");
+    await vi.waitFor(() => expect(chatDraftsFor(SLUG).guide()).toBe(corrected));
+    await leave();
+    /* Its server row is now absent, as after a deletion in another tab. */
+    await mount(`?mode=chat&thread=${corrected}`);
+    expect(guides(), "a submitted conversation was recreated as an empty guide").toHaveLength(0);
+    expect(posts).toHaveLength(1);
+  });
 });

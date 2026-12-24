@@ -798,7 +798,7 @@ svg.band-waiting-ghost { flex: none; }
 }
 .chat-suggest .guide-modes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.4rem, 50% - 0.25rem)), 1fr));
   gap: 0.5rem;
   margin: 0;
   align-items: stretch;
@@ -822,7 +822,7 @@ svg.band-waiting-ghost { flex: none; }
 }
 .guide-mode:hover:not(:disabled) { border-color: var(--highlight); }
 .guide-mode:disabled { color: var(--ink-faint); cursor: default; }
-.guide-mode-words { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.guide-mode-words { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
 .guide-mode-does { font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
 .guide-mode-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: max(var(--text-min), 0.8rem); color: var(--highlight-text); }
 .guide-mode-wait { color: var(--ink-faint); }

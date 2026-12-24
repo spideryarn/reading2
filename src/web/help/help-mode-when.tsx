@@ -64,7 +64,7 @@ export const MODE_DOES: Record<Mode, string> = {
   ideas: "See what it assumes",
   learn: "Test yourself on it",
   quotes: "Keep its best lines",
-  timeline: "Put it in date order",
+  timeline: "Follow its events",
   sources: "Check what it cites",
   structure: "See how it’s built",
   faq: "See what it answers",

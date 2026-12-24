@@ -99,6 +99,10 @@ From the readers: a plain headline on each mode (`MODE_DOES`), *can take a minut
 no sentence on the four cards, *Just read it* as a button, the tour's modes shut inside one of its
 questions, and a new Help question, *Who sees what I type here?*
 
+From [Sol's code review](261224b-code-review-sol.md), no P0 or P1: a guide's submitted mark follows a
+corrected id, the tour says when its answers are loading and offers a retry, a failed press says so.
+Its one-column grid for narrow bands was replaced: at 820 it pushed the hints off the screen.
+
 ## Not in this plan
 
 The phone. Below 700px a first open shows the article alone (261007p), so a phone reader never sees

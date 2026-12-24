@@ -26,21 +26,24 @@ import { PageLink } from "./help/help-parts.js";
 import { useExperimental } from "./useExperimental.js";
 
 const loadAnswers = () => import("./GuideAnswers.js").then((m) => m.GuideAnswers);
+type AnswerLoad = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; Answers: ComponentType };
 
 export function GuideTour() {
   const { on } = useExperimental();
-  const [Answers, setAnswers] = useState<ComponentType | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [answerLoad, setAnswerLoad] = useState<AnswerLoad>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    void attempt;
     let live = true;
+    setAnswerLoad({ kind: "loading" });
     loadAnswers().then(
-      (answers) => live && setAnswers(() => answers),
-      () => live && setFailed(true),
+      (Answers) => live && setAnswerLoad({ kind: "ready", Answers }),
+      () => live && setAnswerLoad({ kind: "failed" }),
     );
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
   return (
     <div className="guide-tour">
       <p className="guide-tour-what">
@@ -55,9 +58,20 @@ export function GuideTour() {
         </summary>
         <ModeCards modes={visibleModes(on, undefined).map((m) => m.mode)} as="list" />
       </details>
-      {Answers !== null && <Answers />}
+      {answerLoad.kind === "ready" ? <answerLoad.Answers /> : (
+        <>
+          <p className="chat-empty-hint" role="status">
+            {answerLoad.kind === "loading" ? "Loading answers…" : "The answers didn’t load. Try again, or open Help below."}
+          </p>
+          {answerLoad.kind === "failed" && (
+            <button type="button" className="chat-suggest-btn" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          )}
+        </>
+      )}
       <p className="chat-empty-hint guide-tour-more">
-        {failed ? "The answers didn’t load, but they are in Help: " : "More in Help: "}
+        More in Help:{" "}
         <PageLink href={helpHref("first-article")}>Your first article</PageLink>
       </p>
     </div>
