@@ -77,10 +77,13 @@ const PAGES = {
 /** The stamped, post-`prepareDocument` source of one fixture — the snapshot the oracle compares against. */
 const sources: Record<keyof typeof PAGES, Document> = {} as Record<keyof typeof PAGES, Document>;
 
+/* Before the sources are built: the ids below count elements after ar5iv's
+   formulas became TeX, which needs temml (src/maths-server.ts). At the top
+   level, not in the `beforeAll`: a hook is timed, and early in a full run this
+   import can wait longer than that behind every other file's. */
+await loadMathsRenderer();
+
 beforeAll(async () => {
-  /* Before the sources are built: the ids below count elements after ar5iv's
-     formulas became TeX, which needs temml (src/maths-server.ts). */
-  await loadMathsRenderer();
   for (const [key, page] of Object.entries(PAGES)) {
     const raw = await readFile(path.join(FIXTURES, page.file), "utf-8");
     sources[key as keyof typeof PAGES] = readArticleWithProvenance(raw, page.url).source;

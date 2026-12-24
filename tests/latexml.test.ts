@@ -16,7 +16,7 @@
  */
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { splitIntoBlocks } from "../src/blocks.js";
 import { imageUrlsIn } from "../src/collect-assets.js";
@@ -28,7 +28,9 @@ import { findMathSpans } from "../src/maths-tex.js";
 import { metaAuthors } from "../src/meta-authors.js";
 
 /* temml: without it no formula "would draw", and fix 1 leaves every equation alone. */
-beforeAll(loadMathsRenderer);
+/* At the top level, not in a `beforeAll`: a hook is timed, and early in a full
+   run this import can wait longer than that behind every other file's. */
+await loadMathsRenderer();
 
 const fx = (name: string) =>
   readFileSync(new URL(`./fixtures/latexml/${name}.html`, import.meta.url), "utf8").replace(/^<!--[\s\S]*?-->\n/u, "");

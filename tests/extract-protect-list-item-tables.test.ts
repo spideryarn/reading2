@@ -24,13 +24,15 @@
  */
 import { readFileSync } from "node:fs";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { runExtract } from "../src/extract.js";
 import { loadMathsRenderer } from "../src/maths-server.js";
 import { RULES, proseRetention, protectionIsDisabled, withProtectionDisabled } from "../src/protect.js";
 
-beforeAll(loadMathsRenderer);
+/* At the top level, not in a `beforeAll`: a hook is timed, and early in a full
+   run this import can wait longer than that behind every other file's. */
+await loadMathsRenderer();
 
 const dom = (html: string): Document => new JSDOM(html, { virtualConsole: new VirtualConsole() }).window.document;
 const body = (html: string) => dom(`<!doctype html><html><body>${html}</body></html>`).body;
