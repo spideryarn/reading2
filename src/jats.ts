@@ -40,7 +40,7 @@
  * from any later lookup.
  */
 
-import { headText } from "./html.js";
+import { headText, plainTitle } from "./html.js";
 import { jsdom } from "./jsdom-lazy.js";
 
 const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
@@ -251,11 +251,13 @@ function authorsOf(meta: Element, affs: Map<string, string>): Front["authors"] {
       const type = contrib.getAttribute("contrib-type") ?? groupType ?? "author";
       if (type !== "author") continue;
       const name = child(contrib, "name") ?? child(child(contrib, "name-alternatives") ?? contrib, "name");
-      const shown = name ? personName(name) : textWithout(child(contrib, "collab"), "contrib-group");
+      const collab = child(contrib, "collab");
+      const shown = name ? personName(name) : textWithout(collab, "contrib-group", "aff", "xref");
       if (shown === "") continue;
+      const holders = collab ? [contrib, collab] : [contrib];
       const affiliations = [
-        ...children(contrib, "aff").map(affText),
-        ...children(contrib, "xref")
+        ...holders.flatMap((h) => children(h, "aff")).map(affText),
+        ...holders.flatMap((h) => children(h, "xref"))
           .filter((x) => x.getAttribute("ref-type") === "aff")
           .flatMap((x) => (x.getAttribute("rid") ?? "").split(/\s+/))
           .map((rid) => affs.get(rid) ?? ""),
@@ -713,20 +715,42 @@ function figure(ctx: Ctx, el: Element): HTMLElement {
 /** S8: a `table-wrap` holding only a picture of the table is drawn as a figure. */
 function tableWrap(ctx: Ctx, el: Element, depth: number): HTMLElement {
   const t = child(el, "table") ?? children(el, "alternatives").flatMap((a) => children(a, "table"))[0];
-  if (!t) return figure(ctx, el);
-  const out = table(ctx, t, depth, el.getAttribute("id"));
-  const caption = make(ctx, "caption");
-  captionInto(ctx, el, caption, depth);
-  if ((caption.textContent ?? "").trim() !== "") out.insertBefore(caption, out.firstChild);
+  const out = t ? table(ctx, t, depth, el.getAttribute("id")) : figure(ctx, el);
+  if (t) {
+    const caption = make(ctx, "caption");
+    captionInto(ctx, el, caption, depth);
+    if ((caption.textContent ?? "").trim() !== "") out.insertBefore(caption, out.firstChild);
+  }
   const foot = child(el, "table-wrap-foot");
   if (!foot) return out;
   const wrapper = make(ctx, "div");
   wrapper.appendChild(out);
-  for (const node of Array.from(foot.childNodes)) {
-    if (isJats(node) && node.localName === "fn") tableNote(ctx, node, wrapper, depth);
-    else renderFlow(ctx, [node], wrapper, depth);
-  }
+  tableNotes(ctx, foot, wrapper, depth);
   return wrapper;
+}
+
+/** Direct notes and grouped notes have the same printed labels in a table foot. */
+function tableNotes(ctx: Ctx, el: Element, parent: Node, depth: number): void {
+  const h = heading(ctx, depth, el);
+  if (h) parent.appendChild(h);
+  let run: Node[] = [];
+  const flush = () => {
+    renderFlow(ctx, run, parent, depth);
+    run = [];
+  };
+  for (const node of Array.from(el.childNodes)) {
+    if (isJats(node) && (node.localName === "label" || node.localName === "title")) continue;
+    if (isJats(node) && (node.localName === "fn" || node.localName === "fn-group")) {
+      flush();
+      if (node.localName === "fn") tableNote(ctx, node, parent, depth);
+      else {
+        const group = make(ctx, "div", node.getAttribute("id"));
+        tableNotes(ctx, node, group, depth);
+        parent.appendChild(group);
+      }
+    } else run.push(node);
+  }
+  flush();
 }
 
 /**
@@ -737,16 +761,28 @@ function tableNote(ctx: Ctx, fn: Element, parent: Node, depth: number): void {
   const label = child(fn, "label");
   const before = parent.childNodes.length;
   renderFlow(ctx, Array.from(fn.childNodes).filter((n) => n !== label), parent, depth);
-  if (!label || textOf(label) === "") return;
-  const first = parent.childNodes[before] as Element | undefined;
-  const mark = ctx.out.createDocumentFragment();
-  renderInline(ctx, label, mark);
-  append(mark, " ");
-  if (first?.localName === "p") first.insertBefore(mark, first.firstChild);
-  else {
-    const p = make(ctx, "p");
-    p.appendChild(mark);
-    parent.insertBefore(p, first ?? null);
+  let first = parent.childNodes[before] as Element | undefined;
+  if (label && textOf(label) !== "") {
+    const mark = ctx.out.createDocumentFragment();
+    renderInline(ctx, label, mark);
+    append(mark, " ");
+    if (first?.localName === "p") first.insertBefore(mark, first.firstChild);
+    else {
+      const p = make(ctx, "p");
+      p.appendChild(mark);
+      parent.insertBefore(p, first ?? null);
+      first = p;
+    }
+  }
+  const id = fn.getAttribute("id");
+  if (first && id && SAFE_ID.test(id)) {
+    if (!first.id) {
+      first.id = id;
+      ctx.ids.add(id);
+    } else {
+      /* Keep a paragraph's own target as well as its note's. */
+      first.insertBefore(make(ctx, "span", id), first.firstChild);
+    }
   }
 }
 
@@ -1021,7 +1057,7 @@ function meta(ctx: Ctx, head: HTMLElement, attr: "name" | "property", key: strin
 const MAX_DESCRIPTION = 300;
 
 /** Text the segmenter takes for a whole sentence and is not one: an initial (`E. coli`), `e.g.`, `et al.` */
-const NOT_AN_END = /(?<!\p{L})(?:\p{L}|al|vs|spp?)\.\s*$/u;
+const NOT_AN_END = /(?<!\p{L})(?:\p{L}|al|vs|spp?|Dr|Prof|Mrs?|Ms|Jr|Sr|St|Figs?|Eqs?)\.\s*$/iu;
 
 /** A rendered abstract's opening sentences, as plain text; "" when it has no prose. */
 function descriptionOf(abstract: Element): string {
@@ -1029,24 +1065,30 @@ function descriptionOf(abstract: Element): string {
     .filter((p) => p.closest("figure, table") === null)
     .map((p) => {
       const copy = p.cloneNode(true) as Element;
-      /* A formula's TeX repeats what is drawn, unless it is all there is. */
-      for (const tex of Array.from(copy.querySelectorAll("annotation"))) {
-        if (textOf(tex.closest("math")) !== textOf(tex)) tex.remove();
+      for (const math of Array.from(copy.querySelectorAll("math"))) {
+        for (const tex of Array.from(math.querySelectorAll("annotation"))) tex.remove();
+        /* No presentation alternative: name the omission, never print source. */
+        if (textOf(math) === "") math.replaceWith("[formula]");
       }
-      return textOf(copy);
+      return plainTitle(textOf(copy));
     })
     .filter(Boolean)
     .join(" ");
   if (words.length <= MAX_DESCRIPTION) return words;
   let end = 0;
-  for (const { index, segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(words)) {
+  /* Bound ICU and headText's code-point array, not just the returned string.
+     Do not leave half an astral character at the artificial boundary. */
+  const opening = words.slice(0, MAX_DESCRIPTION + 1).replace(/[\uD800-\uDBFF]$/u, "");
+  for (const { index, segment } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(opening)) {
+    /* ICU also calls an unfinished final segment a sentence. */
+    if (index + segment.length === opening.length) break;
     const stop = index + segment.trimEnd().length;
     if (stop > MAX_DESCRIPTION) break;
     if (!NOT_AN_END.test(segment)) end = stop;
   }
   if (end > 0) return words.slice(0, end);
   /* One long sentence: cut at a word, or anywhere in a script that has no spaces. */
-  const cut = headText(words, MAX_DESCRIPTION - 1);
+  const cut = headText(opening, MAX_DESCRIPTION - 1);
   const space = cut.lastIndexOf(" ");
   return `${space > 0 ? cut.slice(0, space) : cut}…`;
 }
@@ -1118,11 +1160,9 @@ export function jatsToHtml(xml: string, pmcid: string): string {
   }
 
   const articleMeta = article.getElementsByTagName("article-meta")[0];
-  const abstracts = articleMeta ? children(articleMeta, "abstract") : [];
-  let description = "";
-  /* A teaser repeats the abstract in a sentence; it is shown only when it is all there is. */
-  const shown = abstracts.filter((a) => !["teaser", "web-summary"].includes(a.getAttribute("abstract-type") ?? ""));
-  for (const abstract of shown.length > 0 ? shown : abstracts) {
+  const abstracts = articleMeta ? kids(articleMeta).filter((a) => ["abstract", "trans-abstract"].includes(a.localName)) : [];
+  const isTeaser = (a: Element) => ["teaser", "web-summary"].includes(a.getAttribute("abstract-type") ?? "");
+  const renderAbstract = (abstract: Element) => {
     const sec = make(ctx, "section", abstract.getAttribute("id"));
     const h = heading(ctx, 1, abstract);
     if (h) sec.appendChild(h);
@@ -1131,11 +1171,33 @@ export function jatsToHtml(xml: string, pmcid: string): string {
       append(fallback, "Abstract");
       sec.appendChild(fallback);
     }
-    renderFlow(ctx, Array.from(abstract.childNodes).filter((n) => !(isJats(n) && n.localName === "title")), sec, 2);
-    page.appendChild(sec);
-    description ||= descriptionOf(sec);
-  }
-  meta(ctx, head, "name", "description", description);
+    renderFlow(ctx, Array.from(abstract.childNodes).filter((n) => !(isJats(n) && (n.localName === "title" || n.localName === "label"))), sec, 2);
+    const type = abstract.getAttribute("abstract-type") ?? "";
+    return {
+      abstract,
+      sec,
+      description: /graphical/i.test(type) ? "" : descriptionOf(sec),
+    };
+  };
+  /* A picture is not a prose alternative to a teaser. Rendering and choosing
+     the description are separate: translations and graphics remain readable.
+     Do not render a suppressed teaser: its ids and cited floats must not enter
+     the page's bookkeeping. */
+  const rendered = new Map(abstracts.filter((a) => !isTeaser(a)).map((a) => [a, renderAbstract(a)]));
+  const hasProse = [...rendered.values()].some((a) => a.description !== "");
+  const shown = abstracts.flatMap((a) => {
+    const ready = rendered.get(a);
+    return ready ? [ready] : hasProse ? [] : [renderAbstract(a)];
+  });
+  for (const { sec } of shown) page.appendChild(sec);
+  const prose = shown.filter((a) => a.description !== "");
+  const language = (el: Element) => el.getAttribute("xml:lang")?.toLowerCase();
+  const lang = language(article);
+  const preferred =
+    prose.find((a) => lang && language(a.abstract) === lang) ??
+    prose.find((a) => lang && language(a.abstract)?.split("-")[0] === lang.split("-")[0]) ??
+    prose.find((a) => a.abstract.localName === "abstract") ?? prose[0];
+  meta(ctx, head, "name", "description", preferred?.description ?? "");
 
   renderFlow(ctx, Array.from(body.childNodes), page, 1);
   /* Floats no paragraph cited, at the end of the body rather than nowhere. */
