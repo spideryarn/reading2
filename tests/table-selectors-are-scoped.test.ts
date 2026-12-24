@@ -106,6 +106,11 @@ function selectorBranches(css: string): { line: number; branch: string }[] {
      was read as a selector. Caught by this file's own calibration test. */
   let keyframeAt = -1;
   let start = 0;
+  /* Branches come out in source order, so the line is carried forward. Counting
+     from the top for each one made this quadratic, and by December 2026 it took
+     30 seconds and hit the suite's timeout. */
+  let line = 1;
+  let counted = 0;
 
   for (let i = 0; i < blanked.length; i++) {
     const ch = blanked[i];
@@ -137,17 +142,19 @@ function selectorBranches(css: string): { line: number; branch: string }[] {
        GPT Sol, 2026-09-06. */
     const selectorStart = i - raw.length;
     for (const { branch, offset } of splitTopLevel(raw)) {
-      out.push({ line: lineAt(blanked, selectorStart + offset), branch });
+      line += newlinesBetween(blanked, counted, selectorStart + offset);
+      counted = selectorStart + offset;
+      out.push({ line, branch });
     }
   }
   return out;
 }
 
-/** 1-based line number of a character offset. */
-function lineAt(text: string, offset: number): number {
-  let line = 1;
-  for (let i = 0; i < offset && i < text.length; i++) if (text[i] === "\n") line++;
-  return line;
+/** How many newlines there are from one character offset up to another. */
+function newlinesBetween(text: string, from: number, to: number): number {
+  let count = 0;
+  for (let i = from; i < to; i++) if (text[i] === "\n") count++;
+  return count;
 }
 
 /** `a, :is(b, c) d` → ["a", ":is(b, c) d"]. Commas inside parentheses are not separators. */

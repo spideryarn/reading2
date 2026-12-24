@@ -62,11 +62,12 @@ vi.mock("../src/web/DictationStrip.js", () => ({
   DictationStrip: () => null,
 }));
 
-vi.mock("../src/web/router.js", () => ({
+/* The real addresses, with only the route faked: the command bar reads several
+   of them as it loads, and a hand-written list went stale each time one was added. */
+vi.mock("../src/web/router.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/web/router.js")>()),
   useRoute: () => ({ kind: "read", slug: "a-piece", view: "article" }),
   parseRoute: () => ({ kind: "read", slug: "a-piece", view: "article" }),
-  /* command-match.ts § pickKey reads it to know a page of Help. */
-  HELP_HREF: "/help",
 }));
 
 vi.mock("../src/web/lib/api.js", () => ({
