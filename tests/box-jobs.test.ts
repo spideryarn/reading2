@@ -362,7 +362,10 @@ describe("dashboard-refresh", () => {
     const bin = path.join(root, "bin");
     mkdirSync(path.join(repo, "node_modules", ".bin"), { recursive: true });
     mkdirSync(bin, { recursive: true });
-    executable(path.join(bin, "git"), gitBody);
+    mkdirSync(path.join(repo, "tools", "fleet"), { recursive: true });
+    writeFileSync(path.join(repo, "tools", "fleet", "build-inputs.txt"), "tools/fleet\n");
+    // On dev; tests/dashboard-refresh.test.ts has the other branches.
+    executable(path.join(bin, "git"), `[ "$1" = symbolic-ref ] && { echo dev; exit 0; }\n${gitBody}`);
     const marker = path.join(root, "restart-ran");
     executable(path.join(repo, "node_modules", ".bin", "tsx"), 'printf ran > "$MARKER"');
     arrange?.(home, bin);
