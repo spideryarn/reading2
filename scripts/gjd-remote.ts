@@ -41,13 +41,8 @@ import {
   type EnvPlan,
   type EnvPlanTone,
   type Policy,
-  type Proposal,
-  type ProposedKey,
   EnvPolicyError,
-  PROPOSAL_MODEL,
-  defaultProposalCall,
   policyPath,
-  proposeEnvKeys,
   pushEnvPlan,
   readPolicy,
   writePolicy,
@@ -217,8 +212,6 @@ import {
   confirmOrRefuse,
   promptIo,
 } from "./gjd-remote-prompt.js";
-import { withLedger } from "../src/cli-ledger.js";
-import { loadEnvLocal } from "../src/env.js";
 import {
   type Here,
   isSessionUuid,
@@ -3117,9 +3110,9 @@ async function cmdNewShell(
  */
 type EnvRoute =
   /** A list written down in this repo, in TypeScript, by a person. No prompt,
-   *  no model, no saved policy — the list IS the decision. */
+   *  no saved policy — the list IS the decision. */
   | { kind: "typed"; allowance: EnvAllowance }
-  /** Everything else: names off the file, a proposal, a checklist, and what the
+  /** Everything else: names off the file, a checklist, and what the
    *  reader ticked remembered in `~/.config/gjd-remote/repos/`. */
   | { kind: "checklist" };
 
@@ -3225,8 +3218,6 @@ type PushEnvOptions = {
   file?: string | undefined;
   repo?: string | undefined;
   dir?: string | undefined;
-  /** Ask the model even when the saved policy already covers every key. */
-  propose: boolean;
   /** Skip the checklist: every selectable key / no key at all. */
   all: boolean;
   none: boolean;
@@ -3247,12 +3238,12 @@ async function cmdPushEnv(opts: PushEnvOptions): Promise<void> {
 
   // The typed path takes no options, and says so rather than ignoring them: a
   // `--all` that quietly did nothing would read as "everything was sent".
-  const used = (["propose", "all", "none", "save", "yes"] as const).filter((f) => opts[f]);
+  const used = (["all", "none", "save", "yes"] as const).filter((f) => opts[f]);
   if (used.length) {
     die(
       `--${used.join(", --")} ${used.length === 1 ? "is" : "are"} for a repo with no written-down list of keys.\n` +
         `  ${slug} has one, in scripts/gjd-remote-env.ts, and it is the whole decision — there\n` +
-        `  is nothing here to propose, tick or remember. Nothing was sent.`,
+        `  is nothing here to tick or remember. Nothing was sent.`,
     );
   }
   sendEnvPayload(target, local, buildEnvPayload(text, route.allowance));
@@ -3403,7 +3394,7 @@ function stageAndSend(stage: string, payload: EnvPayload, dir: string, dest: str
 /**
  * **`push-env` for a repo with no written-down list**, which is glue and nothing
  * else: read the saved policy, hand `pushEnvPlan` the callbacks it cannot have —
- * money, prompts, the terminal — and do what it says.
+ * prompts, the terminal — and do what it says.
  *
  * The decisions all live in `pushEnvPlan` (scripts/gjd-remote-envpolicy.ts), and
  * that is GPT Sol's Stage 4 finding 2 rather than tidiness. They used to be
@@ -3455,8 +3446,7 @@ async function pushEnvByChecklist(
       local,
       slug,
       saved,
-      flags: { propose: opts.propose, all: opts.all, none: opts.none, save: opts.save, yes: opts.yes },
-      propose: askForProposal,
+      flags: { all: opts.all, none: opts.none, save: opts.save, yes: opts.yes },
       choose: (items) =>
         checklistOrRefuse({
           message: "which keys should go on the box?",
@@ -3519,48 +3509,6 @@ function savePolicy(file: string, policy: Policy): void {
     const why = err instanceof Error ? err.message : String(err);
     console.log(yellow(`  the keys were sent, but the policy was not saved: ${why}`));
   }
-}
-
-/**
- * **The paid call, and everything it needs that a pure module cannot have.**
- *
- * WHETHER to ask is not decided here — `pushEnvPlan` does that, and only calls
- * this when there is something undecided to ask about (or `--propose`). This is
- * the money and the printing.
- *
- * `loadEnvLocal()` reads THIS repo's `.env.local` for the OpenRouter key, off
- * the module's own location rather than the cwd — the tool root, never the repo
- * being pushed. `withLedger("cli", …)` is what makes the call appear in `npm run
- * cost`; without it the meter finds no collector, warns once and drops the row.
- *
- * A failure is one line and no proposal, never a refusal: this is advisory, and
- * `push-env` going down because a classifier was unavailable would be a nicety
- * taking the feature with it.
- */
-async function askForProposal(
-  names: readonly string[],
-  why: string,
-): Promise<Map<string, ProposedKey> | undefined> {
-  // `PROPOSAL_MODEL`, not a model constant of this file's own choosing: the
-  // request body is built in gjd-remote-envpolicy.ts, and a line here naming a
-  // different model would be a lie printed with total confidence. It said
-  // QUICK_MODEL_OPENROUTER for one afternoon while the job ran on the capable
-  // one, which is the whole reason the name is exported.
-  console.log(dim(`  asking ${PROPOSAL_MODEL} about ${names.length} key NAMES (${why})`));
-  loadEnvLocal();
-  let outcome: Proposal | undefined;
-  await withLedger("cli", async () => {
-    outcome = await proposeEnvKeys(names, { call: defaultProposalCall });
-  });
-  // `outcome` is assigned inside the callback, so the compiler cannot see that
-  // it happened; undefined here means the ledger returned without running it,
-  // which would be a bug rather than a model failure — and either way the
-  // honest answer downstream is "no proposal".
-  if (outcome === undefined || !outcome.ok) {
-    console.log(yellow(`  no proposal: ${outcome?.why ?? "the call did not run"} — nothing is pre-ticked from it`));
-    return undefined;
-  }
-  return outcome.proposal;
 }
 
 // ---------------------------------------------------------------- clone
@@ -5642,13 +5590,12 @@ ${bold("THE BOX")}
                           remembers. See below.
       --file PATH           a different .env.local — the basename must be exactly that
       --dir DIR             a box path, which must be this repo's checkout
-          --propose         ask the model again, even when you have decided them all
           --all             skip the checklist: every key that is not hard-guarded
-          --none            skip it the other way: no keys at all. Only useful with
-                            --save, which then records "no" for every eligible key
-          --save            with --none, write those answers down, so the next run
-                            asks no model. An ordinary push saves what it sent, and
-                            what you left unticked, without being asked
+          --none            list every key NAME and send nothing. With --save it also
+                            records "no" for every eligible key
+          --save            with --none, write those answers down. An ordinary push
+                            saves what it sent, and what you left unticked,
+                            without being asked
           --yes             skip the final confirmation. --all on its own still asks
   upload <file>           copy a file into ${dim(`${UPLOADS_DIR}/`)} under this repo's checkout on the box
                           so you never have to know the box path: run it from
@@ -5671,28 +5618,20 @@ ${bold("WHAT push-env WILL AND WILL NOT SEND")}
   hash of one, and the file it writes is read back and compared before it says so.
   ${bold("Where the list comes from depends on the repo, and there are two answers.")}
   ${bold("Spideryarn:")} a reviewed allowlist in ${dim("scripts/gjd-remote-env.ts")}, with the reason for
-  each name beside it. No prompt, no model, no remembered state — the list is the
+  each name beside it. No prompt, no remembered state — the list is the
   decision, and a key nobody has added to it stays on the laptop.
   ${bold("Every other repo:")} a checklist. The key NAMES are read out of that repo's
-  .env.local — ${bold("a value is never sent to the model and never written to the")}
-  ${bold("ledger")}, and never printed; the keys you tick are of course sent to the box —
-  and the capable model is asked to sort the names into local-only, provider key,
-  production secret, infrastructure-destroying, or unknown. It costs about two
-  cents and was chosen over a model eighteen times cheaper, which left a quarter
-  of each file unclassified and twice failed to name a token that can delete this
-  box. Its answer is the ${bold("starting state")} for a key you have not answered for
-  before, with its reason on each row. ${bold("Both your answers are remembered")}, in
+  .env.local, and ${bold("a value is never printed")}; the keys you tick are of course
+  sent to the box. A key you have not answered for before starts unticked.
+  ${bold("Both your answers are remembered")}, in
   ${dim("~/.config/gjd-remote/repos/<owner>--<name>.toml")}: a key you ticked starts
-  ticked, a key you ${bold("unticked stays unticked")} however a later model classifies it,
-  and no model is asked about a key you have already decided — so a second run
-  usually costs nothing and says so. ${dim("--propose")} asks anyway. ${dim("--all")} and ${dim("--none")}
+  ticked, and a key you unticked stays unticked. ${dim("--all")} and ${dim("--none")}
   skip the checklist, and ${dim("--none --save")} is how you record "none of these" as a
   real answer. There is still a final "send these N keys?" unless you pass ${dim("--yes")}.
   Off a terminal, with none of those flags, it refuses rather than guessing.
-  ${bold("That model call is Spideryarn's money, wherever you ran it from")}: the key, and the
-  ledger the spend is written to, come from THIS repo's own configuration — the
-  tool's location, never the cwd — so a proposal for hellozenno shows up in
-  ${dim("npm run cost")} here, under the ${dim("env-proposal")} job.
+  ${bold("An agent setting this up for you")} may suggest which keys to tick, from the
+  key NAMES that ${dim("push-env --none")} prints. It must never open the .env.local or
+  read a value, and you still do the ticking.
   ${bold("TWO GUARDS YOU CANNOT TICK PAST")}, on either path. ${dim("HETZNER_CLOUD_API_TOKEN")} (can
   delete this box) is shown greyed out and can never be selected. And any value that is a
   database URL not pointing at 127.0.0.1 is refused ${bold("whatever it is called")} — by
@@ -6185,7 +6124,6 @@ async function main(): Promise<void> {
           file: { type: "string" },
           repo: { type: "string" },
           dir: { type: "string", short: "d" },
-          propose: { type: "boolean", default: false },
           all: { type: "boolean", default: false },
           none: { type: "boolean", default: false },
           save: { type: "boolean", default: false },
@@ -6199,7 +6137,6 @@ async function main(): Promise<void> {
         file: values.file,
         repo: values.repo,
         dir: values.dir,
-        propose: values.propose,
         all: values.all,
         none: values.none,
         save: values.save,

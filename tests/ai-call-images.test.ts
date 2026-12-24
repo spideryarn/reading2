@@ -563,7 +563,7 @@ describe("the request that actually goes out", () => {
        oversight.** `provider` is `AI_JOB_ROUTE`'s chat-wire routing policy and
        has never been tried against this endpoint; `usage: {include: true}` is
        unnecessary, because the spike got a full `usage` block back without
-       asking; and there is no streaming here at all. `env-proposal` in
+       asking; and there is no streaming here at all. `Route.provider` in
        src/ai-call.ts is this repo's write-up of what one unverified field in a
        body costs — a 404 with no endpoints left, which the feature reported as
        "the model could not be reached". */
@@ -650,7 +650,7 @@ describe("the request that actually goes out", () => {
    * `quality`, `output_format` and `output_compression` were sent while
    * `openai/gpt-image-2` drew the plates. None appears in
    * `google/gemini-3.1-flash-image`'s `supported_parameters`, and this endpoint
-   * 404s on a parameter its upstream does not know — the `env-proposal` failure
+   * 404s on a parameter its upstream does not know — the `Route.provider` failure
    * again, on the one call whose failure mode is a 400. A `toMatchObject` above
    * cannot see an extra key, so a re-added field would ship silently and lose
    * every plate.

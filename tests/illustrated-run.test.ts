@@ -996,7 +996,7 @@ describe("drawWithGateway", () => {
     /* **The three that are gone, named one at a time.** None of them is in
        `google/gemini-3.1-flash-image`'s `supported_parameters`, and this
        endpoint 404s on a parameter its upstream does not know
-       (src/ai-call.ts § `env-proposal`) — so sending one would not degrade, it
+       (src/ai-call.ts § `Route.provider`) — so sending one would not degrade, it
        would lose the plate. A `toMatchObject` above cannot see an extra key,
        which is why these are asserted rather than assumed. */
     for (const gone of ["quality", "output_format", "output_compression"]) {

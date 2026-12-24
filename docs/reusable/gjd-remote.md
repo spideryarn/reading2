@@ -37,11 +37,10 @@ it; check the report before believing it.
   the same repo as its parent; two repos may share a basename. Outside git it refuses and names
   `--repo` and `--dir`.
 - **`push-env` is not a copy.** Spideryarn's keys come off a reviewed allowlist; every other repo
-  gets a checklist of key *names* sorted by a model, which is remembered per repo. Values are never
-  sent to a model. Two guards cannot be ticked past: the tokens that can delete infrastructure, and
-  any non-loopback database URL, caught by value.
-- **That model call is billed to Spideryarn wherever you ran it from**, because the key and the
-  ledger resolve from the tool's own location rather than your cwd.
+  gets a checklist of key *names*, which is remembered per repo. Two guards cannot be ticked past:
+  the tokens that can delete infrastructure, and any non-loopback database URL, caught by value.
+- **An agent may suggest which keys to tick, from the names only**: `push-env --none` lists them and
+  sends nothing. Never open the `.env.local` or read a value; the person does the ticking.
 - All three, and the clone-and-setup question a new repo gets, are in
   [Which repo, and where on the box](../project/hetzner-remote-server-box.md#which-repo-and-where-on-the-box).
 

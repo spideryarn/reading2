@@ -57,7 +57,6 @@ const CROSSINGS: Record<string, { reaches: readonly string[]; why: string }> = {
   "tests/fleet-transcribe.test.ts": { reaches: ["src/dictation-limits.ts"], why: "the dashboard borrows the app's microphone; D3 copies it" },
   "tests/fleet-readiness-route.test.ts": { reaches: ["tools/readiness/readiness-collect.ts", "tools/readiness/readiness-store.ts", "tools/readiness/readiness.ts"], why: "the tab's fixtures are the app's own records; Stage 2 records documents instead" },
   "tests/overseer-watchdog-checks.test.ts": { reaches: ["scripts/changelog/release-paths.ts", "tools/readiness/readiness-streak.ts", "tools/readiness/readiness.ts"], why: "the tab's fixtures are the app's own records; Stage 2 records documents instead" },
-  "tests/gjd-remote-envpolicy.test.ts": { reaches: ["src/ai-call.ts", "src/cli-ledger.ts", "src/models.ts", "src/store/ai-calls.ts"], why: "gjd-remote's own model call, which D4 drops" },
   "tests/helpers/wrapper-env.ts": { reaches: ["src/env.ts"], why: "the wrappers load the app's environment reader; Stage 2 gives them their own" },
   "tests/overseer-attention-classify.test.ts": { reaches: ["src/spend-declarations.ts"], why: "its paid call is declared in the app's register" },
   "tests/setup/provider-guard.ts": { reaches: ["src/spend-declarations.ts"], why: "which hosts cost money; the guard is shared by both suites" },

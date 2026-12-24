@@ -242,29 +242,22 @@ it the way `push-env` does — same origin, not a symlink, a HEAD that resolves 
 **`push-env` takes one of two paths, and which one is decided by the slug.** Spideryarn's keys come
 off the reviewed allowlist in [`scripts/gjd-remote-env.ts`](../../scripts/gjd-remote-env.ts) — a list
 of key *names*, with the reason for each written beside it, and no prompt. Every other repo gets a
-checklist: the names are read out of that repo's `.env.local`, the **capable** model sorts them, and
-its answer is the checklist's starting state for a key you have not answered for before. Names only —
-**a value is never sent to the model and never written to the ledger**, and the keys you tick are of
-course sent to the box, which is the whole point. The capable model was chosen over the cheap one
-knowing it costs eighteen times more, because the cheap one left a quarter of each file `unknown` and
-twice missed a token that can delete the box
-([260902b-env-key-proposal-spike.md](../investigations/260902b-env-key-proposal-spike.md)). **Both answers
-are remembered** in `~/.config/gjd-remote/repos/` — the file records every name you decided about and
-which of them you approved — so the next push starts from your answers, a key you unticked stays
-unticked whatever a later model thinks of it, and no model is asked about a key you have already
-decided. Two guards cannot be ticked past on either path: the name that can delete
+checklist: the names are read out of that repo's `.env.local`, a value is never printed, and a key
+you have not answered for before starts unticked. **Both answers are remembered** in
+`~/.config/gjd-remote/repos/` — the file records every name you decided about and which of them you
+approved — so the next push starts from your answers and a key you unticked stays unticked.
+Two guards cannot be ticked past on either path: the name that can delete
 the box, and any value that is a database URL not pointing at a loopback host — by value, so a
 production database under a name nothing here has heard of is caught too.
 [`scripts/gjd-remote-envpolicy.ts`](../../scripts/gjd-remote-envpolicy.ts) holds the whole of it,
 `pushEnvPlan` included — the CLI is glue, so that one test can put a sentinel value in at the top and
 check every sink it could come out of.
 
-**That model call is billed to Spideryarn wherever you ran it from.** The OpenRouter key and the
-ledger it is written to both come from *this* repo's configuration, resolved from the tool's own
-location rather than the cwd ([`src/env.ts`](../../src/env.ts), [`src/cli-ledger.ts`](../../src/cli-ledger.ts)) —
-so proposing keys for hellozenno spends Spideryarn's credit and shows up in `npm run cost` here,
-under the `env-proposal` job ([ai-gateway.md](ai-gateway.md)). That is what makes the tool work from
-a repo that has never heard of OpenRouter, and it is worth knowing before the invoice.
+**An agent helping with a setup may propose which keys to tick, from the key names only.** `gjd-remote
+push-env --none` lists every name and sends nothing. The agent must never open the `.env.local` or
+read a value, and the person still does the ticking. Until 2026-12-24 a paid model call pre-ticked
+the rows instead ([the spike](../investigations/260902b-env-key-proposal-spike.md)); Greg agreed to
+drop it, so that the tool needs nothing from Spideryarn's gateway or ledger.
 
 **A repo the box has never had is offered a clone and a setup**, and only by `new-claude` and
 `new-shell` — one question, defaulting to No, naming the directory and the exact command; off a

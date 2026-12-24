@@ -268,7 +268,7 @@ describe("placing every job the app can bill for", () => {
     );
     /* no product path, in the same place: NOT classified by its step. */
     expect(
-      costCategoryOf({ scopeKind: "job_step", job: "env-proposal", stepName: "glossary" }),
+      costCategoryOf({ scopeKind: "job_step", job: "eval", stepName: "glossary" }),
     ).toBe("unknown");
     /* interactive, in request scope. */
     expect(costCategoryOf({ scopeKind: "request", job: "chat", stepName: null })).toBe(

@@ -365,10 +365,10 @@ interface Route {
    *
    * The distinction exists because of one job. Every chat row here was measured
    * on chat/completions; none of them has ever been tried against `/v1/images`,
-   * and `env-proposal` below is the write-up of what an unverified field in a
-   * request body costs — `require_parameters` turned a `temperature: 0` into a
-   * 404 with no endpoints left, which the feature reported as "the model could
-   * not be reached". The spike of 2026-09-03 got a 200 from a body with no
+   * and an unverified field in a request body is expensive: on a job since
+   * removed, `require_parameters` turned a `temperature: 0` into a 404 with no
+   * endpoints left, reported as "the model could not be reached"
+   * (docs/investigations/260902b-env-key-proposal-spike.md). The spike of 2026-09-03 got a 200 from a body with no
    * `provider` in it, so that is the body we send. Setting this to an object
    * later is a one-line change and a measurement somebody has to make first.
    */
@@ -635,7 +635,7 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
      would answer at full reasoning with no ceiling: a summary that costs several
      times what it should and arrives late, with nothing at all looking wrong.
      That is `pdf`'s reason with money instead of a schema. Its teeth are real —
-     see `env-proposal` below, where an unsupported `temperature` became a 404 —
+     see `Route.provider`, where an unsupported `temperature` became a 404 —
      so anything added to this body needs checking against Luna's upstreams
      first. */
   "link-summary": {
@@ -793,7 +793,7 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
      (TypeSafe), nothing here is cached, and the alpha endpoint has never been
      measured with routing keys in its body — the request the spike measured
      5,000 times carried `model`, `state` and `questions` and nothing else.
-     An unmeasured key is the `env-proposal` lesson waiting to happen. */
+     An unmeasured key is `Route.provider`'s lesson waiting to happen. */
   "search-quick": {
     path: "/alpha/decisions",
     wire: "decisions",
@@ -850,7 +850,7 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
        dropped either would think at length with no ceiling.
      - **No `prompt_cache_key` and no `session_id`.** Either might steer
        routing towards a warm machine, and neither has been sent through this
-       gateway before; an unmeasured key is `env-proposal`'s lesson. OpenRouter's
+       gateway before; an unmeasured key is `Route.provider`'s lesson. OpenRouter's
        sticky routing keys on the first system *and* first user message, so it
        is no help here either: the user message is the question.
 
@@ -1071,38 +1071,6 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
     wire: "chat",
     provider: { require_parameters: true, allow_fallbacks: false },
   },
-  /* **`gjd-remote push-env`'s key-name classifier** — the only call in the app
-     whose whole input is a list of variable *names*
-     (scripts/gjd-remote-envpolicy.ts). Two cents, once per repo.
-
-     **No `order`, deliberately.** The three Anthropic pins above exist to keep
-     repeat calls landing on one cached prefix; there is nothing cached here.
-     One call, a few dozen short names, thrown away afterwards. Copying a pin
-     onto it would be the `dictation` mistake with a different model: a
-     preference that buys nothing and reads as though it bought something.
-
-     **`require_parameters` is kept**, and it is not a pin — it means "only
-     upstreams that support the parameters actually sent". The request asks for
-     `response_format: {type: "json_object"}`, and an upstream that quietly
-     dropped it answers prose. `parseProposal` fails closed on that, so nothing
-     unsafe happens; what happens instead is that every key comes back
-     unclassified with no explanation, which reads like the model having a bad
-     day rather than like a routing decision. Same reasoning as `pdf`, one
-     notch weaker, because here a wrong answer costs a nicety rather than a
-     feature.
-
-     **It also has teeth this table has not had before, and they drew blood.**
-     `require_parameters` turns an unsupported parameter from a silent no-op
-     into a hard 404 with no endpoints left: a `temperature: 0` in the request
-     body made every call fail that way, and the feature reported it as "the
-     model could not be reached". Anything added to that body has to be checked
-     against the chosen model's upstreams first —
-     docs/investigations/260902b-env-key-proposal-spike.md. */
-  "env-proposal": {
-    path: "/v1/chat/completions",
-    wire: "chat",
-    provider: { require_parameters: true },
-  },
   /* **The one row that is not a chat completion.** `openRouterImage` sends it;
      `openRouterStream` and `openRouterJson` cannot, because `illustrate` is not
      a `ChatJob`.
@@ -1110,8 +1078,8 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
      `provider: null` — no routing block at all, rather than an empty one. The
      reason is directly above, on `Route.provider`: nothing in that column has
      been measured against this endpoint, the spike that proved the endpoint
-     works sent no `provider` key, and `env-proposal` two rows up is this repo's
-     write-up of what an unverified body field costs.
+     works sent no `provider` key, and `Route.provider` says what an unverified body
+     field costs.
 
      `wire: "images"` is why this table has a `wire` column at all. Derived from
      the path, this row would have said `"chat"`. */
@@ -1402,9 +1370,6 @@ export const CHAT_REASONING: Record<ChatJob, ReasoningDecision> = {
   },
   embeddings: {
     providerDefault: "An embedding model, which does not think; there is nothing to decide.",
-  },
-  "env-proposal": {
-    providerDefault: "Not measured. A short proposal from a short prompt.",
   },
 };
 
@@ -2943,7 +2908,7 @@ export interface ImageReference {
  * What a caller asks for.
  *
  * Named fields rather than `AiRequestBody`'s `Record<string, unknown>`, and
- * that is the `env-proposal` lesson applied at the type level: this endpoint
+ * that is `Route.provider`'s lesson applied at the type level: this endpoint
  * 404s on a parameter its upstream does not know, so a free-form body would be
  * a place for an unmeasured field to arrive without anybody deciding.
  */
@@ -2967,7 +2932,7 @@ export interface ImageRequest {
    * `supported_parameters` — `output_format` measurably so: sent at 1K on
    * 2026-09-04 and ignored, PNG back regardless. An unmeasured body key on this
    * endpoint is what turned a `temperature: 0` into a 404 with no endpoints
-   * left (§ `env-proposal`), so a field nothing sends is a field this interface
+   * left (§ `Route.provider`), so a field nothing sends is a field this interface
    * does not have. The history of the three is in this file's git log and in
    * docs/project/diagram.md § Illustrated.
    */
@@ -3234,8 +3199,7 @@ export async function openRouterImage(
  * 2. **`usage: { include: true }` is not sent**, unlike every chat call. It is
  *    chat-wire furniture; this endpoint returns a `usage` object unasked, and
  *    it is the kind of endpoint whose answer to an unmeasured body key is a 400
- *    rather than a shrug — see `Route.provider` and the `env-proposal`
- *    write-up.
+ *    rather than a shrug — see `Route.provider`.
  * 3. **No route-level `provider` policy is configured, and here that is a
  *    finding rather than a default.** OpenRouter does not apply routing on this
  *    endpoint: a `zdr: true` and an impossible `only: ["anthropic"]` both answer

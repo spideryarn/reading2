@@ -331,8 +331,6 @@ export const JOB_DISPOSITION: Record<AiJob, JobDisposition> = {
      two rate cards and reported apart from everything else, because one spoken
      minute can cost most of an article's ingest. */
   live_conversation: "voice",
-  /* `gjd-remote push-env`'s key-name classifier — a developer at a terminal. */
-  "env-proposal": "no product path",
   /* A bake-off. Recorded in `eval` scope, which is checked first anyway. */
   eval: "no product path",
 };

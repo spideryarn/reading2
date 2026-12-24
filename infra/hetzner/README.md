@@ -69,7 +69,9 @@ Then, in this order, from the repo root on the laptop:
    clone nothing, and the error it gives says `Repository not found`.
 3. **Clone the repo.** `npx tsx scripts/gjd-remote.ts clone spideryarn/reading2 --name spideryarn2`
 4. **Send the environment.** `npx tsx scripts/gjd-remote.ts push-env` — allowlisted key names only,
-   rebuilt on the box rather than copied, and it prints what it skipped. It writes *into the
+   rebuilt on the box rather than copied, and it prints what it skipped. For any other repo it is a
+   checklist: an agent may propose ticks from the key names (`push-env --none` lists them), never
+   from values, and the person ticks. It writes *into the
    checkout*, so it has to come after the clone and not before it.
 5. **Build it, on the box** — `ssh greg@<ip>`, `cd ~/code/spideryarn2`, and there
    `npm ci`, then **`npm run setup`**
