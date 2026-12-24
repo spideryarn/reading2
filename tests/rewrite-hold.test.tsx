@@ -118,7 +118,14 @@ vi.mock("../src/web/useExperimental.js", () => ({
 }));
 
 vi.mock("../src/web/useDictationField.js", () => ({
-  useDictationField: () => ({ dictation: { supported: false }, readOnly: false, busy: false, toggle: () => {} }),
+  // `submit` on an idle box is the done action at once, as in the real hook.
+  useDictationField: (options: { onDone?: () => unknown }) => ({
+    dictation: { supported: false },
+    readOnly: false,
+    busy: false,
+    toggle: () => {},
+    submit: () => void options.onDone?.(),
+  }),
 }));
 vi.mock("../src/web/DictationStrip.js", () => ({
   DictationButton: () => null,
