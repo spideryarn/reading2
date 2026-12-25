@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { changedFiles, main, whichSuites } from "../scripts/test-which.js";
+import { changedFiles, main, whichSuites, suiteRuns } from "../scripts/test-which.js";
 
 vi.mock("node:child_process", async (original) => {
   const actual = await original<typeof import("node:child_process")>();
@@ -127,6 +127,13 @@ describe("CLI selection", () => {
       try { expect(main([path.join(root, "tests/guard.test.ts"), "--run"], root)).toBe(1); }
       finally { error.mockRestore(); }
     });
+  });
+
+  it("--run gives each suite its own command, because each refuses the other's files", () => {
+    expect(suiteRuns(["tests/a.test.ts", "tests/fleet.test.ts"], ["tests/fleet.test.ts"])).toEqual([
+      { command: "npx", args: ["vitest", "run"], files: ["tests/a.test.ts"] },
+      { command: "npm", args: ["run", "test:control-plane", "--"], files: ["tests/fleet.test.ts"] },
+    ]);
   });
 
   it("--run refuses an empty selection without starting vitest", () => {

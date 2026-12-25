@@ -157,9 +157,8 @@ function signalReadinessChild(child: ChildProcess, signal: NodeJS.Signals): void
 }
 
 /**
- * Wait for one check without letting a hung subprocess hold the loop forever.
- * On Unix the child is a process-group leader, so both signals reach npm,
- * check.ts, Vitest and their workers rather than killing only the wrapper.
+ * Wait for the child to close, with no deadline or automatic restart.
+ * Shutdown signals are forwarded separately to its whole process group.
  */
 export function waitForReadinessChild(child: ChildProcess): Promise<ReadinessChildResult> {
   return new Promise((resolve) => {
@@ -435,7 +434,6 @@ export function ensureRunnerWorktree(primary: string, nowIso: string): string {
   if (existsSync(runner)) {
     const problem = runnerWorktreeProblem(runner, runCommand, primary);
     if (problem !== null) throw new Error(`refusing to prepare an unexpected runner checkout: ${problem}`);
-    linkRunnerEnvLocal(runner, primary);
     return runner;
   }
 
@@ -488,7 +486,7 @@ export function ensureRunnerWorktree(primary: string, nowIso: string): string {
  * this run's result would be standing on a test that never ran. GPT Sol and
  * docs/plans/261007k § 3.
  *
- * Called on every tick, so a copy put back by hand is replaced again. Throws
+ * Called before a requested run, after checking the checkout is idle. Throws
  * when the primary has none: a run without one is not a run the deploy could
  * have made.
  */
@@ -521,8 +519,7 @@ export function linkRunnerEnvLocal(runner: string, primary: string): void {
  * still find it. Refuses unless both halves were copied, because
  * `materialiseCorpus` reports a missing half rather than throwing.
  *
- * Here and not in preparation, which runs before the tick knows whether
- * anything is running in this checkout (GPT Sol on 261007k, P2-5).
+ * Done only for a requested run, after the live-check guard and preparation.
  */
 export function refreshRunnerCorpus(runner: string): void {
   for (const half of CORPUS_HALVES) rmSync(path.join(runner, half), { recursive: true, force: true });
@@ -794,13 +791,37 @@ export function advanceRunner(
   return null;
 }
 
-async function tick(
+/** I/O boundaries for exercising a tick without starting a suite or changing a checkout. */
+const tickDeps = {
+  ensureRunnerWorktree,
+  advanceRunner,
+  linkRunnerEnvLocal,
+  snapshotDev,
+  stampTree,
+  prepareRunner,
+  runCommand,
+  runnerLocalDatabaseEnv,
+  readBoxHealth,
+  readMemorySnapshot,
+  readReserveBytes,
+  nominalWorkers,
+  refreshRunnerCorpus,
+  preparationEnv,
+  checkWorkersEnv,
+  runReadinessCheck,
+  envLocalHash: (file: string): string | null =>
+    existsSync(file) ? createHash("sha256").update(readFileSync(file)).digest("hex") : null,
+};
+export type TickDeps = typeof tickDeps;
+
+export async function tick(
   runner: string,
   expectedRepository: string,
   store: ReadinessStore,
   readinessDir: string,
   preparation: PreparationState,
   assertLock: () => void,
+  deps: TickDeps = tickDeps,
 ): Promise<void> {
   assertLock();
   const tickMs = Date.now();
@@ -814,77 +835,87 @@ async function tick(
   const readHistory = (nowMs: number) => store.read({ sinceMs: nowMs - WINDOW_HOURS * 3_600_000, nowMs });
   /* Before anything here touches the runner: a check outlives a loop that was
      killed, and advancing its checkout would change the tree under it. */
-  if (readHistory(tickMs).readings.some((r) => r.state === "running" && r.record.cwd === runner)) {
+  const before = readHistory(tickMs);
+  /* The whole store, not one bad record: that would hold up every request for
+     the week it is kept, and the deploy already refuses to reuse beside one. */
+  if (before.filesInWindow === 0 && before.unreadable.length > 0) {
+    console.log(`${nowIso} waiting: ${before.unreadable[0]?.why ?? "the readiness store would not read"}, so the runner cannot be known idle.`);
+    return;
+  }
+  if (before.readings.some((r) => r.state === "running" && r.record.cwd === runner)) {
     console.log(`${nowIso} waiting: a check is still running in the runner's checkout. Asked for by ${describeRequests(requests)}.`);
     return;
   }
   // Before preparation, whose own install and builds are not the box being busy.
   const load1 = loadavg()[0] ?? Number.POSITIVE_INFINITY;
-  const fastForwardProblem = advanceRunner(runner, expectedRepository);
-  // A refused repository/pointer guard must also refuse filesystem mutation.
-  if (fastForwardProblem === null) linkRunnerEnvLocal(runner, expectedRepository);
-
-  const dev = snapshotDev(runner, nowIso);
-  const afterMerge = stampTree(runner);
-  const target = preparationTarget(fastForwardProblem, afterMerge, dev);
-  prepareRunner(runner, preparation, target);
-
-  const db = runCommand(
-    runner,
-    "npm",
-    ["run", "--silent", "db:check"],
-    COMMAND_TIMEOUT_MS,
-    runnerLocalDatabaseEnv(runner),
-  );
-  const tree = stampTree(runner);
-  const history = readHistory(Date.now());
-  const nowMs = Date.now(); // After the read: a run may have finished since the tick began.
-  const health = readBoxHealth();
-  /* Held rather than read inline, for the reason vitest.config.ts states: the
-     journal records the readings this decision was made on, and re-reading at
-     record time would write a later sample under their name. */
-  const snapshot = readMemorySnapshot();
-  const reserveBytes = readReserveBytes();
-  const envLocal = path.join(expectedRepository, ".env.local");
-  const evidence =
-    dev.kind === "known"
-      ? testEvidenceFor({
-          sha: dev.devSha,
-          readings: history.readings,
-          unreadable: history.unreadable.length,
-          nowMs,
-          runnerCwd: readinessRunnerPath(expectedRepository),
-          envLocalSha256: existsSync(envLocal) ? createHash("sha256").update(readFileSync(envLocal)).digest("hex") : null,
-        })
-      : null;
-  const decision = decideTick({
-    nowMs,
-    requestedAtMs: newest.atMs,
-    deployablePass: evidence?.kind === "reuse" ? evidence.sentence : null,
-    fastForwardProblem,
-    dev,
-    runnerTree: tree,
-    history,
-    admission: { nominalWorkers: nominalWorkers(), snapshot, reserveBytes },
-    health,
-    databaseProblem: databaseProblem(db),
-  });
+  deps.ensureRunnerWorktree(expectedRepository, nowIso);
+  const fastForwardProblem = deps.advanceRunner(runner, expectedRepository);
+  const dev = deps.snapshotDev(runner, nowIso);
+  const readDecision = (dbProblem: string | null = null) => {
+    const tree = deps.stampTree(runner);
+    const history = readHistory(Date.now());
+    const nowMs = Date.now(); // After the read: a run may have finished since the tick began.
+    const health = deps.readBoxHealth();
+    /* Held rather than read inline, for the reason vitest.config.ts states: the
+       journal records the readings this decision was made on, and re-reading at
+       record time would write a later sample under their name. */
+    const snapshot = deps.readMemorySnapshot();
+    const reserveBytes = deps.readReserveBytes();
+    const envLocal = path.join(expectedRepository, ".env.local");
+    const evidence =
+      dev.kind === "known"
+        ? testEvidenceFor({
+            sha: dev.devSha,
+            readings: history.readings,
+            unreadable: history.unreadable.length,
+            nowMs,
+            runnerCwd: readinessRunnerPath(expectedRepository),
+            envLocalSha256: deps.envLocalHash(envLocal),
+          })
+        : null;
+    const decision = decideTick({
+      nowMs,
+      requestedAtMs: newest.atMs,
+      deployablePass: evidence?.kind === "reuse" ? evidence.sentence : null,
+      fastForwardProblem,
+      dev,
+      runnerTree: tree,
+      history,
+      admission: { nominalWorkers: deps.nominalWorkers(), snapshot, reserveBytes },
+      health,
+      databaseProblem: dbProblem,
+    });
+    return { decision, snapshot, reserveBytes };
+  };
+  // An existing runner needs no install, migration or database probe to answer
+  // a request or wait for box gates. A restart must not npm-ci before deciding.
+  let { decision, snapshot, reserveBytes } = readDecision();
+  if (decision.kind === "run") {
+    deps.linkRunnerEnvLocal(runner, expectedRepository);
+    const target = preparationTarget(fastForwardProblem, deps.stampTree(runner), dev);
+    deps.prepareRunner(runner, preparation, target);
+    const db = deps.runCommand(runner, "npm", ["run", "--silent", "db:check"], COMMAND_TIMEOUT_MS, deps.runnerLocalDatabaseEnv(runner));
+    ({ decision, snapshot, reserveBytes } = readDecision(databaseProblem(db)));
+  }
   console.log(`${decisionLine(nowIso, dev, decision)} Asked for by ${describeRequests(requests)}.`);
-  if (decision.kind === "satisfied") takeRequests(readinessDir, requests);
+  if (decision.kind === "satisfied") {
+    assertLock();
+    takeRequests(readinessDir, requests);
+  }
   if (decision.kind === "skip" && decision.cause === "memory-admission") {
     recordRefusal({ source: "readiness-precheck", policyVersion: ADMISSION_POLICY_VERSION, snapshot, reserveBytes });
   }
   if (decision.kind === "run") {
     assertLock();
-    refreshRunnerCorpus(runner);
+    deps.refreshRunnerCorpus(runner);
     /* Stamped only when preparation latched at exactly this sha; otherwise the
        run is still recorded, and simply cannot stand in for a deploy's gate. */
-    const stamped = preparation.preparedFor === decision.sha ? preparationEnv(runner, decision.sha) : {};
-    const workers = checkWorkersEnv({ load1, cores: availableParallelism(), deployRunning: liveDeploy() !== null });
+    const stamped = preparation.preparedFor === decision.sha ? deps.preparationEnv(runner, decision.sha) : {};
+    const workers = deps.checkWorkersEnv({ load1, cores: availableParallelism(), deployRunning: liveDeploy() !== null });
     console.log(
       `${nowIso} ${decision.sha.slice(0, 12)} workers: ${workers.VITEST_MAX_WORKERS ?? "not set by the loop, the box's own cap applies"} (load ${load1.toFixed(1)} before preparation)`,
     );
-    await runReadinessCheck(runner, decision.sha, store, { ...stamped, ...workers }, () => takeRequests(readinessDir, requests));
+    await deps.runReadinessCheck(runner, decision.sha, store, { ...stamped, ...workers }, () => { assertLock(); takeRequests(readinessDir, requests); });
   }
 }
 
@@ -893,6 +924,8 @@ const HELP = [
   "",
   "  npx tsx scripts/readiness-loop.ts",
   "  npx tsx scripts/readiness-loop.ts --once",
+  "",
+  "--once considers pending requests once, then exits. It does not create a request.",
 ].join("\n");
 
 async function main(): Promise<number> {
@@ -951,7 +984,8 @@ async function main(): Promise<number> {
   process.once("SIGTERM", onSigterm);
 
   try {
-    const runner = ensureRunnerWorktree(primary.path, new Date().toISOString());
+    // Creation and repair belong to a requested tick, after its live-check guard.
+    const runner = readinessRunnerPath(primary.path);
     const preparation = initialPreparationState();
     const assertLock = (): void => {
       if (held === null) throw new LostLoopLockError(`this process no longer holds ${lockPath}`);
@@ -964,15 +998,15 @@ async function main(): Promise<number> {
        *
        * `tick` throws on failed preparation such as `npm ci`, and this used
        * to let that reach the outer catch — which returns, so a single
-       * transient failure would stop the runner *for every later commit* and
+       * transient failure would stop the runner for every later request and
        * leave the tab silently ageing into `unknown` with nothing to say why.
        * A periodic runner that stops on the first hiccup is worse than none,
        * because its output looks the same as one that is simply idle.
        *
-       * So a throw is logged and the loop waits for the next tick. Setup and
-       * the lock stay fatal, deliberately: those say this box cannot host a
-       * runner at all, which is a different claim from *this tick did not
-       * work*. Under `--once` it still surfaces as a non-zero exit, because a
+       * So a throw is logged and the loop waits for the next tick. The store
+       * and lock setup stay fatal; checkout setup belongs to the tick and
+       * leaves its request pending on failure. Under `--once` a failed tick
+       * still surfaces as a non-zero exit, because a
        * person who asked for one tick wants its status.
        */
       const startedMs = Date.now();

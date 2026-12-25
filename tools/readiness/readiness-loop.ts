@@ -38,6 +38,7 @@ export function progressLine(before: RunProgress, now: RunProgress): string | nu
   const hour = (p: RunProgress): number => Math.floor(p.elapsedMs / 3_600_000);
   const state = `running for ${minutes(now.elapsedMs)} min, last output ${minutes(now.quietMs)} min ago`;
   if (before.quietMs < QUIET_LOG_MS && now.quietMs >= QUIET_LOG_MS) return `NO OUTPUT: ${state}. It may be stuck; nothing will stop it.`;
+  if (before.quietMs >= QUIET_LOG_MS && now.quietMs < before.quietMs) return `OUTPUT RESUMED: ${state}`;
   if (hour(now) >= 2 && hour(now) > hour(before)) return `STILL GOING: ${state}`;
   return null;
 }

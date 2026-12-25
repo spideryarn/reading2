@@ -13,6 +13,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { isMain } from "../src/is-main.js";
+import { readControlPlaneTests } from "./test-suites.js";
 
 export interface Which {
   /** Changed test files, and suites that import, mock or name a changed file. */
@@ -150,6 +151,14 @@ export function changedFiles(root: string): string[] {
   ].sort();
 }
 
+/** The app's half of a selection and the control plane's, each with the command that will take it. */
+export function suiteRuns(selected: readonly string[], controlPlane: readonly string[]): { command: string; args: string[]; files: string[] }[] {
+  return [
+    { command: "npx", args: ["vitest", "run"], files: selected.filter((f) => !controlPlane.includes(f)) },
+    { command: "npm", args: ["run", "test:control-plane", "--"], files: selected.filter((f) => controlPlane.includes(f)) },
+  ];
+}
+
 export function main(argv: string[], root = ROOT): number {
   const unknown = argv.filter((a) => a.startsWith("-") && a !== "--run");
   if (unknown.length > 0) {
@@ -184,7 +193,11 @@ export function main(argv: string[], root = ROOT): number {
     if (count > 100) console.log(`\n${file} is imported so widely that it alone brings in ${count} of these.`);
   }
 
-  const command = (suites: string[]): string => `npx vitest run ${suites.join(" ")}`;
+  const command = (suites: string[]): string =>
+    suiteRuns(suites, readControlPlaneTests(root) ?? [])
+      .filter((r) => r.files.length > 0)
+      .map((r) => [r.command, ...r.args, ...r.files].join(" "))
+      .join("\n");
   if (direct.length > 0) console.log(`\nList 1:\n${command(direct)}`);
   const selected = [...direct, ...near, ...folder];
   if (near.length + folder.length > 0) console.log(`\nAll three lists:\n${command(selected)}`);
@@ -193,12 +206,17 @@ export function main(argv: string[], root = ROOT): number {
   if (selected.length === 0) console.log("NO SUITE SELECTED, so there is nothing to run and nothing was tested.");
   if (!argv.includes("--run")) return 0;
   if (selected.length === 0) return 2;
-  const run = spawnSync("npx", ["vitest", "run", ...selected], { cwd: root, stdio: "inherit" });
-  if (run.error) {
-    console.error(`vitest did not complete: ${run.error.message}`);
-    return 1;
+  /* Each suite refuses the other's files, so a change that touches both needs
+     two runs: one after the other, to keep the load of one. Both run whatever
+     the first says, and the first failure is the answer. */
+  let status = 0;
+  for (const { command: program, args, files: suites } of suiteRuns(selected, readControlPlaneTests(root) ?? [])) {
+    if (suites.length === 0) continue;
+    const run = spawnSync(program, [...args, ...suites], { cwd: root, stdio: "inherit" });
+    if (run.error) console.error(`vitest did not complete: ${run.error.message}`);
+    status ||= run.error ? 1 : (run.status ?? 1);
   }
-  return run.status ?? 1;
+  return status;
 }
 
 if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));

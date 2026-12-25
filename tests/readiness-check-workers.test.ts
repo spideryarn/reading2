@@ -41,10 +41,10 @@ test("a number chosen by whoever started the loop is not replaced", () => {
 });
 
 test("the loop launches its check with that environment", () => {
-  // Read rather than run: `tick` spawns npm, git and the suite itself.
+  // Pins the production wiring; tick's injected boundaries are exercised in readiness-loop.test.ts.
   const root = fileURLToPath(new URL("..", import.meta.url));
   const loop = readFileSync(path.join(root, "scripts/readiness-loop.ts"), "utf8");
-  expect(loop).toMatch(/const workers = checkWorkersEnv\(\{ load1, cores: availableParallelism\(\), deployRunning: liveDeploy\(\) !== null \}\);/);
+  expect(loop).toMatch(/const workers = deps.checkWorkersEnv\(\{ load1, cores: availableParallelism\(\), deployRunning: liveDeploy\(\) !== null \}\);/);
   // The load is read before the loop's own builds can raise it.
   expect(loop.indexOf("const load1 = loadavg()")).toBeGreaterThan(0);
   expect(loop.indexOf("const load1 = loadavg()")).toBeLessThan(loop.indexOf("prepareRunner(runner, preparation, target);"));

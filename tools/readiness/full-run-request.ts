@@ -25,7 +25,10 @@ export type FullRunRequest = {
 
 const FILE = /^(\d{13})-[0-9a-f]{8}\.json$/;
 
-export const requestsDir = (readinessDir: string): string => path.join(readinessDir, "full-run-requests");
+export function requestsDir(readinessDir: string): string {
+  if (!path.isAbsolute(readinessDir)) throw new Error("FLEET_READINESS_DIR must be absolute, so every checkout requests runs in the same store");
+  return path.join(readinessDir, "full-run-requests");
+}
 
 export function addRequest(readinessDir: string, by: string, why: string | null, nowMs: number): FullRunRequest {
   const dir = requestsDir(readinessDir);

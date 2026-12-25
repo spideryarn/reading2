@@ -50,8 +50,8 @@
  *
  * **A directory instead of a file.** At ~100 runs a day and 7 days' retention
  * that is ~700 files of a kilobyte or two (see {@link MAX_RECORD_BYTES} for the
- * measured sizes). The window is selected **from the
- * filenames**, before anything is opened, so a read touches only what it uses.
+ * measured sizes). Reads inspect retained records: a start-time filename cannot
+ * bound the finish time of a run with no time limit.
  *
  * **Retention is deletion, not rotation.** A writer opportunistically unlinks
  * records past the retention age, a bounded number per run. `unlink` is
@@ -97,21 +97,11 @@ export function readinessDirFromEnv(env: NodeJS.ProcessEnv = process.env): strin
   return given === "" ? DEFAULT_READINESS_DIR : given;
 }
 
-/** How long a record is kept. Long enough that a 24 h window is never the constraint. */
+/** How long a finished result is kept. Live runs are retained regardless of age. */
 export const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** At most this many stale files are unlinked per write, so a writer never stalls. */
 export const SWEEP_BUDGET = 50;
-
-/**
- * How far before the window's start to look for records.
- *
- * The filename carries the **start** instant and the page plots the **finish**,
- * so a run that began before the window and ended inside it must still be
- * found. A run has no time limit, so this is generous: two days. Records found
- * this way are then filtered precisely on their parsed contents — this only decides which files are opened.
- */
-export const WINDOW_LOOKBACK_MS = 48 * 60 * 60 * 1000;
 
 /**
  * A file bigger than this is not one of ours.
@@ -132,7 +122,7 @@ export type OpenedStore =
   | { kind: "refused"; why: string };
 
 export type ReadOptions = {
-  /** Include runs that finished at or after this instant. */
+  /** Include results at or after this instant, plus all still-running checks. */
   sinceMs: number;
   nowMs: number;
   /**
@@ -155,7 +145,7 @@ export type StoreRead = {
    * unknown when it is non-zero.
    */
   unreadable: { file: string; why: string }[];
-  /** How many files were in the window at all, before parsing. Diagnostic. */
+  /** How many retained record files were inspected, before parsing. Diagnostic. */
   filesInWindow: number;
 };
 
@@ -176,9 +166,8 @@ export function recordFileName(startedAtMs: number, runId: string): string {
 /**
  * The start instant a filename encodes, or null when it is not one of ours.
  *
- * Parsed rather than trusted: this directory is on a real disk that a person
- * can put anything in, and the whole point of selecting on filenames is to
- * avoid opening files we are not going to use.
+ * Parsed rather than trusted: this directory can contain unrelated files and
+ * temporary writes. Only record-shaped names are opened.
  */
 export function startedAtFromFileName(name: string): number | null {
   const match = /^(\d{15})-([A-Za-z0-9_-]{4,64})\.json$/.exec(name);
@@ -239,9 +228,9 @@ export function processStillAlive(record: RunRecord): boolean {
     if ((err as NodeJS.ErrnoException).code !== "EPERM") return false;
   }
   /* A record written without a token, or a box with no readable `/proc`, falls
-     back to the pid alone — weaker, and bounded by `PENDING_TRUST_MS`. What must
-     not happen is treating an ABSENT token as a MISMATCH, which would call every
-     live run void. */
+     back to the pid alone. Only records WRITTEN without a token are bounded by
+     PENDING_TRUST_MS; losing access to /proc later does not get that backstop.
+     Treating an absent current token as a mismatch would call live runs void. */
   const now = procStartToken(record.pid);
   if (record.procStartToken === null || now === null) return true;
   return record.procStartToken === now;
@@ -303,6 +292,14 @@ export function openReadinessStore(dir: string = DEFAULT_READINESS_DIR): OpenedS
         const startedMs = startedAtFromFileName(name);
         if (startedMs === null || nowMs - startedMs <= RETENTION_MS) continue;
         try {
+          const recordPath = join(runs, name);
+          const record = statSync(recordPath).size > MAX_RECORD_BYTES ? null : parseRunRecord(readFileSync(recordPath, "utf8"));
+          /* A file that will not parse goes by its name's date. Kept for ever, one
+             would make every later deploy run the whole suite. */
+          if (record !== null) {
+            if (record.state === "started" && processStillAlive(record)) continue;
+            if (record.state === "finished" && nowMs - Date.parse(record.at) <= RETENTION_MS) continue;
+          }
           rmSync(join(runs, name));
           removed += 1;
         } catch {
@@ -338,13 +335,11 @@ function readRuns(runs: string, options: ReadOptions): StoreRead {
     };
   }
 
-  const floor = options.sinceMs - WINDOW_LOOKBACK_MS;
   for (const name of names) {
     const startedMs = startedAtFromFileName(name);
     /* Not one of ours: not an error, and not counted as a hole either. A
        temp file mid-rename looks exactly like this for a few microseconds. */
     if (startedMs === null) continue;
-    if (startedMs < floor) continue;
     filesInWindow += 1;
 
     const path = join(runs, name);
@@ -371,7 +366,7 @@ function readRuns(runs: string, options: ReadOptions): StoreRead {
       continue;
     }
     const reading = resolveRecord(record, options.nowMs, isAlive);
-    if (reading.atMs >= options.sinceMs) readings.push(reading);
+    if (reading.state === "running" || reading.atMs >= options.sinceMs) readings.push(reading);
   }
 
   /* **Sorted by semantic time, not by directory order.** Once a backfill

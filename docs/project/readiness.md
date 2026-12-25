@@ -74,10 +74,14 @@ next one. Plan: [261225a](../plans/261225a-full-test-runs-on-request-one-per-bat
 - **A gate that is only temporary keeps the request waiting**: memory, box health, the database, or a
   check still running in the runner's checkout.
 - **A run has no time limit.** The loop's log says `NO OUTPUT` once if a run's log stands still for 45
-  minutes, and `STILL GOING` hourly from the second hour. Neither stops it. A person decides whether it
+  minutes, `OUTPUT RESUMED` when it grows again, and `STILL GOING` hourly from the second hour. None stops it. A person decides whether it
   is stuck, because the two-hour limit it replaced threw away over 110 runs in a row
   ([261223a](../postmortems/261223a-a-fixed-timeout-over-a-duration-nobody-was-watching-grow.md)).
-- **Nobody asking looks like nothing happening**: the tab says unknown, and the log says `idle`.
+- **Nobody asking leaves the loop idle**: the log says `idle`; the tab still shows any existing evidence.
+
+`readiness-loop.ts --once` considers pending requests once and exits; it does not request a run.
+Startup leaves an existing runner untouched until a requested tick establishes that it is idle.
+Live checks remain visible regardless of age; completed results still have the same freshness limit.
 
 ## The deploy reads it too
 
@@ -87,7 +91,7 @@ exact commit, and `--ready` deploys the newest commit that has one —
 design in [261007k](../plans/261007k-deploy-a-commit-the-readiness-loop-already-saw-green.md). That
 is a stricter reader than the tab, and it changed three things here:
 
-- **The runner's `.env.local` is a symlink to the primary's**, re-made every tick. It was a copy
+- **The runner's `.env.local` is a symlink to the primary's**, checked before each requested run. It was a copy
   from 2026-09-09 and had fallen two keys behind the file the deploy links.
 - **`data/` and `output/` are deleted and copied fresh from the commit's corpus immediately before
   each check**, as the deploy's empty worktree has them. They were copied once, when the runner was
@@ -231,7 +235,7 @@ reading of all this).
 
 ## Three ways it nearly lied, caught in review
 
-The periodic runner (`scripts/readiness-loop.ts`, which keeps dev's checks fresh without anyone
+The periodic runner (`scripts/readiness-loop.ts`, which originally kept dev's checks fresh without anyone
 asking) was reviewed three times on 2026-09-09 before it ran, and each review found it could
 report a state it had not established. Each is a class worth recognising in anything that keeps
 derived state up to date:
@@ -264,6 +268,6 @@ to stop guessing (2026-10-06,
 
 **Triggering a run from the page.** Greg asked for it; it needs a catalogue entry on the dashboard's
 action path (`claude-agents-dashboard` owns that) and Greg's go, because starting a suite from a
-phone tap is a box-load decision. Whatever builds it should call `readiness-run.ts` rather than
-reinvent it — a tap that spawns a suite without writing a `started` record first loses the one
-failure this tab is best placed to report, which is the box killing the run.
+phone tap is a box-load decision. Whatever builds it should request a run through
+`readiness-request.ts`, so it shares the queue and admission gates. The loop launches
+`readiness-run.ts`, which records the attempt before starting the check.

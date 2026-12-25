@@ -383,6 +383,38 @@ describe("the per-run file store", () => {
     expect(readdirSync(join(dir, "runs"))).toHaveLength(1);
   });
 
+  it.each([25, 100, 240])("keeps a live run visible after %i hours, outside the result window", (hours) => {
+    const nowMs = Date.parse("2026-09-09T11:00:00.000Z");
+    store.put(started({ startedAt: new Date(nowMs - hours * 3_600_000).toISOString() }));
+    const read = store.read({ sinceMs: nowMs - 24 * 3_600_000, nowMs, isAlive: () => true });
+    expect(read.readings.map((r) => r.state)).toEqual(["running"]);
+  });
+
+  it("finds a fresh result after an arbitrarily long run without admitting stale results", () => {
+    const nowMs = Date.parse("2026-09-09T11:00:00.000Z");
+    store.put(finished({ runId: "longfresh", startedAt: "2026-08-01T00:00:00.000Z" }));
+    store.put(finished({ runId: "longstale", startedAt: "2026-08-01T00:00:00.000Z", at: "2026-09-08T10:59:59.999Z" }));
+    const read = store.read({ sinceMs: nowMs - 24 * 3_600_000, nowMs, isAlive: () => false });
+    expect(read.readings.map((r) => r.record.runId)).toEqual(["longfresh"]);
+  });
+
+  it("sweeps a record that will not parse by the date in its name", () => {
+    writeFileSync(join(dir, "runs", recordFileName(Date.parse("2026-08-01T00:00:00.000Z"), "broken")), "{");
+    writeFileSync(join(dir, "runs", recordFileName(Date.parse("2026-09-08T00:00:00.000Z"), "recent")), "{");
+    expect(store.sweep(Date.parse("2026-09-09T11:00:00.000Z"))).toBe(1);
+    expect(readdirSync(join(dir, "runs"))).toHaveLength(1);
+  });
+
+  it("retains live runs and recent results whose start is older than retention", () => {
+    store.put(started({
+      runId: "longlive", startedAt: "2026-08-01T00:00:00.000Z",
+      pid: process.pid, host: hostname(), procStartToken: procStartToken(process.pid),
+    }));
+    store.put(finished({ runId: "longdone", startedAt: "2026-08-01T00:00:00.000Z" }));
+    expect(store.sweep(Date.parse("2026-09-09T11:00:00.000Z"))).toBe(0);
+    expect(readdirSync(join(dir, "runs"))).toHaveLength(2);
+  });
+
   it("encodes and decodes its own filenames", () => {
     const ms = Date.parse("2026-09-09T10:00:00.000Z");
     expect(startedAtFromFileName(recordFileName(ms, "abc123"))).toBe(ms);

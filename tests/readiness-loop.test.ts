@@ -39,6 +39,8 @@ import {
 import {
   outcomeFromExit,
   resolveRecord,
+  readinessRunnerPath,
+  PREPARATION_VERSION,
   type Counts,
   type FinishedRecord,
   type Reading,
@@ -47,6 +49,9 @@ import {
 } from "../tools/readiness/readiness.js";
 import {
   advanceRunner,
+  ensureRunnerWorktree,
+  tick,
+  type TickDeps,
   localDatabaseEnv,
   prepareRunner,
   readinessCheckEnv,
@@ -58,6 +63,8 @@ import {
   watchProgress,
   worktreeAddArgs,
 } from "../scripts/readiness-loop.js";
+import type { ReadinessStore } from "../tools/readiness/readiness-store.js";
+import { TEST_OUTCOME_VERSION } from "../tools/readiness/test-outcome.js";
 import { checkChildEnv } from "../scripts/readiness-run.js";
 import { parseRequestArgs } from "../scripts/readiness-request.js";
 import { addRequest, describeRequests, readRequests, requestsDir, takeRequests } from "../tools/readiness/full-run-request.js";
@@ -461,6 +468,10 @@ describe("a run in progress", () => {
     expect(progressLine(at(175, 0), at(180, 0))).toContain("STILL GOING");
   });
 
+  it("reports when output resumes after an inactivity warning", () => {
+    expect(progressLine(at(55, 55), at(60, 0))).toContain("OUTPUT RESUMED");
+  });
+
   it("is watched by its log's growth, reported again after it moves and stops, and left alone once it ends", () => {
     vi.useFakeTimers();
     try {
@@ -484,6 +495,10 @@ describe("a run in progress", () => {
 });
 
 describe("requests for a full run", () => {
+  it("refuses a relative store path instead of writing a request the loop cannot find", () => {
+    expect(() => requestsDir("relative-store")).toThrow(/absolute/);
+  });
+
   it("spends exactly the requests that were read, so one made meanwhile survives", () => {
     const dir = scratchRunner("requests");
     expect(readRequests(dir)).toEqual([]);
@@ -1270,5 +1285,153 @@ describe("a Vitest admission refusal is not a red tree", () => {
     detector.push(`\n  ${banner.slice(0, 24)}`);
     detector.push(`${banner.slice(24)}\nREADINESS_ADMISSION_REFUSAL=${token}\n${"y".repeat(80_000)}`);
     expect(detector.why()).toBe(banner.trim());
+  });
+});
+
+
+describe("request tick orchestration", () => {
+  function fixture(readings: Reading[] = []) {
+    const dir = scratchRunner("tick-store");
+    const primary = "/primary";
+    const runner = readinessRunnerPath(primary);
+    const calls: string[] = [];
+    const store: ReadinessStore = {
+      dir,
+      read: vi.fn(() => ({ readings, unreadable: [], filesInWindow: readings.length })),
+      put: vi.fn(), sweep: vi.fn(() => 0),
+    };
+    const deps: TickDeps = {
+      ensureRunnerWorktree: vi.fn(() => { calls.push("ensure"); return runner; }),
+      advanceRunner: vi.fn(() => { calls.push("advance"); return null; }),
+      linkRunnerEnvLocal: vi.fn(() => { calls.push("link"); }),
+      snapshotDev: () => knownDev(SHA_A),
+      stampTree: () => clean(),
+      prepareRunner: vi.fn(() => { calls.push("prepare"); }),
+      runCommand: vi.fn(() => { calls.push("database"); return commandResult(); }),
+      runnerLocalDatabaseEnv: () => ({}),
+      readBoxHealth: () => healthy,
+      readMemorySnapshot: () => ({ kind: "not-linux", platform: "darwin" }),
+      readReserveBytes: () => undefined,
+      nominalWorkers: () => 1,
+      refreshRunnerCorpus: vi.fn(() => { calls.push("corpus"); }),
+      preparationEnv: () => ({}),
+      checkWorkersEnv: () => ({}),
+      runReadinessCheck: vi.fn(async (_runner, _sha, _store, _env, spend) => {
+        expect(readRequests(dir)).toHaveLength(1);
+        spend();
+        calls.push("spawn");
+      }),
+      envLocalHash: () => "e".repeat(64),
+    };
+    const run = () => tick(runner, primary, store, dir, initialPreparationState(), () => {}, deps);
+    return { dir, runner, store, deps, calls, run };
+  }
+
+  it("does nothing to the checkout on the first tick with no request", async () => {
+    const f = fixture();
+    await f.run();
+    expect(f.calls).toEqual([]);
+    expect(f.store.read).not.toHaveBeenCalled();
+  });
+
+  it("does not prepare or probe the database when the request already has deployable evidence", async () => {
+    const f = fixture();
+    const record = finished({
+      cwd: f.runner, outcome: "pass", exit: 0,
+      startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      at: new Date(Date.now() - 60_000).toISOString(),
+      counts: { kind: "check", steps: ["typecheck", "build", "test"].map((name) =>
+        ({ name, gate: "gate", verdict: "clean", findings: null })) },
+      preparation: { by: "readiness-loop", version: PREPARATION_VERSION, sha: SHA_A,
+        envLocalSha256: "e".repeat(64), envLocalVerified: true },
+      testOutcomeVersion: TEST_OUTCOME_VERSION,
+      testOutcome: { kind: "pass", files: 1 },
+    });
+    vi.mocked(f.store.read).mockReturnValue({ readings: [resolveRecord(record, Date.now(), () => false)], unreadable: [], filesInWindow: 1 });
+    addRequest(f.dir, "review", null, Date.now());
+    f.deps.prepareRunner = vi.fn(() => { throw new Error("npm ci is unavailable"); });
+    await f.run();
+    expect(readRequests(f.dir)).toEqual([]);
+    expect(f.deps.prepareRunner).not.toHaveBeenCalled();
+    expect(f.deps.runCommand).not.toHaveBeenCalled();
+    expect(f.deps.runReadinessCheck).not.toHaveBeenCalled();
+  });
+
+  it("waits when the store itself will not read, and runs beside one bad record", async () => {
+    const f = fixture();
+    addRequest(f.dir, "review", null, Date.now());
+    vi.mocked(f.store.read).mockReturnValue({ readings: [], unreadable: [{ file: "/runs", why: "could not list the directory" }], filesInWindow: 0 });
+    await f.run();
+    expect(f.calls).toEqual([]);
+    expect(readRequests(f.dir)).toHaveLength(1);
+    vi.mocked(f.store.read).mockReturnValue({ readings: [], unreadable: [{ file: "bad.json", why: "not a record" }], filesInWindow: 1 });
+    await f.run();
+    expect(f.calls).toContain("spawn");
+  });
+
+  it("waits for box health before installing or migrating", async () => {
+    const f = fixture();
+    addRequest(f.dir, "review", null, Date.now());
+    f.deps.readBoxHealth = () => ({ level: "unknown", reasons: ["health unavailable"] });
+    await f.run();
+    expect(f.deps.prepareRunner).not.toHaveBeenCalled();
+    expect(f.deps.runCommand).not.toHaveBeenCalled();
+    expect(readRequests(f.dir)).toHaveLength(1);
+  });
+
+  it("waits before all checkout mutations for any live check there, even on an older commit", async () => {
+    const f = fixture();
+    const live = started({ cwd: f.runner, treeAtStart: clean(SHA_B), check: "typecheck" });
+    vi.mocked(f.store.read).mockReturnValue({ readings: [reading(live, true)], unreadable: [], filesInWindow: 1 });
+    addRequest(f.dir, "review", null, Date.now());
+    await f.run();
+    expect(f.calls).toEqual([]);
+    expect(readRequests(f.dir)).toHaveLength(1);
+  });
+
+  it("leaves a request made during preparation for the next tick and does not retry the spent one", async () => {
+    const f = fixture();
+    addRequest(f.dir, "first", null, Date.now());
+    f.deps.prepareRunner = () => { addRequest(f.dir, "later", null, Date.now()); };
+    f.deps.runReadinessCheck = vi.fn(async (_runner, _sha, _store, _env, spend) => { spend(); });
+    await f.run();
+    expect(readRequests(f.dir).map((r) => r.by)).toEqual(["later"]);
+    f.deps.prepareRunner = () => {};
+    await f.run();
+    await f.run();
+    expect(f.deps.runReadinessCheck).toHaveBeenCalledTimes(2);
+    expect(readRequests(f.dir)).toEqual([]);
+  });
+
+  it("keeps the request when preparation fails before launch", async () => {
+    const f = fixture();
+    addRequest(f.dir, "review", null, Date.now());
+    f.deps.refreshRunnerCorpus = () => { throw new Error("corpus missing"); };
+    await expect(f.run()).rejects.toThrow("corpus missing");
+    expect(readRequests(f.dir)).toHaveLength(1);
+    expect(f.deps.runReadinessCheck).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a claimed attempt after launch fails", async () => {
+    const f = fixture();
+    addRequest(f.dir, "review", null, Date.now());
+    f.deps.runReadinessCheck = vi.fn(async (_runner, _sha, _store, _env, spend) => {
+      spend();
+      throw new Error("launch failed");
+    });
+    await expect(f.run()).rejects.toThrow("launch failed");
+    await f.run();
+    expect(readRequests(f.dir)).toEqual([]);
+    expect(f.deps.runReadinessCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not repair an existing runner's environment during startup", () => {
+    const primary = makeRepo("startup", "dev", "fixture").root;
+    const runner = readinessRunnerPath(primary);
+    git(primary, ["worktree", "add", "--quiet", "-b", "readiness-checks", runner]);
+    writeFileSync(path.join(primary, ".env.local"), "new settings");
+    writeFileSync(path.join(runner, ".env.local"), "settings used by the live check");
+    expect(ensureRunnerWorktree(primary, new Date().toISOString())).toBe(runner);
+    expect(readFileSync(path.join(runner, ".env.local"), "utf8")).toBe("settings used by the live check");
   });
 });

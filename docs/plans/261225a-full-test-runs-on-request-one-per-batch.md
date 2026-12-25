@@ -84,3 +84,14 @@ Where this section and "The change" differ, this one is what was built.
 
 Land on `dev`, then restart the loop between checks, proving the relaunch shape first. Then: an idle
 tick must skip saying nobody asked, a request must start a run, and the next tick must not repeat it.
+
+## After Astra's code review
+
+[The review](261225a-code-review-astra.md) fixed two serious faults in what I had built: a run longer than the store's look-back vanished
+from it, and starting the loop could change a checkout under a surviving check
+([postmortem](../postmortems/261225a-unbounded-readiness-runs-hidden-by-window.md)). Two of its
+changes were altered on reading: one bad record no longer holds up every request (only an unreadable
+store does), and a record that will not parse is still swept after a week.
+
+`npm run test:which -- --run` failed outright on a change that touched both suites, which this one
+does. It now runs each suite with its own command.
