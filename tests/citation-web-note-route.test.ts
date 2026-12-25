@@ -15,7 +15,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { rowIdentity } from "../src/citation-blurbs-identity.js";
 import { CITATION_WEB_NOTE_PROMPT_VERSION, CITATION_WEB_NOTE_VALIDATION_VERSION } from "../src/citation-web-note-shown.js";
@@ -29,6 +29,14 @@ import { pgReady } from "./helpers/pg-ready.js";
 import { scratchArticleInPg, type ScratchArticle } from "./helpers/scratch-article.js";
 
 loadEnvLocal();
+
+/* The address guard (src/fetch.ts § defaultResolve) looks a host up before it
+   calls `fetch`, so stubbing `fetch` alone would leave a real DNS lookup here.
+   A public address, because the guard refuses a private one. */
+vi.mock("node:dns/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:dns/promises")>()),
+  lookup: async () => [{ address: "93.184.215.14", family: 4 }],
+}));
 
 const SLUG = "test-citation-web-note-route";
 const WORK = "spya-nvrt3b";
@@ -169,6 +177,10 @@ afterAll(async () => {
 beforeEach(async () => {
   globalThis.fetch = noModel;
   await clear();
+  /* The catalogues' limiter is shared by every file in this database, and a
+     title search waits a cooldown out: one left by tests/bibliographic-pg.test.ts
+     timed this file out on 2026-12-25. */
+  await getDb().execute(sql`update spideryarn.bibliographic_services set next_start_at = now(), cooldown_until = null`);
 });
 
 function serve(method: string, url: string) {

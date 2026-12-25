@@ -70,6 +70,9 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  /* The last case leaves Crossref cooling for a minute, and later files in this
+     database would wait it out (tests/citation-web-note-route.test.ts did). */
+  await getDb().execute(sql`update spideryarn.bibliographic_services set next_start_at = now(), cooldown_until = null`);
   await closeDb();
 });
 
