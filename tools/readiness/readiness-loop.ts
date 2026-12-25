@@ -1,54 +1,46 @@
 /**
- * The periodic runner's decisions, kept away from the commands that take the
+ * The full-run loop's decisions, kept away from the commands that take the
  * readings. `scripts/readiness-loop.ts` owns git, the filesystem, /proc and the
  * database; this module receives their typed answers and decides whether one
- * expensive check would tell the Readiness tab anything new.
+ * expensive check that somebody asked for should start.
  */
 import { decideAdmission, type AdmissionDecision } from "../../vitest-admission.js";
 import type { BoxHealth } from "./box-health.js";
 import type { DevSnapshot } from "./readiness-git.js";
 import type { StoreRead } from "./readiness-store.js";
-import { aboutDevTree, readinessVerdict, testPassDoubt } from "./readiness-verdict.js";
-import { WINDOW_HOURS } from "./readiness-collect.js";
+import { aboutDevTree } from "./readiness-verdict.js";
 import type { Reading, TreeStamp } from "./readiness.js";
 
 /**
- * Twenty minutes between idle decisions (ten until 2026-10-12). A full check
- * may take longer; the post-run rest below also bounds its frequency.
+ * Twenty minutes between looks for a request (ten until 2026-10-12, when Greg
+ * asked for everything on the box to run half as often).
  */
 export const TICK_INTERVAL_MS = 20 * 60 * 1000;
 
 /**
- * How long to wait before the next decision, given when this tick started and
- * whether it ran a check.
- *
- * **After a run, the loop rests for as long as the run took** before it looks
- * again, so a dev head that moves faster than the suite can keep up costs the
- * box at most half its time rather than all of it. Greg, 2026-10-12: *"I'm going
- * to be working to be working on Spideryarn less for a while, so can you make
- * all the ticks/daemons/services/etc run half as often?"* Until then a run
- * (80 minutes on a busy box) was followed by the next one at once whenever dev
- * had moved meanwhile. An idle tick still waits out `TICK_INTERVAL_MS` from its
- * own start, now twenty minutes rather than ten.
+ * How long a run's log may stay the same size before the loop says so. The
+ * longest silence between timestamped lines in four full runs on 2026-12-24 and
+ * 25 was 14 minutes.
  */
-export function waitAfterTickMs(startedMs: number, nowMs: number, ranCheck: boolean): number {
-  const untilNextTick = startedMs + TICK_INTERVAL_MS - nowMs;
-  const rest = ranCheck ? nowMs - startedMs : 0;
-  return Math.max(0, untilNextTick, rest);
+export const QUIET_LOG_MS = 45 * 60 * 1000;
+
+/** A run's log, looked at now: how long it has run, and how long since it last grew. */
+export type RunProgress = { elapsedMs: number; quietMs: number };
+
+/**
+ * What to say about a run still going, or null for nothing. Said, never acted
+ * on: a run has no time limit (Greg, 2026-12-25), and a person decides whether a
+ * quiet one is stuck. Once when it falls quiet, and once an hour from the second
+ * hour, so a stuck run that keeps printing is seen too.
+ */
+export function progressLine(before: RunProgress, now: RunProgress): string | null {
+  const minutes = (ms: number): number => Math.round(ms / 60_000);
+  const hour = (p: RunProgress): number => Math.floor(p.elapsedMs / 3_600_000);
+  const state = `running for ${minutes(now.elapsedMs)} min, last output ${minutes(now.quietMs)} min ago`;
+  if (before.quietMs < QUIET_LOG_MS && now.quietMs >= QUIET_LOG_MS) return `NO OUTPUT: ${state}. It may be stuck; nothing will stop it.`;
+  if (hour(now) >= 2 && hour(now) > hour(before)) return `STILL GOING: ${state}`;
+  return null;
 }
-
-/**
- * A box kill often means transient pressure. Give the same box thirty minutes
- * to clear before asking it to try the same commit again.
- */
-export const VOID_RETRY_COOLDOWN_MS = 30 * 60 * 1000;
-
-/**
- * At most three attempts may end without a verdict in one rolling tab window:
- * the initial attempt plus two retries. This is a rate bound, not a lifetime
- * bound; one slot returns when the oldest void ages out of the 24-hour window.
- */
-export const MAX_VOIDS_PER_WINDOW = 3;
 
 /**
  * How many vitest workers a check should ask for, or null to leave the box's
@@ -57,7 +49,7 @@ export const MAX_VOIDS_PER_WINDOW = 3;
  *
  * The cap of two is for a box ten suites share. On a quiet one it left the check
  * at ninety minutes, and when the box slowed on 2026-11-17 every check outran
- * the loop's timeout for five weeks. Quiet means no deploy, and room for these
+ * the time limit the loop then had, for five weeks. Quiet means no deploy, and room for these
  * workers beside the load already here: `load1` from **before** the loop's own
  * install and builds, which would otherwise make a quiet box look busy.
  * docs/plans/261223c-readiness-check-takes-half-a-quiet-box.md.
@@ -74,6 +66,8 @@ export function quietBoxWorkers(args: {
 
 export type TickDecision =
   | { kind: "run"; sha: string }
+  /** The requests are already answered, so they are spent without a run. */
+  | { kind: "satisfied"; why: string }
   | { kind: "skip"; why: string; cause?: "memory-admission" };
 
 export type AdmissionReadings = Parameters<typeof decideAdmission>[0];
@@ -173,6 +167,14 @@ export type TickInput = {
   runnerTree: TreeStamp;
   /** Already read over the Readiness tab's own window by the impure caller. */
   history: TickHistory;
+  /** When the newest waiting request was made. With no request there is no tick to decide. */
+  requestedAtMs: number;
+  /**
+   * The deploy's own answer to "is there a full pass here I could stand behind?"
+   * (`testEvidenceFor`): the sentence naming it, or null. Not the tab's verdict,
+   * which a hand-run `npm test` can turn green without a run a deploy may reuse.
+   */
+  deployablePass: string | null;
   admission: AdmissionReadings;
   /** The control plane's verdict. Anything but `ok` skips, and no answer is `unknown`. */
   health: BoxHealth;
@@ -244,85 +246,25 @@ export function decideTick(input: TickInput): TickDecision {
     };
   }
 
-  const verdict = readinessVerdict({
-    readings: input.history.readings,
-    devSha: sha,
-    caveat: input.dev.caveat,
-    unreadable: input.history.unreadable.length,
-    nowMs: input.nowMs,
-  });
-  if (verdict.kind !== "unknown") {
+  const relevant = input.history.readings.filter((reading) => isFullWrapperCheck(reading, sha));
+  if (relevant.some((reading) => reading.state === "running")) {
     return {
       kind: "skip",
-      why:
-        `Readiness already says ${verdict.kind === "ready" ? "ready" : "not ready"} for ${shortSha(sha)}. ` +
-        "This loop only turns unknown into an answer, so there is nothing to run.",
+      why: `A full wrapper check for ${shortSha(sha)} is already running, by hand. Its answer may be the one that was asked for.`,
     };
   }
 
-  /* A run whose test pass is not believed is treated as the void it amounts to:
-     it is tried again, and counts towards the same limit. */
-  const believed = input.history.readings.map((reading): Reading => (testPassDoubt(reading) === null ? reading : { ...reading, state: "void" }));
-  const relevant = believed.filter((reading) => isFullWrapperCheck(reading, sha));
-  /* A record dated after now settles nothing and undoes nothing here. Counted, one
-     would stay later than every run made to answer it. */
-  const dated = (reading: Reading): boolean => reading.atMs <= input.nowMs;
-  const settled = relevant
-    .filter((reading) => dated(reading) && (reading.state === "fail" || reading.state === "pass"))
-    .sort((a, b) => b.atMs - a.atMs || (a.state === "fail" ? -1 : 1))[0];
-  /* A pass is settled only until a later attempt reaches no verdict. The
-     verdict above applies that rule too; repeating it here matters when an
-     unreadable record has conservatively forced the verdict to unknown. A
-     failure is ordinarily caught by the verdict first, but this arm also
-     keeps an outer failure sticky when its summary table was incomplete.
-     A void of one check alone, from any checkout, unsettles the verdict too. */
-  const laterUnsettled =
-    settled === undefined || settled.state === "fail"
-      ? undefined
-      : believed.find(
-          (reading) =>
-            dated(reading) &&
-            reading.atMs >= settled.atMs &&
-            aboutDevTree(reading, sha).ok &&
-            (reading.state === "void" || (reading.state === "running" && reading.record.check === "check")),
-        );
-  if (settled !== undefined && laterUnsettled === undefined) {
-    return {
-      kind: "skip",
-      why:
-        `A full wrapper check already ${settled.state === "pass" ? "passed" : "failed"} on ${shortSha(sha)} ` +
-        `in the Readiness tab's ${WINDOW_HOURS}-hour window. That ${settled.state === "pass" ? "pass" : "failure"} ` +
-        `is settled, so retrying it would only fish for a different answer.`,
-    };
+  if (input.deployablePass !== null) {
+    return { kind: "satisfied", why: `${shortSha(sha)} already has a full pass: ${withPeriod(oneLine(input.deployablePass))}` };
   }
-
-  const running = relevant.filter((reading) => reading.state === "running").sort((a, b) => b.atMs - a.atMs)[0];
-  if (running !== undefined) {
-    return {
-      kind: "skip",
-      why:
-        `A full wrapper check for ${shortSha(sha)} is already running. That observes a manual run; ` +
-        "the process lock, not this record, is what keeps loops exclusive.",
-    };
-  }
-
-  const voids = relevant.filter((reading) => reading.state === "void" && dated(reading)).sort((a, b) => b.atMs - a.atMs);
-  if (voids.length >= MAX_VOIDS_PER_WINDOW) {
-    return {
-      kind: "skip",
-      why:
-        `This commit's full check ended without a verdict ${voids.length} times in the Readiness tab's ` +
-        `${WINDOW_HOURS}-hour window. Stop for this window and inspect the recorded reasons.`,
-    };
-  }
-  const newestVoid = voids[0];
-  if (newestVoid !== undefined && input.nowMs - newestVoid.atMs < VOID_RETRY_COOLDOWN_MS) {
-    return {
-      kind: "skip",
-      why:
-        `The latest full check for ${shortSha(sha)} ended without a verdict less than ` +
-        `${VOID_RETRY_COOLDOWN_MS / 60_000} minutes after its recorded instant. Wait for that spacing before trying again.`,
-    };
+  /* A failure that landed after the request answers it. One from before does
+     not: whoever asked again knows it failed, and a fixed box is a reason to. A
+     run that ended with no verdict answers nobody. */
+  const failedSince = relevant.some(
+    (reading) => reading.state === "fail" && reading.atMs >= input.requestedAtMs && reading.atMs <= input.nowMs,
+  );
+  if (failedSince) {
+    return { kind: "satisfied", why: `A full check of ${shortSha(sha)} failed after this was asked for. Ask again to run it again.` };
   }
 
   const admission: AdmissionDecision = decideAdmission(input.admission);

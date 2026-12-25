@@ -108,11 +108,10 @@ export const SWEEP_BUDGET = 50;
  *
  * The filename carries the **start** instant and the page plots the **finish**,
  * so a run that began before the window and ended inside it must still be
- * found. Three hours is about seven times the longest check here
- * (`npm run check`, ~26 minutes). Records found this way are then filtered
- * precisely on their parsed contents — this only decides which files are opened.
+ * found. A run has no time limit, so this is generous: two days. Records found
+ * this way are then filtered precisely on their parsed contents — this only decides which files are opened.
  */
-export const WINDOW_LOOKBACK_MS = 3 * 60 * 60 * 1000;
+export const WINDOW_LOOKBACK_MS = 48 * 60 * 60 * 1000;
 
 /**
  * A file bigger than this is not one of ours.

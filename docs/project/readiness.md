@@ -57,6 +57,28 @@ And "on dev" means **this box's cached `origin/dev`**. When that was last checke
 is not knowable from the ref — `git pack-refs` touches it without fetching, and a fetch that changes
 nothing does not touch it — so a green verdict is never a claim about what is on GitHub now.
 
+## A full run happens when somebody asks
+
+    npm run readiness:request -- --by <who> --why "<what landed>"
+
+Since 2026-12-25 the readiness loop runs the whole suite **once per batch of commits, when asked**,
+and no longer on every new `dev` commit. Greg wanted runs when the engineering manager asks for one,
+or at the end of its workflow (relayed, 2026-12-25). Ask once the work is pushed: the run is of
+`origin/dev`. The loop looks every twenty minutes, and requests made while a run is going share the
+next one. Plan: [261225a](../plans/261225a-full-test-runs-on-request-one-per-batch.md).
+
+- **A request is spent when its run is launched**, so the loop never retries. A run that crashes, or
+  ends with no verdict, stays that way until somebody asks again.
+- **A request is spent without a run** when the commit already has a full pass a deploy could reuse,
+  or failed after the request was made. Asking again after a failure does run it again.
+- **A gate that is only temporary keeps the request waiting**: memory, box health, the database, or a
+  check still running in the runner's checkout.
+- **A run has no time limit.** The loop's log says `NO OUTPUT` once if a run's log stands still for 45
+  minutes, and `STILL GOING` hourly from the second hour. Neither stops it. A person decides whether it
+  is stuck, because the two-hour limit it replaced threw away over 110 runs in a row
+  ([261223a](../postmortems/261223a-a-fixed-timeout-over-a-duration-nobody-was-watching-grow.md)).
+- **Nobody asking looks like nothing happening**: the tab says unknown, and the log says `idle`.
+
 ## The deploy reads it too
 
 Since 2026-10-07 `npm run deploy` takes its `test` gate from this store when a record proves the
@@ -84,21 +106,9 @@ is a stricter reader than the tab, and it changed three things here:
 **The loop has to be restarted to pick this up**: it loads its code once, at start, from the runner
 checkout. Restart it between checks, when the runner's log says it is idle.
 
-**Since 2026-10-12 the loop rests after every run for as long as that run took** before it decides
-again (`waitAfterTickMs` in [`tools/readiness/readiness-loop.ts`](../../tools/readiness/readiness-loop.ts)),
-so a dev head that keeps moving gets a full suite at most every other suite-length rather than back
-to back. Greg asked for everything on the box to run half as often: *"I'm going to be working to be
-working on Spideryarn less for a while, so can you make all the ticks/daemons/services/etc run half
-as often?"* Idle ticks now decide every twenty minutes, up from ten. A check that finishes and
-then throws while processing its outcome still earns the same rest.
-
 **On a quiet box the check takes half the machine** (8 workers) rather than the crowded-box 2, since
 2026-12-23: no deploy running, and `load1 + 8` within the cores, by
-`quietBoxWorkers` in the same file. The loop's log has a `workers:` line for each run. A run that
-outlasts `CHECK_TIMEOUT_MS`, two hours, is stopped and reads as void. **Repeated voids at
-120 minutes mean the check keeps reaching its timeout; inspect the logs to distinguish slow
-progress from a hang.** The evidence for a sustained slowdown in this incident is in
-[261223a](../postmortems/261223a-a-fixed-timeout-over-a-duration-nobody-was-watching-grow.md).
+`quietBoxWorkers` in [`tools/readiness/readiness-loop.ts`](../../tools/readiness/readiness-loop.ts). The loop's log has a `workers:` line for each run.
 
 Since 2026-10-08 a `test` or `check` record also carries **`testOutcome`**: vitest's own verdict on
 the suite inside the run — green, red only in the files it names, or no use, and why — written by
@@ -165,8 +175,8 @@ to move to their own repo and readiness stays here
   (schema 2: `ready`, `not-ready` or `unknown`, with the reason), and the control plane checks that the
   document holds together and nothing about what counts as a pass. A rule about evidence goes in
   `tools/readiness/readiness-verdict.ts`. One worth knowing: a test pass that vitest's own reporter
-  contradicts (never finished, narrowed, all skipped, red in some file) is unknown, and the loop tries
-  it again up to its limit for voids. A record with nothing from the reporter is believed. Another: a pass
+  contradicts (never finished, narrowed, all skipped, red in some file) is unknown, and a
+  request for a full run runs it again. A record with nothing from the reporter is believed. Another: a pass
   dated after the reader's own clock proves nothing, so every reader takes the time after reading the store.
 - **Changing the document?** If an older reader could misread it, bump `READINESS_REPORT_SCHEMA` in the
   command and in `readiness-wire.ts`. [`tests/app-commands.test.ts`](../../tests/app-commands.test.ts)

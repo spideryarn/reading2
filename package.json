@@ -50,6 +50,7 @@
     "structure:flatten": "tsx src/structure-flatten.ts",
     "test:watch": "vitest",
     "test:which": "tsx scripts/test-which.ts",
+    "readiness:request": "tsx scripts/readiness-request.ts",
     "screenshots:compress": "tsx scripts/compress-screenshots.ts",
     "structure": "tsx scripts/stage.ts structure",
     "labels": "tsx scripts/stage.ts labels",

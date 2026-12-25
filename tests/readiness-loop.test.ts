@@ -22,13 +22,12 @@ import {
   decideTick,
   DEPENDENCY_INPUTS,
   initialPreparationState,
-  MAX_VOIDS_PER_WINDOW,
   PREPARATION_PATHSPEC,
   preparationAfterChanges,
   preparationTarget,
   TICK_INTERVAL_MS,
-  waitAfterTickMs,
-  VOID_RETRY_COOLDOWN_MS,
+  progressLine,
+  QUIET_LOG_MS,
   type PreparationState,
   type TickInput,
 } from "../tools/readiness/readiness-loop.js";
@@ -48,20 +47,20 @@ import {
 } from "../tools/readiness/readiness.js";
 import {
   advanceRunner,
-  CHECK_TIMEOUT_MS,
   localDatabaseEnv,
   prepareRunner,
   readinessCheckEnv,
   runCommand,
-  runTickAttempt,
   runnerWorktreeProblem,
-  TERMINATION_GRACE_MS,
   type PreparationDeps,
   requireHeldLoopLock,
   waitForReadinessChild,
+  watchProgress,
   worktreeAddArgs,
 } from "../scripts/readiness-loop.js";
 import { checkChildEnv } from "../scripts/readiness-run.js";
+import { parseRequestArgs } from "../scripts/readiness-request.js";
+import { addRequest, describeRequests, readRequests, requestsDir, takeRequests } from "../tools/readiness/full-run-request.js";
 import {
   GIT_LOCATION_ENV,
   gitEnv,
@@ -201,6 +200,8 @@ function input(over: Partial<TickInput> = {}): TickInput {
     },
     runnerTree: clean(),
     history: { readings: [], unreadable: [] },
+    requestedAtMs: NOW_MS - 60_000,
+    deployablePass: null,
     admission: {
       nominalWorkers: 3,
       snapshot: { kind: "not-linux", platform: "darwin" },
@@ -376,134 +377,39 @@ describe("decideTick", () => {
     });
   });
 
-  it("skips when readiness already has an answer for this sha", () => {
-    const passed = reading(finished({ outcome: "pass", exit: 0 }));
-    expect(decideTick(input({ history: { readings: [passed], unreadable: [] } }))).toEqual({
-      kind: "skip",
-      why: "Readiness already says ready for 333333333333. This loop only turns unknown into an answer, so there is nothing to run.",
+  const full = (minutesAgo: number, over: Partial<FinishedRecord>): Reading =>
+    reading(finished({ at: new Date(NOW_MS - minutesAgo * 60_000).toISOString(), ...over }));
+  const asked = (minutesAgo: number, ...readings: Reading[]) =>
+    decideTick(input({ requestedAtMs: NOW_MS - minutesAgo * 60_000, history: { readings, unreadable: [] } }));
+
+  it("spends a request on a pass a deploy could reuse, and quotes it", () => {
+    expect(decideTick(input({ deployablePass: "reused readiness run abc" }))).toEqual({
+      kind: "satisfied",
+      why: "333333333333 already has a full pass: reused readiness run abc.",
     });
   });
 
-  it("keeps a settled full-wrapper failure sticky instead of retrying it", () => {
-    const failed = reading(finished({ outcome: "fail", exit: 1 }));
-    expect(decideTick(input({ history: { readings: [failed], unreadable: [] } }))).toEqual({
-      kind: "skip",
-      why: "A full wrapper check already failed on 333333333333 in the Readiness tab's 24-hour window. That failure is settled, so retrying it would only fish for a different answer.",
-    });
+  it("runs over a pass that a deploy could not reuse, though the tab would say ready", () => {
+    expect(asked(1, full(5, { outcome: "pass", exit: 0 }))).toEqual({ kind: "run", sha: SHA_A });
   });
 
-  it("observes a manual full-wrapper run without treating its record as the loop lock", () => {
-    const running = reading(started(), true);
-    expect(decideTick(input({ history: { readings: [running], unreadable: [] } }))).toEqual({
-      kind: "skip",
-      why: "A full wrapper check for 333333333333 is already running. That observes a manual run; the process lock, not this record, is what keeps loops exclusive.",
-    });
+  it("takes a failure from after the request as its answer, and runs again for a request made after a failure", () => {
+    const failed = full(5, { outcome: "fail", exit: 1 });
+    expect(asked(10, failed)).toMatchObject({ kind: "satisfied", why: expect.stringContaining("failed after this was asked for") });
+    expect(asked(1, failed)).toEqual({ kind: "run", sha: SHA_A });
   });
 
-  it("retries one void after the cooldown, but skips before it", () => {
-    const recent = reading(finished({ at: new Date(NOW_MS - VOID_RETRY_COOLDOWN_MS + 1).toISOString() }));
-    expect(decideTick(input({ history: { readings: [recent], unreadable: [] } }))).toEqual({
-      kind: "skip",
-      why: "The latest full check for 333333333333 ended without a verdict less than 30 minutes after its recorded instant. Wait for that spacing before trying again.",
-    });
-
-    const cooled = reading(finished({ at: new Date(NOW_MS - VOID_RETRY_COOLDOWN_MS).toISOString() }));
-    expect(decideTick(input({ history: { readings: [cooled], unreadable: [] } }))).toEqual({ kind: "run", sha: SHA_A });
+  it("does not let a failure on another commit, or one dated in the future, answer the request", () => {
+    expect(asked(10, full(5, { outcome: "fail", exit: 1, treeAtStart: clean(SHA_B), treeAtEnd: clean(SHA_B) }))).toEqual({ kind: "run", sha: SHA_A });
+    expect(asked(10, full(-60, { outcome: "fail", exit: 1 }))).toEqual({ kind: "run", sha: SHA_A });
   });
 
-  it("retries a newer void after cooldown even when an older pass exists", () => {
-    const passed = reading(finished({
-      runId: "loopolderpass",
-      startedAt: new Date(NOW_MS - 3 * 60 * 60_000).toISOString(),
-      at: new Date(NOW_MS - 2 * 60 * 60_000).toISOString(),
-      outcome: "pass",
-      exit: 0,
-    }));
-    const killedLater = reading(finished({
-      runId: "loopnewervoid",
-      startedAt: new Date(NOW_MS - 90 * 60_000).toISOString(),
-      at: new Date(NOW_MS - 60 * 60_000).toISOString(),
-    }));
-
-    expect(decideTick(input({ history: { readings: [passed, killedLater], unreadable: [] } }))).toEqual({
-      kind: "run",
-      sha: SHA_A,
-    });
+  it("takes a run with no verdict as no answer", () => {
+    expect(asked(10, full(5, { outcome: "void" }))).toEqual({ kind: "run", sha: SHA_A });
   });
 
-  it("stops after three voids for one sha in the rolling window", () => {
-    const voids = Array.from({ length: MAX_VOIDS_PER_WINDOW }, (_, index) =>
-      reading(finished({
-        runId: `loopvoid0${index}`,
-        startedAt: new Date(NOW_MS - (index + 2) * 60 * 60_000).toISOString(),
-        at: new Date(NOW_MS - (index + 1) * 60 * 60_000).toISOString(),
-      })),
-    );
-    expect(decideTick(input({ history: { readings: voids, unreadable: [] } }))).toEqual({
-      kind: "skip",
-      why: "This commit's full check ended without a verdict 3 times in the Readiness tab's 24-hour window. Stop for this window and inspect the recorded reasons.",
-    });
-  });
-
-  /* The verdict calls these unknown, so the shortcut for a settled run must not. */
-  describe("a full check whose test pass vitest's reporter does not bear out", () => {
-    const doubted = (runId: string, hoursAgo: number, over: Partial<FinishedRecord> = {}): Reading =>
-      reading(finished({
-        runId,
-        startedAt: new Date(NOW_MS - (hoursAgo + 1) * 60 * 60_000).toISOString(),
-        at: new Date(NOW_MS - hoursAgo * 60 * 60_000).toISOString(),
-        outcome: "pass",
-        exit: 0,
-        why: null,
-        testOutcome: { kind: "unusable", why: "never finalised" },
-        ...over,
-      }));
-    const tick = (...readings: Reading[]) => decideTick(input({ history: { readings, unreadable: [] } }));
-    const failedElsewhere: Partial<FinishedRecord> = {
-      outcome: "fail",
-      exit: 1,
-      counts: { kind: "check", steps: [{ name: "test", gate: "gate", verdict: "clean", findings: null }, { name: "typecheck", gate: "gate", verdict: "clean", findings: null }] },
-    };
-
-    it("is tried again after the cooldown, whether the check as a whole passed or failed", () => {
-      expect(tick(doubted("a", 1))).toEqual({ kind: "run", sha: SHA_A });
-      expect(tick(doubted("a", 1, failedElsewhere))).toEqual({ kind: "run", sha: SHA_A });
-      expect(tick(doubted("a", 0))).toMatchObject({ kind: "skip", why: expect.stringContaining("Wait for that spacing") });
-    });
-
-    it("is not tried for ever: a commit that always ends that way stops at the same limit as a void", () => {
-      const all = Array.from({ length: MAX_VOIDS_PER_WINDOW }, (_, index) => doubted(`doubt${index}`, index + 1, index === 1 ? failedElsewhere : {}));
-      expect(tick(...all.slice(1))).toEqual({ kind: "run", sha: SHA_A });
-      expect(tick(...all)).toMatchObject({ kind: "skip", why: expect.stringContaining("ended without a verdict 3 times") });
-    });
-
-    it("is tried again when it was a run of the tests alone, after a full check that passed", () => {
-      const passed = doubted("whole", 3, { testOutcome: { kind: "pass", files: 9 } });
-      expect(tick(passed, doubted("alone", 2, { check: "test", counts: { kind: "none" } }))).toEqual({ kind: "run", sha: SHA_A });
-    });
-  });
-
-  it("asks again when the newest settled run passed and a later one did not finish, whatever failed before", () => {
-    const run = (runId: string, hoursAgo: number, outcome: "pass" | "fail" | "void") =>
-      reading(finished({ runId, startedAt: new Date(NOW_MS - (hoursAgo + 1) * 60 * 60_000).toISOString(), at: new Date(NOW_MS - hoursAgo * 60 * 60_000).toISOString(), outcome, exit: outcome === "pass" ? 0 : 1 }));
-    const tick = (...readings: Reading[]) => decideTick(input({ history: { readings, unreadable: [] } })).kind;
-    expect(tick(run("red", 4, "fail"), run("green", 3, "pass"), run("cut", 2, "void"))).toBe("run");
-    expect(tick(run("green", 4, "pass"), run("red", 3, "fail"), run("cut", 2, "void"))).toBe("skip");
-  });
-
-  it("does not let a record from the future stop a run, or cause one run after another", () => {
-    const ahead = new Date(NOW_MS + 10 * 365 * 24 * 60 * 60_000).toISOString();
-    const passed = reading(finished({ runId: "whole", outcome: "pass", exit: 0 }));
-    const tick = (...readings: Reading[]) => decideTick(input({ history: { readings, unreadable: [] } }));
-    const other = reading(finished({ runId: "other", check: "lint", at: ahead, treeAtStart: clean(SHA_B), treeAtEnd: clean(SHA_B) }));
-    expect(tick(other)).toEqual({ kind: "run", sha: SHA_A });
-    expect(tick(other, passed)).toMatchObject({ kind: "skip", why: expect.stringContaining("already says ready") });
-    for (const outcome of ["pass", "void"] as const) {
-      const alone = reading(finished({ runId: "alone", check: "test", counts: { kind: "none" }, at: ahead, outcome, exit: 0 }));
-      expect(tick(alone)).toEqual({ kind: "run", sha: SHA_A });
-      expect(tick(alone, passed)).toMatchObject({ kind: "skip", why: expect.stringContaining("already passed") });
-    }
-    expect(tick(reading(finished({ runId: "ahead", at: ahead, outcome: "pass", exit: 0 })))).toEqual({ kind: "run", sha: SHA_A });
+  it("waits for a full check of the same commit started by hand, keeping the request", () => {
+    expect(asked(1, reading(started(), true))).toMatchObject({ kind: "skip", why: expect.stringContaining("already running, by hand") });
   });
 
   it("quotes memory admission's own refusal", () => {
@@ -542,41 +448,70 @@ describe("decideTick", () => {
   });
 });
 
-describe("waitAfterTickMs", () => {
+describe("a run in progress", () => {
   const MIN = 60_000;
-  it("waits out the rest of the twenty-minute tick when nothing ran", () => {
-    expect(waitAfterTickMs(0, 2 * MIN, false)).toBe(18 * MIN);
-    expect(waitAfterTickMs(0, 22 * MIN, false)).toBe(0);
+  const at = (elapsed: number, quiet: number) => ({ elapsedMs: elapsed * MIN, quietMs: quiet * MIN });
+
+  it("is reported once when its log falls quiet, and hourly from the second hour", () => {
+    expect(progressLine(at(50, 40), at(55, 45))).toContain("NO OUTPUT: running for 55 min, last output 45 min ago");
+    expect(progressLine(at(55, 45), at(59, 49))).toBeNull();
+    expect(progressLine(at(55, 0), at(60, 0))).toBeNull();
+    expect(progressLine(at(115, 0), at(120, 0))).toContain("STILL GOING: running for 120 min");
+    expect(progressLine(at(120, 0), at(125, 0))).toBeNull();
+    expect(progressLine(at(175, 0), at(180, 0))).toContain("STILL GOING");
   });
 
-  it("rests as long as the run took after a check, so back-to-back runs use at most half the box's time", () => {
-    // 2026-10-12: Greg asked for everything to run half as often.
-    expect(waitAfterTickMs(0, 80 * MIN, true)).toBe(80 * MIN);
-  });
-
-  it("never rests less than the tick after a short run", () => {
-    expect(waitAfterTickMs(0, 3 * MIN, true)).toBe(17 * MIN);
+  it("is watched by its log's growth, reported again after it moves and stops, and left alone once it ends", () => {
+    vi.useFakeTimers();
+    try {
+      let size = 10;
+      const said: string[] = [];
+      const stop = watchProgress(() => size, (line) => said.push(line));
+      vi.advanceTimersByTime(QUIET_LOG_MS);
+      vi.advanceTimersByTime(10 * MIN);
+      expect(said).toHaveLength(1);
+      size = 11;
+      vi.advanceTimersByTime(5 * MIN + QUIET_LOG_MS);
+      expect(said.filter((line) => line.startsWith("NO OUTPUT"))).toHaveLength(2);
+      stop();
+      const before = said.length;
+      vi.advanceTimersByTime(24 * 60 * MIN);
+      expect(said).toHaveLength(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
-describe("runTickAttempt", () => {
-  it("retains the rest when outcome processing throws after a long check", async () => {
-    let now = 0;
-    const error = new Error("cannot read readiness records");
-    const onError = vi.fn();
-    const result = await runTickAttempt(async (onCheckStarted) => {
-      onCheckStarted();
-      now = 80 * 60_000;
-      throw error;
-    }, onError, () => now);
-    expect(onError).toHaveBeenCalledWith(error);
-    expect(result).toEqual({ ranCheck: true, waitMs: 80 * 60_000 });
+describe("requests for a full run", () => {
+  it("spends exactly the requests that were read, so one made meanwhile survives", () => {
+    const dir = scratchRunner("requests");
+    expect(readRequests(dir)).toEqual([]);
+    addRequest(dir, "job-b", null, 2_000);
+    addRequest(dir, "job-a", "search fixes", 1_000);
+    const read = readRequests(dir);
+    expect(read.map((r) => [r.by, r.why, r.atMs])).toEqual([["job-a", "search fixes", 1_000], ["job-b", null, 2_000]]);
+    expect(describeRequests(read)).toBe("job-a (search fixes), job-b");
+    addRequest(dir, "job-c", null, 1_500); // Older than one already read: order alone could not tell it apart.
+    takeRequests(dir, read);
+    expect(readRequests(dir).map((r) => r.by)).toEqual(["job-c"]);
+    takeRequests(dir, read); // Already gone is not an error.
   });
 
-  it("lets a fatal tick error propagate, as required for --once and a lost lock", async () => {
-    const error = new Error("lost loop lock");
-    await expect(runTickAttempt(async () => { throw error; }, (caught) => { throw caught; }))
-      .rejects.toBe(error);
+  it("keeps a request whose contents will not read, and ignores a half-written one", () => {
+    const dir = scratchRunner("requests");
+    addRequest(dir, "job-a", null, 1_000);
+    const [only] = readRequests(dir);
+    writeFileSync(path.join(requestsDir(dir), only?.file ?? ""), "{");
+    writeFileSync(path.join(requestsDir(dir), `${only?.file}.tmp-1-x`), "{");
+    expect(readRequests(dir)).toMatchObject([{ atMs: 1_000, by: null, why: null }]);
+  });
+
+  it("needs a name, and refuses what it does not understand", () => {
+    expect(parseRequestArgs(["--by", "job-a", "--why", "search fixes"])).toEqual({ by: "job-a", why: "search fixes" });
+    for (const argv of [[], ["--by"], ["--by", " "], ["--by", "--why"], ["--why", "x"], ["--by", "a", "--sha", "b"]]) {
+      expect(parseRequestArgs(argv), argv.join(" ")).toBeNull();
+    }
   });
 });
 
@@ -1233,38 +1168,17 @@ describe("the unattended process boundary", () => {
     );
   });
 
-  it("terminates a hung child process group and escalates after a grace period", async () => {
+  it("waits for the check however long it takes", async () => {
     vi.useFakeTimers();
     try {
-      const child = Object.assign(new EventEmitter(), { pid: 1234 });
-      const signal = vi.fn();
-      const waiting = waitForReadinessChild(
-        child as never,
-        CHECK_TIMEOUT_MS,
-        TERMINATION_GRACE_MS,
-        signal,
-      );
-
-      await vi.advanceTimersByTimeAsync(CHECK_TIMEOUT_MS);
-      expect(signal).toHaveBeenCalledWith(child, "SIGTERM");
-      child.emit("close", null, "SIGTERM");
-      await vi.advanceTimersByTimeAsync(TERMINATION_GRACE_MS);
-      expect(signal).toHaveBeenLastCalledWith(child, "SIGKILL");
-      await expect(waiting).resolves.toMatchObject({ timedOut: true, signal: "SIGTERM" });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("returns immediately for an ordinary child completion without signalling it", async () => {
-    vi.useFakeTimers();
-    try {
-      const child = Object.assign(new EventEmitter(), { pid: 1234 });
-      const signal = vi.fn();
-      const waiting = waitForReadinessChild(child as never, 1000, 100, signal);
+      const child = new EventEmitter();
+      let result: unknown = null;
+      void waitForReadinessChild(child as never).then((r) => { result = r; });
+      await vi.advanceTimersByTimeAsync(7 * 24 * 60 * 60_000);
+      expect(result).toBeNull();
       child.emit("close", 0, null);
-      await expect(waiting).resolves.toEqual({ code: 0, signal: null, error: null, timedOut: false });
-      expect(signal).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(result).toEqual({ code: 0, signal: null, error: null });
     } finally {
       vi.useRealTimers();
     }

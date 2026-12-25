@@ -1,6 +1,13 @@
 #!/usr/bin/env -S npx tsx
 /**
- * **Keep the Readiness tab supplied with an answer about origin/dev.**
+ * **Run the full check on origin/dev when somebody asks for it.**
+ *
+ *     npm run readiness:request -- --by <who>      # what makes it run
+ *
+ * One run per batch of commits, not one per commit
+ * (docs/plans/261225a-full-test-runs-on-request-one-per-batch.md). A request is
+ * spent the moment its run is launched, so this loop never retries anything: a
+ * run that dies or reaches no verdict stays that way until somebody asks again.
  *
  *     npx tsx scripts/tmux-job.ts --name readiness-loop npx tsx scripts/readiness-loop.ts
  *     npx tsx scripts/readiness-loop.ts --once
@@ -44,6 +51,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  fstatSync,
   readFileSync,
   realpathSync,
   readdirSync,
@@ -74,9 +82,11 @@ import {
   PREPARATION_PATHSPEC,
   preparationTarget,
   preparationAfterChanges,
+  progressLine,
   quietBoxWorkers,
-  waitAfterTickMs,
+  TICK_INTERVAL_MS,
   type PreparationState,
+  type RunProgress,
   type TickDecision,
 } from "../tools/readiness/readiness-loop.js";
 import {
@@ -98,6 +108,8 @@ import {
   type TreeStamp,
 } from "../tools/readiness/readiness.js";
 import { CORPUS_HALVES, describeMaterialise, materialiseCorpus } from "./corpus-materialise.js";
+import { describeRequests, readRequests, takeRequests } from "../tools/readiness/full-run-request.js";
+import { testEvidenceFor } from "./deploy-evidence.js";
 import { readBoxHealth } from "../tools/readiness/box-health.js";
 import { describeLockRefusal, releaseLock, stillOurs, takeLock, type HeldLock } from "../tools/readiness/loop-lock.js";
 
@@ -106,14 +118,8 @@ const LOOP_LOCK = "readiness-loop.lock";
 const RUN_LOG_DIR = path.join("logs", "readiness-runs");
 const RUN_LOGS_KEPT = 20;
 const COMMAND_TIMEOUT_MS = 10 * 60 * 1000;
-/**
- * After this the check is stopped (then a short graceful shutdown) and recorded
- * void. It was four times the longest check when a check took 26 minutes; by
- * November 2026 one took 92, and a slower box pushed every run past it. If
- * passing runs come within half an hour of this, look at why before raising it.
- */
-export const CHECK_TIMEOUT_MS = 2 * 60 * 60 * 1000;
-export const TERMINATION_GRACE_MS = 10 * 1000;
+/** How often a run in progress has its log looked at. */
+const PROGRESS_LOOK_MS = 5 * 60 * 1000;
 
 export type CommandResult = {
   status: number | null;
@@ -127,7 +133,6 @@ type ReadinessChildResult = {
   code: number | null;
   signal: NodeJS.Signals | null;
   error: Error | null;
-  timedOut: boolean;
 };
 
 class LostLoopLockError extends Error {}
@@ -156,46 +161,35 @@ function signalReadinessChild(child: ChildProcess, signal: NodeJS.Signals): void
  * On Unix the child is a process-group leader, so both signals reach npm,
  * check.ts, Vitest and their workers rather than killing only the wrapper.
  */
-export function waitForReadinessChild(
-  child: ChildProcess,
-  timeoutMs = CHECK_TIMEOUT_MS,
-  graceMs = TERMINATION_GRACE_MS,
-  signal: (child: ChildProcess, signal: NodeJS.Signals) => void = signalReadinessChild,
-): Promise<ReadinessChildResult> {
+export function waitForReadinessChild(child: ChildProcess): Promise<ReadinessChildResult> {
   return new Promise((resolve) => {
     let spawnError: Error | null = null;
-    let closed: Omit<ReadinessChildResult, "timedOut"> | null = null;
-    let done = false;
-    let timedOut = false;
-    const finish = (result: ReadinessChildResult): void => {
-      if (done) return;
-      done = true;
-      resolve(result);
-    };
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      signal(child, "SIGTERM");
-      setTimeout(() => {
-        signal(child, "SIGKILL");
-        finish(closed === null
-          ? { code: null, signal: null, error: new Error(`readiness check exceeded ${elapsed(timeoutMs)}`), timedOut: true }
-          : { ...closed, timedOut: true });
-      }, graceMs);
-    }, timeoutMs);
-
     child.once("error", (error) => {
       spawnError = error;
     });
-    child.once("close", (code, childSignal) => {
-      closed = { code, signal: childSignal, error: spawnError };
-      if (!timedOut) {
-        clearTimeout(timeout);
-        finish({ ...closed, timedOut: false });
-      }
-      /* After a timeout, deliberately wait through the grace timer so SIGKILL
-         still reaches descendants after the group leader closes. */
-    });
+    child.once("close", (code, signal) => resolve({ code, signal, error: spawnError }));
   });
+}
+
+/** Say when a run's log goes quiet or a run gets long. Returns what stops the watching. */
+export function watchProgress(logSize: () => number, say: (line: string) => void, now: () => number = Date.now): () => void {
+  const startedMs = now();
+  let size = logSize();
+  let grewMs = startedMs;
+  let before: RunProgress = { elapsedMs: 0, quietMs: 0 };
+  const timer = setInterval(() => {
+    const at = now();
+    const next = logSize();
+    if (next !== size) {
+      size = next;
+      grewMs = at;
+    }
+    const progress = { elapsedMs: at - startedMs, quietMs: at - grewMs };
+    const line = progressLine(before, progress);
+    before = progress;
+    if (line !== null) say(line);
+  }, PROGRESS_LOOK_MS);
+  return () => clearInterval(timer);
 }
 
 function repoRoot(): string {
@@ -683,9 +677,7 @@ export function checkWorkersEnv(
 function decisionLine(nowIso: string, dev: DevSnapshot, decision: TickDecision): string {
   const sha = dev.kind === "known" ? dev.devSha.slice(0, 12) : "unknown-sha";
   const sentence =
-    decision.kind === "skip"
-      ? decision.why
-      : "Readiness is unknown for this clean dev tree, and the box gates permit a full check.";
+    decision.kind === "run" ? "A full check was asked for, and the box gates permit it." : decision.why;
   return `${nowIso} ${sha} ${decision.kind}: ${sentence.replace(/\s+/g, " ")}`;
 }
 
@@ -710,6 +702,7 @@ async function runReadinessCheck(
   sha: string,
   store: ReadinessStore,
   extraEnv: NodeJS.ProcessEnv,
+  spendRequests: () => void,
 ): Promise<void> {
   const startedMs = Date.now();
   const logDir = path.join(runner, RUN_LOG_DIR);
@@ -719,16 +712,26 @@ async function runReadinessCheck(
   const fd = openSync(logPath, "w");
 
   let result: ReadinessChildResult;
+  let stopWatching = (): void => {};
   try {
+    const env = { ...readinessCheckEnv(runner), ...extraEnv };
+    /* The last thing before the launch. Earlier, a failed setup would lose the
+       request; later, a crash in between would run it twice. */
+    spendRequests();
     const child = spawn("npx", ["tsx", "scripts/readiness-run.ts", "check"], {
       cwd: runner,
-      env: { ...readinessCheckEnv(runner), ...extraEnv },
+      env,
       stdio: ["ignore", fd, fd],
       detached: process.platform !== "win32",
     });
     activeChild = child;
+    stopWatching = watchProgress(
+      () => fstatSync(fd).size,
+      (line) => console.log(`${new Date().toISOString()} ${sha.slice(0, 12)} ${line} log ${logPath}`),
+    );
     result = await waitForReadinessChild(child);
   } finally {
+    stopWatching();
     activeChild = null;
     closeSync(fd);
   }
@@ -795,13 +798,26 @@ async function tick(
   runner: string,
   expectedRepository: string,
   store: ReadinessStore,
+  readinessDir: string,
   preparation: PreparationState,
   assertLock: () => void,
-  onCheckStarted: () => void,
 ): Promise<void> {
   assertLock();
   const tickMs = Date.now();
   const nowIso = new Date(tickMs).toISOString();
+  const requests = readRequests(readinessDir);
+  const newest = requests.at(-1);
+  if (newest === undefined) {
+    console.log(`${nowIso} idle: nobody has asked for a full run (npm run readiness:request).`);
+    return;
+  }
+  const readHistory = (nowMs: number) => store.read({ sinceMs: nowMs - WINDOW_HOURS * 3_600_000, nowMs });
+  /* Before anything here touches the runner: a check outlives a loop that was
+     killed, and advancing its checkout would change the tree under it. */
+  if (readHistory(tickMs).readings.some((r) => r.state === "running" && r.record.cwd === runner)) {
+    console.log(`${nowIso} waiting: a check is still running in the runner's checkout. Asked for by ${describeRequests(requests)}.`);
+    return;
+  }
   // Before preparation, whose own install and builds are not the box being busy.
   const load1 = loadavg()[0] ?? Number.POSITIVE_INFINITY;
   const fastForwardProblem = advanceRunner(runner, expectedRepository);
@@ -821,10 +837,7 @@ async function tick(
     runnerLocalDatabaseEnv(runner),
   );
   const tree = stampTree(runner);
-  const history = store.read({
-    sinceMs: tickMs - WINDOW_HOURS * 3_600_000,
-    nowMs: tickMs,
-  });
+  const history = readHistory(Date.now());
   const nowMs = Date.now(); // After the read: a run may have finished since the tick began.
   const health = readBoxHealth();
   /* Held rather than read inline, for the reason vitest.config.ts states: the
@@ -832,8 +845,22 @@ async function tick(
      record time would write a later sample under their name. */
   const snapshot = readMemorySnapshot();
   const reserveBytes = readReserveBytes();
+  const envLocal = path.join(expectedRepository, ".env.local");
+  const evidence =
+    dev.kind === "known"
+      ? testEvidenceFor({
+          sha: dev.devSha,
+          readings: history.readings,
+          unreadable: history.unreadable.length,
+          nowMs,
+          runnerCwd: readinessRunnerPath(expectedRepository),
+          envLocalSha256: existsSync(envLocal) ? createHash("sha256").update(readFileSync(envLocal)).digest("hex") : null,
+        })
+      : null;
   const decision = decideTick({
     nowMs,
+    requestedAtMs: newest.atMs,
+    deployablePass: evidence?.kind === "reuse" ? evidence.sentence : null,
     fastForwardProblem,
     dev,
     runnerTree: tree,
@@ -842,7 +869,8 @@ async function tick(
     health,
     databaseProblem: databaseProblem(db),
   });
-  console.log(decisionLine(nowIso, dev, decision));
+  console.log(`${decisionLine(nowIso, dev, decision)} Asked for by ${describeRequests(requests)}.`);
+  if (decision.kind === "satisfied") takeRequests(readinessDir, requests);
   if (decision.kind === "skip" && decision.cause === "memory-admission") {
     recordRefusal({ source: "readiness-precheck", policyVersion: ADMISSION_POLICY_VERSION, snapshot, reserveBytes });
   }
@@ -856,29 +884,12 @@ async function tick(
     console.log(
       `${nowIso} ${decision.sha.slice(0, 12)} workers: ${workers.VITEST_MAX_WORKERS ?? "not set by the loop, the box's own cap applies"} (load ${load1.toFixed(1)} before preparation)`,
     );
-    onCheckStarted();
-    await runReadinessCheck(runner, decision.sha, store, { ...stamped, ...workers });
+    await runReadinessCheck(runner, decision.sha, store, { ...stamped, ...workers }, () => takeRequests(readinessDir, requests));
   }
-}
-
-/** Time one tick, retaining whether a check ran even if its outcome handling throws. */
-export async function runTickAttempt(
-  run: (onCheckStarted: () => void) => Promise<void>,
-  onError: (error: unknown) => void,
-  now: () => number = Date.now,
-): Promise<{ ranCheck: boolean; waitMs: number }> {
-  const started = now();
-  let ranCheck = false;
-  try {
-    await run(() => { ranCheck = true; });
-  } catch (error) {
-    onError(error);
-  }
-  return { ranCheck, waitMs: waitAfterTickMs(started, now(), ranCheck) };
 }
 
 const HELP = [
-  "readiness-loop — periodically record a full readiness check for origin/dev",
+  "readiness-loop — run the full check on origin/dev when npm run readiness:request asks for it",
   "",
   "  npx tsx scripts/readiness-loop.ts",
   "  npx tsx scripts/readiness-loop.ts --once",
@@ -964,17 +975,18 @@ async function main(): Promise<number> {
        * work*. Under `--once` it still surfaces as a non-zero exit, because a
        * person who asked for one tick wants its status.
        */
-      const { ranCheck, waitMs } = await runTickAttempt(
-        (onCheckStarted) => tick(runner, primary.path, opened.store, preparation, assertLock, onCheckStarted),
-        (error) => {
-          if (error instanceof LostLoopLockError) throw error;
-          if (once) throw error;
-          console.error(`${new Date().toISOString()} tick failed, carrying on: ${(error as Error).message}`);
-        },
-      );
+      const startedMs = Date.now();
+      try {
+        await tick(runner, primary.path, opened.store, readinessDir, preparation, assertLock);
+      } catch (error) {
+        if (once || error instanceof LostLoopLockError) throw error;
+        console.error(`${new Date().toISOString()} tick failed, carrying on: ${(error as Error).message}`);
+      }
       anotherTick = !once;
       if (!anotherTick) break;
-      if (ranCheck && waitMs > 0) console.log(`${new Date().toISOString()} resting ${Math.round(waitMs / 60_000)} min after that run before the next decision`);
+      /* No rest after a run: requests bound how often one starts, and one made
+         during a run is waiting for exactly this. */
+      const waitMs = startedMs + TICK_INTERVAL_MS - Date.now();
       if (waitMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
     }
     return 0;

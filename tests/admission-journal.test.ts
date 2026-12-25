@@ -617,6 +617,8 @@ describe("the admission refusal journal", () => {
       },
       runnerTree: { kind: "known", sha: "3".repeat(40), branch: "readiness-checks", dirty: false },
       history: { readings: [], unreadable: [] },
+      requestedAtMs: Date.parse("2026-09-10T02:59:00.000Z"),
+      deployablePass: null,
       admission: lowMemory,
       health: { level: "ok", reasons: ["load, memory and swap all look fine"] },
       databaseProblem: null,

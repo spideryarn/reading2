@@ -277,8 +277,12 @@ describe("a run that started and never finished", () => {
     expect(processStillAlive(elsewhere)).toBe(false);
   });
 
-  it("stops believing a pid at all after the trust window, whatever the kernel says", () => {
-    const old = started({ startedAt: new Date(Date.parse("2026-09-09T11:00:00.000Z") - PENDING_TRUST_MS - 1000).toISOString() });
+  it("stops believing a bare pid after the trust window, and believes an exact process for as long as it lives", () => {
+    const startedAt = new Date(Date.parse("2026-09-09T11:00:00.000Z") - PENDING_TRUST_MS - 1000).toISOString();
+    const exact = started({ startedAt, procStartToken: "12345" });
+    expect(resolveRecord(exact, Date.parse("2026-09-09T11:00:00.000Z"), () => true).state).toBe("running");
+    expect(resolveRecord(exact, Date.parse("2026-09-09T11:00:00.000Z"), () => false).state).toBe("void");
+    const old = started({ startedAt, procStartToken: null });
     const r = resolveRecord(old, Date.parse("2026-09-09T11:00:00.000Z"), () => true);
     expect(r.state).toBe("void");
     expect(r.why).toContain("too long ago to trust a pid");

@@ -48,5 +48,5 @@ test("the loop launches its check with that environment", () => {
   // The load is read before the loop's own builds can raise it.
   expect(loop.indexOf("const load1 = loadavg()")).toBeGreaterThan(0);
   expect(loop.indexOf("const load1 = loadavg()")).toBeLessThan(loop.indexOf("prepareRunner(runner, preparation, target);"));
-  expect(loop).toMatch(/runReadinessCheck\(runner, decision\.sha, store, \{ \.\.\.stamped, \.\.\.workers \}\)/);
+  expect(loop).toMatch(/runReadinessCheck\(runner, decision\.sha, store, \{ \.\.\.stamped, \.\.\.workers \}, /);
 });

@@ -548,19 +548,13 @@ export type Reading = {
 };
 
 /**
- * A pending record we refuse to believe, however alive its pid looks.
+ * How long a bare pid is believed when nothing better identifies the process.
  *
- * The **second** line of defence, behind the (pid, host, start-time) identity
- * in {@link RunCommon.procStartToken}. That identity is exact where `/proc` is
- * readable; this backstop covers the platforms and failures where it is not,
- * and it is what makes a stale record eventually resolve even if a pid were
- * somehow reused perfectly.
- *
- * Six hours is comfortably longer than the longest check here (`npm run check`,
- * ~26 minutes). A genuinely live run older than that reads as void, which is
- * deliberate and stated on the page rather than hidden. The alternative — a
- * heartbeat the wrapper keeps writing — is a second mechanism to maintain for a
- * case that has not happened.
+ * A record with a {@link RunCommon.procStartToken} is exact: pid, host and the
+ * kernel's start time. It is believed for as long as that process lives, because
+ * a full run has had no time limit since 2026-12-25, and calling a live one void
+ * would let the loop start another over it. This horizon is for a record without
+ * the token, where the pid could have been reused.
  */
 export const PENDING_TRUST_MS = 6 * 60 * 60 * 1000;
 
@@ -600,7 +594,7 @@ export function resolveRecord(
   }
   const startedMs = Date.parse(record.startedAt);
   const age = nowMs - startedMs;
-  if (age > PENDING_TRUST_MS) {
+  if (age > PENDING_TRUST_MS && record.procStartToken === null) {
     return {
       record,
       state: "void",
