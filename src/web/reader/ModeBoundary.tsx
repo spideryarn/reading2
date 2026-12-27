@@ -163,12 +163,14 @@ export function ModeBoundary({
   slug,
   owner,
   onPlain,
+  onRetry,
   children,
 }: {
   mode: Mode;
   slug: string;
   owner: boolean;
   onPlain(): void;
+  onRetry?: () => void;
   children: ReactNode;
 }) {
   const [sub] = useQueryStates(SUB_MODE_PARAMS);
@@ -183,6 +185,7 @@ export function ModeBoundary({
       target={owner ? bandTarget(mode, sub) : null}
       resetKey={`${slug}|${owner ? "owner" : "visitor"}|${subMode}`}
       onPlain={onPlain}
+      onRetry={onRetry}
     >
       {children}
     </FeatureBoundary>

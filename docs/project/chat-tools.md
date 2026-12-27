@@ -355,7 +355,7 @@ answered that question from abstracts and snippets.
 
 It takes a work's **title** (as `article_bibliography` lists it, matched by title only, never the
 *used for* line) and the **claim** the article makes with it, and reads the paper through
-[`paper-evidence.ts`](../../src/paper-evidence.ts), the half of Dig deeper that outlived its button:
+[`paper-evidence.ts`](../../src/paper-evidence.ts), built for Bibliography's Dig deeper, which has gone:
 the row's DOI or arXiv link, or a page a current quick check matched, never a row's other links; a
 PDF only; and code confirms it is the work before a word is sent
 ([bibliography.md § Dig deeper](bibliography.md#dig-deeper-a-closer-look-at-one-work-on-demand)).
@@ -376,7 +376,7 @@ one; a publisher refused the reader). Both reads separated what the shown passag
 whole paper. The numbers are in the plan.
 
 **What it does not do:** chat's quotes of the paper are the model's, told to quote only from the
-fenced text, not checked by code (Dig deeper's passages were); a paywalled or HTML-only work stays
+fenced text, not checked by code; a paywalled or HTML-only work stays
 unread; a cited work already on the reader's shelf is not read from the store. And the paper is a
 stranger's text in a prompt whose model has tools, so it carries `read_web_page`'s residual risk
 ([§ Security](#security-a-tool-result-is-data-and-one-of-them-is-a-strangers)).
@@ -1521,9 +1521,9 @@ from the pinned row above the list. What makes it a guide rather than a chat:
 - **Three doors**: the pinned row; the command bar's *Ask the guide: "…"* when the fast pick
   answers that no row fits
   ([reading-view-overview.md § The command bar](reading-view-overview.md#the-command-bar)); and
-  **every first open of an article, where a band fits** (since 2026-10-07, in Summary's place —
-  [url-state.md](url-state.md#an-article-never-opened-here-arrives-at-a-default)), which also
-  stands in for the add page's "Why are you reading this?" modal (`src/web/first-open-purpose.ts`).
+  **the *New here?* line** on a new reader's first article (since 2026-12-27 —
+  [url-state.md](url-state.md#an-article-never-opened-before-opens-alone-with-one-line-for-a-new-reader)).
+  From 2026-10-07 until then the guide opened by itself on every first open where a band fits.
 
 Its cost is reported as `chat` (`jobFor`), on purpose for now. The evals are
 [261007a](../investigations/261007a-the-guide-prompt-first-measurement.md) and

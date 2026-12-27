@@ -213,6 +213,26 @@ describe("ConversationBand's handoff that sends", () => {
     expect(handedThreads).toEqual([{ handoff, id: fresh.id }]);
   });
 
+  /* The gutter's chat button with Chat open (plan 261227d): nothing is asked
+     yet, so the paragraph waits beside the words for the reader's own Send. */
+  it("keeps a waiting question's passage for the first Send, and offers no Live until then", async () => {
+    await mount(null);
+    expect(panel?.live, "the control: an ordinary new chat offers Live").toBeDefined();
+    const anchor = { blockId: "spya-bbbbbb" } as const;
+    await act(async () => root.render(band({ slug: SLUG, target: "chat" as const, question: "About it:", send: false, anchor })));
+    await settle();
+    const id = panel?.threadId as string;
+    expect(posts()).toHaveLength(0);
+    expect(panel?.live).toBeUndefined();
+    expect(chatDraftsFor(SLUG).threadAbout("spya-bbbbbb", "asked"), "nothing asked").toBeUndefined();
+    expect(chatDraftsFor(SLUG).threadAbout("spya-bbbbbb", "any")).toBe(id);
+
+    await act(async () => prop<(q: string) => void>("onSend")("About it: why?"));
+    expect(posts()[0]?.body).toMatchObject({ threadId: id, anchor });
+    expect(posts()[0]?.body).not.toHaveProperty("help");
+    expect(chatDraftsFor(SLUG).threadAbout("spya-bbbbbb", "asked")).toBe(id);
+  });
+
   it("does not send again when the band re-renders with the same handoff", async () => {
     const handoff = { slug: SLUG, target: "chat" as const, question: QUESTION, send: true };
     await mount(handoff);

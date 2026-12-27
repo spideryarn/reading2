@@ -89,6 +89,8 @@ interface BoundaryProps {
   resetKey: string;
   /** Put the reader back on the prose. `Reader`'s own `setMode("plain")`. */
   onPlain(): void;
+  /** Drop what was left for the broken band to do, in the retry's own event. */
+  onRetry: (() => void) | undefined;
   children: ReactNode;
 }
 
@@ -115,6 +117,7 @@ export function FeatureBoundary({
   target,
   resetKey,
   onPlain,
+  onRetry,
   children,
 }: {
   name: string;
@@ -122,6 +125,7 @@ export function FeatureBoundary({
   target: AutoRunTarget | null;
   resetKey: string;
   onPlain(): void;
+  onRetry?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const read = () => (target === null ? null : pendingActivation(slug, target));
@@ -135,6 +139,7 @@ export function FeatureBoundary({
       press={press}
       resetKey={resetKey}
       onPlain={onPlain}
+      onRetry={onRetry}
     >
       {children}
     </FeatureErrorBoundary>
@@ -261,7 +266,10 @@ class FeatureErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     /* No `armActivation`: a retry is not a fresh intent to spend, and the token
        this mode might have spent has already been retired. And no remount key
        either — by the time this button exists the feature has already been
-       unmounted, so clearing the flag is what mounts a fresh one. */
+       unmounted, so clearing the flag is what mounts a fresh one.
+       `onRetry` is the same rule for what is not a token: a question handed to
+       Chat while the fallback stood in its place (postmortem 261227b). */
+    this.props.onRetry?.();
     this.setState({ broken: false });
   };
 

@@ -497,7 +497,7 @@ export async function exportArticle(
   if (revision.relations) await put("article_revisions", "relations.json", revision.relations);
   if (revision.explanations)
     await put("article_revisions", "explanations.json", revision.explanations);
-  /* Missing until 2026-10-09 (qi-mv7wk6ap): the bundle carried a stored debate
+  /* Missing until 2026-10-09 (qi-mv7wk6ap): the bundle carried a stored Reception
      inside content/revision.json all along, and this rollback silently didn't. */
   if (revision.reception) await put("article_revisions", "reception.json", revision.reception);
   if (revision.sourcesClaims)
@@ -978,8 +978,8 @@ export async function exportArticle(
   }
 
   /* Bibliography's *Dig deeper*, keyed by entry id for the finds' reason. Column
-     for column, fingerprint included, so the rollback keeps an answer the read
-     path would no longer attach. */
+     for column, fingerprint included, so the rollback keeps every answer. Nothing in the app shows one
+     since 2026-12-27 (plan 261227e). */
   if (rows.citationInvestigations.length) {
     const investigations: Record<string, unknown> = {};
     for (const row of rows.citationInvestigations) {

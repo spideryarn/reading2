@@ -437,14 +437,14 @@ describe("the job lease and the platform's kill", () => {
    * **Admission estimates derived from the steps' token counts.**
    *
    * `ideas`, `thread`, `sketch` and the `illustrated` brief are one streamed
-   * Messages call each, and `debate` up to two non-streamed ones; none has a wall
+   * Messages call each, and `reception` up to two non-streamed ones; none has a wall
    * clock of its own (`streamMessage` sets none, the SDK's timeout stops at
    * the response headers, `openRouterJson` fetches without one). What the code
    * does state is each call's `max_tokens`, and `deadlineFor` is this repo's
    * own conversion of that into time — the one the quiz case above uses. So
    * the floor is the token time of the step's largest request, built from the
    * same exported sizing the step itself calls. Transport backoffs (a few
-   * seconds), debate's searches and anything untimed are not in it; the rows
+   * seconds), reception's searches and anything untimed are not in it; the rows
    * in src/jobs.ts carry estimated slack and say so. The rate was measured on
    * Sonnet, not Opus; failed attempts, prefill and slower streams are outside
    * this estimate. These assertions do not establish a wall-clock bound.
@@ -478,7 +478,7 @@ describe("the job lease and the platform's kill", () => {
        (src/reception.ts § `generateReception`). The search adds time no token count bounds, so this
        is a floor and not a ceiling. */
     const floor = deadlineFor(RECEPTION_ANSWER_TOKENS) + deadlineFor(SYNTHESIS_ANSWER_TOKENS);
-    expect(STEP_BUDGET_MS.reception, `debate's two calls may run for ${floor} ms`).toBeGreaterThanOrEqual(floor);
+    expect(STEP_BUDGET_MS.reception, `reception's two calls may run for ${floor} ms`).toBeGreaterThanOrEqual(floor);
     expect(STEP_BUDGET_MS.reception).toBeLessThan(claimMs);
   });
 

@@ -68,8 +68,7 @@ import type { PickedMention } from "./mentions.js";
 import { chatDraftsFor } from "./chat-draft.js";
 import { answerOpening } from "../answer-opening.js";
 import { HELP_QUESTION } from "./chat-handoff.js";
-import { askAboutBlock } from "../chat-question.js";
-import { shortBlockId } from "./BlockRef.js";
+import { askAboutBlock, questionAsShown } from "../chat-question.js";
 import { Excerpt } from "./Excerpt.js"; // quotes drawn from the block's markup (plan 261009k)
 /* **The client's own creation window, imported rather than restated.** This
    rule's whole claim is "longer than a send may legitimately take to open a
@@ -1266,7 +1265,7 @@ export function ChatDialog({
         >
           <span className="chat-card-head">
             <MessagesSquare size={12} aria-hidden="true" />
-            <span className="chat-dialog-title">{thread.title}</span>
+            <span className="chat-dialog-title">{questionAsShown(thread.title)}</span>
             <ChevronDown size={14} aria-hidden="true" />
           </span>
           {line.kind === "answering" ? (
@@ -1287,11 +1286,11 @@ export function ChatDialog({
         <span className="chat-dialog-label">
           <MessagesSquare size={12} aria-hidden="true" />
           {target.kind === "draft" ? (
-            <>Ask about {shortBlockId(target.anchor.blockId)}</>
+            <>Ask about this passage</>
           ) : (
             /* A thread's title is the reader's own words; the fallback is ours. */
             thread ? (
-              <span className="chat-dialog-title">{thread.title}</span>
+              <span className="chat-dialog-title">{questionAsShown(thread.title)}</span>
             ) : (
               <>New conversation</>
             )

@@ -8,7 +8,7 @@
  *
  *  - **The address is never a row's `article` or `web` link** (S2): only the
  *    row's own DOI/arXiv link, which the reader resolves, or the quick check's
- *    matched page through `matchedPageOf`.
+ *    matched page through `matchedPageUrlOf`.
  *  - **A work is matched by title only** (S3), never by `why`.
  *  - **The paper is fenced and the provenance is not** (S5), and a paper that
  *    writes the fence's own closing line cannot step out of it.
@@ -16,13 +16,20 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("../src/paper-evidence.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/paper-evidence.js")>();
+  return { ...real, readPaperEvidence: vi.fn(real.readPaperEvidence) };
+});
+
+import { lookupWork } from "../src/bibliographic.js";
 import { CHAT_TOOLS, READ_CITED_WORK_TOOL, runTool, toolsFor } from "../src/chat-tools.js";
-import type { PaperEvidence, PaperEvidenceInput, PaperRead } from "../src/paper-evidence.js";
+import { type PaperEvidence, type PaperEvidenceInput, type PaperRead, readPaperEvidence } from "../src/paper-evidence.js";
 import {
   CITED_WORK_WORDS,
   matchWork,
   readCitedWork,
   type ReadCitedWorkDeps,
+  readCitedWorkDeps,
 } from "../src/read-cited-work.js";
 import { BibliographyListNotFound } from "../src/store/bibliography-list-not-found.js";
 import type { Bibliography, Block, BibliographyFound, CitedWork } from "../src/types.js";
@@ -262,5 +269,26 @@ describe("read_cited_work — who is offered it (Sol S7)", () => {
   it("runTool refuses it to a kind that was not offered it", async () => {
     const out = await runTool("read_cited_work", args, { ...ctx, meta: {} as never, power: "standard" as never, kind: "learn" });
     expect(out.content).not.toMatch(/read the paper/i);
+  });
+});
+
+/* The deps above are injected, so none of them can see whether the real ones
+   are wired. This link was tested on *Dig deeper*'s copy of it until that went
+   (plan 261227e). Held by identity: a stand-in that answers alike would pass a
+   test of behaviour. */
+describe("read_cited_work — the real deps", () => {
+  it("reads the paper with the real registry, and the turn's signal", async () => {
+    const input: PaperEvidenceInput = {
+      work: { title: "T", authors: null, url: "https://arxiv.org/abs/2001.08361", why: "w", passages: [] },
+      matchedPageUrl: null,
+    };
+    const spy = vi.mocked(readPaperEvidence).mockResolvedValueOnce({ state: "no-address" });
+    const { signal } = new AbortController();
+    await expect(readCitedWorkDeps.readPaper(input, signal)).resolves.toEqual({ state: "no-address" });
+    expect(spy).toHaveBeenCalledTimes(1);
+    const [given, deps] = spy.mock.calls[0] ?? [];
+    expect(given).toBe(input);
+    expect(deps?.lookup).toBe(lookupWork);
+    expect(deps?.signal).toBe(signal);
   });
 });

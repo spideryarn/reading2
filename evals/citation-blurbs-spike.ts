@@ -70,10 +70,10 @@ import { FRONT_MATTER_AUTHORS_MODEL } from "../src/models.js";
 import { doiFor, crossrefUrl, dataciteUrl } from "../src/bibliographic.js";
 import { rowWorkId, registryTitleIsDistinctive, titlesDifferByObjectQualifier } from "../src/citation-registry.js";
 import { tokens, resultIsTheWork, anchorOf, surnameOf } from "../src/citation-lookup.js";
-import { readFind, answerObject, MAX_TOTAL_RESULTS } from "../src/citation-find.js";
+import { readFind, MAX_TOTAL_RESULTS } from "../src/citation-find.js";
+import { parseJsonAnswer } from "../src/parse-json.js";
 import { untrusted } from "../src/untrusted-fence.js";
 import { plainWords } from "../src/plain-words.js";
-import { parseJsonAnswer } from "../src/parse-json.js";
 import { CONTACT_EMAIL } from "../src/site-text.js";
 import type { CitedWork } from "../src/types.js";
 import { citationEvidenceDeps, collectEvidence, openAlexAbstractUrl } from "../src/citation-evidence.js";
@@ -85,6 +85,16 @@ import type { Log } from "../src/log.js";
 const HAIKU = FRONT_MATTER_AUTHORS_MODEL;
 const BATCH = 20;
 const EVIDENCE_CAP = 2500;
+
+/** The JSON object the model answered with, or null when it is not one. */
+function lookupAnswer(json: unknown): { blurb?: unknown; quote?: unknown } | null {
+  const content = (json as { choices?: { message?: { content?: string } }[] } | null)?.choices?.[0]?.message?.content;
+  try {
+    return parseJsonAnswer(content ?? "", "the lookup answer");
+  } catch {
+    return null;
+  }
+}
 
 /* ------------------------------------------------------------------ types -- */
 
@@ -509,7 +519,7 @@ async function blurbsPhase(work: string): Promise<void> {
         ],
       } as AiRequestBody;
       const t0 = Date.now();
-      const call = await openRouterJson("citation-influence", body, { signal: AbortSignal.timeout(180_000) });
+      const call = await openRouterJson("eval", body, { signal: AbortSignal.timeout(180_000) });
       const ms = Date.now() - t0;
       const ans = call.json as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: Usage };
       const usage = ans?.usage;
@@ -636,7 +646,7 @@ async function searchPhase(work: string, perArticle: number): Promise<void> {
           const ms = Date.now() - t0;
           const usage = (call.json as { usage?: Usage })?.usage;
           const reading = readFind(call.json, w.title);
-          const obj = answerObject(call.json) as { blurb?: unknown; quote?: unknown } | null;
+          const obj = lookupAnswer(call.json);
           const blurb = typeof obj?.blurb === "string" && obj.blurb.trim() ? obj.blurb.trim() : null;
           const quote = typeof obj?.quote === "string" ? obj.quote : null;
           const page = reading?.verdict.kind === "kept" ? reading.verdict.page : null;

@@ -11,7 +11,7 @@ Three commits, one per defect. Each has a test seen red first.
 
 ## 1. `qi-9htzt5hy`: the paper-passages prompt
 
-**What is wrong.** `paperPassagesPrompt` ([`src/citation-paper-passages.ts`](../../src/citation-paper-passages.ts))
+**What is wrong.** `paperPassagesPrompt` (`src/citation-paper-passages.ts`)
 fences the cited paper's text with `untrusted()`, but writes three other things outside any fence:
 
 ```

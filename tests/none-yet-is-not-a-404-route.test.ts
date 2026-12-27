@@ -18,8 +18,8 @@
  *    included: the answer depends on a header no HTTP cache was told about.
  * 6. **"None" is "no usable artefact", as each loader tests it** (GPT Sol's F1
  *    on plan 261006h): a legacy Simple, a FAQ without its `questions` and a
- *    debate without its rows are in the same throw as absence, so they are the
- *    same `200 null`. A valid but empty FAQ, timeline or debate is an
+ *    Reception artefact without its rows are in the same throw as absence, so they are the
+ *    same `200 null`. A valid but empty FAQ, timeline or Reception is an
  *    artefact, and is served.
  *
  * Real store, real routes; harness after tests/quiz-attempts-route.test.ts.

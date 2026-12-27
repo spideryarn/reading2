@@ -1,0 +1,29 @@
+Reviewed against HEAD `ba93b98`; concurrent worktree edits excluded. No files changed.
+
+1. **F1 — P0: The duplicate-spend protection misses a waiting draft’s eventual Send.**  
+   The plan protects sent handoffs by reporting their thread to Reader. But a waiting handoff does not call `onHandoffThread`, and its later composer Send has no `first` handoff: [ConversationModes.tsx:1030](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/modes/conversation/ConversationModes.tsx:1030), [ConversationModes.tsx:1454](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/modes/conversation/ConversationModes.tsx:1454). Thus “chat button → type → Send → press ? while answering” can still find no summary and buy another answer.  
+   **Smallest fix:** make the pending anchor a reopen bridge through submission until the server summary arrives. Both buttons must consult it; do not rely solely on sent-handoff notifications.
+
+2. **F2 — P1: Live can create the waiting conversation without its anchor.**  
+   Live is blocked only for a pending **origin**, not an anchor: [ConversationModes.tsx:748](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/modes/conversation/ConversationModes.tsx:748), [ConversationModes.tsx:1438](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/modes/conversation/ConversationModes.tsx:1438). A reader can press the chat button, then Live before typed Send. The spoken route creates an unanchored conversation; a later typed Send cannot attach a different anchor to it ([chat.ts:367](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/chat.ts:367)).  
+   **Smallest fix:** hide Live and guard its callback while either origin or anchor remains pending, until typed creation is acknowledged.
+
+3. **F3 — P1: Keeping the anchor beside the words does not yet make it survive recovery.**  
+   Confirmation bookkeeping runs only for `first` or a pending origin, and moves drafts on corrected IDs only when an origin exists: [ConversationModes.tsx:1324](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/modes/conversation/ConversationModes.tsx:1324). Arrival recovery likewise recognises origins, not anchors ([ConversationModes.tsx:1178](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/modes/conversation/ConversationModes.tsx:1178)). After a refused first Send and a mode change, the anchor-only draft can therefore remain inaccessible. Reopening also needs to recover the **requested** pending thread, rather than always `drafts.destination()`, which may name another draft.  
+   **Smallest fix:** include anchors in confirmation, ID movement, refusal recovery and arrival recovery. Keep submitted-but-unconfirmed conversations under their existing ID; move and drop anchor metadata with their words.
+
+4. **F4 — P2: The proposed optimistic summaries must not count as confirmation.**  
+   Reader currently treats every ID in `chatSummaries` as known, retires handoff bridges and clears pending origins: [Reader.tsx:3230](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/reader/Reader.tsx:3230). Its existing comment explicitly warns against inserting optimistic rows for this reason ([Reader.tsx:1517](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/reader/Reader.tsx:1517)). Adding pending anchors to that same confirmation mechanism would recreate the problem for anchors. The existing cite-check insertion already exposes this inconsistency.  
+   **Smallest fix:** derive a combined view for reopening and marks from confirmed summaries plus pending conversations. Retire pending metadata only on actual server confirmation, not membership in that combined view.
+
+5. **F5 — P2: `firstArticle` adds a cache dependency the plan overlooks.**  
+   Its value changes when another article is opened, but record-open is explicitly exempt from preload invalidation ([writes.ts:29](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/lib/writes.ts:29)). Offline article copies also retain the original payload ([api.ts:906](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/lib/api.ts:906)). Consequently, cached `firstArticle: true` can show “New here?” after the reader has opened another article.  
+   **Smallest fix:** define this as a snapshot and suppress stale eligibility using reader-scoped local evidence; treat offline eligibility as unknown. If strict freshness is required, explicitly update the preload invalidation rule.
+
+Deleting `first-open-purpose.ts` is reasonable once its shared arrival decision disappears. Its late-answer guard protects that shared hold; retain `usePurpose`’s generation cleanup and the reader-bound saves ([purpose.ts:167](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/purpose.ts:167), [PurposePrompt.tsx:78](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/PurposePrompt.tsx:78)).
+
+The proposed raw ownership query can include archived articles correctly. Do not substitute `articlesOpenedBefore` unchanged: it excludes archived articles ([pg-shelf.ts:487](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/store/pg-shelf.ts:487)). Transfers correctly reset opens. However, the predicate measures currently owned history, not lifetime experience, and “a reader with a shelf never sees it” is false when that shelf contains only unopened articles.
+
+The simpler design is one pending conversation record per thread containing its creation metadata—origin and/or anchor—used consistently by Send, Live gating, recovery and reopening. Extend that existing lifecycle instead of adding a separate anchor-summary lifecycle.
+
+**Verdict: build with changes.**

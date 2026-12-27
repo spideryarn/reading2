@@ -16,7 +16,7 @@
  *   - `var(--fg)`, `var(--panel-2)`, `var(--ui-font)` — **defined nowhere.**
  *     An undefined custom property with no fallback is *invalid at computed
  *     value time*: the declaration is thrown away and the property inherits.
- *     So `.outln-row.here { color: var(--fg) }` — the mark on the whole
+ *     So `.strl-row.here { color: var(--fg) }` — the mark on the whole
  *     ancestor chain, one of the panel's two answers to "where am I" — simply
  *     did nothing, and looked exactly like a rule that had been applied.
  *   - `color: var(--muted)` in six places. `--muted` is shadcn's raised dark
@@ -404,7 +404,7 @@ describe("no component reaches a surface token through a Tailwind text utility",
  * `minmax(0, 40%)` looks like "size to content, but never past 40%". It is not.
  * A percentage max makes the track *fixed*, so the maximise-tracks step grows
  * it to the whole 40% before any `fr` track beside it is fed. Written on
- * `.outln-row` to bound a runaway number, it made the number column 40% of the
+ * `.strl-row` to bound a runaway number, it made the number column 40% of the
  * outline panel on every row — a hand's width of nothing between `1` and its
  * title. It shipped, and Greg saw it within the hour.
  *
@@ -422,17 +422,17 @@ describe("the outline row's number track is content-sized, not a percentage", ()
     .filter((s) => READER.includes(s.path))
     .map((s) => s.css)
     .join("\n");
-  const rule = css.match(/\.outln-row\s*\{([^}]*)\}/)?.[1] ?? "";
+  const rule = css.match(/\.strl-row\s*\{([^}]*)\}/)?.[1] ?? "";
 
   it("has a rule to check", () => {
     /* The vacuity guard again: a renamed class makes the regex match nothing,
        and an empty rule passes every assertion below. */
-    expect(rule, "no `.outln-row { … }` rule found — the scanner is broken").not.toBe("");
+    expect(rule, "no `.strl-row { … }` rule found — the scanner is broken").not.toBe("");
   });
 
   it("uses an auto first track", () => {
     const tracks = rule.match(/grid-template-columns:\s*([^;]*)/)?.[1]?.trim();
-    expect(tracks, "`.outln-row` declares no grid-template-columns").toBeDefined();
+    expect(tracks, "`.strl-row` declares no grid-template-columns").toBeDefined();
     expect(
       tracks,
       "a `%` in a track's max position makes the track fixed, and grid grows it to " +

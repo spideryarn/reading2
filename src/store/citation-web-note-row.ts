@@ -3,7 +3,7 @@
  * write half is src/store/pg-citation-web-notes.ts, the read halves are that
  * file's `read` and `loadBibliography` in src/store/pg.ts. Its own file,
  * importing nothing from either, so src/store/pg.ts can use it without an
- * import cycle (src/store/citation-investigation-row.ts's reason).
+ * import cycle.
  *
  * **Every column is named on every write**, the note's as null on a `none` and
  * `why` as null on a note, so a later press that turns a negative into a note

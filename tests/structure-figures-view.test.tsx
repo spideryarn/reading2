@@ -149,7 +149,7 @@ describe("the band", () => {
       "Figure 2",
       "Media 1",
     ]);
-    expect(host.querySelector(".struct-grid, .outln-list")).toBeNull();
+    expect(host.querySelector(".struct-grid, .strl-list")).toBeNull();
   });
 
   it("goes to the figure pressed", () => {

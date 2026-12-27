@@ -139,7 +139,7 @@ if (!(globalThis as { CSS?: unknown }).CSS) {
 
 const SLUG = "a-piece";
 
-/* Two blocks and a two-node tree: the smallest article that gives Outline
+/* Two blocks and a two-node tree: the smallest article that gives Structure's list
    something to draw and the spine something to be. */
 const BLOCKS = [
   {

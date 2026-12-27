@@ -83,7 +83,12 @@ type ArticleAccess =
    * PublicChrome.tsx § ReauthRequiredPage.
    */
   | { kind: "reauth-required" }
-  | { kind: "owned"; article: Article }
+  /**
+   * `firstArticle`: the reader has opened no other article of theirs, so the
+   * "New here?" line is for them (NewHereLine.tsx). `null` is "this read
+   * cannot say": an offline copy, or a server older than the field.
+   */
+  | { kind: "owned"; article: Article; firstArticle: boolean | null }
   /**
    * **Yours, and not read through yet** — a paper added with only its title,
    * authors and abstract (plan 261001m). The owned route answers 409
@@ -490,7 +495,7 @@ export async function resolveAccess(
    */
   const accessWith = (article: Article): ArticleAccess =>
     found.kind === "owned"
-      ? { kind: "owned", article }
+      ? { kind: "owned", article, firstArticle: found.firstArticle }
       : {
           kind: "public",
           article,
@@ -563,7 +568,7 @@ async function findArticle(
   | { kind: "not-shared" }
   | { kind: "still-being-added" }
   | { kind: "reauth-required" }
-  | { kind: "owned"; article: Article; readingPlace: SavedPlace }
+  | { kind: "owned"; article: Article; readingPlace: SavedPlace; firstArticle: boolean | null }
   | { kind: "unread"; paper: UnreadPaper }
   | { kind: "public"; article: PublicArticle; sessionUnconfirmed: boolean }
 > {
@@ -595,8 +600,14 @@ async function findArticle(
          the error page with its own sentence, as before. */
       return { kind: "unread", paper: await unreadPaperFrom(res, slug) };
     } else if (res.status !== 404) {
-      const body = await readJson<Article & { readingPlace?: unknown }>(res);
-      return { kind: "owned", article: body, readingPlace: savedPlaceFrom(body.readingPlace) };
+      const copy = res.headers.get("x-spideryarn-offline") !== null;
+      const body = await readJson<Article & { readingPlace?: unknown; firstArticle?: unknown }>(res);
+      return {
+        kind: "owned",
+        article: body,
+        readingPlace: savedPlaceFrom(body.readingPlace),
+        firstArticle: !copy && typeof body.firstArticle === "boolean" ? body.firstArticle : null,
+      };
     }
   }
 

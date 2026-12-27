@@ -319,10 +319,10 @@ const PREVIOUS_CAPABLE_MODEL_OPENROUTER = "anthropic/claude-sonnet-5";
  * (Greg: *"a way to switch back again, though you wouldn't want to rerun
  * things"*), while a genuinely different model still does.
  *
- * **The canonical value is `CAPABLE_GENERATION_KEY` on purpose.** Two content
- * hashes put this key inside them (`lookupContextHash`, `investigateContextHash`)
- * and every stored row was hashed over that exact string, so choosing it keeps
- * every existing hash byte-identical. It must not follow the current capable
+ * **The canonical value is `CAPABLE_GENERATION_KEY` on purpose.** A content
+ * hash puts this key inside it (`lookupContextHash`, src/citation-lookup.ts) and
+ * every stored row was hashed over that exact string, so choosing it keeps every
+ * existing hash byte-identical. It must not follow the current capable
  * model constant: that constant will move, and an opaque stored hash cannot be
  * remapped afterwards. Equality is the only other thing anyone does with the
  * value.
@@ -988,7 +988,7 @@ export type Task =
    * **A reader's claim check in Claims** — the ticked claims and the
    * typed one, searched on the open web in one call (src/reception.ts §
    * `generateClaimCheck`; plan docs/plans/261008i-debate-claims-picked-by-the-reader.md
-   * § 3). `debate`'s wire and model, its own job so the ledger files it as
+   * § 3). `reception`'s wire and model, its own job so the ledger files it as
    * interactive request work rather than a pipeline step.
    */
   | "sources-claim-check"
@@ -1019,8 +1019,9 @@ export type Task =
    */
   | "bibliography"
   /**
-   * **One cited work's own page, found on the web** — Bibliography's *Find
-   * it*, src/citation-find.ts. Chat wire because `openrouter:web_search` is a
+   * **One cited work's own page, found on the web** — built for Bibliography's
+   * *Find it*, src/citation-find.ts; an upload's search is `upload-source-guess`,
+   * so only evals record this one since plan 261227e. Chat wire because `openrouter:web_search` is a
    * server tool there and nowhere else; its own job rather than `bibliography`'s
    * because that one is a Messages-wire pipeline step over a whole article and
    * this is one reader-triggered search for one work, whose cost is billed
@@ -1034,29 +1035,6 @@ export type Task =
    * an article opening and looking for itself.
    */
   | "upload-source-guess"
-  /**
-   * **One cited work, looked into on demand** — Bibliography's *Dig deeper*,
-   * src/citation-investigate.ts. A streamed answer written with a few web
-   * searches over the whole article, so explain's shape and explain's model;
-   * its own job because one press reads the article about twice and runs its
-   * own searches, and folded into `explain` it would move that line with
-   * nothing saying why. docs/plans/260930a-citations-investigate-one-work-on-demand.md.
-   */
-  | "citation-investigate"
-  /**
-   * **The cited paper's own passages, picked** — one non-streamed JSON call
-   * inside an *Dig deeper* press, sent the chunks of the paper code read and
-   * confirmed (src/citation-paper-passages.ts, plan 261001a stage 3). Its own
-   * job so the ledger shows what reading the paper adds to a press; no tools.
-   */
-  | "citation-paper-passages"
-  /**
-   * **A cited work's influence, read from the press's own search results** —
-   * one non-streamed JSON call inside a *Dig deeper* press
-   * (src/citation-influence.ts, plan 261003m stage 2). Its own job so the
-   * ledger shows what it adds to a press; no tools.
-   */
-  | "citation-influence"
   /**
    * ***Dig deeper*'s forced search** (src/dig-deeper.ts, plan 261001p): one
    * web search with `tool_choice: "required"`, run before the answer because
@@ -1407,12 +1385,12 @@ export const TASK_TIER: Record<Task, Tier> = {
      reception — the exact thing Stage 0 got back, and the thing every rule in
      src/reception.ts exists to refuse. */
   reception: "capable",
-  /* The same weighing as `debate`, for the claims a reader picked. */
+  /* The same weighing as `reception`, for the claims a reader picked. */
   "sources-claim-check": "capable",
   /* A pinned exception to the tier: `PINNED_MODEL` holds it on Haiku 5.5 at
      both powers (plan 261101c). "capable" because it is on the Messages wire. */
   bibliography: "capable",
-  /* Capable, for `debate`'s reason: the whole job is weighing a handful of
+  /* Capable, for `reception`'s reason: the whole job is weighing a handful of
      search results against one cited work and saying which, if any, is its
      own page. A shallow pick costs little here — code refuses a page whose
      title does not match — but a refusal is a work the reader goes without. */
@@ -1424,15 +1402,6 @@ export const TASK_TIER: Record<Task, Tier> = {
      Code checks every URL and the address against the results; a shallow pick
      is an empty draft Greg fills by hand. */
   "author-lookup": "capable",
-  /* Explain's tier, because it is explain's kind of work: prose about the
-     article, with web search, that a reader reads as it arrives. */
-  "citation-investigate": "capable",
-  /* The quick check's tier (`citation-find`), as plan 261001a says: weighing
-     a few passages of a paper against one claim. Code checks every quote. */
-  "citation-paper-passages": "capable",
-  /* The tier of the press it runs inside. The press itself passes
-     `DIG_DEEPER_MODEL`, as it does to every call whose output the reader reads. */
-  "citation-influence": "capable",
   /**
    * **The first `quick` row in this table**, and the one place its two
    * unmeasured caveats got measured. `openai/gpt-5.6-luna` at roughly a tenth
@@ -1699,23 +1668,16 @@ export const TASK_WIRE: Record<Task, Wire> = {
      shape. Every other artefact-producing step is `"messages"`. See `Task`
      above, and src/pdf-read.ts for the precedent. */
   reception: "chat",
-  /* `debate`'s reason: the web search is a chat/completions tool. */
+  /* `reception`'s reason: the web search is a chat/completions tool. */
   "sources-claim-check": "chat",
   bibliography: "messages",
   /* Chat, because `openrouter:web_search` is a server tool on chat/completions
-     and does not exist on the Messages shape — `debate`'s reason. */
+     and does not exist on the Messages shape — `reception`'s reason. */
   "citation-find": "chat",
   /* Chat, for `citation-find`'s reason: it is the same web-search call. */
   "upload-source-guess": "chat",
   /* Chat, for `citation-find`'s reason — the web-search server tool. */
   "author-lookup": "chat",
-  /* Chat, for `citation-find`'s reason — the web-search server tool — and
-     because a reader watches it stream. */
-  "citation-investigate": "chat",
-  /* Chat, the wire of the press it runs inside; no tools, one JSON answer. */
-  "citation-paper-passages": "chat",
-  /* Chat, for the same reason: no tools, one JSON answer, inside that press. */
-  "citation-influence": "chat",
   /* Chat, for `citation-find`'s reason — the web-search server tool — and
      the quick tier's only wire. */
   "dig-deeper-search": "chat",
@@ -1861,7 +1823,7 @@ export const MODEL_ENV_VAR: Record<Task, string | null> = {
   bibliography: null,
   /* It has one because it is on the chat wire, and every chat-wire task does —
      `REQUEST_PATH_TASKS` is derived from `TASK_WIRE`, and tests/models.test.ts
-     holds each of them to an override, `debate` included. 8d523739 took it out
+     holds each of them to an override, `reception` included. 8d523739 took it out
      to quiet the environment inventory and turned this test red on `dev`
      instead; the inventory's answer is its group of comparison-run names, where
      it now sits (tests/env-names-are-inventoried.test.ts). The question it is
@@ -1872,16 +1834,6 @@ export const MODEL_ENV_VAR: Record<Task, string | null> = {
   /* Every chat-wire task has one (tests/models.test.ts); for a comparison run
      of whether another model finds the author as often. */
   "author-lookup": "SPIDERYARN_AUTHOR_LOOKUP_MODEL",
-  "citation-investigate": "SPIDERYARN_CITATION_INVESTIGATE_MODEL",
-  /* Plan 261001a says this runs on the quick check's model, not merely its
-     tier. Share the override too: otherwise setting the quick check's model
-     would quietly make the two calls diverge while the UI and plan still said
-     they were the same model. The spend row remains its own job. */
-  "citation-paper-passages": "SPIDERYARN_CITATION_FIND_MODEL",
-  /* Shares the press's own override rather than adding a name: the call is
-     only ever made with `DIG_DEEPER_MODEL` passed in (src/citation-investigate.ts),
-     so this entry is never what picks its model. */
-  "citation-influence": "SPIDERYARN_CITATION_INVESTIGATE_MODEL",
   explain: "SPIDERYARN_EXPLAIN_MODEL",
   chat: "SPIDERYARN_CHAT_MODEL",
   "quiz-mark": "SPIDERYARN_QUIZ_MARK_MODEL",

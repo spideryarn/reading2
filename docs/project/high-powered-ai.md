@@ -109,8 +109,7 @@ what Sonnet already made stays. [admin.md § Author gifts](admin.md#author-gifts
 - **Every task on the capable tier except Simple moves**, for that article only: the pipeline stages
   (structure, headings, gist, glossary, quotes, ideas, timeline, quiz, FAQ, sketch, illustrated,
   skim, reception) and the calls made while you read it (chat's model-calling tools; explain — a comment's
-  first answer and *Try again*, and the glossary's *Look up* box; search; quiz marking; referee;
-  Bibliography's stand-alone *Look it up*; live conversation's search tool). A *Dig deeper* press does
+  first answer and *Try again*, and the glossary's *Look up* box; search; quiz marking; referee; live conversation's search tool). A *Dig deeper* press does
   not move with it — the next point.
   A developer's explicit per-task environment override still wins, so a deliberate model comparison
   stays pinned. [`TASK_TIER` and `resolveModel` in `src/models.ts`](../../src/models.ts) are the
@@ -138,16 +137,14 @@ what Sonnet already made stays. [admin.md § Author gifts](admin.md#author-gifts
   job; and the tools a chat calls that themselves call a model. About twice Sonnet's price for the
   answer call, paid by us, not from the reader's allowance
   ([261020q](../plans/261020q-chat-defaults-to-opus.md) § Cost).
-- ***Dig deeper* is always on Opus, and is not charged as the switch is.** The glossary's, a
-  comment's and Bibliography's *Dig deeper* send `DIG_DEEPER_MODEL`
-  ([`src/dig-deeper.ts`](../../src/dig-deeper.ts)) directly, switch on or off — for Bibliography that
-  is the quick check's verdict, the paper's passages and the answer, everything the reader reads.
+- ***Dig deeper* is always on Opus, and is not charged as the switch is.** The glossary's and a
+  comment's *Dig deeper* send `DIG_DEEPER_MODEL`
+  ([`src/dig-deeper.ts`](../../src/dig-deeper.ts)) directly, switch on or off.
   Directly, not through `resolveModel`, so a per-task environment override does not put it back on
   Sonnet either. Greg asked for the bigger model whenever a reader wants to know more about one
   thing ([glossary.md § Digging deeper into a term](glossary.md#digging-deeper-into-a-term)). A press
   costs the reader nothing from their article allowance; it is bounded instead by an allowance of
-  presses — `DIG_DEEPER_RATE_POLICY` for the glossary and comments, Bibliography's own
-  `INVESTIGATE_RATE_POLICY`. Its quick-tier search step does not move either.
+  presses, `DIG_DEEPER_RATE_POLICY`. Its quick-tier search step does not move either.
 - **The quick tier and fixed-model calls do not move.** That includes link summaries, quiz-verdict
   classification, PDF reading and figure location, embeddings, dictation, shelf topics, the live
   voice session itself, and Illustrated's separate image-generation call. In Illustrated, only the

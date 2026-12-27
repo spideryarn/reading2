@@ -996,7 +996,7 @@ const MODES_UI = [
      (spya-vcvxu5: *"let's move this out of experimental, this combined
      mode"*) as Citations and Debate in one button, in Debate's place after
      Referee. Its chips are Bibliography, Not cited (the owner's), Links, Reception and Claims.
-     Bibliography's list is the piece's own references, Debate's is the web's,
+     Bibliography's list is the piece's own references, Reception's is the web's,
      and Referee beside it is somebody weighing the piece: the run reads it
      critically. Sources first also puts the run's line before Sources, the
      member every reader is offered, while Referee remains behind the switch.

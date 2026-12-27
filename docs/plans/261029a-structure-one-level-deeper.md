@@ -120,7 +120,7 @@ What breaks on a ragged tree (a read-only survey of the code, 2026-10-29):
   the return chip and block-link card lose their section, and ← / → steps paragraphs.
 - **Both Structure faces treat a section's children as paragraphs**: `structureProjection`'s
   paragraph rung ([`src/web/structure.ts`](../../src/web/structure.ts)) and the Fisheye list's
-  ([`src/web/outline.ts`](../../src/web/outline.ts)). Sub-sections would be drawn as paragraph rows,
+  ([`src/web/outline.ts`](../../src/web/structure-list.ts)). Sub-sections would be drawn as paragraph rows,
   never current, with no gist, and their paragraphs unreachable.
 - **Expanded recurses correctly** but clamps rows at `lvl-3`, which the stylesheet draws as a
   paragraph.

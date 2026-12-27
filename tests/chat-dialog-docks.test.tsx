@@ -97,6 +97,12 @@ afterEach(() => {
 });
 
 describe("the chat panel's dock", () => {
+  it("names the passage in its heading without the block's id", () => {
+    draw(null);
+    expect(panel().querySelector(".chat-dialog-label")?.textContent).toBe("Ask about this passage");
+    expect(panel().textContent).not.toContain(BLOCK.replace("spya-", ""));
+  });
+
   it("wears `docked` and carries its room and its inset when it is given room", () => {
     draw(300);
     expect(panel().classList.contains("docked")).toBe(true);

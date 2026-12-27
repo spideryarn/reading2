@@ -3,9 +3,10 @@
  *
  * A tool's name is stored inside a conversation (`ToolRun.name`, the
  * `chat_messages.tools` column), and a live voice session keeps the tool list
- * it was opened with. So after a rename the old word still arrives from two
- * places, and both are read through here: `ToolIcon` (src/web/ChatPanel.tsx)
- * and the two live routes in src/routes.ts. Stored rows are not rewritten.
+ * it was opened with. `ToolIcon` (src/web/ChatPanel.tsx), the two live routes
+ * in src/routes.ts, and the shared dispatcher and label (`runTool` and
+ * `describeCall` in src/chat-tools.ts) read old names through here. Stored
+ * rows are not rewritten.
  *
  * `article_citations` was the tool's name until 2026-12-27, two months after
  * the list it reads became the Bibliography

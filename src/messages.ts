@@ -341,11 +341,6 @@ export const CODE_KINDS: Record<string, FailureKind> = {
      end in this code, or it would read as authored. */
   "live-upstream": "retry",
   "jb-slot-held": "bug",
-  /* Bibliography's *Dig deeper* — src/citation-investigate.ts. */
-  "cite-quoted": "retry",
-  "cite-no-extract": "retry",
-  "cite-unfinished": "retry",
-  "cite-investigate-resting": "blocked",
   /* A web note for one cited work — src/citation-web-note.ts (plan 261018o). */
   "cite-web-note-resting": "blocked",
   "cite-web-note-registry": "retry",
@@ -356,8 +351,6 @@ export const CODE_KINDS: Record<string, FailureKind> = {
   "help-resting": "blocked",
   /* A citation's automatic *Does it say that?*, everybody's day used — src/cite-check.ts. */
   "cite-check-resting": "blocked",
-  "cite-lookup-failed": "retry",
-  "cite-gone": "blocked",
   "guess-resting": "blocked",
   "ai-not-set-up": "ours",
   /* The command bar's suggestions — see `REASON_NOT_READ`. */
@@ -1894,7 +1887,7 @@ export const STRUCTURE_NOT_BUILT: ReaderFacingFailure = {
     "back the same way. [jb-no-structure]",
 };
 
-/* ----------------------------------------------------- asking the web (debate) -- */
+/* ----------------------------------------------------- asking the web (Reception and Claims) -- */
 
 /**
  * **The search tool was offered and either did not run or would not account for
@@ -5492,13 +5485,13 @@ export const ALWAYS_SHARED = [
  * a mode, and the sweep over `MODES` listed it instead; it is back as a row of
  * its own now that it is one of Summary's views.
  *
- * The arc is the extra rung Outline draws when there is one, so Outline is
+ * The arc is the extra rung Structure's list draws when there is one, so Structure is
  * shared either way and the arc is a separate row rather than a condition on it.
  */
 export const SHARED_ARC = {
   key: "arc",
   label: "The arc",
-  detail: "One sentence per part saying where the argument has got to — the top rung of Outline.",
+  detail: "One sentence per part saying where the argument has got to — in Structure's list.",
 };
 
 /**
@@ -5741,7 +5734,7 @@ export const TIMELINE_NO_CHRONOLOGY =
 export const TIMELINE_THIN =
   "This piece is not really telling a story in time. Here is everything it puts in a sequence.";
 
-/* ------------------------------------------------------------------ debate --
+/* ------------------------------------------------------------------ Reception --
    What the reader is told when the open web had nothing for this piece — and
    the two ways that can be true.
 
@@ -5995,7 +5988,7 @@ export const SOURCES_CLAIMS_LIST_LOADING = "Looking for the list of its claims�
 export const SOURCES_CLAIMS_NOT_SEARCHED_SHARED = "This search did not look into what the piece claims.";
 
 /**
- * **The heading over the claim rows an older search stored** — a debate
+ * **The heading over the claim rows an older search stored** — a search
  * searched before `debate/7`, when the press also picked three or four claims
  * by itself and searched them. Its rows are drawn as they always were, under
  * this, so they are not taken for claims the reader chose.
@@ -7266,73 +7259,10 @@ export const NOTHING_TO_MANAGE: ReaderFacingFailure = {
     "exactly where it is, and reading is never limited. [pay-none]",
 };
 
-/* ------------------------------------------------ citations: find it --
-   Bibliography's *Find it on the web*, one searched row at a time —
-   src/citation-find.ts, docs/plans/260911g-citations-mode.md § Stage 3. A
-   failed call uses the house failures above (`providerHttpFailure`,
-   `tookTooLong`, `PROVIDER_UNREADABLE`); these two are the outcomes that are
-   not failures. */
-
-/**
- * **A search ran and nothing it returned was plainly this work's own page.** A
- * negative result, not a fault — so it is quiet, it says nothing was kept, and
- * it points at what is still there. It does not say the work is not online:
- * one search not finding it is all we know.
- */
-export const CITATION_NO_MATCH =
-  "No page the search found was clearly this work's own, so nothing was kept. The Scholar search is still there.";
-
-/**
- * `CITATION_NO_MATCH` for a row the article gave a link for — looked up for
- * what its search extract says (plan 260929g R-3). The link stays whatever
- * happens, so this says that rather than pointing at a Scholar search the row
- * does not have.
- */
-export const CITATION_LOOKUP_NO_MATCH =
-  "No page the search found was clearly this work's own, so nothing was read from it. The article's own link is still there.";
-
-/* --------------------------------------------- Bibliography's *Dig deeper* --
-   src/citation-investigate.ts, docs/plans/260930a-citations-investigate-one-work-on-demand.md.
-   Every one of these reaches the reader as the whole of what they see in place
-   of the answer: the client replaces the streamed text on an error. */
-
-/**
- * **The quote guard stopped the answer** (src/investigate-quote-guard.ts): it
- * put quotation marks round words we could not find in the article, the work's
- * title or *Look it up*'s verified quotes. The wording is the plan's. `retry`,
- * because a fresh answer usually paraphrases where this one quoted.
- */
-export const CITATION_INVESTIGATE_QUOTED: ReaderFacingFailure = {
-  kind: "retry",
-  message:
-    "This answer tried to quote a source directly, which we can't check, so it was stopped and not kept. " +
-    "Digging deeper again usually gets one that says it in its own words. [cite-quoted]",
-};
-
-/** The search came back with no extract to read, so an answer could only have been from memory. */
-export const CITATION_INVESTIGATE_NOTHING_READ: ReaderFacingFailure = {
-  kind: "retry",
-  message:
-    "The web search came back with nothing to read about this work, so no answer was kept. " +
-    "Trying again may find more. [cite-no-extract]",
-};
-
-/**
- * The stream ended some way other than a clean finish — an unrecognised stop,
- * a request for a tool, or a reader-side abort. Only a finished answer is kept.
- */
-export const CITATION_INVESTIGATE_UNFINISHED: ReaderFacingFailure = {
-  kind: "retry",
-  message:
-    "The answer stopped before it was clearly finished, so none of it is kept. Trying again starts " +
-    "a fresh one. [cite-unfinished]",
-};
-
-// Kept on purpose for old tabs while the server half waits on Greg (plan 261009k, decision D5): do not reword these refusal strings (`dig-resting` etc.).
+// The glossary's and comments' server half is still here (src/dig-deeper.ts), so do not reword these refusal strings (`dig-resting` etc.).
 /**
  * ***Dig deeper* refused by its allowance** (`DIG_DEEPER_RATE_POLICY`,
- * src/dig-deeper.ts) — one sentence per reason, Bibliography's three below in
- * shape. Said of the action rather than of a glossary entry or a comment,
+ * src/dig-deeper.ts) — one sentence per reason. Said of the action rather than of a glossary entry or a comment,
  * because the one allowance covers both buttons. They say only that this
  * request changed nothing: the first glossary press may have no earlier answer.
  */
@@ -7340,7 +7270,7 @@ export const DIG_DEEPER_BUSY =
   "Another Dig deeper is still running. Wait for it to finish, then try this one.";
 export const DIG_DEEPER_LIMITED =
   "You have dug deeper a lot recently. Try again in a while; this request did not change anything.";
-/** The 503 of the three, so it carries a code, as `CITATION_INVESTIGATE_RESTING` does. */
+/** The 503 of the three, so it carries a code. */
 export const DIG_DEEPER_RESTING: ReaderFacingFailure = {
   kind: "blocked",
   message:
@@ -7409,24 +7339,6 @@ export const DIG_DEEPER_NO_SEARCH: ReaderFacingFailure = {
     "Trying again usually works. [dig-no-search]",
 };
 
-/**
- * Bibliography's *Dig deeper* (was *Investigate*) refused by its allowance
- * (`INVESTIGATE_RATE_POLICY`) — one sentence per reason. "On a cited work",
- * because this allowance is not the glossary's and comments' one
- * (`DIG_DEEPER_BUSY` above): a dig running there does not refuse this.
- */
-export const CITATION_INVESTIGATE_BUSY =
-  "Another Dig deeper on a cited work is still running. Wait for it to finish, then try this one.";
-export const CITATION_INVESTIGATE_LIMITED =
-  "You have dug deeper into a lot of works recently. Try again in a while — the row's link is still there.";
-/** The 503 of the three, so it carries a code; the two 429s pass as they are. */
-export const CITATION_INVESTIGATE_RESTING: ReaderFacingFailure = {
-  kind: "blocked",
-  message:
-    "Dig deeper on cited works has done as many as it can for today, so asking again today will get the same " +
-    "answer. Try again tomorrow — the row's link is still there. [cite-investigate-resting]",
-};
-
 /* ---------------------------------------------- a web note (plan 261018o) --
    *Open in Sources* on a cited work with no note, by the article's owner:
    one web search for that work's own page (src/citation-web-note.ts). The
@@ -7466,31 +7378,6 @@ export const WEB_NOTE_NO_IDENTIFIER =
   "We could not safely identify a page for this work without a title search: its identifier conflicts with the list, " +
   "the article is a file you uploaded whose cited works we do not search for by title, or the list gives too little or calls it unpublished. " +
   "Nothing was searched.";
-
-/**
- * **The first step's call failed** (plan 260930d P-5): the quick check that
- * looks for the work's own page was refused, timed out, could not be read, or
- * never reached the provider. The press stops there, so the longer call is
- * never made and nothing more is paid for.
- */
-export const CITATION_INVESTIGATE_LOOKUP_FAILED: ReaderFacingFailure = {
-  kind: "retry",
-  message:
-    "The quick check that looks for this work's own page failed, so the longer investigation " +
-    "was not started and nothing more was spent. Trying again starts over. [cite-lookup-failed]",
-};
-
-/**
- * The list was made again while the first step ran, and this work is no
- * longer on it (plan 260930d P-3). The quick check, if it found a page, is
- * kept; nothing more was spent.
- */
-export const CITATION_INVESTIGATE_GONE: ReaderFacingFailure = {
-  kind: "blocked",
-  message:
-    "The list of citations was made again while this ran, and this work is no longer on it, so " +
-    "the longer investigation was not started, and pressing again here will not help. [cite-gone]",
-};
 
 /* ------------------------------------ an upload looking for its own page --
    src/source-guess-run.ts. The request is fired when an owner opens an upload

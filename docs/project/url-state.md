@@ -37,7 +37,7 @@ What it holds today: the address you last left an article at
 ([§ Reopening an article where you left it](#reopening-an-article-where-you-left-it)), and
 per-browser preferences and dismissals — hidden shelf
 columns (`src/web/shelf-hidden-columns.ts`), the
-install and small-screen hints, the chosen microphone and its placement, the offline cache's
+install and small-screen hints, a new reader's one line (`src/web/new-here.ts`), the chosen microphone and its placement, the offline cache's
 partition, the `spya-perf` flag and the auth SDK's session (by `grep -rln localStorage src/web`,
 2026-10-01). Every direct access in our code is wrapped because a private window can throw; the auth
 SDK owns its own persistence. A new key says in its file's header why it is not in the URL and not a
@@ -827,86 +827,47 @@ Since then the owner's paragraph is **also kept on the server**, sent with readi
 ([reading-time.md](reading-time.md)), and an arrival with **no key** in this browser, signed in, at a
 bare address, waits for the owner's article read, which carries it. A paragraph arrives as a restore
 does; a row at the top, or reading time with no row, opens plain; nothing anywhere is a first open,
-below. A browser with a key trusts its own copy, so laptop, iPad, laptop takes the laptop back to its
+which is the article alone (below). A browser with a key trusts its own copy, so laptop, iPad, laptop takes the laptop back to its
 own last place — the trade Greg chose (option A of
 [q-mpq9dp](../user-feedback/questions/q-mpq9dp.md)). Only the paragraph travels, not the mode.
 `settleSavedPlace` and `savedPlaceHref`, [`last-view.ts`](../../src/web/last-view.ts) § The
 server's place; plan [261029f](../plans/261029f-your-place-in-an-article-follows-you-to-another-device.md).
 
-### An article never opened here arrives at a default
+### An article never opened before opens alone, with one line for a new reader
 
-> When I open an article for the first time, default to Summary/Briefer in left-hand (if there's
-> room) and (if there's even more room) Marginalia mode in right-hand
+> B And actually that idea of just the small line at the top for people who are new might even be
+> better (and less confusing/intrusive) on the desktop/larger screens as well.
 >
-> — Greg, 2026-10-04 (spya-ax5tmm)
+> — Greg, 2026-12-27 (`spya-z0yatm`), choosing "the article opens on its own with one small line at
+> the top" in [q-twxy86](../user-feedback/questions/q-twxy86.md)
 
-> yes. but perhaps with a fixed starting message?
->
-> — Greg, 2026-10-07, asked whether the guide should replace Summary as that band (q-kgrhm4)
+Since then nothing puts a default on the address, at any width: an article opened for the first time
+is the article ([261227d](../plans/261227d-new-here-line-and-question-mark-asks-in-chat.md)). A
+**new reader** also gets one line under the title, *New here? See what you can do with this
+article*, and a cross ([`NewHereLine.tsx`](../../src/web/NewHereLine.tsx)). The words open the
+guide, through `?guide=1`; nothing is sent.
 
-> Actually I think the UI complexity is overwhelming for new users so let's not open Marginalia
-> mode by default.
->
-> — Greg, 2026-10-11 (spya-mw08mv)
+- **New is the reader, not the article**: the owner of this article, who has opened none of their
+  others. The server says so, `firstArticle` on the owner's article read, from `articles.opens`
+  (`hasOpenedAnother`, archived ones included), so it is the same on every device. On that first
+  article the line is there on every open until it is put away.
+- **A press on either puts it away for good**, in `localStorage` by reader
+  ([`new-here.ts`](../../src/web/new-here.ts)). So does a read that says they have opened another,
+  because a preloaded copy of the first article can still say otherwise. An offline copy is "cannot
+  say", which is no line. On a second device it can return once, only while they are still on their
+  first article.
+- **Nobody else sees it**: signed out, a private link, somebody else's public article, or a tab
+  viewing as another reader. Each gets the article alone.
+- **One notice at a time**: a visit that began with the line does not draw the small-screen banner.
+- **The add page's "Why are you reading this?" is its own dialog at every width**, since no guide is
+  on screen to ask instead ([reader-profile.md](reader-profile.md)).
+- **An empty view is still stored as `""`** rather than the key being removed: *no key* is what asks
+  the server for a place from another device, and a storage that cannot be read does not ask.
 
-One more case in the same decision, since 2026-10-05
+Before this a first open arrived in a band where one fits: Summary from 2026-10-05
 ([261005a](../plans/261005a-no-home-icon-beside-the-logo-and-a-first-open-default-of-summary-and-marginalia.md)),
-the guide rather than Summary since 2026-10-07
-([261007p](../plans/261007p-the-guide-acts-without-a-press-and-opens-every-new-article.md)), and
-without Marginalia's column since 2026-10-11
-([261011o](../plans/261011o-marginalia-off-the-first-open-and-notes-of-its-own.md)); from 900px it
-had arrived at `?mode=chat&guide=1&margin=1`.
-A signed-in reader who opens an article at a bare address, in a browser that holds **no key** for
-it, arrives at:
-
-| Usable width (rail on) | Arrives at |
-|---|---|
-| below 700px | the article alone — a band would cover the prose |
-| 700px and up | `?mode=chat&guide=1` — the guide, with its fixed greeting |
-
-Chat turns `guide=1` into the article's guide, stored or empty, and then drops it, so neither it
-nor `mode=chat` is remembered (§ `NEVER_REMEMBERED`, `NEEDS_AN_EXPLICIT_PRESS`): the next bare
-open puts back nothing: the article alone.
-
-The width is not written down in `last-view.ts`: `firstOpenSearch` asks `bandCoversProse`
-([`layout.ts`](../../src/web/layout.ts)), which is what the reading view uses, with the reader's
-usable width ([`reader/measure.ts`](../../src/web/reader/measure.ts)). So the default cannot name a
-band the layout would decline to draw. It is measured once, on arrival; resizing afterwards never reapplies
-it.
-
-- **The link always wins**, as for a restore, and so does anything the reader has done: the default
-  is applied only while the address still says nothing.
-- **It does not override a later choice.** An empty view is stored as `""` rather than the key being
-  removed, so going back to Plain at the top and reopening stays Plain. Only *no key* is a first
-  open.
-- **"First open" means this reader's first open in this browser.** An article read on another
-  device gets the default once here. A bare Metadata visit does not use up the article's first
-  open. The key is written on every open of the reading view, so a visit on a window too narrow
-  for a band uses the first open up: the default is not held over for a wider window. A visit
-  while signed out used it up too until 2026-10-06; the key is the reader's now, so that visit is
-  recorded for nobody and the reader's first open is still to come. An article already in this
-  browser that was last left in Plain at the top had no key before this shipped, so it gets the
-  default once.
-- **No first open waits for the settings store** since 2026-10-08: "signed in" comes
-  from the reader id `App` hands the hook once the session is known, so the address is settled
-  before paint whether settings have answered or not. Until then the ordinary default waited for
-  that store, and a read that failed or served an offline copy left the arrival in Plain (CR3 of
-  [261007p's code review](../plans/261007p-code-review-sol.md)).
-- **Signed-out readers get none.** A stranger's first sight of a shared article is the article.
-- **A storage that cannot be read, or cannot take the marker, means no default** — otherwise every
-  open would be a first one. `readLastView` tells *failed* from *no key* for this.
-- **It starts nothing.** The guide's greeting is ours, and the reader's first message is its first
-  model call. From 2026-10-05 to 2026-10-11, while the notes came too, it made their relation words
-  ([marginalia.md § Relation words](marginalia.md#relation-words)).
-- **And the add page's "Why are you reading this?" is asked by the guide where it can be**
-  ([261007j](../plans/261007j-the-guide-a-conversation-about-how-to-read-this.md) F4, simplified by
-  [261007p](../plans/261007p-the-guide-acts-without-a-press-and-opens-every-new-article.md)). While
-  the add page's *ask why* mark names this article, the arrival is applied at once, without waiting
-  for the settings store, and the owner's purpose read decides only the modal
-  ([`first-open-purpose.ts`](../../src/web/first-open-purpose.ts)): with room for a band, the
-  guide's greeting asks why in the conversation (261009i) and there is no modal; on a phone, no reason stored gets the
-  modal over the article alone, as before. A failed read keeps the mark, so the next load asks with
-  the modal, which is what it always did ([reader-profile.md](reader-profile.md)).
+with Marginalia's column too until 2026-10-11, and the guide from 2026-10-07
+([261007p](../plans/261007p-the-guide-acts-without-a-press-and-opens-every-new-article.md)).
 
 Deferred, and named in
 [260905d](../plans/260905d-remember-where-you-were-in-an-article-and-move-the-design-link-into-admin.md):

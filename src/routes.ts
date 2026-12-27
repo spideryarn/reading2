@@ -80,7 +80,6 @@ import {
   loadRelatedWork,
   relatedWorkStore,
   citedCandidates,
-  investigateCitation,
   citationWebNote,
   guessSource,
   loadTimeline,
@@ -531,7 +530,6 @@ import type {
   LibraryEntry,
   GlossaryResponse,
   SimpleSummaryResponse,
-  InvestigateCitationDone,
   Job,
   LibrarySearchResponse,
   ShelfState,
@@ -753,7 +751,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
  * answered — the handler's cue to stop.
  *
  * For every artefact read — quiz, crossrefs and bibliography first, simple,
- * ideas, faq, timeline, debate, glossary and quotes in plan 261006h, and
+ * ideas, faq, timeline, reception, glossary and quotes in plan 261006h, and
  * thread, relations, skim, sketch, illustrated and arc in plan 261007n: "not
  * made yet" is their ordinary answer, and as a 404 it was a red line in the
  * console for each one an ordinary page load asked for.
@@ -1622,7 +1620,7 @@ function sse(res: ServerResponse): {
    *                           `streamHelpAnswer`,
    *                           and `search` for a quick run
    *   lets it run to the end  `answer` (comments), `streamTermLookup`,
-   *                           `streamCitationInvestigation`, `streamCitationWebNote`,
+   *                           `streamCitationWebNote`,
    *                           `runRefereeCriterion`, `runRefereePromises`, `runHiddenCheck`
    *                           (since 2026-10-09, plan 261009a), and
    *                           `search` for a meaning run
@@ -2430,26 +2428,6 @@ async function streamTermLookup(slug: string, termId: string, res: ServerRespons
 }
 
 /**
- * **Look into one cited work, a few words at a time, and keep the answer** —
- * `POST /api/bibliography/:slug/:id/investigate`, SSE out. Bibliography's
- * *Dig deeper*, docs/plans/260930a-citations-investigate-one-work-on-demand.md.
- *
- * `streamTermLookup`'s shape: the 404 and the allowance's 429/503 are decided
- * by `investigateCitation` before a header is written. Then, since plan
- * 260930d, `stage` (`{ stage: "finding" }`) and one `lookup` (the stored
- * *Look it up* answer, a `FindCitationResponse`) when the press looks the work up first,
- * and `stage` (`{ stage: "reading" }`); then any number of `delta` and exactly
- * one `done` (`{ investigation }`, **written only after it is stored**) or
- * `error` (`{ error }`). Every delta has already passed the
- * quote guard (src/investigate-quote-guard.ts); a stop is an `error` carrying
- * the guard's sentence, and the client replaces the whole streamed answer
- * with it.
- *
- * **`gone` is not passed to the model call**, for the glossary lookup's
- * reason: the answer is kept either way, so closing the band must not throw a
- * paid answer away. Nothing is read off the body — the work is found by id.
- */
-/**
  * **A Bibliography as `GET /api/bibliography/:slug` answers it**, once the
  * route has read it. The route calls `orNullWhenNotMadeYet` itself, around
  * the read alone, because tests/api-fetch-offline.test.ts takes its inventory
@@ -2463,8 +2441,8 @@ async function bibliographyForRoute(slug: string, found: BibliographyResponse): 
   /* **Which works are already articles here** — the reader's own or a public
      one, never another reader's private article (the `where` in
      src/store/pg-cited-in-spideryarn.ts). Here and not in `loadBibliography`,
-     which chat, *Look it up* and *Dig deeper* also call and none of them
-     needs. A failure costs the links, not the list.
+     which chat also calls and does not
+     need. A failure costs the links, not the list.
      docs/plans/260930b-citations-say-when-a-cited-work-is-already-in-spideryarn.md. */
   let candidates: CitedCandidate[] = [];
   try {
@@ -2473,56 +2451,6 @@ async function bibliographyForRoute(slug: string, found: BibliographyResponse): 
     log("store").warn({ slug, ...errorFields(error) }, "could not match the bibliography to articles here");
   }
   return withCitedInSpideryarn(found, candidates);
-}
-
-async function streamCitationInvestigation(slug: string, entryId: string, res: ServerResponse): Promise<void> {
-  const profile = await resolveProfile(slug);
-  const { stream, release } = await investigateCitation(slug, entryId, profile);
-
-  let frame: ReturnType<typeof sse>["frame"] | null = null;
-  try {
-    const connection = sse(res);
-    frame = connection.frame;
-    /* The reader can leave during the owner/profile reads above. Admission was
-       already taken so 429/503 could stay an ordinary JSON response; do not
-       start either paid call for a socket that will never iterate the stream. */
-    if (!connection.alive()) return;
-    for await (const event of stream()) {
-      switch (event.type) {
-        case "stage":
-          frame("stage", { stage: event.stage });
-          break;
-        case "lookup":
-          /* A `FindCitationResponse`, the body the retired `POST …/find` answered,
-             unchanged — the client applies it exactly as it applied that route's. */
-          frame("lookup", event.response);
-          break;
-        case "delta":
-          frame("delta", { text: event.text });
-          break;
-        case "done": {
-          const done: InvestigateCitationDone = { investigation: event.investigation };
-          frame("done", done);
-          break;
-        }
-        default: {
-          const never: never = event;
-          throw new Error(`unhandled investigate event: ${JSON.stringify(never)}`);
-        }
-      }
-    }
-  } catch (err) {
-    captureFailure(err, { route: "citation-investigate", slug });
-    frame?.("error", { error: sayToReader(err, { route: "citation-investigate", slug }) });
-  } finally {
-    /* Usually the generator has already released it. This is the path for a
-       client gone before iteration, and is idempotent on every other path. */
-    try {
-      await release();
-    } finally {
-      res.end();
-    }
-  }
 }
 
 /**
@@ -2540,8 +2468,8 @@ async function streamCitationInvestigation(slug: string, entryId: string, res: S
  * person waits on (docs/project/bibliography.md § A web note).
  *
  * **A press that has started runs to the end and stores its answer** whoever
- * is listening (`streamCitationInvestigation`'s choice, for its reason: the
- * answer is kept, so leaving must not throw a paid one away). Before it
+ * is listening: the answer is kept, so leaving must not throw a paid one
+ * away. Before it
  * starts, a gone connection frees the slot and spends nothing.
  */
 async function streamCitationWebNote(slug: string, entryId: string, res: ServerResponse): Promise<void> {
@@ -12256,8 +12184,14 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
       /* **And where the owner last was in it, on any device** (plan 261029f):
          here rather than on reading time's GET, which runs only once the
          reading view has mounted, too late to choose where it opens. */
-      const [article, readingPlace] = await Promise.all([loadArticle(slug), readingTimeStore.readPlace(slug)]);
-      send(res, 200, { ...article, readingPlace });
+      /* `firstArticle` is whether to draw the "New here?" line
+         (src/web/NewHereLine.tsx; plan 261227d). */
+      const [article, readingPlace, openedAnother] = await Promise.all([
+        loadArticle(slug),
+        readingTimeStore.readPlace(slug),
+        shelfStore.hasOpenedAnother(slug),
+      ]);
+      send(res, 200, { ...article, readingPlace, firstArticle: !openedAnother });
     },
   },
 
@@ -13464,7 +13398,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
   },
 
   /* Every work the piece cites — docs/plans/260911g-citations-mode.md. GET
-     only, and no DELETE, for the reason `ideas`, `timeline` and `debate` have
+     only, and no DELETE, for the reason `ideas`, `timeline` and `reception` have
      none: the step replaces, so finding them again is
      POST /api/jobs { slug, steps: ["bibliography"] }. This route never spends.
      The matching is `bibliographyForRoute` above.
@@ -13480,25 +13414,6 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
       const slug = slugPart(captures, 1);
       const found = await orNullWhenNotMadeYet({ req, res }, () => loadBibliography(slug));
       if (found) send(res, 200, await bibliographyForRoute(slug, found));
-    },
-  },
-
-  /* **Look into one cited work on the web, and keep the answer** — Bibliography's
-     *Dig deeper*, docs/plans/260930a-citations-investigate-one-work-on-demand.md.
-     SSE, `streamCitationInvestigation` above. Owner-only (the reader seam is
-     owner-scoped), rate-limited on its own `citation-investigate` bucket after
-     the free refusals (src/citation-investigate.ts § `INVESTIGATE_RATE_POLICY`).
-     Nothing is read off the body. Bibliography's one POST: the lookup-only
-     `…/find` beside it was deleted on 2026-10-04, several deploys after the
-     last button that called it (plan 261004e § R7). */
-  {
-    kind: "pattern",
-    method: "POST",
-    pattern: /^\/api\/bibliography\/([\w.%-]+)\/([\w.%-]+)\/investigate$/,
-    article: "first-capture",
-    handler: async ({ request: { res } }, captures) => {
-      const at = slugPart(captures, 1);
-      await streamCitationInvestigation(at, slugPart(captures, 2), res);
     },
   },
 

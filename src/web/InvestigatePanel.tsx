@@ -1,5 +1,5 @@
 /**
- * (Unrelated to Bibliography's per-citation `investigate` route and `citation-investigate*.ts`, which is Bibliography's *Dig deeper*, docs/project/bibliography.md: the shared word is a coincidence of history.)
+ * (Unrelated to Bibliography's *Dig deeper*, which the code called `investigate` until it went, plan 261227e; its rows are still in `citation_investigations`. The shared word is a coincidence of history.)
  *
  * **Sources › Investigate** — the owner's questions for Chat about the piece and what
  * others say about it. A tool reached from *Where it sits* since plan 261025h

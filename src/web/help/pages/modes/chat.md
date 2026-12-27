@@ -76,9 +76,9 @@ one is refused, and your question stays in the box. To compare with a file, add 
 first, then bring it in once it is ready.
 
 **The guide.** The **Guide** row pinned at the top of the list, with a compass, is a conversation about how to read
-this article with Spideryarn, rather than about what it says. A new article opens on it when there
-is room beside the text, with a greeting that is ours and costs nothing; nothing is asked of the AI
-until you send something. When the guide suggests a mode or a passage, it gives you a button and
+this article with Spideryarn, rather than about what it says. On your
+first article, a line under the title, **New here?**, opens it too. It starts with a greeting that is
+ours and costs nothing; nothing is asked of the AI until you send something. When the guide suggests a mode or a passage, it gives you a button and
 says what pressing it will do; it never opens anything or moves you by itself. To help you decide
 how to read the piece, it can search the web for what others have said about it, and read one web
 page in an answer, such as one you paste in. Ask it what a passage or a term means and it answers in

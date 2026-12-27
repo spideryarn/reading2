@@ -603,7 +603,7 @@ describe("letting go of a mouse selection", () => {
   });
 
   for (const changeView of [false, true]) {
-    it(`a held selection create ${changeView ? "stays closed after changing Debate view" : "opens over unchanged Debate"}`, async () => {
+    it(`a held selection create ${changeView ? "stays closed after changing Sources view" : "opens over unchanged Sources view"}`, async () => {
       let release!: () => void;
       heldList = new Promise<void>((go) => { release = go; });
       await open("?mode=sources&sources=reception");

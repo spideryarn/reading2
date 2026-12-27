@@ -225,7 +225,6 @@ export interface TermLookupQuestion {
   /**
    * Free the allowance's slot if the stream never runs — a client gone before
    * it starts. Idempotent; the stream frees it itself when it ends.
-   * `InvestigationRun.release`'s shape (src/citation-investigate.ts).
    */
   release(): Promise<void>;
 }

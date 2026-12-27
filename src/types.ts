@@ -30,7 +30,7 @@
  * A fourth, of types again: the difficulty rating's shapes belong to
  * src/reading-time.ts, which turns them into minutes and imports nothing.
  */
-import { CHAT_BEING_UPDATED, type FailureKind, type PaperUnreadableReason } from "./messages.js";
+import { CHAT_BEING_UPDATED, type FailureKind } from "./messages.js";
 import type { Assets } from "./assets.js";
 import { isSpideryarnId, isUuid } from "./ids.js";
 import type { FeedbackQuestionState } from "./feedback-question-values.js";
@@ -3830,7 +3830,7 @@ export type StepName =
      metered web search and returns pages that answer the piece. Until
      `debate/7` (2026-10-08) a second search looked for the argument around
      the claims it makes; the reader now picks those (plan 261008i), from
-     the list `debate-claims` below makes.
+     the list `sources-claims` below makes.
 
      **It is deliberately NOT an `ArticleStage`** (src/models.ts). That type is
      the subset of these names that send the article bare on the Messages wire,
@@ -3851,7 +3851,7 @@ export type StepName =
      included, and a link derived by code from the article's own hrefs.
 
      **Deliberately NOT an `ArticleStage`** either, for a different reason from
-     `debate`'s: it is on the Messages wire, but it sends `articleWithIds` over
+     `reception`'s: it is on the Messages wire, but it sends `articleWithIds` over
      *every* block — the notes and the bibliography are the whole point — where
      `ideas`, `timeline`, `quiz`, `faq` and `sketch` send the body only. Different
      bytes from every `ArticleStage`, so no row in `STAGE_EFFORT` or
@@ -3897,7 +3897,7 @@ export type StepName =
 
 /**
  * **What a job's once-per-job marker can name** (`jobs.paid_step_begun`,
- * `JobStore.beginPaidStep`): a whole step marked `oncePerJob` (`debate`), or a
+ * `JobStore.beginPaidStep`): a whole step marked `oncePerJob` (`reception`), or a
  * purchase inside a step that a later window of the same job must not make
  * again — Illustrated's plates, which come after the step's own deliberate
  * hand-back and so cannot be marked at the step. Plans 261009l and 261009o.
@@ -5621,13 +5621,6 @@ export interface CitedWork {
    */
   lookup?: CitationLookup;
   /**
-   * **What *Dig deeper* wrote about this work** — attached at read time from
-   * `citation_investigations`, only while its context fingerprint matches what
-   * would be sent now (src/citation-investigate-context.ts). Owner-only: never
-   * crosses the public boundary.
-   */
-  investigation?: CitationInvestigation;
-  /**
    * **This work is already an article here, and one the reader may open** —
    * their own, or a public one. Attached at read time by the owner's
    * `GET /api/bibliography` only (src/store/cited-in-spideryarn.ts), never stored,
@@ -5730,162 +5723,20 @@ export interface CitedInSpideryarn {
 }
 
 /**
- * **One *Dig deeper* answer, as kept** — docs/plans/260930a-citations-investigate-one-work-on-demand.md.
- *
- * `answer` is the AI's prose, written from web search extracts and instructed
- * not to quote them; any quotation-marked span in it was checked by code to be
- * the article's own words, the work's title or reference, or *Look it up*'s
- * verified quotes (src/investigate-quote-guard.ts). Everything else here is
- * code's account of what was read, never the model's.
- */
-export interface CitationInvestigation {
-  answer: string;
-  /** The results the search returned **with a non-empty extract**, and only those. */
-  sources: Citation[];
-  /** How many results came back with a non-empty extract — N in *extracts for N results*. */
-  extractsRead: number;
-  /** Words in the longest of those extracts. */
-  longestExtractWords: number;
-  /**
-   * The host of the page *Look it up* matched to this work, **only when that
-   * page was among the extracts shown to this answer**; `null` means no result
-   * was confirmed to be the work itself, and the view says so.
-   */
-  matchedHost: string | null;
-  /** Billed searches the call reported; `null` when the provider did not say. */
-  searches: number | null;
-  /** Which usage field `searches` came from — `SearchUsagePath`. */
-  searchesFrom: string;
-  model: string;
-  /** ISO 8601. */
-  at: string;
-  /** Over everything the call was sent. Attached only while it matches. */
-  contextHash: string;
-  promptVersion: string;
-  /**
-   * **What we did about the paper itself** (plan 261001a stage 3) — code's
-   * account, never the model's. **Absent on an answer written before that
-   * stage**, which the row draws exactly as it did then.
-   */
-  paper?: InvestigatedPaper;
-  /**
-   * **How influential the work is, read from one page of this press's own web
-   * search** (plan 261003m stage 2, src/citation-influence.ts) — an AI
-   * estimate, kept only where code found the quoted words on a search result
-   * whose title names the work. **Absent** when the press found nothing code
-   * could keep, and on an answer from before that stage. Read it through
-   * `effectiveInfluence` (src/citation-effective-influence.ts), never directly:
-   * that is where a stale `version` is dropped.
-   */
-  influence?: CitationWebInfluence;
-}
-
-/**
- * **A cited work's influence, as one web page states it** — plan 261003m stage
- * 2. The number is the model's; the quote is the page's own characters as code
- * found them; the address and title are copied from the search result by code.
- * When it happened is the investigation's own `at`.
- */
-export interface CitationWebInfluence {
-  /** 0–1, on the list's rubric. */
-  value: number;
-  /** The page's own words the number rests on. */
-  quote: string;
-  /** The search result's address, through `safeUrl`. */
-  sourceUrl: string;
-  /** The search result's own title. A kept source always had one; optional for a stored row that lost it. */
-  sourceTitle?: string;
-  /** `INFLUENCE_VERSION` when it was written: the prompt and the checking rules. */
-  version: string;
-}
-
-/** How code confirmed a fetched PDF is the cited work — src/paper-evidence.ts § confirmIdentity. */
-export type PaperMatchedBy = "doi" | "arxiv" | "title-author";
-
-/** The AI's reading of how one of the paper's passages bears on what the article cites it for. */
-export type PaperPassageBears = "supports" | "partly" | "context";
-
-/**
- * **One passage of the paper, found by code** — the chunk's own characters
- * (`verifyPassage`, src/paper-evidence.ts), never the model's spelling. `bears`
- * is the AI's reading.
+ * **One passage of a cited paper, as a retired *Dig deeper* answer kept it.**
+ * Only the `paper_passages` column of `citation_investigations` (src/db/schema.ts)
+ * is this shape, and it goes with that table (plan 261227e).
  */
 export interface PaperPassage {
   /** The chunk it was found in, `c1`… */
   chunk: string;
   /** The page that chunk starts on, 1-based. */
   page: number;
+  /** The chunk's own characters. */
   text: string;
-  bears: PaperPassageBears;
+  /** The AI's reading of how it bears on what the article cites the work for. */
+  bears: "supports" | "partly" | "context";
 }
-
-/**
- * **The paper, as one *Dig deeper* press found it** — src/paper-evidence.ts's
- * six outcomes, kept as a dated snapshot (`readAt`): nothing re-fetches on
- * read, so the row never implies the remote paper is unchanged (Sol P-10).
- * URLs and hosts are the owner's, like the rest of an investigation.
- */
-export type InvestigatedPaper =
-  | {
-      state: "read";
-      requestedUrl: string;
-      finalUrl: string;
-      host: string;
-      /** Words in the paper's text as we read it, up to its references. */
-      words: number;
-      /** Words of it the AI was shown. */
-      sentWords: number;
-      /** The chunk ids the AI was shown, in document order. */
-      chunks: string[];
-      matchedBy: PaperMatchedBy;
-      /** sha256 of exactly what the AI was shown — the record of what was read. */
-      evidenceSha: string;
-      selectionVersion: string;
-      readAt: string;
-      /**
-       * At most three, each checked by code in the chunk it names. `[]`: the
-       * AI was shown the paper and no passage it offered was found there.
-       * `null`: the call for passages failed, so none was asked for
-       * successfully — never drawn as *found none*.
-       */
-      passages: PaperPassage[] | null;
-    }
-  | { state: "no-address"; readAt: string }
-  | { state: "unreadable"; requestedUrl: string; host: string; unreadableWhy: PaperUnreadableReason; readAt: string }
-  | { state: "not-the-full-text"; requestedUrl: string; finalUrl: string; host: string; readAt: string }
-  | { state: "not-confirmed"; requestedUrl: string; finalUrl: string; host: string; readAt: string }
-  | { state: "identity-conflict"; requestedUrl: string; host: string; readAt: string };
-
-export type InvestigatedPaperState = InvestigatedPaper["state"];
-
-/**
- * `POST /api/bibliography/:slug/:id/investigate` — SSE. Since plan 260930d,
- * first `stage` (`{ stage: "finding" }`) and one `lookup` (a
- * `FindCitationResponse`, **already stored**) when the press looks the work up,
- * then `stage` (`{ stage: "reading" }`); then any number of `delta`
- * (`{ text }`), then exactly one of `done` (this, **written only after the
- * investigation is stored**) or `error` (`{ error }`, the reader-facing
- * sentence). On `error` no new investigation was kept — but a `lookup` that
- * arrived before it was, and its new match can detach the previous
- * investigation (its fingerprint covers the match).
- */
-export interface InvestigateCitationDone {
-  investigation: CitationInvestigation;
-}
-
-/**
- * Which step of the one *Dig deeper* press (was *Investigate*) is running:
- * `searching` — the forced web search, first, on every press (plan 261001p
- * stage 2); then (plan 260930d) `finding`
- * — the lookup that looks for the work's own page, only when the row has no
- * current `assessed` one — then `reading-paper` (plan 261001a stage 3: the
- * paper itself fetched and checked, and when read, its passages asked for;
- * and beside it, since plan 261003m stage 2, the influence call),
- * then `reading`, the streamed answer. Sent as a `stage` frame (`{ stage }`);
- * a `lookup` frame after `finding` carries the lookup's answer, a
- * `FindCitationResponse`.
- */
-export type InvestigateStage = "searching" | "finding" | "reading-paper" | "reading";
 
 /** What *Find it on the web* kept for one work. src/citation-find.ts. */
 export interface CitationFound {
@@ -5973,25 +5824,6 @@ export type CitationLookup =
       /** One sentence on what the work does, only with a quote from the extract that shows it. */
       paperDoes?: { says: string; quote: string };
     });
-
-/**
- * What *Look it up* answers — `runCitationLookup` (src/citation-find.ts), sent
- * to the browser as the `lookup` frame of
- * `POST /api/bibliography/:slug/:id/investigate`. It was the body of
- * `POST /api/bibliography/:slug/:id/find` until that route was deleted on
- * 2026-10-04. **Two outcomes, and neither is an error**: a page that matched
- * and was kept, or nothing that matched — stored nowhere, and the row stays as
- * it was. A failed call fails the press, not a third outcome.
- *
- * On `found`, **the link and the lookup are separate** (plan 260929g R-3):
- * `work` is the row's link half — upgraded to `linkFrom: "web"` only when it
- * was a searched row (`search`, or `web` found before), and otherwise exactly
- * the row as it was, its `url` and `linkFrom` untouched. `lookup` is what was
- * read, for any row. `work` carries no `lookup` of its own.
- */
-export type FindCitationResponse =
-  | { outcome: "found"; work: CitedWork; lookup: CitationLookup }
-  | { outcome: "no-match"; message: string };
 
 /**
  * What was thrown away. Counts only — never a title, a quote or a URL. Logged by
@@ -7612,7 +7444,7 @@ export type CrossrefsFound = CrossrefsResponse;
  * request header, sent with any value, on every artefact read, `GET
  * /api/<name>/:slug`: quiz, crossrefs and bibliography — the three every owner's
  * article view makes whichever mode is open — then, in plan 261006h, simple,
- * ideas, faq, timeline, debate, glossary and quotes, and in plan 261007n
+ * ideas, faq, timeline, reception, glossary and quotes, and in plan 261007n
  * thread, relations, skim, sketch, illustrated and arc. The list is
  * src/store/artefact-not-made-yet.ts.
  *
@@ -7632,8 +7464,8 @@ export type CrossrefsFound = CrossrefsResponse;
  */
 export const NONE_YET_AS_NULL_HEADER = "x-spideryarn-none-yet-as-null";
 
-/* ----------------------------------------------------------------- debate --
-   What the rest of the web says about this piece — the `debate` column on
+/* ----------------------------------------------------------------- Reception --
+   What the rest of the web says about this piece — the `reception` column on
    `article_revisions`, and the only artefact here whose content is **not in the
    article at all**. docs/plans/260905f-debate-mode-what-the-web-says-about-this-piece.md.
 
@@ -7760,7 +7592,7 @@ export type ReceptionLean = "leans-for" | "leans-against" | "neither" | "cannot-
  */
 interface ReceptionRowBase {
   /**
-   * `mintId`, so it is a block id by construction and a future `?debate=` would
+   * `mintId`, so it is a block id by construction and a future query parameter naming it would
    * validate for free.
    *
    * **Minted fresh on every run**, and there is deliberately no `BASELINE` row
@@ -8177,7 +8009,7 @@ export interface ReceptionGroup<Row> {
  * kept nothing*, and the panel says exactly that — so a run that never asked
  * would be told it found nothing. Hence two members:
  *
- * - **searched** — `pass` absent. Every debate stored before `debate/7`, rows,
+ * - **searched** — `pass` absent. Every search stored before `debate/7`, rows,
  *   counts and all; read and drawn as before.
  * - **`not-run`** — the press did not search for claims. No counts, because
  *   there was no search to count; `rows` is stored empty only so that every
@@ -8225,7 +8057,7 @@ export function anyLost(lost: ReceptionLosses): boolean {
  * Two jobs in one function because they are one fact.
  *
  * **It fills the gaps.** `sourceIsCopy` landed on 2026-09-06 and
- * `isReceptionDocument` validates two arrays and nothing else, so every debate
+ * `isReceptionDocument` validates two arrays and nothing else, so every search
  * stored before that day reads back with the key absent — as, that day, did
  * every one in the local database. The type says `number` because that is what
  * the stage writes; **JSONB read back is not bound by it**, and `undefined`
@@ -8282,7 +8114,7 @@ export function distinctSources(rows: readonly { url: string }[]): number {
 }
 
 /**
- * The artefact. The `debate` column on `article_revisions`.
+ * The artefact. The `reception` column on `article_revisions`.
  *
  * **Two groups, from two separately metered model calls** — not one call
  * producing two lists (Sol's F1). OpenRouter reports a search *count* and never
@@ -8290,7 +8122,7 @@ export function distinctSources(rows: readonly { url: string }[]): number {
  * to this piece"* from *"the model only ever searched for the topic"*, and group
  * one being empty is this mode's most common output. It must not be an
  * inference. **Since `debate/7` (2026-10-08) only the first call runs**, and
- * `claims` says so (`ReceptionClaims`); debates stored before then carry both.
+ * `claims` says so (`ReceptionClaims`); searches stored before then carry both.
  *
  * **The search is one atomic step**: a failure — zero or unreadable search
  * accounting, malformed JSON, `finish_reason: "length"`, timeout, provider
@@ -8330,7 +8162,7 @@ export interface Reception {
    * an optional search-free call over the rows the search *kept*
    * (src/reception-themes.ts; SPIDERYARN-READING2-6M, plan 260930j).
    *
-   * **Absent means the debate was searched before 2026-09-30**, not that the
+   * **Absent means the search ran before 2026-09-30**, not that the
    * call failed: a failure is stored as `{kind: "failed"}`, so the two cannot
    * be confused. Read it through `readStoredSynthesis` (src/reception-synthesis.ts), never directly — JSONB
    * comes back unchecked.
@@ -8403,7 +8235,7 @@ export interface ReceptionKeySource {
  * The outcome of the synthesis call, **every state named** so the panel never
  * has to guess what an empty list meant.
  *
- * - `made` — the call ran and answered. Either list may be empty: a debate
+ * - `made` — the call ran and answered. Either list may be empty: a search
  *   whose sources share no thread has no themes, and that is an answer.
  * - `too-few` — fewer kept rows than a theme needs, so nothing was asked.
  * - `failed` — the call ran and its answer was refused or unreadable. The rows
@@ -8416,7 +8248,7 @@ export type ReceptionSynthesis =
   | { kind: "failed" };
 
 /**
- * **Is this value a debate document at all?** — the one shallow shape check,
+ * **Is this value a Reception document at all?** — the one shallow shape check,
  * asked by all three readers.
  *
  * `SHAPE.reception` (src/store/artifacts.ts) asked only whether `direct` was an
@@ -8503,7 +8335,7 @@ export function isReceptionDocument(value: unknown): boolean {
   /* **The claims marker, when there is one, is the one this build writes**
      (`ReceptionClaims`) — and a not-run group with rows in it is a document
      nobody designed: the marker says no search ran, the rows say one did.
-     Absent is a debate stored before `debate/7`, which did search. */
+     Absent is a search stored before `debate/7`, which did search. */
   const pass = doc.claims.pass;
   if (pass === undefined) return true;
   return pass === "not-run" && doc.claims.rows.length === 0;

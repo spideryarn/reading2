@@ -67,14 +67,8 @@ export function useWindowWidth(): number {
   return w;
 }
 
-/**
- * **`useWindowWidth`'s one read, without the hook**: the page's width less the
- * notch. Named and exported for last-view.ts § the first-open default, which
- * decides once, on arrival, what the layout will have room for — and has to
- * ask with the layout's own number or the two disagree by a scrollbar or a
- * notch (GPT Sol, plan 261005a, F3).
- */
-export function usableWidth(): number {
+/** `useWindowWidth`'s one read: the page's width less the notch. */
+function usableWidth(): number {
   return pageWidth() - horizontalInset(safeAreaInsets());
 }
 
@@ -182,9 +176,8 @@ export function useRootFontPx(): number {
   return px;
 }
 
-/** `useRootFontPx`'s one read, without the hook — for the caller `usableWidth`
- *  names, and for the same reason. */
-export function rootFontPx(): number {
+/** `useRootFontPx`'s one read. */
+function rootFontPx(): number {
   const px = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
   /* A browser that answers `""` or `0` gets the default rather than a table
      nought pixels wide — this is a multiplier, so a falsy answer is not a

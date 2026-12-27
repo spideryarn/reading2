@@ -25,7 +25,6 @@
  * `tests/store-revision-columns.test.ts` already draws for the owner's reads.
  */
 
-import { effectiveInfluence, INFLUENCE_VERSION } from "../src/citation-effective-influence.js";
 import { describe, expect, it } from "vitest";
 
 import type { Assets } from "../src/assets.js";
@@ -1577,46 +1576,6 @@ describe("the artefacts a shared link carries", () => {
           verdict: { support: "supports", quote: "lookup support quote sentinel from the extract" },
           paperDoes: { says: "lookup paper does sentinel", quote: "lookup paper does quote sentinel from the extract" },
         },
-        /* The owner's *Investigate* (plan 260930a): private, every string a
-           sentinel that must not reach the wire. */
-        investigation: {
-          answer: "investigation answer sentinel",
-          sources: [{ url: "https://investigated-source.example/x", title: "investigated source sentinel" }],
-          extractsRead: 1,
-          longestExtractWords: 42,
-          matchedHost: "investigation-matched-host.example",
-          searches: 1,
-          searchesFrom: "server_tool_use_details",
-          model: "m",
-          at: "2026-09-30T10:00:00.000Z",
-          contextHash: "invhashsentinel0",
-          promptVersion: "citation-investigate/1",
-          /* Plan 261001a stage 3: what was read of the paper is owner-only too. */
-          paper: {
-            state: "read",
-            requestedUrl: "https://paper-requested-sentinel.example/p.pdf",
-            finalUrl: "https://paper-final-sentinel.example/p.pdf",
-            host: "paper-host-sentinel.example",
-            words: 1234,
-            sentWords: 567,
-            chunks: ["c1"],
-            matchedBy: "doi",
-            evidenceSha: "9".repeat(64),
-            selectionVersion: "paper-selection-sentinel",
-            readAt: "2026-10-01T10:00:00.000Z",
-            passages: [{ chunk: "c1", page: 1, text: "paper passage sentinel from the pdf", bears: "supports" }],
-          },
-          /* Plan 261003m stage 2: the influence Dig deeper read from the web
-             is the owner's too. A different number from the list's own 0.7,
-             so a visitor's row can be seen to keep the list's. */
-          influence: {
-            value: 0.31,
-            quote: "web influence quote sentinel from a page",
-            sourceUrl: "https://web-influence-source-sentinel.example/page",
-            sourceTitle: "web influence title sentinel",
-            version: INFLUENCE_VERSION,
-          },
-        },
         /* The owner's web note (plan 261018o stage 2): a search the owner
            paid for over a stranger's page — owner-only, every string a
            sentinel that must not reach the wire. */
@@ -2696,52 +2655,6 @@ describe("the artefacts a shared link carries", () => {
     expect(built.bibliography?.citations.find((w) => w.id === "w-clean")).not.toHaveProperty("webNote");
   });
 
-  /** **Nor does the owner's *Investigate*** (plan 260930a § The route, the store, the limits). */
-  it("carries no part of a cited work's investigation, anywhere", () => {
-    const json = JSON.stringify(built);
-    for (const sentinel of [
-      '"investigation"',
-      "investigation answer sentinel",
-      "investigated-source.example",
-      "investigated source sentinel",
-      "investigation-matched-host.example",
-      "invhashsentinel0",
-      '"extractsRead"',
-      /* The paper itself (plan 261001a stage 3). */
-      '"paper"',
-      "paper-requested-sentinel.example",
-      "paper-final-sentinel.example",
-      "paper-host-sentinel.example",
-      "paper-selection-sentinel",
-      "paper passage sentinel from the pdf",
-      '"sentWords"',
-      /* The web influence (plan 261003m stage 2). */
-      "web influence quote sentinel from a page",
-      "web-influence-source-sentinel.example",
-      "web influence title sentinel",
-      '"sourceUrl"',
-      INFLUENCE_VERSION,
-    ]) {
-      expect(json, sentinel).not.toContain(sentinel);
-    }
-    expect(built.bibliography?.citations.find((w) => w.id === "w-clean")).not.toHaveProperty("investigation");
-  });
-
-  /* Plan 261003m stage 2, GPT Sol's F6: the owner's row draws the web number
-     through `effectiveInfluence`; the list's own field is never overwritten,
-     so the visitor's row carries the list's 0.7 and reads as the list's. */
-  it("carries the list's own influence, never the one Dig deeper found on the web", () => {
-    const owners = BIBLIOGRAPHY.citations.find((w) => w.id === "w-clean");
-    expect(owners && effectiveInfluence(owners), "the fixture's web influence is live for the owner").toMatchObject({
-      value: 0.31,
-      from: "web",
-    });
-    const visitors = built.bibliography?.citations.find((w) => w.id === "w-clean");
-    expect(visitors?.influence).toBe(0.7);
-    expect(visitors && effectiveInfluence(visitors)).toEqual({ value: 0.7, from: "list" });
-    expect(JSON.stringify(built.bibliography)).not.toContain("0.31");
-  });
-
   /**
    * **Nor a work's reference entry that is not its block's own text** — this
    * fixture's is the PDF case, read from a text layer the public page does not
@@ -3153,7 +3066,7 @@ describe("the saved-from address a stranger receives", () => {
 });
 
 /**
- * **The Debate a shared link carries** — since 2026-09-29, plan 260929c stage
+ * **The Reception a shared link carries** — since 2026-09-29, plan 260929c stage
  * 4, by the contract 260905f § Security set. Its own block because two of its
  * cases need the article's own address set, and the artefact block above runs
  * with none.
@@ -3164,7 +3077,7 @@ describe("the saved-from address a stranger receives", () => {
  * row's words (a refused address in them drops the row). Every drop is counted
  * at the boundary.
  */
-describe("the debate a shared link carries", () => {
+describe("the Reception a shared link carries", () => {
   const TITLE = "The mythology of conscious AI";
   /** The article's own address with a credential in it — `publicMeta` leaves it off the masthead. */
   const CREDENTIALLED_SOURCE = "https://owner:hunter2@papers.example.org/piece";
@@ -3240,14 +3153,14 @@ describe("the debate a shared link carries", () => {
     };
   }
 
-  /** The claims group of a debate stored before `debate/7`, which did search — or a failed test. */
+  /** The claims group of a search stored before `debate/7`, which did search — or a failed test. */
   function searched<G extends { pass?: "not-run" | undefined }>(claims: G | undefined): Exclude<G, { pass: "not-run" }> {
     if (claims === undefined || claims.pass === "not-run") throw new Error("expected a searched claims group");
     return claims as Exclude<G, { pass: "not-run" }>;
   }
 
   /**
-   * **A debate searched at `debate/7` or later ran no claims search, and a
+   * **A search run at `debate/7` or later ran no claims search, and a
    * visitor is told so** — `{pass: "not-run"}` crosses as it is, with no
    * `sourceNotPublishable`, rather than as an empty group, which the panel
    * would read as a search that kept nothing (plan 261008i, F4).
@@ -3258,7 +3171,7 @@ describe("the debate a shared link carries", () => {
     expect(built.reception?.direct.rows.map((r) => r.id)).toEqual(["spya-dr0001"]);
   });
 
-  it("carries a debate stored before the marker as a searched group, with no pass", () => {
+  it("carries a search stored before the marker as a searched group, with no pass", () => {
     const built = publish(receptionOf([], [claimRow()]));
     expect(built.reception?.claims).not.toHaveProperty("pass");
     expect(searched(built.reception?.claims).sourceNotPublishable).toBe(0);
@@ -3529,7 +3442,7 @@ describe("the debate a shared link carries", () => {
     expect(JSON.stringify(built.reception)).not.toContain("valence");
   });
 
-  it("carries no debate key when nobody searched", () => {
+  it("carries no reception key when nobody searched", () => {
     const bare = publicArticle({
       slug: "noema",
       title: null,

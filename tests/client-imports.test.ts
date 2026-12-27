@@ -56,13 +56,13 @@ const SHARED = new Set([
      the button from it. Imports only types. See src/preparable-modes.ts and
      plan 261019p § Stage 2b. */
   "preparable-modes.js",
-  /* The rules a Debate synthesis keeps — work identity, caps, lengths — which
+  /* The rules a Reception synthesis keeps — work identity, caps, lengths — which
      the server applies to the model's answer and the panel applies again to
      the stored one, so the two cannot drift. Imports `types.js` and `ids.js`
      and nothing else. See src/reception-synthesis.ts and plan 260930j. */
   "reception-synthesis.js",
   /* How a Crossref or DataCite record is read back off a stored row — the
-     server writes it into Citations and Debate, and the band, the hover card
+     server writes it into Bibliography and Reception, and the band, the hover card
      and the date order read it again, so both sides keep one reading. Imports
      `types.js` and nothing else. Plan 261001a, stages 5 and 6. */
   "registry-work.js",
@@ -102,11 +102,11 @@ const SHARED = new Set([
      the reader's, so the two cannot disagree. Imports `types.js` (types only)
      and nothing else. Plan 261012c. */
   "save-closeness.js",
-  /* Which influence a Bibliography row shows — the web one from a kept *Dig
-     deeper* answer, else the list's own — read by the band and by chat's
-     `article_bibliography` tool, so the two cannot disagree. Imports `types.js`
-     (types only) and nothing else. Plan 261003m, stage 2. */
-  "citation-effective-influence.js",
+  /* Which influence a Bibliography row shows — the list's own, when it is a
+     usable number — read by the band and by chat's `article_bibliography`
+     tool, so the two cannot disagree. Imports `types.js` (types only) and
+     nothing else. Plan 261003m, stage 2. */
+  "cited-work-influence.js",
   /* What a cited work's note is, in words — the band, the hover card and
      chat's `article_bibliography` say where a note came from in one voice.
      Imports `types.js` (types only) and nothing else. Plan 261017h stage 3c. */

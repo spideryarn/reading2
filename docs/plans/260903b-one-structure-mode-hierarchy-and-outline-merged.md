@@ -64,7 +64,7 @@ Checked against the tree at `4b0163c9` and the corpus in `data/`, 2026-09-03.
 - **The client is mostly depth-generic, but not all of it.** [`src/web/tree.ts`](../../src/web/tree.ts)
   builds one column per depth up to `leafDepth`, whatever that is, and
   [`position.ts`](../../src/web/position.ts) § `sectionDepth` follows it. What assumes three:
-  [`outline.ts`](../../src/web/outline.ts) (`level` is 1/2/3 and the rung ladder is written for
+  [`outline.ts`](../../src/web/structure-list.ts) (`level` is 1/2/3 and the rung ladder is written for
   parts → sections → paragraphs), `columnLabel`/`columnPill` in `tree.ts` (depth 1 is "Parts", 2 is
   "Sections", the leaf is "Para"), [`Spine.tsx`](../../src/web/Spine.tsx) (depth 1 as bands, depth 2
   as ticks — reasonable at any depth, but it is a choice), and
@@ -316,7 +316,7 @@ left as it was proposed so the reasoning survives.
 - [hierarchy.md](../project/structure-step.md) — stage 4, the prompt, and why long pieces do not fit.
 - [260902o-adding-a-mode](260902o-adding-a-mode-the-recurring-edits-and-how-to-make-them-one.md)
   — what a mode costs and the registry that was refused.
-- [`src/web/outline.ts`](../../src/web/outline.ts), [`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx),
+- [`src/web/outline.ts`](../../src/web/structure-list.ts), [`OutlinePanel.tsx`](../../src/web/StructureListPanel.tsx),
   [`context.ts`](../../src/web/context.ts), [`layout.ts`](../../src/web/layout.ts),
   [`tree.ts`](../../src/web/tree.ts), [`src/hierarchy.ts`](../../src/structure.ts),
   [`src/arc.ts`](../../src/arc.ts).

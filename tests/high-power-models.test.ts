@@ -19,7 +19,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type AiRequestBody, CHAT_REASONING, type ChatJob, openRouterJson } from "../src/ai-call.js";
-import { investigateContextHash, type InvestigateContext } from "../src/citation-investigate-context.js";
 import { type LookupContext, lookupContextHash } from "../src/citation-lookup.js";
 import { messagesWireBody } from "../src/messages-stream.js";
 import {
@@ -148,11 +147,7 @@ describe("freshness treats standard and high as one generation", () => {
       expect(sameStamp({ ...base, model: old }, { ...base, model: "claude-sonnet-5-5" })).toBe(true);
       /* SHA-256 of the pre-upgrade serialized tuples, not of current constants. */
       expect(lookupContextHash(LOOKUP, "anthropic/claude-sonnet-5.5")).toBe("accca1ce48491244");
-      expect(investigateContextHash(INVESTIGATE, "article-key", null, null, "anthropic/claude-sonnet-5.5")).toBe("63d74d379cd35e4b");
       expect(lookupContextHash(LOOKUP, old)).toBe(lookupContextHash(LOOKUP, "anthropic/claude-sonnet-5.5"));
-      expect(investigateContextHash(INVESTIGATE, "article-key", null, null, old)).toBe(
-        investigateContextHash(INVESTIGATE, "article-key", null, null, "anthropic/claude-sonnet-5.5"),
-      );
     },
   );
 
@@ -182,24 +177,6 @@ describe("freshness treats standard and high as one generation", () => {
     const standard = lookupContextHash(LOOKUP, modelFor("citation-find", "standard"));
     expect(lookupContextHash(LOOKUP, modelFor("citation-find", "high"))).toBe(standard);
     expect(lookupContextHash(LOOKUP, "someone/else-9")).not.toBe(standard);
-  });
-
-  const INVESTIGATE: InvestigateContext = {
-    title: "A cited work",
-    authors: "Somebody",
-    year: "2001",
-    reference: "Somebody (2001). A cited work.",
-    url: "https://example.org/work",
-    linkFrom: "article",
-    why: "It is the evidence for the second claim.",
-    passages: ["As Somebody showed…"],
-  };
-
-  it("investigateContextHash is the same at either power and different for another model (Sol F1)", () => {
-    const at = (model: string) => investigateContextHash(INVESTIGATE, "article-key", null, null, model);
-    const standard = at(modelFor("citation-investigate", "standard"));
-    expect(at(modelFor("citation-investigate", "high"))).toBe(standard);
-    expect(at("someone/else-9")).not.toBe(standard);
   });
 });
 

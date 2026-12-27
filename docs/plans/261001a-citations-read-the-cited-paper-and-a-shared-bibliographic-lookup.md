@@ -34,7 +34,7 @@ shared, polite, cached bibliographic lookup used by Citations and by Debate.
 - **The cited paper is never read.** *Investigate* (one button since
   [260930d](260930d-citations-one-button-look-it-up-and-investigate-merged.md)) runs the quick check,
   then one streamed answer written from web-search extracts. The prompt forbids quotation marks, and
-  a guard ([`investigate-quote-guard.ts`](../../src/investigate-quote-guard.ts)) holds back any quote
+  a guard (`investigate-quote-guard.ts`) holds back any quote
   code cannot find in the article, the work's title or reference, or the quick check's verified quotes.
 - **The fetcher for a paper already exists**: [`readPaperText`](../../src/paper-text.ts), built for
   the uploaded-paper link (fb5h). Every request goes through `fetchDocument` (scheme check,

@@ -13,7 +13,7 @@
    the band shell, the head, the run button, the stale banner, the counts and
    the two empty-state faces all come from § glossary mode unchanged.
 
-   What is here is only what a debate row has and an event does not: the
+   What is here is only what a Reception or Claims source row has and an event does not: the
    **work** — its title, the headline, and its site — a quotation from a
    stranger's page, and a model's reading of it, labelled *AI* on one line and
    fenced off in full, both behind the row's toggle since plan 261020n; and
@@ -85,7 +85,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- the debate panel's relevance bar ----
+/* ---- the Claims list's relevance bar ----
    How directly a page has to bear on its claim to stay on Claims' list
    (ReceptionAndClaimsPanel.tsx § RelevanceBar). It is drawn with the glossary's slider
    classes, `.gloss-gate*` in glossary.css — one idea in the reader's hands, one

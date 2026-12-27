@@ -3,7 +3,7 @@
  *
  * docs/plans/261009l-a-requeued-job-does-not-buy-the-debate-search-again.md, and
  * the postmortem docs/postmortems/261009g-a-resume-rule-sized-for-checkpointed-work-rebuys-a-purchase.md.
- * A `debate` step whose window ends while its web search is in flight — the
+ * A `reception` step whose window ends while its web search is in flight — the
  * process killed and its lease lapsed, or the claimant's own deadline — is put
  * back in the queue by the requeue, and until this fix the next window ran it
  * from the start and bought the searches again.
@@ -175,7 +175,7 @@ describe("a paid-search step is begun once per job (261009l)", () => {
     await closeDb();
   }, 60_000);
 
-  it("is marked so on the real `debate` step", () => {
+  it("is marked so on the real `reception` step", () => {
     expect(STEPS.reception.oncePerJob).toBe(true);
   });
 
@@ -227,8 +227,8 @@ describe("a paid-search step is begun once per job (261009l)", () => {
 
   /**
    * **One column, two kinds of marker** (plan 261009o). Steps run in canonical
-   * order, `illustrated` before `debate`, so the overwrite that can happen is
-   * plates → debate, and only once `illustrated` is done. The later marker must
+   * order, `illustrated` before `reception`, so the overwrite that can happen is
+   * plates → reception, and only once `illustrated` is done. The later marker must
    * be the one a lapse leaves behind.
    */
   it("keeps the latest marker through a lapse when a job marks the plates and then Reception", async () => {

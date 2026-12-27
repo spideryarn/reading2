@@ -44,7 +44,7 @@ export function stepByKey<T>(
  * - **And again when the list comes back into view**, since a hidden list
  *   measures nothing: on a narrow window a step that jumps the article steps
  *   the band aside, and the reader returns to it later (Reader.tsx §
- *   `bandJump`) — OutlinePanel.tsx's `ResizeObserver`, for the same reason.
+ *   `bandJump`) — StructureListPanel.tsx's `ResizeObserver`, for the same reason.
  * - The list's own `scrollTop`, never `scrollIntoView`, which scrolls every
  *   scrollable ancestor too, the page included.
  */
@@ -95,7 +95,7 @@ export function followScrollTop(list: HTMLElement, row: HTMLElement): number | n
  * `followScrollTop`'s arithmetic over plain numbers, `top` in the list's own
  * coordinates. A row out of view goes a third of the way down, **but never so
  * far that a row which fits is cut at the foot**; a row taller than the list
- * starts at its top. The rule OutlinePanel.tsx § follow arrived at (GPT Sol's
+ * starts at its top. The rule StructureListPanel.tsx § follow arrived at (GPT Sol's
  * plan review, 261003k, F2), which keeps its own copy only because its fisheye
  * wraps more around it.
  */

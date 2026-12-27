@@ -8,7 +8,7 @@ I reviewed the latest working-tree version, including the peer’s in-flight swi
 
 1. **The fit overstates the available height by the panel’s top padding.**
 
-   [`measure()`](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/OutlinePanel.tsx:93) accepts a candidate when its `scrollHeight <= panel.clientHeight`. But `clientHeight` includes padding, while the visible list starts below `0.75rem` of top padding in [styles.css](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:8859).
+   [`measure()`](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/StructureListPanel.tsx:93) accepts a candidate when its `scrollHeight <= panel.clientHeight`. But `clientHeight` includes padding, while the visible list starts below `0.75rem` of top padding in [styles.css](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:8859).
 
    The fit therefore grants the list roughly 12px it cannot occupy. A candidate within that margin is selected and clipped at the foot. This is a direct breach of the mode’s central promise.
 
@@ -42,7 +42,7 @@ I reviewed the latest working-tree version, including the peer’s in-flight swi
 
 5. **The new ID-based focus repair retains an ID after its row disappears.**
 
-   [OutlinePanel.tsx](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/OutlinePanel.tsx:147) falls back to `now` when `focusedId` is absent from `rows`, but never clears the stale ID.
+   [OutlinePanel.tsx](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/StructureListPanel.tsx:147) falls back to `now` when `focusedId` is absent from `rows`, but never clears the stale ID.
 
    Concrete sequence:
 
@@ -75,17 +75,17 @@ The hidden-measurement design is otherwise sound:
 Two remaining problems:
 
 - The observer on `.outln-measure` cannot detect content-height changes because that element has `height: 0` in [styles.css](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:8955). Its border/content box stays zero while its descendants’ `scrollHeight` changes. `document.fonts.ready` catches the initial load, but the comment claiming the observer catches font swaps is false.
-- The jsdom stub at [outline-panel.test.tsx:120](/Users/greg/Dropbox/dev/experim/spideryarn2/tests/outline-panel.test.tsx:120) is testing real but narrow logic: “given five reported heights, choose the largest fitting rung.” It does not test the fit. Its height is `li count × pxPerRow`, so rungs 2, 3, and 4 report identical heights even though the gist and arc add rendered lines. It also ignores width, wrapping, margins, padding, fonts, ResizeObserver, and live resizing.
+- The jsdom stub at [outline-panel.test.tsx:120](/Users/greg/Dropbox/dev/experim/spideryarn2/tests/structure-list-panel.test.tsx:120) is testing real but narrow logic: “given five reported heights, choose the largest fitting rung.” It does not test the fit. Its height is `li count × pxPerRow`, so rungs 2, 3, and 4 report identical heights even though the gist and arc add rendered lines. It also ignores width, wrapping, margins, padding, fonts, ResizeObserver, and live resizing.
 
 A mutation to `display:none`, row padding, line-height, candidate width, the panel-padding comparison, or the observer wiring can leave those tests green. A browser outcome test remains required.
 
-Also, the claim at [OutlinePanel.tsx:193](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/OutlinePanel.tsx:193) that the fit is asserted in `outline-panel.test.tsx` directly contradicts that test file’s honest preamble.
+Also, the claim at [OutlinePanel.tsx:193](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/StructureListPanel.tsx:193) that the fit is asserted in `outline-panel.test.tsx` directly contradicts that test file’s honest preamble.
 
 ## The current mark
 
 Stopping currentness at the section is right given the available input, and it is consistently enforced:
 
-- Level-3 rows cannot be `here` in [outline.ts](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/outline.ts:218).
+- Level-3 rows cannot be `here` in [outline.ts](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/structure-list.ts:218).
 - The reverse `now` walk therefore stops at the section.
 - `currentId` comes from that same walk.
 - `aria-current` reads `row.now`.

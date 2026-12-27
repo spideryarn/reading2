@@ -10,7 +10,7 @@
  * docs/plans/261003d-paperwork-in-every-whole-piece-mode.md.
  *
  * **What it cannot see**: it works on files, not prompts, so a file with two prompts passes if
- * either carries the rule (Debate's identity pass rides on its claims pass, which is right); it
+ * either carries the rule (the legacy combined search's identity pass rode on its claims pass); it
  * finds the article by two bare function names, so a renamed import, a wrapper, an article string
  * built elsewhere or a renderer of its own (the structure step numbers its own blocks; Labels) is
  * invisible. **And what it over-sees**: a file that renders the article only to hash it

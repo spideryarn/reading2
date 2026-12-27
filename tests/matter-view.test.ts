@@ -1,7 +1,7 @@
 /**
  * **Which stretches the reading view folds, what each stub says, and which
  * Structure rows are drawn faint** — src/web/matter-view.ts, and the `matter`
- * flag on structure.ts's and outline.ts's rows.
+ * flag on structure.ts's and structure-list.ts's rows.
  * docs/plans/261018a-front-and-back-matter-marked-at-import-and-folded-by-default.md
  * § Stage 3, and its plan review: F7 (the echo is subtracted), F9 (one
  * stretch, by index).
@@ -19,7 +19,7 @@ import {
   stubWhat,
   coveredByStretches,
 } from "../src/web/matter-view.js";
-import { outlineProjection } from "../src/web/outline.js";
+import { structureListProjection } from "../src/web/structure-list.js";
 import { structureProjection } from "../src/web/structure.js";
 import type { SummaryNode } from "../src/web/tree.js";
 
@@ -263,7 +263,7 @@ describe("the matter flag on Structure's rows, in both faces", () => {
   });
 
   it("is the same rule in the list face", () => {
-    const proj = outlineProjection({
+    const proj = structureListProjection({
       root: tree(),
       supplementOf: new Map(),
       arcByRow: null,

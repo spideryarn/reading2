@@ -19,7 +19,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDb, getDb } from "../src/db/client.js";
-import { readingPlace, readingTime } from "../src/db/schema.js";
+import { articles, readingPlace, readingTime } from "../src/db/schema.js";
 import { loadEnvLocal } from "../src/env.js";
 import { EVAL_OWNER_ID } from "../src/owner.js";
 import { acceptAny, AUTHED_HEADERS, TEST_OWNER } from "./helpers/authed.js";
@@ -180,4 +180,13 @@ describe("the owner's place in an article", () => {
       .where(eq(readingPlace.articleId, id ?? ""));
     expect(rows).toHaveLength(0);
   });
+});
+
+/** The "New here?" line's question (plan 261227d); which articles count is
+    tests/guide-experience-pg.test.ts. OLD is this reader's too, so once it has
+    been opened SLUG is not their first. */
+it("says on the owner's article read that it is not their first, once another has been opened", async () => {
+  await getDb().update(articles).set({ opens: 1 }).where(eq(articles.id, old?.articleId ?? ""));
+  const got = await request("GET", `/api/article/${SLUG}`);
+  expect((got.body as { firstArticle?: unknown }).firstArticle).toBe(false);
 });

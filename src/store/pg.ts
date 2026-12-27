@@ -54,7 +54,6 @@ import {
   articleTags,
   articles,
   citationFinds,
-  citationInvestigations,
   citationWebNotes,
   comments as commentsTable,
   glossaryHiddenEntries,
@@ -151,15 +150,7 @@ import {
 import { lookupContext, lookupContextHash } from "../citation-lookup.js";
 import { blockOf } from "./block-rows.js";
 import { findFromRow } from "./citation-lookup-row.js";
-import {
-  attachInvestigations,
-  investigateArticleKey,
-  investigateContext,
-  investigateContextHash,
-  matchedPageOf,
-} from "../citation-investigate-context.js";
 import { DIG_DEEPER_MODEL } from "../dig-deeper.js";
-import { investigationFromRow } from "./citation-investigation-row.js";
 import { webNoteFromRow } from "./citation-web-note-row.js";
 import { renderProfile } from "../profile.js";
 import {
@@ -934,7 +925,7 @@ const REVISION_READ_POLICY: Record<
     /* Pass B renders the article from the tree's body blocks and its
        `sourceHash` is `articleWithIdsFingerprint`, which hashes the outline as
        well as the paragraphs — so a blocks-only comparison would call a
-       re-sectioned article's debate current while the filesystem store called
+       re-sectioned article's Reception current while the filesystem store called
        it stale. */
     reception: "value",
     /* `bibliography` sends `articleWithIds` too, so it is judged on the cited
@@ -1474,7 +1465,7 @@ export const REVISION_PROJECTIONS = {
        about why this column could not be left off this read. */
     illustrated: articleRevisions.illustrated,
     /* For `isCurrent`'s arm alone — this one carries no `profileHash`. Without
-       the column that arm falls to `default: true` and a debate written against
+       the column that arm falls to `default: true` and a Reception search written against
        an article that has since moved reports itself current on the one page
        whose job is to say otherwise. */
     reception: articleRevisions.reception,
@@ -3791,7 +3782,7 @@ const rawPgArticleReader: ArticleReader = {
               inputHash: receptionFingerprint(blocks, tree, citedFingerprint),
               promptVersion: RECEPTION_PROMPT_VERSION,
               /* `standard` whatever the article's power: `sameStamp` compares by
-                 generation, so an Opus debate is current here too (plan 260930f). */
+                 generation, so an Opus search is current here too (plan 260930f). */
               model: modelFor("reception", "standard"),
             },
           );
@@ -4746,7 +4737,7 @@ const rawPgArticleReader: ArticleReader = {
    * Three inputs like `loadQuiz` above and the same **cited** head, because
    * pass B sends `articleWithIds`: the fingerprint covers the tree and the
    * metadata as well as the blocks, so comparing only the blocks here would
-   * call a re-sectioned or re-addressed article's debate current while the
+   * call a re-sectioned or re-addressed article's Reception current while the
    * filesystem store called it stale.
    *
    * **A 404 is the ordinary case**, like the quiz above: `reception` is off
@@ -4840,13 +4831,9 @@ const rawPgArticleReader: ArticleReader = {
        `attachFinds` upgrades only `search` rows: a link the article gave always
        wins over one we went looking for. docs/plans/260911g-citations-mode.md
        § Stage 3. */
-    const [blocks, stored, investigated, webNoted] = await Promise.all([
+    const [blocks, stored, webNoted] = await Promise.all([
       blockHashInputs(found.revision.id),
       getDb().select().from(citationFinds).where(eq(citationFinds.articleId, found.article.id)),
-      getDb()
-        .select()
-        .from(citationInvestigations)
-        .where(eq(citationInvestigations.articleId, found.article.id)),
       getDb().select().from(citationWebNotes).where(eq(citationWebNotes.articleId, found.article.id)),
     ]);
     const finds = new Map<string, CitationFind>(stored.map((row) => [row.entryId, findFromRow(row)]));
@@ -4856,11 +4843,12 @@ const rawPgArticleReader: ArticleReader = {
        `lookupContext` the call built its prompt from. Before `attachFinds`, so
        the row it sees is the artefact's, not the upgraded one. */
     const text = new Map(blocks.map((b) => [b.id as string, b.text]));
-    /* Standalone Find keeps its configured standard model, including an eval
-       override. Dig deeper deliberately ignores that override and writes its
-       lookup with `DIG_DEEPER_MODEL`, so accept both current policies here.
-       In production Sonnet and Opus share a generation and these are the same
-       hash; the second matters only while a Find-only override is active. */
+    /* A stored lookup was written with one of two models: Find's configured
+       standard one, or — from *Dig deeper*, which ignored that override and has
+       gone (plan 261227e) — `DIG_DEEPER_MODEL`. Accept both, or its lookups
+       would vanish from their rows. In production Sonnet and Opus share a
+       generation and these are the same hash; the second matters only while a
+       Find-only override is active. */
     const standaloneFindModel = modelFor("citation-find", "standard");
     const withLookups = attachLookups(bibliography, finds, (work) => {
       const context = lookupContext(work, (id) => text.get(id));
@@ -4870,60 +4858,11 @@ const rawPgArticleReader: ArticleReader = {
       ];
     });
     const withFinds = attachFinds(withLookups, finds);
-    /* **Dig deeper's answers, the same way and after `attachFinds`** — the
-       row the call was made from is the upgraded one, so that is the row the
-       fingerprint is recomputed over, with the reader's profile as it is now
-       (the call's `resolveProfile`: the global box and this article's
-       purpose). The profile is read only when there is something to attach.
-       docs/plans/260930a-citations-investigate-one-work-on-demand.md § Staleness. */
-    let withInvestigations = withFinds;
-    if (investigated.length > 0) {
-      const profile = renderProfile({
-        profile: await pgReaderStore.readProfile(),
-        purpose: shelfFrom(found.article).purpose ?? null,
-      });
-      /* Rebuild exactly the four head fields `loadArticle` handed the call.
-         The h1 query runs only for the old/no-metadata case and only when an
-         investigation exists to attach. A reader rename wins, as it does in
-         `loadArticle`; omitting it here kept a profiled answer visible under a
-         different TITLE than the model saw. */
-      const headingTitle =
-        found.revision.title === null && found.article.titleOverride === null
-          ? await firstHeadingTitle(found.revision.id)
-          : null;
-      const promptMeta = titleFor(
-        {
-          slug,
-          title: found.revision.title ?? headingTitle ?? slug,
-          ...(found.revision.byline === null ? {} : { byline: found.revision.byline }),
-          ...(found.revision.siteName === null ? {} : { siteName: found.revision.siteName }),
-          ...(found.revision.finalUrl === null ? {} : { url: found.revision.finalUrl }),
-        },
-        shelfFrom(found.article),
-      );
-      const articleKey = investigateArticleKey(promptMeta, blocks);
-      /* **Dig deeper's model, the very constant the press writes with** (plan
-         261001p stage 2, Sol F2) — not `modelFor`, whose environment override
-         would make this side hash another model and hide every kept answer. */
-      const investigateModel = DIG_DEEPER_MODEL;
-      withInvestigations = attachInvestigations(
-        withFinds,
-        new Map(investigated.map((row) => [row.entryId, investigationFromRow(row)])),
-        (work) =>
-          investigateContextHash(
-            investigateContext(work, (id) => text.get(id)),
-            articleKey,
-            profile,
-            matchedPageOf(work, finds.get(work.id) ?? null),
-            investigateModel,
-          ),
-      );
-    }
     /* **Each work's note, last** (plan 261017h stage 3c): its identity is
        recomputed from the row as the list stores it — the third argument —
        not from the find-upgraded one, because the step fingerprinted the
        stored row. Last, so nothing above hashes a row with a `blurb` on it. */
-    const withBlurbs = attachBlurbs(withInvestigations, found.revision.citationBlurbs, bibliography.citations);
+    const withBlurbs = attachBlurbs(withFinds, found.revision.citationBlurbs, bibliography.citations);
     /* **Each web note, after the abstract notes** (plan 261018o stage 2), so
        `attachWebNotes` sees which rows have one: an abstract note always
        wins. Its identity is recomputed from the row as stored, for

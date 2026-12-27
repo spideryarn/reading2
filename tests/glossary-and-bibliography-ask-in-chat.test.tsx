@@ -51,6 +51,7 @@ import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Article,
+  type ChatAnchor,
   type ChatThread,
   type Bibliography,
   type Reception,
@@ -495,7 +496,10 @@ let server: ChatThread[] = [];
 let nextAnswer = "";
 let minted = 0;
 let refuseNextSend = false;
+let disconnectNextSend = false;
 let conflictCiteCheckId: string | null = null;
+/** The server's own id for the next new chat, in place of the tab's guess. */
+let correctNextId: string | null = null;
 /** When set, the summaries are this list and not the server's: a re-read that has not caught up yet. */
 let frozenSummaries: ChatThread[] | null = null;
 let bibliographyMayReply: Promise<void> | null = null;
@@ -511,6 +515,7 @@ function summarise(t: ChatThread): ThreadSummary {
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
     kind: t.kind,
+    ...(t.anchor ? { anchor: t.anchor } : {}),
     ...(t.origin ? { origin: t.origin } : {}),
     turns: t.messages.filter((m) => m.role === "user").length,
     ...(last ? { lastLine: last } : {}),
@@ -525,7 +530,13 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** Store the turn as the real route does, then stream its ids and the finished answer. */
-function answerTurn(body: { threadId: string; question: string; origin?: ThreadOrigin }): Response {
+interface Asked {
+  threadId: string;
+  question: string;
+  origin?: ThreadOrigin;
+  anchor?: ChatAnchor;
+}
+function answerTurn(body: Asked): Response {
   const at = new Date(Date.parse("2026-10-06T10:00:00.000Z") + server.length * 1000 + minted * 10).toISOString();
   let thread = server.find((t) => t.id === body.threadId);
   if (!thread) {
@@ -536,6 +547,7 @@ function answerTurn(body: { threadId: string; question: string; origin?: ThreadO
       createdAt: at,
       updatedAt: at,
       ...(body.origin ? { origin: body.origin } : {}),
+      ...(body.anchor ? { anchor: body.anchor } : {}),
       messages: [],
     };
     server.push(thread);
@@ -572,6 +584,10 @@ function reply(url: string, method: string, body: unknown): Response {
   if (url === "/api/admin/view-as/current")
     return json({ subjectId: "owner-1", subjectEmail: "a@example.com", expiresAt: new Date(Date.now() + 600_000).toISOString() });
   if (url === `/api/chat/${SLUG}` && method === "POST") {
+    if (disconnectNextSend) {
+      disconnectNextSend = false;
+      return new Response("", { headers: { "content-type": "text/event-stream" } });
+    }
     if (refuseNextSend) {
       refuseNextSend = false;
       return json({ error: "Send refused for this test" }, 400);
@@ -580,7 +596,12 @@ function reply(url: string, method: string, body: unknown): Response {
     if (conflictCiteCheckId && sent.origin?.mode === "cite-check") {
       return json({ error: "A chat already exists.", threadId: conflictCiteCheckId }, 409);
     }
-    return answerTurn(body as { threadId: string; question: string; origin?: ThreadOrigin });
+    if (correctNextId) {
+      const threadId = correctNextId;
+      correctNextId = null;
+      return answerTurn({ ...(body as Asked), threadId });
+    }
+    return answerTurn(body as Asked);
   }
   if (method === "POST") return new Response(null, { status: 204 });
   if (url === `/api/chat/${SLUG}?summary=1`) return json({ threads: (frozenSummaries ?? server).map(summarise) });
@@ -621,7 +642,9 @@ beforeEach(() => {
   nextAnswer = "";
   minted = 0;
   refuseNextSend = false;
+  disconnectNextSend = false;
   conflictCiteCheckId = null;
+  correctNextId = null;
   frozenSummaries = null;
   bibliographyMayReply = null;
   viewAs.nonce = null;
@@ -1146,6 +1169,9 @@ describe("a prose hover card's Ask in chat, on an item that already has a chat",
        does not silently turn a Sources press into navigation to Chat. */
     expect(param("mode")).toBe("sources");
     expect(dialog()).not.toBeNull();
+    /* The reader is told which passage in words, never by its id (261227f). */
+    await until(() => (dialog()?.textContent ?? "").includes("About this passage:"), "the question, as shown");
+    expect(dialog()?.textContent).not.toContain("bbbbbb");
   });
 
   /* Plan 261024m: the paragraph's check is one chat, so a second press opens it. */
@@ -1181,6 +1207,65 @@ describe("a prose hover card's Ask in chat, on an item that already has a chat",
     await until(() => param("thread") === existing.id, "the existing check's id after the 409");
     await until(() => (dialog()?.textContent ?? "").includes("The other tab's answer."), "the existing check after the 409");
     expect(chatPosts(), "the deliberate press made only its one attempt").toHaveLength(1);
+  });
+
+  /* Plan 261227f: the check's row is put in the summary list before the server
+     has the chat, and the clean-up of what is waiting read being in that list as
+     being stored. So a refused check forgot its work and its paragraph, and the
+     next question asked there was stored as a chat about neither. */
+  it("keeps a refused check's paragraph for the next question asked there", async () => {
+    who.set(OWNER);
+    await open(`?mode=chat&thread=${STORED.id}`);
+    refuseNextSend = true;
+    const button = await card(".prose mark.cite", ".prose-card-cite-check");
+    await act(async () => button.click());
+    await until(() => (host.textContent ?? "").includes("Send refused for this test"), "the refusal");
+    expect(chatPosts()[0]?.body).toMatchObject({ origin: { mode: "cite-check" }, anchor: { blockId: "spya-bbbbbb" } });
+    expect(server, "nothing stored").toHaveLength(1);
+    const box = composer();
+    if (!box) throw new Error("no composer");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(box, "Is that what Dennett says?");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => box.form?.requestSubmit());
+    await until(() => chatPosts().length === 2, "the second request");
+    const second = chatPosts()[1]?.body as { origin?: unknown; anchor?: unknown };
+    expect(second.anchor).toEqual({ blockId: "spya-bbbbbb" });
+    /* The route takes a check's identity only with the check's own question. */
+    expect(second.origin).toBeUndefined();
+  });
+
+  it("counts a check once when the server stores it under another id", async () => {
+    who.set(OWNER);
+    await open(`?mode=chat&thread=${STORED.id}`);
+    correctNextId = "spya-srvx37";
+    nextAnswer = "It does.";
+    const button = await card(".prose mark.cite", ".prose-card-cite-check");
+    await act(async () => button.click());
+    await until(() => param("thread") === "spya-srvx37", "the server's id");
+    await settle();
+    await until(() => host.querySelector('[aria-label*="total)"]') !== null, "the paragraph's count");
+    expect(host.querySelector('[aria-label*="total)"]')?.getAttribute("aria-label")).toContain("(1 total)");
+  });
+
+  /* A lost connection is not a refusal: the server may have the question and be
+     answering it, so a second press goes back to that chat and buys nothing.
+     Holds against retiring the item on a disconnect (261227f's code review). */
+  it("goes back to a check whose connection was lost, and does not ask it twice", async () => {
+    who.set(OWNER);
+    await open(`?mode=chat&thread=${STORED.id}`);
+    disconnectNextSend = true;
+    const button = await card(".prose mark.cite", ".prose-card-cite-check");
+    await act(async () => button.click());
+    await until(() => (host.textContent ?? "").includes("[ai-cut-off]"), "the interrupted send");
+    const first = param("thread");
+    const again = await card(".prose mark.cite", ".prose-card-cite-check, .prose-card .origin-chat, .prose-card-cite-ask");
+    expect(again.className).toContain("prose-card-cite-check");
+    await act(async () => again.click());
+    await settle();
+    expect(param("thread")).toBe(first);
+    expect(chatPosts(), "asked once").toHaveLength(1);
   });
 
   /* GPT Sol's F1 on plan 261010s: still in Chat, the summaries have not been

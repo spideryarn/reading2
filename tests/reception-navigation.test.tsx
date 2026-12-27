@@ -88,7 +88,7 @@ function publish(reception: Reception): PublicReception {
     navLabelStatus: "ready", sourceGuess: null,
     sharedBy: "public",
   });
-  if (!payload.reception) throw new Error("The DTO dropped the debate");
+  if (!payload.reception) throw new Error("The DTO dropped Reception");
   return payload.reception;
 }
 

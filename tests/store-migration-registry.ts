@@ -676,7 +676,7 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
      row back after a refused Dig deeper to show it was left alone — a read
      a neighbour answering the same slug could falsify. No model is called. */
   "tests/dig-deeper-comment.test.ts": "private-postgres",
-  /* Plan 261008i stage 3. Debate's claim checks through the routes and the
+  /* Plan 261008i stage 3. Claims' checks through the routes and the
      store: seeds its own scratch articles, writes the list onto the revision
      in SQL, and races two reservations on two connections, so it needs a
      database of its own. The allowance and the search are stubbed; no model
@@ -738,13 +738,9 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
   /* Seeds two articles, writes lookups and deletes one article mid-stream;
      the provider is a stubbed `fetch`. */
   "tests/glossary-lookup-stream-route.test.ts": "private-postgres",
-  /* Seeds one article, writes a citations artefact and one find row, runs the
-     citation lookup against the real find store with the model call injected,
-     and reads the finds back through the citations GET. */
+  /* Seeds one article, writes a bibliography artefact and find rows through the
+     real find store, and reads the finds back through the bibliography GET. */
   "tests/citation-finds-read-back-pg.test.ts": "private-postgres",
-  /* Seeds one article, writes a citations artefact, and drives *Investigate*
-     through the route; the provider is a stubbed, streamed `fetch`. */
-  "tests/citation-investigate-route.test.ts": "private-postgres",
   /* Reception's *Cited by* (261004h): seeds four articles for two owners, clears
      the ownerless `citation_index_lookups` and resets the limiter's rows between
      cases — which no shared database may have done to it mid-run — and drives

@@ -22,7 +22,6 @@
  * - **First press** — run 1 where it was cold (read < 10% of the prefix),
  *   measured; else reconstructed as its cost + prefix × (write − read price).
  */
-import { currentLedgerName } from "../../src/step-order.js";
 import { ANCHOR_ARM, type Arm, armFamily, armById, familyOf, priceOf, readPrice, writePrice } from "./arms.js";
 import { judgeById } from "./judges.js";
 import type { AnswerCell, CallObs } from "./answer.js";
@@ -47,7 +46,7 @@ export const sd = (xs: readonly number[]): number | null => {
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
 };
 
-/** A 90% interval for the mean, bootstrapped over examples (the six examples are the sample, not the calls). */
+/** A 90% interval for the mean, bootstrapped over examples (the examples are the sample, not the calls). */
 export function bootstrapByExample(byExample: ReadonlyMap<string, readonly number[]>, seed = "bootstrap", draws = 2000): [number, number] | null {
   const examples = [...byExample.values()].map(mean).filter((x): x is number => x !== null);
   if (examples.length < 2) return null;
@@ -121,15 +120,6 @@ export function probeResultFor(results: readonly ProbeResult[] | undefined, arm:
   return results?.find((result) => result.arm === arm && result.model === model) ?? null;
 }
 
-/** Whether a second Citation press skips *Look it up*. A no-match is retried in production. */
-export function citationRepeatSkipsLookup(capture: Capture): boolean {
-  const c = capture.citation;
-  /* Production skips only a current `assessed` row. `found` is not enough: it
-     can carry no-extract/not-identified/unreadable, all of which retry. A
-     legacy capture lacks the state, so charge the retry in the safe direction. */
-  return c !== undefined && (!c.lookupRan || c.lookupState === "assessed");
-}
-
 export interface ArmRow {
   arm: string;
   presses: number;
@@ -147,12 +137,10 @@ export interface ArmRow {
   repeatUsd: number | null;
   repeatSamples: number;
   cacheMisses: number;
-  sharedFirstUsd: number | null;
-  sharedRepeatUsd: number | null;
+  sharedUsd: number | null;
   ttftMs: number | null;
   totalMs: number | null;
-  waitFirstMs: number | null;
-  waitRepeatMs: number | null;
+  waitMs: number | null;
   cacheReadShare: number | null;
   truncations: number;
   failures: string[];
@@ -266,26 +254,21 @@ export function armRow(inp: ReportInputs, armId: string): ArmRow {
     }
   }
   const examples = [...new Set(cells.map((c) => c.example))];
-  const shared = (repeatPress: boolean) =>
-    mean(
-      examples.flatMap((e) => {
-        const cap = inp.captures.get(e);
-        if (!cap || cap.shared.some((s) => s.usd === null)) return [];
-        const calls = repeatPress && citationRepeatSkipsLookup(cap) ? cap.shared.filter((s) => currentLedgerName(s.job) !== "citation-find") : cap.shared;
-        return [calls.reduce((n, s) => n + (s.usd ?? 0), 0)];
-      }),
-    );
+  const sharedUsd = mean(
+    examples.flatMap((e) => {
+      const cap = inp.captures.get(e);
+      if (!cap || cap.shared.some((s) => s.usd === null)) return [];
+      return [cap.shared.reduce((n, s) => n + (s.usd ?? 0), 0)];
+    }),
+  );
 
   /* Latency. */
-  const waitFirst: number[] = [];
-  const waitRepeat: number[] = [];
+  const wait: number[] = [];
   for (const c of cells) {
     if (c.firstWordMs === null || !c.delivery.delivered) continue;
     const t = inp.captures.get(c.example)?.timings;
     if (!t) continue;
-    const paper = (t.paperMs ?? 0) + (t.passagesMs ?? 0);
-    waitFirst.push(t.searchMs + (t.lookupMs ?? 0) + paper + c.firstWordMs);
-    waitRepeat.push(t.searchMs + (citationRepeatSkipsLookup(inp.captures.get(c.example) as Capture) ? 0 : (t.lookupMs ?? 0)) + paper + c.firstWordMs);
+    wait.push(t.searchMs + c.firstWordMs);
   }
   const answerCalls = cells.flatMap((cell) => {
     const call = cell.calls[cell.calls.length - 1];
@@ -315,12 +298,10 @@ export function armRow(inp: ReportInputs, armId: string): ArmRow {
     repeatUsd: mean(repeat),
     repeatSamples: repeat.length,
     cacheMisses: misses,
-    sharedFirstUsd: shared(false),
-    sharedRepeatUsd: shared(true),
+    sharedUsd,
     ttftMs: median(deliveredCells.map((c) => c.firstWordMs).filter((x): x is number => x !== null)),
     totalMs: median(deliveredCells.map((c) => c.calls.reduce((n, call) => n + call.totalMs, 0))),
-    waitFirstMs: median(waitFirst),
-    waitRepeatMs: median(waitRepeat),
+    waitMs: median(wait),
     cacheReadShare: mean(
       answerCalls.flatMap(({ cell, call }) => {
         const prefix = prefixTokensOf(call, call.prefixShare ?? cell.prefixShare);
@@ -441,18 +422,18 @@ export function renderReport(inp: ReportInputs): { markdown: string; rows: ArmRo
 
   lines.push("## Per arm", "");
   lines.push(
-    "| arm | delivered | acceptable (judged) | primary (vs opus) | 90% CI | outside-family | acc | src | depth | plain | overall | errors (pointed / not) | words | first press | repeat press (n, misses) | shared: first / repeat | answer: first word / total | wait: first / repeat | prefix read | truncated |",
+    "| arm | delivered | acceptable (judged) | primary (vs opus) | 90% CI | outside-family | acc | src | depth | plain | overall | errors (pointed / not) | words | first press | repeat press (n, misses) | shared search | answer: first word / total | wait | prefix read | truncated |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
   );
   for (const r of rows) {
     lines.push(
-      `| ${r.arm} | ${r.delivered}/${r.presses} | ${r.acceptable}/${r.judgedPresses} | ${n2(r.primary)} | ${r.primaryCi ? `${n2(r.primaryCi[0])} – ${n2(r.primaryCi[1])}` : "–"} | ${n2(r.outsideFamily)} | ${n2(r.criteria.accuracy, 1)} | ${n2(r.criteria.sourcing, 1)} | ${n2(r.criteria.depth, 1)} | ${n2(r.criteria.plain_words, 1)} | ${n2(r.criteria.overall, 1)} | ${n2(r.pointedErrors, 1)} / ${n2(r.unpointedErrors, 1)} | ${n2(r.words, 0)} | ${$(r.firstUsd)} | ${$(r.repeatUsd)} (${r.repeatSamples}, ${r.cacheMisses}) | ${$(r.sharedFirstUsd)} / ${$(r.sharedRepeatUsd)} | ${s1(r.ttftMs)} / ${s1(r.totalMs)} | ${s1(r.waitFirstMs)} / ${s1(r.waitRepeatMs)} | ${pct(r.cacheReadShare)} | ${r.truncations} |`,
+      `| ${r.arm} | ${r.delivered}/${r.presses} | ${r.acceptable}/${r.judgedPresses} | ${n2(r.primary)} | ${r.primaryCi ? `${n2(r.primaryCi[0])} – ${n2(r.primaryCi[1])}` : "–"} | ${n2(r.outsideFamily)} | ${n2(r.criteria.accuracy, 1)} | ${n2(r.criteria.sourcing, 1)} | ${n2(r.criteria.depth, 1)} | ${n2(r.criteria.plain_words, 1)} | ${n2(r.criteria.overall, 1)} | ${n2(r.pointedErrors, 1)} / ${n2(r.unpointedErrors, 1)} | ${n2(r.words, 0)} | ${$(r.firstUsd)} | ${$(r.repeatUsd)} (${r.repeatSamples}, ${r.cacheMisses}) | ${$(r.sharedUsd)} | ${s1(r.ttftMs)} / ${s1(r.totalMs)} | ${s1(r.waitMs)} | ${pct(r.cacheReadShare)} | ${r.truncations} |`,
     );
   }
   lines.push(
     "",
     "Primary and criterion means are conditional on delivered answers the panel could score; the delivered column exposes that denominator. Acceptability includes every scheduled judged press, so a refusal or delivery failure counts against it.",
-    "Shared first-press cost and time are the frozen capture. Shared repeat is a conservative reconstruction, not a second measurement: it removes *Look it up* only where production would skip an assessed lookup and otherwise holds the captured shared calls fixed.",
+    "The shared search's cost and time are the frozen capture's; a repeat press runs it again, so the same figure is used for both.",
     "",
   );
   const judgeRuns = m.selection.judgeRuns ?? m.selection.runs;
@@ -481,13 +462,13 @@ export function renderReport(inp: ReportInputs): { markdown: string; rows: ArmRo
 
   /* Frontier. */
   lines.push("## The frontier", "");
-  const eligible = rows.filter((r) => armById(r.arm).frontier && r.repeatUsd !== null && r.sharedRepeatUsd !== null);
-  const total = (r: ArmRow) => (r.repeatUsd ?? 0) + (r.sharedRepeatUsd ?? 0);
+  const eligible = rows.filter((r) => armById(r.arm).frontier && r.repeatUsd !== null && r.sharedUsd !== null);
+  const total = (r: ArmRow) => (r.repeatUsd ?? 0) + (r.sharedUsd ?? 0);
   const fa = frontier(eligible.map((r) => ({ arm: r.arm, quality: r.acceptable / r.judgedPresses, cost: total(r) })));
   const fq = frontier(eligible.filter((r) => r.primary !== null).map((r) => ({ arm: r.arm, quality: r.primary as number, cost: total(r) })));
   lines.push(`- On acceptable rate against repeat-press cost: **${fa.join(", ") || "–"}**.`);
   lines.push(`- On primary quality against repeat-press cost: **${fq.join(", ") || "–"}**.`);
-  const skipped = rows.filter((r) => armById(r.arm).frontier && (r.repeatUsd === null || r.sharedRepeatUsd === null)).map((r) => r.arm);
+  const skipped = rows.filter((r) => armById(r.arm).frontier && (r.repeatUsd === null || r.sharedUsd === null)).map((r) => r.arm);
   if (skipped.length) lines.push(`- Left out for want of a measured repeat press or shared cost: ${skipped.join(", ")}.`);
   lines.push("");
 
@@ -555,7 +536,7 @@ export function renderReport(inp: ReportInputs): { markdown: string; rows: ArmRo
     const ex = exampleById(id);
     const cap = inp.captures.get(id);
     lines.push(
-      `- **${id}** (${ex.entry}; ${ex.article}) — ${ex.hard}. Capture ${cap ? `${cap.findings.sources.length} sources, ${cap.findings.library.length} library passages${cap.citation ? `, lookup ${cap.citation.lookupOutcome ?? "skipped"}, paper ${cap.citation.paperState}` : ""}; article sha ${cap.articleSha256.slice(0, 12)}` : "missing"}.`,
+      `- **${id}** (${ex.entry}; ${ex.article}) — ${ex.hard}. Capture ${cap ? `${cap.findings.sources.length} sources, ${cap.findings.library.length} library passages; article sha ${cap.articleSha256.slice(0, 12)}` : "missing"}.`,
     );
   }
   lines.push("");

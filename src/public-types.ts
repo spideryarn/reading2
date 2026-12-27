@@ -863,7 +863,7 @@ export interface PublicReceptionGroup<Row> {
   sourceNotPublishable: number;
 }
 
-/** The claims group as a visitor gets it: searched (a legacy debate), or not run. src/types.ts § `ReceptionClaims`. */
+/** The claims group as a visitor gets it: searched (an older search), or not run. src/types.ts § `ReceptionClaims`. */
 export type PublicReceptionClaims =
   | (PublicReceptionGroup<PublicClaimReceptionRow> & { pass?: undefined })
   | ReceptionClaimsNotRun;
@@ -883,7 +883,7 @@ export interface PublicReception {
   searchedAt: string;
   direct: PublicReceptionGroup<PublicDirectReceptionRow>;
   /**
-   * The claims search's rows — or `{pass: "not-run"}` for a debate searched at
+   * The claims search's rows — or `{pass: "not-run"}` for a search run at
    * `debate/7` or later, when the press stopped searching for claims
    * (src/types.ts § `ReceptionClaims`). Carried across as it is stored, so a
    * visitor is never told a search found nothing when none ran.
@@ -900,7 +900,7 @@ export interface PublicReception {
    * and nothing at this boundary could tell (GPT Sol, plan review P1). Even
    * then it is re-settled against the published rows (`settleSynthesis`), so
    * every row id it names is one this payload carries. `failed` and `too-few`
-   * carry no prose and cross as they are. Absent when the debate was searched
+   * carry no prose and cross as they are. Absent when the search ran
    * before 2026-09-30, or when withholding took it off.
    */
   synthesis?: ReceptionSynthesis;

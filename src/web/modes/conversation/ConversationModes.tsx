@@ -379,8 +379,13 @@ export interface ChatHandoffToChat extends ChatHandoffBase {
    * docs/plans/261005i-chats-started-from-a-mode-a-thread-remembers-where-it-began.md.
    */
   readonly origin?: ThreadOrigin;
-  /** A passage the handed-over question is about. */
+  /**
+   * A passage the question is about. With a question that waits, it is kept
+   * beside the words and goes with the reader's first Send.
+   */
   readonly anchor?: ChatAnchor;
+  /** The gutter's "?": a one-press question, answered as one (`ChatMessage.help`). */
+  readonly help?: true;
   /** The saved comment that asked this question, when there is one. */
   readonly sourceCommentId?: string;
 }
@@ -738,14 +743,18 @@ export function ConversationBand({
    */
   const pendingOrigin = (id: string | null): ThreadOrigin | undefined =>
     kind === "chat" && id !== null && !named(id) ? drafts.origin(id) : undefined;
+  /** The passage it is about, on the same terms (`ChatDrafts.anchor`). */
+  const pendingAnchor = (id: string | null): ChatAnchor | undefined =>
+    kind === "chat" && id !== null && !named(id) ? drafts.anchor(id) : undefined;
   /**
    * **No Live until the first typed Send has landed** (plan 261005i, F4). A
    * spoken first exchange creates the thread by its own route, which carries
-   * no origin, and the thread would then never have one. So while one is
+   * no origin and no anchor, and the thread would then never have one. So while one is
    * pending the control is not handed down and the start callback does
    * nothing; a spoken first turn with an origin is a later stage.
    */
-  const awaitsOrigin = (id: string | null): boolean => pendingOrigin(id) !== undefined;
+  const awaitsOrigin = (id: string | null): boolean =>
+    pendingOrigin(id) !== undefined || pendingAnchor(id) !== undefined;
 
   /**
    * **The live conversation, owned here** — above the panel, above the keyed
@@ -1027,6 +1036,7 @@ export function ConversationBand({
         /* Under the conversation's id, so it goes wherever its words go, and
            before the send, which reads it (`pendingOrigin`). */
         if (handoff.origin) drafts.setOrigin(id, handoff.origin);
+        if (handoff.anchor) drafts.setAnchor(id, handoff.anchor);
         if (handoff.send) {
           sendToRef.current(id, handoff.question, handoff);
           onHandoffThread?.(handoff, id);
@@ -1155,6 +1165,22 @@ export function ConversationBand({
     if (!sourcesIn(listed).includes(from)) void setFrom(null, { history: "replace" });
   }, [kind, loaded, loadFailed, from, listed, setFrom]);
 
+  /**
+   * **An address that names a pending conversation this band does not have**
+   * begins it again under its own id. Reader's buttons go back to one by its
+   * id (`reopenItemChat`, `chatAboutBlock`), and it may not be where the
+   * reader last was, which is the only one the rule below recovers. Never a
+   * new id: something may already have been sent to it. Plan 261227d.
+   */
+  useEffect(() => {
+    if (kind !== "chat" || !loaded || !thread || !drafts.pending(thread)) return;
+    if (thread === drafts.destination()) return;
+    if (everyThread.some((t) => t.id === thread)) return;
+    started.current = true;
+    begin("chat", thread);
+    setFocusNonce((n) => n + 1);
+  }, [kind, loaded, thread, everyThread, drafts, begin]);
+
   useEffect(() => {
     if (learning || !loaded) return;
     if (!arrived.current) {
@@ -1165,8 +1191,8 @@ export function ConversationBand({
            another chat. Stored chats already have a selectable row. Recover
            a missing draft as a row too, without selecting it or sending it. */
         if (was && !threads.some((t) => t.id === was)
-          && ((drafts.thread(was) ?? "").trim() !== "" || drafts.origin(was))
-          && (drafts.isFresh(was) || drafts.origin(was))) {
+          && ((drafts.thread(was) ?? "").trim() !== "" || drafts.pending(was))
+          && (drafts.isFresh(was) || drafts.pending(was))) {
           const id = drafts.isFresh(was) ? begin(kind) : begin(kind, was);
           if (id !== was) {
             drafts.markFresh(id);
@@ -1175,7 +1201,7 @@ export function ConversationBand({
           drafts.setDestination(id);
           heldOnList.current = id;
         }
-      } else if (!started.current && was && drafts.origin(was) && !everyThread.some((t) => t.id === was)
+      } else if (!started.current && was && drafts.pending(was) && !everyThread.some((t) => t.id === was)
         && !threads.some((t) => t.id === thread)
         && (!drafts.isFresh(was) || loadFailed)) {
         /* A submitted first turn may have landed without acknowledgement.
@@ -1189,7 +1215,7 @@ export function ConversationBand({
         /* Nothing to recover, or no ground to recover it on. */
       } else if (was === null) {
         if (drafts.list().trim() !== "") started.current = true;
-      } else if ((drafts.thread(was) ?? "").trim() !== "" || drafts.origin(was) !== undefined) {
+      } else if ((drafts.thread(was) ?? "").trim() !== "" || drafts.pending(was)) {
         if (threads.some((t) => t.id === thread)) {
           /* The reader's own choice. */
         } else if (threads.some((t) => t.id === was)) {
@@ -1309,7 +1335,12 @@ export function ConversationBand({
        our word for it, so this being wrong is a 409 rather than a corrupted
        transcript. */
     const sendKind: ThreadKind = as ?? threads.find((t) => t.id === to)?.kind ?? kind;
-    const origin = sendKind === "chat" ? pendingOrigin(to) : undefined;
+    const waiting = sendKind === "chat" ? pendingOrigin(to) : undefined;
+    /* A citation check's identity goes only with the check's own question,
+       which is the press's: the route refuses it with any other, so words typed
+       after a refusal keep the paragraph and leave it (plan 261227f). */
+    const origin = waiting?.mode === "cite-check" && !first ? undefined : waiting;
+    const anchor = sendKind === "chat" ? pendingAnchor(to) : undefined;
     /* The list's composer would otherwise unmount at once and take its picked
        chips with it. A mentioned first question stays there until `begin`; a
        pre-stream refusal restores its words in that same composer. */
@@ -1321,7 +1352,7 @@ export function ConversationBand({
             onUnconfirmed: (local: string) => void setThread(local),
           }
         : { onThreadId: (corrected: string) => void setThread(corrected) }),
-      ...((first || (origin && to)) ? {
+      ...((first || origin || anchor) ? {
         /* Data survives a mode change; URL navigation above does not. */
         onConfirmed: (confirmed: string) => {
           /* This is data too: the comment must learn the server's id even if
@@ -1335,7 +1366,7 @@ export function ConversationBand({
              million), and then a follow-up from the reopened composer
              starts a separate conversation with no origin. The first
              conversation and its origin are intact. */
-          if (origin && to && confirmed !== to) {
+          if ((origin || anchor) && to && confirmed !== to) {
             drafts.moveThread(to, confirmed);
             if (drafts.destination() === to) drafts.setDestination(confirmed);
           }
@@ -1343,14 +1374,18 @@ export function ConversationBand({
              its summary list contains this id; clearing it here creates a gap
              in which a second item press starts another stored chat. */
         },
-        ...(first ? { onGone: (gone: string) => onHandoffThreadGone?.(first, gone) } : {}),
+        onGone: (gone: string) => {
+          drafts.refused(gone);
+          if (first) onHandoffThreadGone?.(first, gone);
+        },
       } : {}),
       kind: sendKind,
       /* The blocks on screen are a chat's alone: the server refuses them on
          any other kind (src/routes.ts). */
       ...(onScreen && sendKind === "chat" ? { visible: onScreen() } : {}),
       ...(origin ? { origin } : {}),
-      ...(first?.anchor ? { anchor: first.anchor } : {}),
+      ...(anchor ? { anchor } : {}),
+      ...(first?.help ? { help: true as const } : {}),
       ...(first?.sourceCommentId ? { sourceCommentId: first.sourceCommentId } : {}),
       /* Only the guide consumes this provenance. Keeping it off Chat and Learn
          also lets the route refuse a misplaced claim instead of ignoring it. */

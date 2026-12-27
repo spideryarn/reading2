@@ -1,0 +1,9 @@
+- **F1 — P1, fixed:** The chat button reopened an older selection chat instead of the whole-paragraph question just asked. Fixed the lookup priority in [Reader.tsx:3179](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/reader/Reader.tsx:3179). The [regression test](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/tests/question-press-answer-does-not-loop.test.tsx:699) failed first with the wrong conversation ID, then passed.
+
+- **F2 — P2, wider risk, not fixed:** Citation checks insert an optimistic summary at [Reader.tsx:1385](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/reader/Reader.tsx:1385), while [the cleanup](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/src/web/reader/Reader.tsx:3268) treats summary membership as confirmation and clears pending metadata. This predates the change for origins; anchors now follow the same path. Left outside this narrow fix.
+
+**Verdict: ship with the fixes I made.**
+
+Changed: `Reader.tsx`, `question-press-answer-does-not-loop.test.tsx`, and the [root-cause postmortem](/var/tmp/spideryarn-worktrees/new-here-line-and-ask-in-chat/docs/postmortems/261227a-stored-and-pending-conversation-candidates-must-share-one-ranking.md). Also corrected the test’s stale first-open comment. No commits made.
+
+Ran: **314 tests across 15 files, all passed**; regression red then green; all-project typechecking; scoped Biome lint (2 warnings, 3 infos); `git diff --check`. Typechecking used `node --import tsx scripts/typecheck.ts` because the sandbox blocked the CLI’s IPC socket. Postgres and network checks were not run.

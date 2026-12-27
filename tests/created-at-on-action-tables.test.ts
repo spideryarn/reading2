@@ -1,12 +1,14 @@
 /**
- * `created_at` on the five tables that had no first time — stage 1 of
- * docs/plans/261003j-store-when-it-happened-timestamp-audit.md.
+ * `created_at` on the action tables with live writers — begun in stage 1 of
+ * docs/plans/261003j-store-when-it-happened-timestamp-audit.md. Bibliography's
+ * retired finds and investigations have no writer to exercise (plan 261227e);
+ * their columns remain covered by the schema and export suites.
  *
  * Three claims, each against the real store functions and a real Postgres:
  *
  * 1. **A new row gets a time**, from the database default — no store names the
  *    column, so this is the only proof any writer is covered.
- * 2. **A later write keeps the first time.** Four of the five are upserts whose
+ * 2. **A later write keeps the first time.** The upserts'
  *    `do update` replaces the row's values; `at` / `found_at` / `updated_at`
  *    move and `created_at` must not.
  * 3. **A row from before the column stays null.** The migration adds the column
@@ -26,14 +28,12 @@ import { articles, readerProfiles } from "../src/db/schema.js";
 import { loadEnvLocal } from "../src/env.js";
 import { mintId } from "../src/ids.js";
 import { type OwnerId, runInRequest, setRequestOwner } from "../src/owner.js";
-import { pgCitationFindStore } from "../src/store/pg-citation-finds.js";
-import { pgCitationInvestigationStore } from "../src/store/pg-citation-investigations.js";
 import { pgCitationWebNoteStore } from "../src/store/pg-citation-web-notes.js";
 import { pgGlossaryHiddenStore } from "../src/store/pg-glossary-hidden.js";
 import { pgGlossaryLookupStore } from "../src/store/pg-lookups.js";
 import { pgReaderStore } from "../src/store/pg-reader.js";
 import { pgSourceGuessStore } from "../src/store/pg-source-guesses.js";
-import type { CitationFind, CitationInvestigation, CitationWebNote, GlossaryLookup } from "../src/types.js";
+import type { CitationWebNote, GlossaryLookup } from "../src/types.js";
 import { pgReady } from "./helpers/pg-ready.js";
 import { seedAuthUser } from "./helpers/seed-auth-user.js";
 
@@ -46,7 +46,6 @@ await pgReady({
     { table: "spideryarn.reader_profiles", column: "created_at" },
     { table: "spideryarn.glossary_lookups", column: "created_at" },
     { table: "spideryarn.citation_finds", column: "created_at" },
-    { table: "spideryarn.citation_investigations", column: "created_at" },
     { table: "spideryarn.citation_web_notes", column: "created_at" },
     { table: "spideryarn.upload_source_guesses", column: "created_at" },
   ],
@@ -96,26 +95,6 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function lookup(at: string, answer: string): GlossaryLookup {
   return { answer, citations: [], searches: 1, model: "a-model", at };
-}
-
-function find(at: string, url: string): CitationFind {
-  return { url, host: "example.org", searches: 1, model: "a-model", at };
-}
-
-function investigation(at: string, answer: string): CitationInvestigation {
-  return {
-    answer,
-    sources: [{ url: "https://example.org/a" }],
-    extractsRead: 1,
-    longestExtractWords: 9,
-    matchedHost: null,
-    searches: 1,
-    searchesFrom: "x",
-    model: "a-model",
-    at,
-    contextHash: "h",
-    promptVersion: "citation-investigate/5",
-  };
 }
 
 const startedAt = Date.now();
@@ -239,65 +218,6 @@ describe("reader_profiles.created_at", () => {
     const after = await timesOf("reader_profiles", "updated_at", mine);
     expect(after.createdAt).toBeNull();
     expect(new Date(after.moving ?? 0).getTime()).toBeGreaterThan(new Date(EARLIER).getTime());
-  });
-});
-
-describe("citation_finds.created_at", () => {
-  it("is stamped on the first find and kept by a re-find, while `found_at` moves", async () => {
-    const entry = mintId();
-    await asOwner(() => pgCitationFindStore.save(SLUG, entry, find(EARLIER, "https://example.org/one")));
-    const first = await timesOf("citation_finds", "found_at", byEntry(entry));
-    expectRecent(first.createdAt, startedAt);
-    expect(first.moving).toBe(EARLIER);
-
-    await pause(20);
-    await asOwner(() => pgCitationFindStore.save(SLUG, entry, find(LATER, "https://example.org/two")));
-    const second = await timesOf("citation_finds", "found_at", byEntry(entry));
-    expect(second.moving).toBe(LATER);
-    expect(second.createdAt).toBe(first.createdAt);
-  });
-
-  it("stays null on a find from before the column, when the work is found again", async () => {
-    const entry = mintId();
-    await getDb().execute(sql`
-      insert into spideryarn.citation_finds
-        (article_id, entry_id, owner_id, url, host, model, found_at, created_at)
-      values (${ARTICLE_ID}, ${entry}, ${OWNER}, 'https://example.org/old', 'example.org', 'old-model', ${EARLIER}, null)
-    `);
-    await asOwner(() => pgCitationFindStore.save(SLUG, entry, find(LATER, "https://example.org/new")));
-    const after = await timesOf("citation_finds", "found_at", byEntry(entry));
-    expect(after.moving).toBe(LATER);
-    expect(after.createdAt).toBeNull();
-  });
-});
-
-describe("citation_investigations.created_at", () => {
-  it("is stamped on the first press and kept by a second, while `at` moves", async () => {
-    const entry = mintId();
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(EARLIER, "First.")));
-    const first = await timesOf("citation_investigations", "at", byEntry(entry));
-    expectRecent(first.createdAt, startedAt);
-    expect(first.moving).toBe(EARLIER);
-
-    await pause(20);
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(LATER, "Second.")));
-    const second = await timesOf("citation_investigations", "at", byEntry(entry));
-    expect(second.moving).toBe(LATER);
-    expect(second.createdAt).toBe(first.createdAt);
-  });
-
-  it("stays null on an investigation from before the column, when it is pressed again", async () => {
-    const entry = mintId();
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(EARLIER, "Old.")));
-    /* The row has a dozen required columns, so let the store write it and then
-       put it in the state a row that predates the column is in. */
-    await getDb().execute(
-      sql`update spideryarn.citation_investigations set created_at = null where ${byEntry(entry)}`,
-    );
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(LATER, "New.")));
-    const after = await timesOf("citation_investigations", "at", byEntry(entry));
-    expect(after.moving).toBe(LATER);
-    expect(after.createdAt).toBeNull();
   });
 });
 

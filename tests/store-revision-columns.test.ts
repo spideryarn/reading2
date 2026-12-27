@@ -247,7 +247,7 @@ const READS = [
      B sends `articleWithIds` — and the `URL:` line is doing more here than in
      any of those three: it is what pass A asks the *web* about, and what every
      returned citation is compared against to keep the article out of its own
-     debate. src/reception.ts § `inputFingerprint`. */
+     Reception list. src/reception.ts § `inputFingerprint`. */
   "reception",
   /* Added 2026-09-11 with the `citations` stage (`bibliography` since 2026-10-09). `CITED_FINGERPRINT_COLUMNS`,
      like `ideas`: it sends `articleWithIds`, over every block.

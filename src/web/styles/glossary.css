@@ -12,7 +12,8 @@
 
    Two of those base classes are whole controls that other bands draw as they
    are: the order row (`.gloss-sort*`, in Glossary, Quotes, Bibliography, FAQ and
-   Debate) and the threshold slider (`.gloss-gate*`, in those five and Search).
+   Reception and Claims) and the threshold slider (`.gloss-gate*`, in Glossary,
+   Quotes, Bibliography, FAQ, Claims and Search).
    Each is written once, here. The glossary's own tail (the foot, its buttons
    and the *Look up a term* box) is at the end of footnotes.css. */
 
@@ -240,7 +241,7 @@
   background: var(--ink-faint);
 }
 /* Said in words, because a bar that is holding rows back looks exactly like a
-   glossary that never had them — or a search that found nothing, or a debate
+   glossary that never had them — or a search that found nothing, or a Reception search
    nobody answered. Until 2026-09-03 this said when the bar had *divided*
    nothing; the bar hides rather than groups now, so what it reports is the
    count — `hiddenNote` in threshold.ts owns the wording. Search and Claims

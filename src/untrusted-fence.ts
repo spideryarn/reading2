@@ -1,9 +1,7 @@
 /**
  * **Text from outside this app, marked as data** — `untrusted()`, moved here
  * from src/chat-tools.ts (which re-exports it) so a caller can fence text
- * without importing chat's fetch, DOM and store graph. src/citation-investigate.ts
- * sends a cited paper's text through it; src/store/index.ts imports that file,
- * so reaching chat-tools from there would close a cycle.
+ * without importing chat's fetch, DOM and store graph.
  *
  * The delimiter is long, capitalised and unlikely to occur in prose — and any
  * occurrence of it *in* the content is broken up, because a page that closes

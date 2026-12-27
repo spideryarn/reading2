@@ -203,7 +203,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   reactRoot = createRoot(host);
   /* jsdom has no ResizeObserver, and the panel installs one to re-measure its
-     columns. A no-op stands in, exactly as `outline-panel.test.tsx` does: the
+     columns. A no-op stands in, exactly as `structure-list-panel.test.tsx` does: the
      effect's first `measure()` is synchronous, and in jsdom every height is 0
      anyway, so the capacity stays unmeasured and both columns draw whole —
      which is the state these tests are about. */

@@ -1111,7 +1111,7 @@ export interface PipelineStep<N extends StepName = StepName> {
    * the start. A reader's Retry is a new job, and runs it.
    *
    * For work that is dear, cannot be checkpointed and cannot be fetched back
-   * once its process has died: `debate`'s web search, 15–20 cents a call. The
+   * once its process has died: `reception`'s web search, 15–20 cents a call. The
    * marker is the job row's `paid_step_begun` (`JobStore.beginPaidStep`), and
    * `runStep` (src/jobs.ts) is the one reader.
    * docs/plans/261009l-a-requeued-job-does-not-buy-the-debate-search-again.md.
@@ -6094,7 +6094,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       };
     },
   },
-  /* Stage 5n — the debate. In STEP_ORDER but not in DEFAULT_INGEST_STEPS, and in
+  /* Stage 5n — Reception. In STEP_ORDER but not in DEFAULT_INGEST_STEPS, and in
      FORCE_ONLY_WHEN_NAMED, for the reasons every mode step after `arc` has plus
      one none of them has: **what this step returns is not in the article**. It
      reads the blocks, the tree and the metadata, and it comes back with pages
@@ -6120,7 +6120,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
      *
      * The URL is doing more here than printing at the top of a prompt: pass A
      * asks the *web* about that address, and it is what every returned citation
-     * is compared against to keep the article out of its own debate. An article
+     * is compared against to keep the article out of its own Reception list. An article
      * that moved is a different search.
      *
      * **Not the dated fingerprint**, unlike `timeline`: no publication date
@@ -6209,7 +6209,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       };
     },
   },
-  /* Debate's claims list: the claims the article rests on that someone outside
+  /* The claims list: the claims the article rests on that someone outside
      could argue with, for the Claims sub-mode to pick from. Off
      DEFAULT_INGEST_STEPS and in FORCE_ONLY_WHEN_NAMED; made by a press on
      Claims. docs/plans/261008i-debate-claims-picked-by-the-reader.md § 2.

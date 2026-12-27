@@ -436,7 +436,7 @@ class DeadlineReached extends CallDeadlineReached {
  * `assets` outline call and little else, at the price of a second concept in the
  * sweep. Worth revisiting if a third un-checkpointed paid step ever appears.
  *
- * **A whole step can be marked `oncePerJob`** (src/pipeline.ts): `debate`,
+ * **A whole step can be marked `oncePerJob`** (src/pipeline.ts): `reception`,
  * whose web search costs 15–20 cents a call and cannot be fetched back from a
  * window that died with it in flight. The requeue still grants the window; the
  * next window refuses to begin that step again and fails it with
@@ -1067,7 +1067,7 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      Measured the same day, production `revision_step_runs`, rows this step
      ran: 18 runs, median 77.5 s, p90 114.5 s, max **161.6 s** (local max
      146.7 s, 5 runs), so the old 120 s row was below the observed maximum. Nothing in the
-     app puts a step before `debate`, which
+     app puts a step before `reception`, which
      is always queued alone; a hand-written `POST /api/jobs` can. Nothing above about
      spend changes. tests/jobs-lease-budget.test.ts holds the token floor and
      the current two-call topology.

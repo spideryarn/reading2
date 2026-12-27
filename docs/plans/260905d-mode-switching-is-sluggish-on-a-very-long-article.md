@@ -120,7 +120,7 @@ Both are O(the whole document), and both re-run on every mode switch because `la
    term, and it is why 11x the blocks costs 23x the time.
 2. **`document.fonts.ready`** in [`Spine.tsx`](../../src/web/Spine.tsx),
    [`dock-fit.ts`](../../src/web/dock-fit.ts) and
-   [`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx). Reading the getter makes Chrome settle font
+   [`OutlinePanel.tsx`](../../src/web/StructureListPanel.tsx). Reading the getter makes Chrome settle font
    loading, which flushes style over the whole document.
 
 The render counts are low — a Hierarchy switch costing 4.7 seconds is
@@ -185,7 +185,7 @@ behaviour risk.
 
 - **`get ready` is `document.fonts.ready`.** The frame is native (no url) and that is the only
   `ready` getter reachable from this page — [`Spine.tsx`](../../src/web/Spine.tsx),
-  [`dock-fit.ts`](../../src/web/dock-fit.ts), [`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx).
+  [`dock-fit.ts`](../../src/web/dock-fit.ts), [`OutlinePanel.tsx`](../../src/web/StructureListPanel.tsx).
   Confident but not directly proven; it is stage 2's job to prove it before acting on it.
 - **The exact section count was not measured**, so "sections x nodes" is the shape of the cost rather
   than a computed figure. The before/after in stage 1 is what settles it.

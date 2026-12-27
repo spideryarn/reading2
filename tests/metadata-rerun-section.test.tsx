@@ -589,7 +589,7 @@ describe("the AI processing section", () => {
 
   /* Structure's note joined on 2026-10-29: its press rewrites the paragraph
      labels after it (plan 261029l). */
-  it("puts a note on the structure, glossary, sketch, debate and skim rows and on no other", async () => {
+  it("puts a note on the structure, glossary, sketch, reception and skim rows and on no other", async () => {
     await open();
     const noted = new Set(["structure", "glossary", "sketch", "reception", "skim"]);
     for (const step of METADATA_RERUN_STEPS) {
@@ -599,7 +599,7 @@ describe("the AI processing section", () => {
       ).toBe(noted.has(step));
       /* No row names a price: what AI processing costs us is the
          administrator's alone since 2026-09-30 (plan 260930k § 3). The sketch
-         and debate rows did until then. */
+         and Reception rows did until then. */
       expect(row(step)?.textContent ?? "", `${step}'s price`).not.toMatch(/[$£€]\s?\d/);
     }
   });

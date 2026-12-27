@@ -50,7 +50,7 @@ import {
 export const SYNTHESIS_MIN_ROWS = 3;
 /**
  * The answer is a handful of short lines, but the ceiling is the passes' own:
- * at 2,000 one debate in nine ran out (`finish_reason: "length"`, measured
+ * at 2,000 one synthesis in nine ran out (`finish_reason: "length"`, measured
  * 2026-09-30), and a cut-off answer is refused rather than trimmed.
  */
 export const SYNTHESIS_ANSWER_TOKENS = 8_000;

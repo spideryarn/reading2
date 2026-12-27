@@ -76,9 +76,9 @@
  *    relevance bar (`?bears=`) is its one control.
  *
  * **Since `debate/7` (2026-10-08) the press searches for Reception only**, and
- * a debate stored since says `claims: {pass: "not-run"}` (src/types.ts §
+ * a search stored since says `claims: {pass: "not-run"}` (src/types.ts §
  * `ReceptionClaims`): Claims then says no claims search ran, never that one found
- * nothing. An older debate's claim rows are drawn as before, under *Claims the
+ * nothing. An older search's claim rows are drawn as before, under *Claims the
  * earlier search chose*. The reader picks the claims to check instead —
  * docs/plans/261008i-debate-claims-picked-by-the-reader.md.
  *
@@ -655,7 +655,7 @@ function footLines(reception: {
 
 /**
  * **Did this group's search not run?** Only the claims group can say so, and
- * only on a debate searched at `debate/7` or later (src/types.ts §
+ * only on a search run at `debate/7` or later (src/types.ts §
  * `ReceptionClaims`); absent `pass` is a search that ran. Generic so either arm's
  * group, owner's or visitor's, narrows to the searched member afterwards.
  */
@@ -664,7 +664,7 @@ function notRun<G extends object>(group: G | ReceptionClaimsNotRun): group is Re
 }
 
 /**
- * Which of the two a debate on this panel is. The public one is the only one
+ * Which of the two a Reception artefact on this panel is. The public one is the only one
  * with a boundary count on its groups; the owner's has the stored `counts`.
  */
 function isShared(reception: Reception | PublicReception): reception is PublicReception {
@@ -716,7 +716,7 @@ function withheldNote(reception: PublicReception, which: "direct" | "claims"): s
  */
 export function emptyNote(reception: Reception | PublicReception, which: "direct" | "claims"): string | null {
   if (reception[which].rows.length > 0) return null;
-  /* **No search ran, so none found nothing** — a debate searched at
+  /* **No search ran, so none found nothing** — a search run at
      `debate/7` or later, whose press looked for Reception only (src/types.ts §
      `ReceptionClaims`). Asked first in each arm: the other sentences are about a
      search. */
@@ -1022,7 +1022,7 @@ export type ReceptionAndClaimsAccess =
       claimChats: ReceptionAndClaimsChats;
     }
   /* **The visitor's arm, since 2026-09-29** (plan 260929c stage 4): the stored
-     debate off the public payload and nothing else — no read status (it came
+     artefact off the public payload and nothing else — no read status (it came
      with the page), no job, no verb, so nothing on a visitor's panel can start
      a search. **And the claims list since 2026-10-08**, read-only: either may
      be absent, never both (Reader.tsx mounts this band only when one is
@@ -1408,14 +1408,14 @@ export function ReceptionAndClaimsPanel({
       claims: notRun(claims) ? null : { rows: claimsShown, counts: claims.counts },
     });
   }, [reception, receptionRows, claimsShown]);
-  /* **This debate's press did not search for claims** (`debate/7` on). The
+  /* **This artefact's press did not search for claims** (`debate/7` on). The
      (i) says so for both arms, where the claims search's own sentences would
-     otherwise be; a debate stored before then shows its claim rows under
+     otherwise be; a search stored before then shows its claim rows under
      their own heading instead (`SOURCES_CLAIMS_EARLIER`). */
   const claimsNotRun = reception !== null && notRun(reception.claims);
 
   /**
-   * @param again beside a debate that is already there, so the run is forced.
+   * @param again beside a list that is already there, so the run is forced.
    *   The empty state's button is not: it has to make the identical, unforced
    *   request the automatic run makes, or the two carry different `work_key`s
    *   and the reader pays for two Reception searches. useReception.ts § `ensure`.
@@ -1456,7 +1456,7 @@ export function ReceptionAndClaimsPanel({
      where they all are (`receptionFoundLine`, GPT Sol's F3 on plan 261020n),
      the chip's number. It and the foot lines are different facts: **what was
      kept**, and **pages each search returned**, each naming its own search. A
-     visitor's debate keeps `searchedAt` and nothing else of provenance
+     visitor's Reception artefact keeps `searchedAt` and nothing else of provenance
      (src/public-types.ts). */
   const made = owner?.reception ?? null;
   /* The owner's *Cited by* is on screen with or without a stored search, so
@@ -1594,12 +1594,12 @@ export function ReceptionAndClaimsPanel({
       )}
 
       {/* **Before a search is stored: Cited by, on its own.** Outside the
-          `debate && ready` block on purpose (GPT Sol's F8): the list is free and
+          `reception && ready` block on purpose (GPT Sol's F8): the list is free and
           is the fastest answer to "has anyone cited this", so it must not wait
           for a paid search, and it is not a control that starts one. */}
       {!(reception && ready) && citedBy && <div className="rcp-scroll">{citedBy}</div>}
 
-      {/* **In Claims, only for an older search's rows**: a debate searched since
+      {/* **In Claims, only for an older search's rows**: a search run since
           `debate/7` has none, and its stale banner is about Reception. */}
       {reception && ready && (view === "reception" || !claimsNotRun) && (
         <>
@@ -1611,7 +1611,7 @@ export function ReceptionAndClaimsPanel({
               `searchedAt`, said below in its own words, and a year-old search
               on an unchanged article is not stale — it is dated, which is a
               thing a reader can weigh for themselves. src/types.ts §
-              `Debate.searchedAt`. */}
+              `Reception.searchedAt`. */}
           <StaleNotice notice={staleNotice} action={run("Search again", true)}>
             The article has changed since this search ran, so some of these may be answering
             something the piece no longer says.
@@ -1676,7 +1676,7 @@ export function ReceptionAndClaimsPanel({
                 otherwise *asked and failed* looks exactly like *searched before
                 threads existed* and like *nothing shared* (GPT Sol's review of
                 260930j, F1). The rows are unaffected, and the line says that
-                too. `too-few` and an older debate draw nothing: there, nothing
+                too. `too-few` and an older search draw nothing: there, nothing
                 was asked. */}
             {synthesis?.kind === "failed" && <p className="rcp-thread-failed">{RECEPTION_THREADS_FAILED}</p>}
 
@@ -1724,10 +1724,10 @@ export function ReceptionAndClaimsPanel({
             ) : (
               <>
                 {/* **An older search's claims, under their own heading** — a
-                    debate stored before `debate/7`, whose press picked three or
+                    search stored before `debate/7`, whose press picked three or
                     four claims by itself. Asked of the stored rows, so the
                     heading stays when the bar or a thread hides them all. A
-                    debate searched since has none, and its empty sentence is
+                    search run since has none, and its empty sentence is
                     above. */}
                 {!claimsNotRun && claimRows.length > 0 && (
                   <h3 className="rcp-group-head">{SOURCES_CLAIMS_EARLIER}</h3>
@@ -2316,7 +2316,7 @@ function Rows({
   keyRows,
 }: {
   rows: readonly DrawnRow[];
-  /** Each key source's reason, by row id — empty for an older debate. */
+  /** Each key source's reason, by row id — empty for an older search. */
   keyRows: ReadonlyMap<string, ReceptionKeySource>;
 }) {
   return (

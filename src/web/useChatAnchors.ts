@@ -113,6 +113,15 @@ export interface ChatAnchorsApi {
    * failure leaves the list as it was.
    */
   refresh(): void;
+  /**
+   * Has an answer from the server named this conversation? **Being in
+   * `summaries` does not say so**: `add` puts a row there at the press, before
+   * the question is accepted. Ask this before forgetting anything that is kept
+   * only until the server has it (Reader.tsx § the clean-up by
+   * `reopenItemChat`; plan 261227f). Every answer that lands makes a new
+   * `summaries`, so an effect on that array sees each change.
+   */
+  isStored(threadId: string): boolean;
   error: string | null;
 }
 
@@ -595,5 +604,7 @@ export function useChatAnchors(slug: string): ChatAnchorsApi {
     });
   }, [slug]);
 
-  return { summaries, loaded, add, drop, rename, touch, refresh, error };
+  const isStored = useCallback((threadId: string) => confirmed.current.has(threadId), []);
+
+  return { summaries, loaded, add, drop, rename, touch, refresh, isStored, error };
 }

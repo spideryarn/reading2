@@ -13,20 +13,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { recordSpend } from "../src/ai-spend.js";
-import { INVESTIGATE_SYSTEM, investigateRequest } from "../src/citation-investigate.js";
 import type { DigFindings } from "../src/dig-deeper.js";
 import { explainStream } from "../src/explain.js";
 import type { Block, Meta } from "../src/types.js";
-import { acceptCitation, acceptExplain } from "../evals/dig-deeper/accept.js";
+import { acceptExplain } from "../evals/dig-deeper/accept.js";
 import { answerKey, cellRequests, serverToolFeesUpperBound, totalReportedWebSearches } from "../evals/dig-deeper/answer.js";
 import {
   ARMS,
   EXPLAIN_FROZEN_RESEARCH,
   EXPLAIN_WEB_RESEARCH,
   EXPLAIN_SEARCH_AGAIN,
-  INVESTIGATE_HAS_WEB_TOOL,
-  INVESTIGATE_SEARCH_AGAIN,
-  INVESTIGATE_WHAT_TO_SEARCH,
   NO_MORE_SEARCH,
   armById,
   isolatedRequest,
@@ -41,7 +37,7 @@ import { decodeScores, JUDGE_SYSTEM, judgeArticlePart, judgeRequest, judgementIs
 import { assertJudgeRequestFits, judgeById } from "../evals/dig-deeper/judges.js";
 import { expectedSlots, manifestIntegrityIssues, type Manifest } from "../evals/dig-deeper/manifest.js";
 import { orderForCache } from "../evals/dig-deeper/preflight.js";
-import { acceptability, bootstrapByExample, cacheStateOf, citationRepeatSkipsLookup, frontier, judgeStability, positionBias, probeResultFor, reconstructCold } from "../evals/dig-deeper/report.js";
+import { acceptability, bootstrapByExample, cacheStateOf, frontier, judgeStability, positionBias, probeResultFor, reconstructCold } from "../evals/dig-deeper/report.js";
 import { EXAMPLES, type Example, exampleById } from "../evals/dig-deeper/examples.js";
 
 const seen = vi.hoisted(() => ({ calls: [] as Array<{ job: unknown; body: unknown }> }));
@@ -105,23 +101,10 @@ function explainCapture(entry: "glossary" | "comment"): Capture {
     articleSha256: "x",
     production: { job: "dig-deeper", request: productionExplainRequest(meta, blocks, "spya-k3m9qt", "Alpha", FINDINGS) },
     findings: FINDINGS,
-    timings: { searchMs: 0, lookupMs: null, paperMs: null, passagesMs: null },
+    timings: { searchMs: 0 },
     shared: [],
   };
 }
-
-const CONTEXT = {
-  title: "The Work",
-  authors: "Someone",
-  year: "1950",
-  reference: null,
-  url: "https://scholar.example/q",
-  linkFrom: "search" as const,
-  why: "background",
-  passages: ["Alpha is the first letter, said the author."],
-};
-const citationProduction = () =>
-  investigateRequest({ meta, blocks, context: CONTEXT, profile: null, matched: null, paper: null, findings: FINDINGS, model: MODEL });
 
 beforeEach(() => {
   process.env.OPENROUTER_API_KEY = "test-key";
@@ -144,7 +127,7 @@ describe("an arm's request is production's with only the declared fields changed
 
   it("explain: model and tools change, the search-again sentence is replaced, nothing else moves", () => {
     const prod = productionExplainRequest(meta, blocks, "spya-k3m9qt", "Alpha", FINDINGS);
-    const arm = isolatedRequest(prod, "comment", "openai/gpt-6-luna");
+    const arm = isolatedRequest(prod, "openai/gpt-6-luna");
     expect(Object.keys(arm).sort()).toEqual(Object.keys(prod).filter((k) => k !== "tools").sort());
     expect(arm.model).toBe("openai/gpt-6-luna");
     expect(arm.max_tokens).toBe(prod.max_tokens);
@@ -165,28 +148,15 @@ describe("an arm's request is production's with only the declared fields changed
     expect(arm.messages).toEqual(expected);
   });
 
-  it("citations: the sentence in DIG_INVESTIGATE and the What to search section are both replaced", () => {
-    const prod = citationProduction();
-    expect(INVESTIGATE_SYSTEM).toContain(INVESTIGATE_WHAT_TO_SEARCH);
-    expect(INVESTIGATE_SYSTEM).toContain(INVESTIGATE_HAS_WEB_TOOL);
-    const arm = isolatedRequest(prod, "citation", "x-ai/grok-4.7");
-    expect(systemText(arm)).not.toContain(INVESTIGATE_WHAT_TO_SEARCH);
-    expect(systemText(arm)).not.toContain(INVESTIGATE_HAS_WEB_TOOL);
-    expect(systemText(arm)).toContain(NO_MORE_SEARCH);
-    expect(lastPartText(prod)).toContain(INVESTIGATE_SEARCH_AGAIN);
-    expect(lastPartText(arm)).toBe(lastPartText(prod).replace(INVESTIGATE_SEARCH_AGAIN, NO_MORE_SEARCH));
-    expect("tools" in arm).toBe(false);
-  });
-
   it("refuses to edit a prompt whose sentence is not there, rather than sending it unedited", () => {
     const prod = productionExplainRequest(meta, blocks, "spya-k3m9qt", "Alpha", null as unknown as DigFindings);
-    expect(() => isolatedRequest(prod, "comment", "openai/gpt-6-luna")).toThrow(/not there/);
+    expect(() => isolatedRequest(prod, "openai/gpt-6-luna")).toThrow(/not there/);
   });
 
   it("the check's base is the Opus arm's own request, so it reads the Opus prefix", () => {
     const cap = explainCapture("comment");
-    const [draft, base] = cellRequests({ capture: cap, arm: armById("luna+check"), ceiling: 4_000, mode: "isolated", article: { meta, blocks } });
-    const [opus] = cellRequests({ capture: cap, arm: armById("opus"), ceiling: 4_000, mode: "isolated", article: { meta, blocks } });
+    const [draft, base] = cellRequests({ capture: cap, arm: armById("luna+check"), ceiling: 4_000, mode: "isolated" });
+    const [opus] = cellRequests({ capture: cap, arm: armById("opus"), ceiling: 4_000, mode: "isolated" });
     expect(draft?.request.model).toBe("openai/gpt-6-luna");
     expect(draft?.job).toBe("eval");
     expect(base?.request).toEqual(opus?.request);
@@ -195,7 +165,7 @@ describe("an arm's request is production's with only the declared fields changed
 
   it("puts an enforced tool-call ceiling on the production-shaped finalist and reserves every possible search", () => {
     const cap = explainCapture("comment");
-    const [call] = cellRequests({ capture: cap, arm: armById("sol"), ceiling: 4_000, mode: "production", article: { meta, blocks } });
+    const [call] = cellRequests({ capture: cap, arm: armById("sol"), ceiling: 4_000, mode: "production" });
     expect(call?.request.max_tool_calls).toBe(8);
     expect(serverToolFeesUpperBound(call?.request as never)).toBe(0.08);
   });
@@ -635,25 +605,13 @@ describe("the report's predeclared statistics", () => {
     expect(reconstructCold(call, 0.5)).toBeCloseTo(0.01 + (80 * (5 - 0.2)) / 1e6, 8);
   });
 
-  it("charges a repeated Citation lookup again after no-match, but not after an assessed result", () => {
-    const capture = explainCapture("comment");
-    const citation = (lookupRan: boolean, lookupOutcome: "found" | "no-match" | null, lookupState: "assessed" | "unreadable" | null): Capture => ({
-      ...capture,
-      entry: "citation",
-      citation: { context: CONTEXT, matched: null, lookupRan, lookupOutcome, lookupState, paperState: "no-address", paperRead: false, paperPassages: null },
-    });
-    expect(citationRepeatSkipsLookup(citation(true, "no-match", null))).toBe(false);
-    expect(citationRepeatSkipsLookup(citation(true, "found", "unreadable"))).toBe(false);
-    expect(citationRepeatSkipsLookup(citation(true, "found", "assessed"))).toBe(true);
-    expect(citationRepeatSkipsLookup(citation(false, null, null))).toBe(true);
-  });
 });
 
 /* Seen red: answerKey with the requests left out of the hash. */
 describe("a cell's key", () => {
   it("changes when the request does, and only then", () => {
     const cap = explainCapture("comment");
-    const inp = { capture: cap, arm: armById("sol"), ceiling: 4_000, mode: "isolated" as const, article: { meta, blocks } };
+    const inp = { capture: cap, arm: armById("sol"), ceiling: 4_000, mode: "isolated" as const };
     const k1 = answerKey(inp, "sha", "src");
     expect(answerKey(inp, "sha", "src")).toBe(k1);
     const changed: Capture = { ...cap, production: { ...cap.production, request: productionExplainRequest(meta, blocks, "spya-k3m9qt", "Alpha!", FINDINGS) } };
@@ -665,10 +623,7 @@ describe("a cell's key", () => {
   });
 });
 
-/* Seen red: acceptExplain skipping refuseUnfinished; acceptCitation with the
-   quote guard swapped for a pass-through. (Deleting only the per-delta stop was
-   NOT seen red: the guard's `end()` catches the same span, so that line is a
-   belt to the braces, not the guard.) */
+/* Seen red: acceptExplain skipping refuseUnfinished. */
 describe("each entry point's acceptance rule", () => {
   it("a glossary press refuses a truncated answer; a comment keeps it", () => {
     expect(acceptExplain("glossary", "truncated", "half an answer").delivered).toBe(false);
@@ -681,17 +636,6 @@ describe("each entry point's acceptance rule", () => {
       expect(acceptExplain("comment", kind, "text").delivered).toBe(false);
     }
     expect(acceptExplain("comment", "finished", "   ").delivered).toBe(false);
-  });
-  const input = { blocks, context: CONTEXT, matched: null, findings: FINDINGS, ownEvidence: [], paperRead: false };
-  it("Citations runs the quote guard", () => {
-    expect(acceptCitation("finished", ["The work is about ", "“a thing nobody wrote”", " and more."], input).delivered).toBe(false);
-    expect(acceptCitation("finished", ["Does it back the claim?\nYes, plainly."], input).delivered).toBe(true);
-  });
-  it("Citations keeps only finished, and refuses an answer with nothing read", () => {
-    expect(acceptCitation("truncated", ["Fine prose."], input).delivered).toBe(false);
-    expect(acceptCitation("unknown-finish-reason", ["Fine prose."], input).delivered).toBe(false);
-    expect(acceptCitation("finished", ["Fine prose."], { ...input, findings: { ...FINDINGS, sources: [] } }).delivered).toBe(false);
-    expect(acceptCitation("finished", ["Fine prose."], { ...input, findings: { ...FINDINGS, sources: [] }, paperRead: true }).delivered).toBe(true);
   });
 });
 

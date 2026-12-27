@@ -142,10 +142,6 @@ for that.
   relevance was scored but influence has no usable score, the row says *influence unknown*. Older
   lists keep their numbers, including low scores that could mean the model did not know the work,
   until regenerated from Metadata.
-- A row’s influence bar marked *from the web* was read from a web page about the work by an
-  earlier web search on that row; point at those words, or tap them, to see the site, the day and
-  the page’s own words. It is an AI estimate from web evidence, not a citation count, and the page’s
-  words may be about something else on that page.
 - Some rows also say something like *cited 357 times · Crossref*. That one is a real count, not the
   model’s view: Crossref is the registry that issues most DOIs, and where the article gives a DOI
   that Crossref holds, this is its own number for the work. Point at the words, or tap them, for the
@@ -158,8 +154,7 @@ for that.
 - The **chat icon** opens a new conversation in [Chat](/help/mode-chat) and asks a question about
   the work straight away, with the work named; if one exists, it reopens that instead. Chat can search the web and your library to answer,
   and you can go back and forth. It is on the row, and on the card you get by pointing at a
-  citation in the text. A longer reading kept on a row from before (once made by a button called
-  **Dig deeper**, which has gone) is still shown there. Once you have asked, the button becomes a
+  citation in the text. Once you have asked, the button becomes a
   line with the chat's short summary; press it to open that conversation again beside
   Bibliography. The conversation is also in Chat’s list, marked *Bibliography* beside Sources’ icon. Only
   whoever added the article has this.

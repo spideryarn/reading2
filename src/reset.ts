@@ -71,7 +71,7 @@ export function extraColumns(): { step: ExtraStep; column: WholeColumn }[] {
  */
 export async function extrasPresent(slug: string): Promise<ExtraStep[]> {
   const columns = extraColumns();
-  /* `is not null` per column rather than the columns: a debate or an
+  /* `is not null` per column rather than the columns: a Reception list or an
      illustrated brief is a large document, and all this asks is whether it is
      there. */
   const [row] = await getDb()

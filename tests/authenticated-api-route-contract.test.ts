@@ -840,15 +840,6 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     witnesses: ["/api/bibliography/w1"],
   },
   {
-    match: {
-      kind: "regex",
-      source: "^\\/api\\/bibliography\\/([\\w.%-]+)\\/([\\w.%-]+)\\/investigate$",
-      flags: "",
-    },
-    methods: ["POST"],
-    witnesses: ["/api/bibliography/w1/w2/investigate"],
-  },
-  {
     /* A web note for one cited work (plan 261018o stage 2). */
     match: {
       kind: "regex",
@@ -1232,8 +1223,9 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
    added Skim briefs (plan 261027d); 140 with the mockups' list, one and
    image (plan 261028b); 141 with Explanations' owner read (plan 261028c);
    142 with the sources digest's owner read (plan 261030b);
-   137 with plan 261009w's five old paths gone with its contract (plan 261227b). */
-const EXPECTED_MATCHER_COUNT = 137;
+   137 with plan 261009w's five old paths gone with its contract (plan 261227b);
+   136 with Bibliography's Dig deeper gone (plan 261227e). */
+const EXPECTED_MATCHER_COUNT = 136;
 /* 115 since its three verbs, each a guard; 116 with the suggestions' one; 117
    with the admin's earlier feedback; 118 with their replies to questions; 119
    with the Help pages' chatbot; 120 with Hidden text's Opus check; 121 with the
@@ -1262,8 +1254,9 @@ const EXPECTED_MATCHER_COUNT = 137;
    briefs' six (plan 261027d); 174 with the mockups' three GETs (plan
    261028b); 175 with Explanations' owner read (plan 261028c); 176 with the
    sources digest's owner read (plan 261030b); 170 with plan 261009w's six
-   old-path rows gone with its contract (plan 261227b). */
-const EXPECTED_GUARD_COUNT = 170;
+   old-path rows gone with its contract (plan 261227b); 169 with
+   Bibliography's Dig deeper gone (plan 261227e). */
+const EXPECTED_GUARD_COUNT = 169;
 
 /* ------------------------------------------------------------- the source read */
 
@@ -2563,8 +2556,6 @@ describe("the authenticated API's route contract", () => {
         "GET regex /^\\/api\\/related-work\\/([\\w.%-]+)$/",
         "POST regex /^\\/api\\/related-work\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/bibliography\\/([\\w.%-]+)$/",
-        // Bibliography's Investigate, 260930a (Find it, its sibling POST, went 2026-10-04)
-        "POST regex /^\\/api\\/bibliography\\/([\\w.%-]+)\\/([\\w.%-]+)\\/investigate$/",
         // a cited work's web note, 261018o
         "POST regex /^\\/api\\/bibliography\\/([\\w.%-]+)\\/([\\w.%-]+)\\/web-note$/",
         "POST regex /^\\/api\\/source-guess\\/([\\w.%-]+)$/",

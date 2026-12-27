@@ -90,7 +90,7 @@ export function threadsWithin(threads: readonly Thread[], stored: readonly { id:
 }
 
 /**
- * The thread the address names, or `null` — including for an id this debate
+ * The thread the address names, or `null` — including for an id this search
  * does not have (a link from before a re-run), which reads as *no filter*
  * rather than as an empty list. Handed a sub-mode's own threads
  * (`threadsWithin`), it answers `null` for one with no stored row there too.
