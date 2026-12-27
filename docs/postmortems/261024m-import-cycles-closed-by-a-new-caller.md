@@ -63,8 +63,9 @@ the layering.
    and would have caught both commits. The cheapest way is to make it a step of
    `scripts/typecheck.ts`, so the command sessions already run covers it. The alternative is a
    line in CLAUDE.md's *Before you call it finished*. That is a rule-doc edit, so it is Greg's to
-   approve, and a sentence is a weaker guard than a step. **Proposed, not done**: it changes what
-   a gate command does, which is Greg's call.
+   approve, and a sentence is a weaker guard than a step. **Done 2026-12-27**, with
+   Greg's yes ([plan](../plans/261227c-typecheck-refuses-import-loops.md)); it had waited because it
+   changes what a gate command does.
 2. **A lazy `import()` is still an edge.** This is now in the comment at the site (`situateStep`);
    `read-article.ts`'s header records the other loop and the layering that prevents it. Free,
    but only seen by someone who reads those files.

@@ -9,7 +9,7 @@ several tools that look perfect for this repo and are quietly wrong about it.
 npm run check          # everything below, gates first — MINUTES, not seconds; see the note under it
 npm run check -- --offline   # the same, minus the database suites — NOT the real gate
 npm run knip           # unused files, exports, dependencies
-npm run cycles         # import cycles
+npm run cycles         # import cycles, on their own; `npm run typecheck` asks this too
 npm run lint:hook-deps # React hooks whose dependency list is wrong
 npm run lint:promises  # promises nobody awaits or handles
 npm run check:conflicts # unresolved merge conflicts in tracked files
@@ -59,7 +59,7 @@ That single fact is why the list below is so short, and why two obvious names ar
 | Tool | What it finds | Gate? |
 |---|---|---|
 | **[Knip](https://knip.dev) 6.32.2** (`npm run knip`) | unused **files**, **exports**, **dependencies** | advisory |
-| **Biome `noImportCycles`** (`npm run cycles`) | import cycles | **gate** |
+| **Biome `noImportCycles`** (`npm run cycles`) | import cycles | **gate**, inside `npm run typecheck` |
 | **Biome `useExhaustiveDependencies`** (`npm run lint:hook-deps`) | a React hook whose dependency list does not match what it reads | **gate** |
 | **Biome `noFloatingPromises`** (`npm run lint:promises`) | a promise nobody awaits, handles or marks `void` | **gate** |
 | **[`conflict-markers.ts`](../../scripts/conflict-markers.ts)** (`npm run check:conflicts`) | unresolved merge conflicts in tracked files | **gate** |
@@ -121,6 +121,10 @@ harmless.
 There are **zero** import cycles, confirmed independently by four tools, which is exactly why this
 one gates: it is green, so a failure means something is newly wrong today. Biome parses with its own
 parser, so it is untouched by the TypeScript 7 problem, and it checks the whole tree in seconds.
+
+Since 2026-12-27 it runs inside `npm run typecheck`, so `npm run check` has no `cycles` row: a loop
+shows as `typecheck FAILED` with the files named above it
+([typechecking.md § Import loops](typechecking.md#import-loops)).
 
 It was **proved red against a two-file fixture before being switched on**. A check nobody has watched
 fail is not yet a check — [silent-success.md](../reusable/silent-success.md).
