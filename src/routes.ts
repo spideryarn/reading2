@@ -474,7 +474,7 @@ import { placeQuoteInBlock } from "./quote-in-block.js";
 import { processSingleton } from "./process-state.js";
 import { captureFailure, setMonitoringUser, setMonitoringViewAs } from "./monitoring.js";
 import { DEFAULT_INGEST_STEPS, isStepName, type StepName } from "./pipeline.js";
-import { currentStepName, previousClientStepName } from "./step-order.js";
+import { currentStepName } from "./step-order.js";
 import { hashProfile, normaliseProfileText, profileIsStale, renderProfile } from "./profile.js";
 import { type GuideExperience, experienceOf } from "./guide.js";
 import { panelRunKind } from "./glossary.js";
@@ -590,7 +590,6 @@ import {
   SITUATE_OVERVIEW_ID,
   SOURCES_DIGEST_ITEM_ID,
   SUMMARY_ITEM_ID,
-  currentOriginMode,
   sameAnchor,
   sameOrigin,
   THREAD_KINDS,
@@ -2451,11 +2450,9 @@ async function streamTermLookup(slug: string, termId: string, res: ServerRespons
  */
 /**
  * **A Bibliography as `GET /api/bibliography/:slug` answers it**, once the
- * route has read it — and, for one deploy, the old `GET /api/citations/:slug`
- * (plan 261009w), which renames the envelope's one key. Each route calls
- * `orNullWhenNotMadeYet` itself, around the read alone, because
- * tests/api-fetch-offline.test.ts takes its inventory of those calls route by
- * route.
+ * route has read it. The route calls `orNullWhenNotMadeYet` itself, around
+ * the read alone, because tests/api-fetch-offline.test.ts takes its inventory
+ * of those calls route by route.
  *
  * **No `withProfileChanged`**, for `timeline`'s reason: this artefact is not
  * written for a profile, so there is no third staleness fact.
@@ -5602,13 +5599,7 @@ function parseAnchor(anchor: unknown): ChatAnchor | undefined {
 function parseOrigin(origin: unknown): ThreadOrigin | undefined {
   if (origin === undefined || origin === null) return undefined;
   if (typeof origin !== "object") throw httpError(400, "origin must be an object");
-  const { mode: asSent, blockId, quote, lens } = origin as Record<string, unknown>;
-  /* A tab loaded before 2026-10-09 sends a cited work's origin as
-     `citations`, read as `bibliography`, and a claim's or a lens's as
-     `debate`, read by its shape as `sources-claims` or `reception`; each is
-     stored under the new word (plan 261009w F1; `currentOriginMode`, which a
-     stored row is read through too). */
-  const mode = currentOriginMode(asSent, lens);
+  const { mode, blockId, quote, lens } = origin as Record<string, unknown>;
   const built = ORIGIN_MODES.find((m) => m === mode);
   if (built === undefined) {
     throw httpError(400, `origin.mode must be one of: ${ORIGIN_MODES.join(", ")}`);
@@ -5624,8 +5615,7 @@ function parseOrigin(origin: unknown): ThreadOrigin | undefined {
       return { mode: built, lens: parseLens(lens) };
     }
     case "sources-claims": {
-      /* A claim. `currentOriginMode` sent an old `debate` body with a lens to
-         the arm above, so a lens here is a new-word body that mixed the two. */
+      /* A claim. A body that also carries a lens has mixed the two. */
       if (lens !== undefined) {
         throw httpError(400, "origin is a lens or a claim (blockId and quote), not both");
       }
@@ -8377,24 +8367,6 @@ function publicJob(job: Job): Omit<Job, "profile" | "ownerId" | "illustrationNot
 }
 
 /**
- * The job list as the immediately previous browser reads it. Its hooks match a
- * job by exact step name, so accepting an old POST name is not enough: without
- * this response alias the job runs but its old panel loses the progress row.
- * The current browser canonicalises this list in `jobEngine`; remove both
- * halves with the one-deploy route aliases (plan 261009w's contract item).
- */
-function jobForPreviousClient(job: Job) {
-  const current = publicJob(job);
-  return {
-    ...current,
-    steps: current.steps.map((step) => ({ ...step, name: previousClientStepName(step.name) })),
-    ...(current.reset
-      ? { reset: { ...current.reset, regenerate: current.reset.regenerate.map(previousClientStepName) } }
-      : {}),
-  };
-}
-
-/**
  * Which model writes what — a read of the table in src/models.ts, nothing more.
  *
  * A route rather than an import, and that is the whole reason it exists. The
@@ -10471,9 +10443,6 @@ const REFEREE_PROMISES_PATTERN = /^\/api\/referee\/promises\/([\w.%-]+)$/;
 /* Claims' reader claim checks (plan 261008i § 3): GET lists them, POST makes
    one. One pattern for both rows, as Promises above. */
 const SOURCES_CLAIM_CHECKS_PATTERN = /^\/api\/sources-claims\/([\w.%-]+)\/checks$/;
-/* The checks' path until 2026-10-09, for one deploy — removed by the contract,
-   plan 261009w (the old GET and POST below). */
-const OLD_DEBATE_CLAIM_CHECKS_PATTERN = /^\/api\/debate-claims\/([\w.%-]+)\/checks$/;
 const REFEREE_HIDDEN_CHECK_PATTERN = /^\/api\/referee\/hidden-check\/([\w.%-]+)$/;
 /* Search: the runs of one article, and one run of one article. Two rows apiece,
    so both are named here rather than spelled into the rows twice. */
@@ -12994,24 +12963,6 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     },
   },
 
-  /* **The old path, for one deploy** — removed by the contract, plan 261009w.
-     The list's route was `/api/debate-claims/:slug` until 2026-10-09, and a
-     tab loaded before the rename still asks for it; a 404 there would tell
-     that reader the list was never made (the plan's F1). The envelope never
-     said the step's name (`claimList`, `stale`, `outdated`), so it is the same
-     read and the same body. tests/reception-old-names.test.ts. */
-  {
-    kind: "pattern",
-    method: "GET",
-    pattern: /^\/api\/debate-claims\/([\w.%-]+)$/,
-    article: "first-capture",
-    handler: async ({ request: { req, res } }, captures) => {
-      const found = await orNullWhenNotMadeYet({ req, res }, () => loadSourcesClaims(slugPart(captures, 1)));
-      if (!found) return;
-      send(res, 200, found);
-    },
-  },
-
   /* Sources › Claims' reader claim checks — plan 261008i § 3, `runSourcesClaimCheck`.
      **Owner-only, both of them**: every store read is owner-scoped, so somebody
      else's article is a 404, and there is no public twin — a check may hold
@@ -13043,32 +12994,6 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
       /* SSE on success; every refusal is JSON, before a header is written.
          `article: "first-capture"` because the call inside pays, and the
          ledger row must say which article. */
-      await runSourcesClaimCheck(slugPart(captures, 1), await readBody(req), res);
-    },
-  },
-
-  /* **The old paths, for one deploy** — removed by the contract, plan 261009w,
-     for the reason the old list GET above stays. The checks' envelope
-     (`{ checks }`) and the POST's frames never named the step, so both are the
-     same handlers under the path a tab loaded before the rename still asks. */
-  {
-    kind: "pattern",
-    method: "GET",
-    pattern: OLD_DEBATE_CLAIM_CHECKS_PATTERN,
-    article: "first-capture",
-    handler: async ({ request: { res } }, captures) => {
-      const slug = slugPart(captures, 1);
-      const checks = await sourcesClaimChecksStore.sweep(slug, (id) => checkingClaims.has(`${slug}/${id}`));
-      send(res, 200, { checks });
-    },
-  },
-
-  {
-    kind: "pattern",
-    method: "POST",
-    pattern: OLD_DEBATE_CLAIM_CHECKS_PATTERN,
-    article: "first-capture",
-    handler: async ({ request: { req, res } }, captures) => {
       await runSourcesClaimCheck(slugPart(captures, 1), await readBody(req), res);
     },
   },
@@ -13418,29 +13343,6 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     },
   },
 
-  /* **The old path, for one deploy** — removed by the contract, plan 261009w.
-     Reception's route was `/api/debate/:slug` until 2026-10-09, and a tab
-     loaded before the rename still asks for it; a 404 there would tell that
-     reader nobody had asked the web yet and offer to pay for it again (the
-     plan's F1). The same read, with the envelope the old hook reads
-     (`git show 6b0b64f78:src/web/useDebate.ts`): the top-level key `debate`
-     rather than `reception`, nothing else changed.
-     tests/reception-old-names.test.ts. */
-  {
-    kind: "pattern",
-    method: "GET",
-    pattern: /^\/api\/debate\/([\w.%-]+)$/,
-    article: "first-capture",
-    handler: async ({ request: { req, res } }, captures) => {
-      const found = await orNullWhenNotMadeYet({ req, res }, () =>
-        loadReception(slugPart(captures, 1)),
-      );
-      if (!found) return;
-      const { reception, ...rest } = found;
-      send(res, 200, { debate: reception, ...rest });
-    },
-  },
-
   /**
    * **The papers that cite this article, from OpenAlex** — Reception's *Cited
    * by*. src/citation-index.ts,
@@ -13561,7 +13463,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
      only, and no DELETE, for the reason `ideas`, `timeline` and `debate` have
      none: the step replaces, so finding them again is
      POST /api/jobs { slug, steps: ["bibliography"] }. This route never spends.
-     The matching is `bibliographyForRoute` above, shared with the old path.
+     The matching is `bibliographyForRoute` above.
      No list yet is `200 null` to a client that asks — `orNullWhenNotMadeYet`,
      around the read alone and not the matching. */
   {
@@ -13574,27 +13476,6 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
       const slug = slugPart(captures, 1);
       const found = await orNullWhenNotMadeYet({ req, res }, () => loadBibliography(slug));
       if (found) send(res, 200, await bibliographyForRoute(slug, found));
-    },
-  },
-
-  /* **The old path, for one deploy** — removed by the contract, plan 261009w.
-     Bibliography's route was `/api/citations/:slug` until 2026-10-09, and a
-     tab loaded before the rename still asks for it; a 404 there would tell
-     that reader the list was never made and offer to make it again (the
-     plan's F1). The same read, with the envelope the old hook reads: the
-     top-level key `citations` rather than `bibliography`, nothing else
-     changed. tests/bibliography-old-names.test.ts. */
-  {
-    kind: "pattern",
-    method: "GET",
-    pattern: /^\/api\/citations\/([\w.%-]+)$/,
-    article: "first-capture",
-    handler: async ({ request: { req, res } }, captures) => {
-      const slug = slugPart(captures, 1);
-      const found = await orNullWhenNotMadeYet({ req, res }, () => loadBibliography(slug));
-      if (!found) return;
-      const { bibliography, ...rest } = await bibliographyForRoute(slug, found);
-      send(res, 200, { citations: bibliography, ...rest });
     },
   },
 
@@ -13631,20 +13512,6 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     article: "first-capture",
     handler: async ({ request: { res } }, captures) => {
       await streamCitationWebNote(slugPart(captures, 1), slugPart(captures, 2), res);
-    },
-  },
-
-  /* **The old path, for one deploy** — removed by the contract, plan 261009w,
-     for the reason the old GET above stays. The stream's frames are the same
-     under either path, so nothing is translated. */
-  {
-    kind: "pattern",
-    method: "POST",
-    pattern: /^\/api\/citations\/([\w.%-]+)\/([\w.%-]+)\/investigate$/,
-    article: "first-capture",
-    handler: async ({ request: { res } }, captures) => {
-      const at = slugPart(captures, 1);
-      await streamCitationInvestigation(at, slugPart(captures, 2), res);
     },
   },
 
@@ -14787,7 +14654,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
     article: "none",
     viewAs: "read",
     handler: async ({ request: { res } }) => {
-      send(res, 200, { jobs: (await listJobs()).map(jobForPreviousClient) });
+      send(res, 200, { jobs: (await listJobs()).map(publicJob) });
     },
   },
 

@@ -4679,8 +4679,7 @@ export type ChatAnchor =
  * an angle the reader typed to look at the debate from, beside its claims, and
  * both said `mode: "debate"`. Plan 261009w split that word by the sub-mode
  * each serves: a claim is `sources-claims` (Sources › Claims), a lens
- * `reception` (Sources › Reception). A row or a tab that still says `debate`
- * is read by its shape (`currentOriginMode`). `isLensOrigin` and
+ * `reception` (Sources › Reception). `isLensOrigin` and
  * `isClaimOrigin` still answer; a claim never equals a lens (`sameOrigin`).
  *
  * Set on the turn that creates the thread and never again, like `anchor`.
@@ -4725,7 +4724,7 @@ export type GlossaryOrigin = { mode: "glossary"; itemId: string; quote: string }
 /**
  * One work the article cites: its id, and its title when the chat started.
  * `GlossaryOrigin`'s rules. Its mode was `citations` until 2026-10-09 (plan
- * 261009w): `RETIRED_ORIGIN_MODES` reads that word as this one.
+ * 261009w).
  */
 export type BibliographyOrigin = { mode: "bibliography"; itemId: string; quote: string };
 
@@ -4971,35 +4970,6 @@ export const ORIGIN_MODES = [
   "sources-digest",
   "summary",
 ] as const satisfies readonly ThreadOrigin["mode"][];
-
-/**
- * **An origin mode's old word, and the mode it is now.** A chat started from a
- * cited work was stored with `origin_mode = 'citations'` until 2026-10-09 (plan
- * 261009w), and a tab loaded before that still sends it. The rows are not
- * rewritten until the contract migration, so both readers translate through
- * here: `originFromColumns` (src/thread-origin.ts) for a stored row, and the
- * chat route's `parseOrigin` (src/routes.ts) for a request. Nothing writes an
- * old word. The read may stay after the contract, as `RETIRED_STEPS` does.
- *
- * `debate` is the other old word, and it is not in this table because it
- * became two modes, not one: a claim and a lens both said `debate` until the
- * same day. `currentOriginMode` reads it by its shape — with a lens it is
- * `reception`, otherwise `sources-claims` — and the shape checks that follow
- * refuse anything that is neither.
- */
-export const RETIRED_ORIGIN_MODES: Readonly<Record<string, (typeof ORIGIN_MODES)[number]>> = {
-  citations: "bibliography",
-};
-
-/**
- * A retired origin mode's successor, or the value as it came. `lens` is the
- * origin's lens as sent or stored (absent or null for none), which is what
- * tells an old `debate` lens from an old `debate` claim.
- */
-export function currentOriginMode(mode: unknown, lens: unknown): unknown {
-  if (mode === "debate") return lens === undefined || lens === null ? "sources-claims" : "reception";
-  return typeof mode === "string" && Object.hasOwn(RETIRED_ORIGIN_MODES, mode) ? RETIRED_ORIGIN_MODES[mode] : mode;
-}
 
 /**
  * Are these the same anchor? What the route's 409 and `withTurn`'s refusal

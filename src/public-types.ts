@@ -268,27 +268,6 @@ export interface PublicArticle extends PublicArtefactSet {
   tree: Tree;
   arc?: Arc;
   /**
-   * **`bibliography` above under its old key, for one deploy** — the same
-   * object, never a different list. Bibliography's payload key was
-   * `citations` until 2026-10-09; a public tab loaded before the rename reads
-   * that one, and must not be told the list is gone (plan 261009w, F1).
-   * Nothing in this tree reads it. **Removed by the contract**, the plan's
-   * Overseer queue item, with the test in
-   * tests/public-dto-owner-only-fields.test.ts that holds it equal.
-   */
-  citations?: PublicBibliography;
-  /**
-   * **`reception` and `sourcesClaims` under their old keys, for one deploy** —
-   * the same objects. Reception's payload key was `debate` and the claims
-   * list's `debateClaims` until 2026-10-09; a public tab loaded before the
-   * rename reads those, and must not be told the search or the list is gone
-   * (plan 261009w, F1). Nothing in this tree reads them. **Removed by the
-   * contract**, with the test in tests/public-dto-owner-only-fields.test.ts
-   * that holds them equal.
-   */
-  debate?: PublicReception;
-  debateClaims?: PublicSourcesClaimList;
-  /**
    * **The owner's comments — a required array, unlike every artefact above.**
    *
    * The optional keys in `PublicArtefactSet` answer *did anybody build one of

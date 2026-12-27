@@ -19,10 +19,13 @@ reader's claim check's job `sources-claim-check` (was `debate-check`) and its ta
 chat origins `reception` (a lens) and `sources-claims` (a claim), which were both `debate`, and
 `SPIDERYARN_RECEPTION_MODEL`. **What kept `debate`**, on purpose: the prompt version tags
 (`debate/7`, `debate-claims/1`, `debate-check/1`), the fence word the model answers in, a hash
-namespace, the fields inside the stored artefacts, the prompts' English and Greg's words. Until the
-contract migration the old columns, step names, table name (a view), routes, origin word and rate
-bucket are still accepted beside the new ones, so a tab or a worker from before the deploy keeps
-working; the plan's § The database says what each alias is and what removes it.
+namespace, the fields inside the stored artefacts, the prompts' English and Greg's words. For one
+deploy the old columns, step names, table name (a view), routes, origin word and rate bucket were
+accepted beside the new ones; the contract
+([261227b](../plans/261227b-finish-the-sources-rename-drop-the-old-columns.md)) removed them, and rewrote the stored chat origins
+and rate rows.
+An old step name a client sends, and the ledger's old rows, are still read as the new
+(`RETIRED_STEPS`, `currentLedgerName`).
 
 Reception is what the rest of the web says about this piece. Claims starts with claims extracted
 from the article, then shows sources from checks the reader asks for and claim sources preserved

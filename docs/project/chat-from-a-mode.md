@@ -195,11 +195,10 @@ In the order you would do them:
    what is missing. Miss it and the first press gets a 400 from the route.
 3. **`sameOrigin`**, same file: how the item finds its chat again. **Loud** (`never`).
 4. **The database.** [`src/db/schema.ts`](../../src/db/schema.ts) § `chat_threads_origin_mode`
-   lists the allowed words (today `debate`, `reception`, `sources-claims`, `summary`, `glossary`,
-   `bibliography`, `ideas`, `quiz`, `cite-check`, `situate`, `sources-digest`, and `citations`, Bibliography's word
-   until 2026-10-09, still admitted until plan 261009w's contract migration). **Loud**:
+   lists the allowed words (today `reception`, `sources-claims`, `summary`, `glossary`,
+   `bibliography`, `ideas`, `quiz`, `cite-check`, `situate`, `sources-digest`). **Loud**:
    a word not listed is refused on insert, which the reader sees as a failed first question.
-   `chat_threads_origin_item` names `glossary`, `bibliography` (and `citations`), `ideas`,
+   `chat_threads_origin_item` names `glossary`, `bibliography`, `ideas`,
    `situate`, `sources-digest` and `summary` one by one. **Silent**: a new
    id-shaped mode left out of it may store half a shape, which then reads back as no origin
    (step 5). Both are a migration: [database.md § A new migration, in five lines](database.md#a-new-migration-in-five-lines);
@@ -208,8 +207,7 @@ In the order you would do them:
    `chat_threads_origin_summary`).
 5. **The columns, both ways.** [`src/thread-origin.ts`](../../src/thread-origin.ts).
    `originColumns` is **loud** (`never`). **`originFromColumns` is silent, and this is the one to
-   remember**: it reads a string out of the database, reads a retired word as its successor
-   (`RETIRED_ORIGIN_MODES` in src/types.ts), tests for each mode by hand, and returns no origin for anything else (the `return {}` near its end). Miss it
+   remember**: it reads a string out of the database, tests for each mode by hand, and returns no origin for anything else (the `return {}` near its end). Miss it
    and the chat is saved with its origin, reads back as a plain chat, and the item never shows its
    mark. Nothing fails. The export ([`src/store/export.ts`](../../src/store/export.ts)) and the
    test seeder call this file, so they need no edit and inherit the same hole. The check that

@@ -326,11 +326,6 @@ describe("the four refusals, each before anything runs", () => {
       ["GET", `/api/export/${slug}`],
       ["GET", `/api/export/${slug}/your-words`],
       ["GET", "/api/billing/usage"],
-      /* The old aliases, off by F8. */
-      ["GET", `/api/debate-claims/${slug}`],
-      ["GET", `/api/debate-claims/${slug}/checks`],
-      ["GET", `/api/debate/${slug}`],
-      ["GET", `/api/citations/${slug}`],
     ];
     const before = await pool.query("select count(*)::int as n from spideryarn.view_as_sessions");
     for (const [method, url] of refused) {

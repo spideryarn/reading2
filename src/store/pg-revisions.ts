@@ -136,8 +136,9 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * - `carry` — copied from the current published revision, and overwritten by
  *   whichever step owns it if that step runs.
  * - `mirror` — never copied, because a trigger keeps it equal to another
- *   column: a renamed column's old name during an expand and contract (plan
- *   261009w), which the pre-rename code may still be reading.
+ *   column: a renamed column's old name during an expand and contract, which
+ *   the pre-rename code may still be reading. None today; plan 261009w's
+ *   three went with its contract (plan 261227b).
  */
 export type RevisionColumnPolicy = "mint" | "derive" | "carry" | "mirror";
 
@@ -480,21 +481,6 @@ export const REVISION_CARRY_POLICY: Record<
      against the new article, so it is not passed off as current. Plan 261030b. */
   sourcesDigest: "carry",
 
-  /* ---- MIRROR: never copied; a trigger fills it -------------------------- */
-
-  /**
-   * **Bibliography's column before plan 261009w renamed it** (`citations`). The
-   * expand migration's trigger, `article_revisions_mirror_renamed`, keeps it
-   * equal to `bibliography` on every insert and update, so copying it as well
-   * would be a second writer of the same fact: the draft gets `bibliography`
-   * by `carry` above, and the trigger gives it this. Dropped by the contract
-   * migration, with this entry.
-   */
-  legacyCitations: "mirror",
-  /** Reception's column before plan 261009w (`debate`), mirrored the same way. */
-  legacyDebate: "mirror",
-  /** The claims list's column before plan 261009w (`debate_claims`), likewise. */
-  legacyDebateClaims: "mirror",
 };
 
 /**
@@ -3135,10 +3121,11 @@ export async function rebaseSharingDraftIn(
     STEP_RUN_CARRIED_COLUMNS.map((name) => sql.identifier(name)),
     sql`, `,
   );
-  /* With each one's retired spellings: during plan 261009w's expand and
-     contract, Bibliography's run has a `citations` twin kept equal by a
-     trigger, and excluding only the new name would compare that twin as a
-     non-sharing step's row and refuse the ordinary case. */
+  /* With each one's retired spellings: during an expand and contract rename
+     a renamed step's run has an old-named twin kept equal by a trigger (as
+     plan 261009w's had until its contract, plan 261227b), and excluding only
+     the new name would compare that twin as a non-sharing step's row and
+     refuse the ordinary case. */
   const runsOf = (id: string) => sql`
     select ${runColumns} from ${revisionStepRuns}
      where ${revisionStepRuns.revisionId} = ${id}::uuid

@@ -10,20 +10,19 @@
  * (plan 261009w § After GPT Sol's plan review, F6 and F8).
  *
  * So a read that wants the whole row selects `ACTIVE_REVISION_COLUMNS`, and
- * its row type is `ActiveRevisionRow`. The contract migration drops the
- * legacy columns and empties `LEGACY_REVISION_COLUMNS`; this file can then
- * stay, empty-handed, for the next rename.
+ * its row type is `ActiveRevisionRow`. A contract migration drops the legacy
+ * columns and empties `LEGACY_REVISION_COLUMNS`, and this file stays,
+ * empty-handed, for the next rename (as it is now, since plan 261227b).
  */
 import { getTableColumns } from "drizzle-orm";
 import { articleRevisions } from "../db/schema.js";
 
 /**
- * The retired names, as their `schema.ts` keys. `legacyCitations` is the
- * `citations` column, Bibliography's before 2026-10-09; `legacyDebate` and
- * `legacyDebateClaims` are `debate` and `debate_claims`, Reception's and the
- * claims list's before the same day. Dropped by the contract migration.
+ * The retired names, as their `schema.ts` keys. Empty: plan 261009w's three
+ * (`citations`, `debate`, `debate_claims`) were dropped by its contract, plan
+ * 261227b. The next expand and contract rename lists its old column here.
  */
-export const LEGACY_REVISION_COLUMNS = ["legacyCitations", "legacyDebate", "legacyDebateClaims"] as const;
+export const LEGACY_REVISION_COLUMNS = [] as const;
 
 export type LegacyRevisionColumn = (typeof LEGACY_REVISION_COLUMNS)[number];
 

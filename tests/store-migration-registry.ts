@@ -479,10 +479,8 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
      list written directly. No GoTrue and no bucket. */
   "tests/citation-web-notes-pg.test.ts": "private-postgres",
   "tests/citation-web-note-route.test.ts": "private-postgres",
-  /* Plan 261009w Stage 2: the expand migration against the old code's and the new code's statements. */
-  "tests/bibliography-expand-pg.test.ts": "private-postgres",
-  /* Plan 261009w Stage 3: the same for Reception, Claims and the claim-check table's view. */
-  "tests/reception-expand-pg.test.ts": "private-postgres",
+  /* Plan 261227b: the migration that finishes the Sources rename, replayed against history. */
+  "tests/sources-contract-migration.test.ts": "private-postgres",
   /* Plan 261011g: the old Referee Claims store's statements through the `referee_claims` view. */
   "tests/referee-promises-expand-pg.test.ts": "private-postgres",
   "tests/billing-admission.test.ts": "private-postgres",

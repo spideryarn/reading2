@@ -649,7 +649,8 @@ says `debate` as it was and the name it is now:
 **Where a mode's name is stored**
 
 - [`src/db/schema.ts`](../../src/db/schema.ts) § `articleRevisions` — the jsonb column named for
-  the mode (`debate`, now `reception`, with `legacyDebate` kept by trigger until the contract).
+  the mode (`debate`, now `reception`: an expand migration added the new column and a trigger kept
+  the old one equal for the deploy, and a contract migration dropped it — plans 261009w, 261227b).
   *Silent in the worst way:* `drizzle-kit generate` asks create-or-rename, and
   without a TTY it cannot take the answer —
   [database.md § That rename question needs a terminal](database.md#that-rename-question-needs-a-terminal-and-without-one-you-get-silence);
@@ -687,7 +688,7 @@ says `debate` as it was and the name it is now:
   the Learn precedent also moves a retired query key to `NEVER_REMEMBERED` so an old link still wins.
   *The compiler does not check these strings; `tests/last-view.test.ts` checks the key inventory.*
 - [`src/routes.ts`](../../src/routes.ts) and [`src/web/useReception.ts`](../../src/web/useReception.ts) —
-  `/api/debate/:slug` (now `/api/reception/:slug`, the old path an alias for one deploy), also in
+  `/api/debate/:slug` (now `/api/reception/:slug`; the old path was an alias for one deploy), also in
   `CACHEABLE` and `NONE_YET_AS_NULL` in
   [`src/web/lib/api.ts`](../../src/web/lib/api.ts). The IndexedDB offline copy stores that URL
   (`keyFor` in [`offline-store.ts`](../../src/web/lib/offline-store.ts)). *The path is a string:*
@@ -704,7 +705,7 @@ says `debate` as it was and the name it is now:
   and `evals/debate/` until 2026-10-09). *Silent.*
 - [`src/store/contracts.ts`](../../src/store/contracts.ts) § `RateBucket` and `rate_limit_events_bucket`
   — a job's rate bucket (`debate-check`, now `sources-claim-check`). The rows carry the word for a
-  day, so the limiter counts both spellings (`RETIRED_RATE_BUCKETS`). *Silent:* a reset allowance.
+  day, so the limiter must count both spellings until a contract rewrites them (plan 261227b did). *Silent:* a reset allowance.
 - [`src/stale-notice.ts`](../../src/stale-notice.ts) § `STALE_NOTICE_MODES` and its table's CHECK
   — a dismissed notice is stored under the step's word. *Loud at write time.*
 

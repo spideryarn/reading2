@@ -272,37 +272,6 @@ describe("an origin on the way in", () => {
 });
 
 /**
- * **A tab loaded before plan 261009w's deploy** still sends a claim's and a
- * lens's origin as `mode: "debate"`. Each is read by its shape and stored
- * under its new word (§ After GPT Sol's plan review, F1), and a body that
- * carries both shapes is still neither.
- */
-describe("an old `debate` origin from a stale tab", () => {
-  it("stores a claim sent as `debate` as a Sources › Claims origin", async () => {
-    const out = await ask({ threadId: THREAD, question: "does it hold up?", origin: { ...claim(), mode: "debate" } });
-    expect(out.frames[0]?.event).toBe("begin");
-    expect((await stored())?.origin).toEqual(claim());
-    const [row] = await getDb()
-      .select({ mode: chatThreads.originMode })
-      .from(chatThreads)
-      .where(eq(chatThreads.id, THREAD));
-    expect(row?.mode, "written in the new word").toBe("sources-claims");
-  });
-
-  it("stores a lens sent as `debate` as a Reception origin", async () => {
-    const out = await ask({ threadId: THREAD, question: "what do others say?", origin: { ...lens(), mode: "debate" } });
-    expect(out.frames[0]?.event).toBe("begin");
-    expect((await stored())?.origin).toEqual(lens());
-  });
-
-  it("refuses a `debate` body that is both a lens and a claim", async () => {
-    const out = await ask({ threadId: THREAD, question: "what?", origin: { ...claim(), mode: "debate", lens: LENS } });
-    expect(out.status).toBe(400);
-    expect(await threads()).toHaveLength(0);
-  });
-});
-
-/**
  * **The second shape: a lens** (plan 261005k, A). Both shapes said
  * `mode: "debate"` until plan 261009w; now a lens is `reception`, and a body
  * that carries a lens and any part of a claim is neither.
@@ -531,44 +500,18 @@ describe("a Where it sits overview origin on the way in", () => {
 });
 
 /**
- * **A cited work's origin as it was spelled before 2026-10-09** — plan
- * docs/plans/261009w-peer-review-becomes-sources-all-the-way-down.md, Stage 2.
- * Bibliography's origin mode was `citations`. The rows are not rewritten until
- * the contract migration, and a tab open across the deploy still sends the old
- * word (F1), so both are read as Bibliography's and the new word is written.
+ * The words before 2026-10-09 (plan 261009w), read as the new ones until its
+ * contract (plan 261227b) rewrote the rows. Only a tab older than that could
+ * send one now.
  */
-describe("a cited work's origin under its old mode word", () => {
-  const ITEM = "spya-ttm222";
-  const old = { mode: "citations", itemId: ITEM, quote: "qualia" };
-  const current = { mode: "bibliography", itemId: ITEM, quote: "qualia" };
-
-  const storedMode = async () => {
-    const [row] = await getDb()
-      .select({ mode: chatThreads.originMode })
-      .from(chatThreads)
-      .where(and(eq(chatThreads.articleId, (article as ScratchArticle).articleId), eq(chatThreads.id, THREAD)));
-    return row?.mode;
-  };
-
-  it("takes the old word from a stale tab, and stores and answers it as the new", async () => {
-    const out = await ask({ threadId: THREAD, question: "what more?", origin: old });
-    expect(out.frames[0]?.event).toBe("begin");
-    expect(out.frames[0]?.data.origin).toEqual(current);
-    expect(await storedMode()).toBe("bibliography");
-    expect((await stored())?.origin).toEqual(current);
-  });
-
-  it("reads a row written with the old word as the new, and either word carries on its conversation", async () => {
-    await ask({ threadId: THREAD, question: "what more?", origin: current });
-    await getDb()
-      .update(chatThreads)
-      .set({ originMode: "citations" })
-      .where(and(eq(chatThreads.articleId, (article as ScratchArticle).articleId), eq(chatThreads.id, THREAD)));
-    expect((await stored())?.origin).toEqual(current);
-    const summaries = (await call("GET", `/api/chat/${SLUG}?summary=1`)).body?.threads as ThreadSummary[];
-    expect(summaries.find((t) => t.id === THREAD)?.origin).toEqual(current);
-    expect((await ask({ threadId: THREAD, question: "and now?", origin: old })).frames[0]?.event).toBe("begin");
-    expect((await ask({ threadId: THREAD, question: "and then?", origin: current })).frames[0]?.event).toBe("begin");
+describe("an origin under a word retired on 2026-10-09", () => {
+  it.each([
+    { mode: "citations", itemId: "spya-ttm222", quote: "qualia" },
+    { mode: "debate", lens: "an angle" },
+    { mode: "debate", blockId: BLOCK, quote: QUOTE },
+  ])("is refused as any unknown mode is, and stores nothing: %o", async (origin) => {
+    expect((await ask({ threadId: THREAD, question: "what more?", origin })).status).toBe(400);
+    expect(await threads()).toHaveLength(0);
   });
 });
 
@@ -739,7 +682,7 @@ describe("the origin's columns", () => {
     expect(await refusedBy({ originMode: "reception", originLens: "an angle" })).toBeNull();
   });
 
-  it("refuses a claim and a lens mixed, whole or in part, under either word", async () => {
+  it("refuses a claim and a lens mixed, whole or in part", async () => {
     expect(
       await refusedBy({ originMode: "reception", originBlockId: BLOCK, originQuote: "words", originLens: "an angle" }),
     ).toMatch(/chat_threads_origin_reception/);
@@ -751,7 +694,7 @@ describe("the origin's columns", () => {
     );
     expect(
       await refusedBy({ originMode: "sources-claims", originBlockId: BLOCK, originQuote: "words", originLens: "an angle" }),
-    ).toMatch(/chat_threads_origin_(sources_claims|lens_debate_only)/);
+    ).toMatch(/chat_threads_origin_(sources_claims|lens_reception_only)/);
   });
 
   it("refuses a Reception origin with no lens", async () => {
@@ -768,12 +711,12 @@ describe("the origin's columns", () => {
     ).toMatch(/chat_threads_origin_reception/);
   });
 
-  it("refuses a lens on any mode but Reception (or its old word)", async () => {
+  it("refuses a lens on any mode but Reception", async () => {
     /* A well-formed summary item but for the lens. The item check forbids a
        lens too, so either may be the one named. */
     expect(
       await refusedBy({ originMode: "summary", originItemId: "ss-brief-20261030215639123", originQuote: "words", originLens: "an angle" }),
-    ).toMatch(/chat_threads_origin_(lens_debate_only|item)/);
+    ).toMatch(/chat_threads_origin_(lens_reception_only|item)/);
   });
 
   it("refuses a lens on a thread that is not a chat", async () => {
@@ -782,31 +725,14 @@ describe("the origin's columns", () => {
     );
   });
 
-  /* **The old word, as the code deployed before plan 261009w still writes it**
-     for the minutes of the deploy: `debate`, a claim or a lens, with the
-     shape checks it always had. The contract migration rewrites these rows. */
-  describe("a `debate` origin, as written before 2026-10-09", () => {
-    it("accepts a claim", async () => {
-      expect(await refusedBy({ originMode: "debate", originBlockId: BLOCK, originQuote: "words" })).toBeNull();
-    });
-
-    it("accepts a lens", async () => {
-      expect(await refusedBy({ originMode: "debate", originLens: "an angle" })).toBeNull();
-    });
-
-    it("refuses half a claim, a mix, or neither", async () => {
-      expect(await refusedBy({ originMode: "debate", originQuote: "words" })).toMatch(/chat_threads_origin_debate/);
-      expect(
-        await refusedBy({ originMode: "debate", originBlockId: BLOCK, originQuote: "words", originLens: "an angle" }),
-      ).toMatch(/chat_threads_origin_debate/);
-      expect(await refusedBy({ originMode: "debate" })).toMatch(/chat_threads_origin_debate/);
-    });
-  });
+  /* The old words `debate` and `citations` are refused by `chat_threads_origin_mode`
+     since the contract (plan 261227b); tests/sources-contract-migration.test.ts
+     checks that. */
 
   /* Plan 261006d, D2: a glossary entry or a cited work is an id and a name,
      with no block and no lens. The digest and a summary level joined them in
      plan 261030b, each with an id of its own form (below). */
-  describe.each(["glossary", "citations", "bibliography", "ideas", "situate", "sources-digest", "summary"])("a %s origin", (mode) => {
+  describe.each(["glossary", "bibliography", "ideas", "situate", "sources-digest", "summary"])("a %s origin", (mode) => {
     const itemId =
       mode === "sources-digest" ? "sd-20261030215639123" : mode === "summary" ? "ss-fuller-20261030215639123" : "spya-ttm222";
     const good = { originMode: mode, originItemId: itemId, originQuote: "qualia" };
@@ -827,7 +753,7 @@ describe("the origin's columns", () => {
 
     it("refuses one with a lens", async () => {
       /* Either constraint may be the one named: both forbid it. */
-      expect(await refusedBy({ ...good, originLens: "an angle" })).toMatch(/chat_threads_origin_(item|lens_debate_only)/);
+      expect(await refusedBy({ ...good, originLens: "an angle" })).toMatch(/chat_threads_origin_(item|lens_reception_only)/);
     });
   });
 

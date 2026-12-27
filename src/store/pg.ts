@@ -1086,15 +1086,6 @@ const REVISION_READ_POLICY: Record<
      note to its row (`attachBlurbs` in `loadBibliography`, plan 261017h stage
      3c). A visitor's read selects it separately (src/store/public-reader.ts). */
   citationBlurbs: { metadata: "value", bibliography: "value" },
-  /* **No read takes it.** Bibliography's column before plan 261009w, kept
-     equal to `bibliography` by a trigger only for the pre-rename code during
-     the deploy; dropped by the contract migration (src/db/schema.ts §
-     `legacyCitations`). */
-  legacyCitations: {},
-  /* Reception's and the claims list's columns before the same plan
-     (`debate`, `debate_claims`), likewise. */
-  legacyDebate: {},
-  legacyDebateClaims: {},
   /* Its own reader and the metadata page, and not the library — the call
      `quiz` and `bibliography` make. `isCurrent` needs the column for its arm. */
   faq: { metadata: "value", faq: "value" },
