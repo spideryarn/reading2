@@ -15,7 +15,7 @@ export OVERSEER_SCRATCH=/path/to/the/overseer/working/directory
 | Script | What it does |
 | --- | --- |
 | `standing-jobs.md` | Not a script: says that the Overseer session has no scheduled jobs, and which old ones to delete. |
-| `tick.sh` | The half-hourly tick's screen: `overseer.ts tick`, usage, the pause state, sessions stuck on a dialog or an API error, and whether the watchdog and tidy timers are running. |
+| `tick.sh` | The tick's screen, run when you look at the fleet: `overseer.ts tick`, usage, the pause state, sessions stuck on a dialog or an API error, and whether the watchdog and tidy timers are running. |
 | `queue-status.sh` | `fb*` sessions that are waiting or started, then memory, swap, load and free disk. |
 | `release.sh SESSION...` | Ends a `gjd-remote --wait` early so Claude starts now, thirty seconds apart. |
 | `mkq.cjs` | Writes the brief for a session taking items off the queue. |
