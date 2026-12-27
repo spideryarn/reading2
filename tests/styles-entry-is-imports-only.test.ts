@@ -172,7 +172,7 @@ const MANIFEST = [
   "narrow-window.css",
   "lightbox.css",
   "structure-list.css",
-  /* Straight after Outline, and the position is a claim rather than a
+  /* Straight after Structure's list, and the position is a claim rather than a
      convenience: the two sheets share no selector — `.mode-band.struct` against
      `.mode-band.strl` — so the cascade cannot decide anything between them,
      and putting them adjacent is what says the pair is meant to be read

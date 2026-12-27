@@ -901,7 +901,7 @@ which of these a surface is decides what it owes:
   focus back**, because it will unmount the element the reader is standing on.
 
 **Where each surface actually stands, 2026-09-07:** twelve are untrapped; ten of those have correct
-traversal for their class; and **two do not** — the prose and Reception hover cards are `role="dialog"`
+traversal for their class; and **two do not** — the prose and what were then Debate hover cards are `role="dialog"`
 holding a link and a button, portalled to the end of `<body>`, opened by keyboard focus and then
 skipped by Tab. That is a known defect awaiting a product decision, **not** an example of the rule
 above. Anything new should look like the ten, not the two.

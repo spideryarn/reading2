@@ -260,7 +260,7 @@ describe("StructureBand", () => {
     expect(columns()?.textContent).toContain("SECOND PART TITLE");
   });
 
-  it("draws Outline's list on a narrow band, and calls it Structure", () => {
+  it("draws the nested list on a narrow band, and calls it Structure", () => {
     bandWidth = edge() - 60;
     mount();
     expect(columns()).toBeNull();

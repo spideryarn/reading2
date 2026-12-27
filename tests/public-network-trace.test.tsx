@@ -878,7 +878,7 @@ async function marginSettles(want: string | null): Promise<void> {
  * keep `.strl-measure`, and both sweeps below stayed green while a visitor
  * looked at an empty band.
  *
- * Stripping `aria-hidden` here rather than naming Outline's selector fixes the
+ * Stripping `aria-hidden` here rather than naming the list's selector fixes the
  * class instead of the instance — any future measurement copy, off-screen
  * mirror or live region is out of this by construction, and the rule is the one
  * the reader lives under anyway.
@@ -898,7 +898,7 @@ function readable(root: Element): string {
 const VISITOR_BAND = '.mode-band[aria-label="Not available on a shared link"]';
 
 /**
- * The one row Outline can draw on this fixture — the child node's title, and
+ * The one row Structure's list can draw on this fixture — the child node's title, and
  * the child exists so that this mode has any structure at all to list.
  *
  * Deliberately **not** the root's gist. That is in the columns beside the prose

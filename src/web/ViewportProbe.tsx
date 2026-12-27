@@ -247,7 +247,7 @@ function visible(el: Element | null): Vis {
  *
  * A per-mode table of selectors would be a second place for the truth to live,
  * and the plan already records that the modes disagree about this — Referee has
- * three scrollers, Outline has none by design, Chat's changes identity with
+ * three scrollers, Structure's columns have none by design, Chat's changes identity with
  * state. Asking the computed style which child actually scrolls is the same
  * question the reader's thumb asks. Two levels deep, because every one of them
  * is a child or a grandchild of the band and walking a whole transcript on

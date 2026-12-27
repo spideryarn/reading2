@@ -394,7 +394,7 @@ describe.each(
   });
 });
 
-describe.each(THEMES)("the lean words Reception paints in --div-rg-1 and --div-rg-7, %s", (theme) => {
+describe.each(THEMES)("the lean words Reception and Claims paint in --div-rg-1 and --div-rg-7, %s", (theme) => {
   /* reception.css § `.rcp-lean-for` / `-against` use two diverging steps as the
      colour of a *word*, so for those two the bar is WCAG's 4.5:1 for text
      rather than "visible". A scale retuned for swatches could drop below it

@@ -57,9 +57,9 @@ describe("Structure's band while the top bar would slide (GPT Sol, plan review F
   /* The band's top is `--bar-bottom`; a present bar sliding away grows the
      band. The guard that holds the bar home names Structure's band. */
   it("holds a present top bar home while Structure's band is open", () => {
-    /* `data-band-fitted` is held by the band itself while it is Outline's or
-       Structure's (src/web/band-root-flags.ts); it was
-       `:where(.reader) .mode-band:is(.strl, .struct)` in a `:has()` until
+    /* `data-band-fitted` is held by either of Structure's two faces
+       (src/web/band-root-flags.ts); it was
+       `:where(.reader) .mode-band:is(.outln, .struct)` in a `:has()` until
        2026-10-29 (plan 261029k). */
     const guard = /:root\[data-bar-drawn\]\[data-bar-drawn\]:is\(([^{]*)\)\s*\{([^}]*)\}/.exec(BARE);
     expect(guard, "the top bar's guard").not.toBeNull();

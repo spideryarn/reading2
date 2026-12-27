@@ -417,7 +417,7 @@ describe("what a visitor is told, mode by mode", () => {
       const gap = visitorGap(mode, EVERYTHING_BUILT);
       if (
         mode === "plain" ||
-        /* Same tree, in columns or (Outline's) nested list, and it reaches no
+        /* Same tree, in columns or a nested list, and it reaches no
            artefact that could be missing — so a visitor is short of nothing
            and there is no gap to report.
            docs/plans/260910g-structure-mode-subsumes-outline.md. */

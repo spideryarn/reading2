@@ -844,7 +844,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
     /* The route's cue joined 2026-09-29: a private article's stored
        Skim is on this row too, and must not be readable either. */
     /* The FAQ's question and the cited work's title joined the same day. */
-    /* And Reception's claim quotation, since plan 260929c stage 4. */
+    /* And the legacy Claims row's quotation, since plan 260929c stage 4. */
     for (const canary of [PUBLIC_TERM, PUBLIC_IDEA, PUBLIC_TWEET, PUBLIC_CUE, PUBLIC_INTRO, PUBLIC_QUESTION, PUBLIC_WORK, PUBLIC_RECEPTION_QUOTE]) {
       expect(r.text, canary).not.toContain(canary);
     }
@@ -1702,7 +1702,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
        * The owner's sharing dialog lists them
        * (docs/plans/260902n-the-sharing-dialog-lists-what-goes-out-and-what-stays.md),
        * and the `false`s are the half that matters — an inventory that said
-       * *arc* here would name a rung of Outline this article does not have.
+       * *arc* here would name a rung of Structure's list this article does not have.
        *
        * **Not a count.** This said *"these five"* while `PublicArtefacts` held
        * seven, because timeline and sketch arrived on 2026-09-04 and a number

@@ -2842,8 +2842,8 @@ export function Reader({
   /**
    * **Each block's position in the article** — Sources' Claims sub-mode puts
    * its claims in the order the piece makes them, and the artefact does not
-   * carry that; the blocks do. Built once here and handed to both Reception
-   * bands. docs/plans/260929h-debate-mode-clearer-sources-and-orders.md F8.
+   * carry that; the blocks do. Built once here and handed to the owner's and
+   * visitor's Reception and Claims panel. docs/plans/260929h-debate-mode-clearer-sources-and-orders.md F8.
    */
   const blockOrder = useMemo(
     () => new Map(article.blocks.map((b, i) => [b.id, i])),

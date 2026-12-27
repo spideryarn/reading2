@@ -53,7 +53,7 @@
  * ## Stage 2's step 0: the other eleven bands, captured before they move
  *
  * The stage-2 block records `VisitorBand`, Summary, Glossary, Ideas, Quotes,
- * Timeline, Quiz, Reception, Diagram, Outline and Referee — the eleven the plan's
+ * Timeline, Quiz, Reception, Diagram, Structure's list and Referee — the eleven the plan's
  * § Stage 2 migrates — in twenty shapes. The order matters more than the
  * count: a literal read off a panel *after* it has been migrated is the
  * implementation agreeing with itself, which is the failure the section above
@@ -279,7 +279,7 @@ enableHistorySync();
 
 beforeEach(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  /* Outline installs two `ResizeObserver`s and Diagram one. A no-op stands in:
+  /* Structure's list installs two `ResizeObserver`s and Diagram one. A no-op stands in:
      the first synchronous `measure()` is what puts `data-list-rung` on the
      band, and nothing here depends on a later callback. */
   vi.stubGlobal(
@@ -911,7 +911,7 @@ describe("ModeSurface adds no DOM of its own", () => {
 
 /**
  * **The article every panel below is given** — two paragraphs under a heading,
- * and a two-node tree, which is the smallest shape that gives Outline a row to
+ * and a two-node tree, which is the smallest shape that gives Structure's list a row to
  * draw and Summary a child to fold.
  */
 const PARAGRAPH =
@@ -2044,7 +2044,7 @@ const DIAGRAM_VISITOR: BandShape = {
  * the label is the mode's name, `Structure`, and `data-outline-clamp` joined
  * the rung as the second half of what the fit chose — whether titles had to
  * be cut to one line to fit (StructureListPanel.tsx § `fit`). On 2026-10-03 the
- * clamp went and `data-list-scroll` took its place: whether the list
+ * clamp went and a scroll flag (`data-list-scroll` today) took its place: whether the list
  * scrolls (plan 261003k).
  */
 const OUTLINE: BandShape = {

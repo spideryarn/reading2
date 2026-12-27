@@ -187,3 +187,4 @@ and Structure's list, owner and visitor.
   reader could see still named the old mode ("the top rung of Outline", in the sharing list) and now says
   "in Structure's list". F5: about 230 replacements; what is left is history, aliases, version tags, the
   prompt's fence and ordinary English. F6: re-shot, with its alt text and the Help corpus.
+- **Follow-ups reviewed** ([answer](261227e-follow-ups-code-review-sol.md)): *land after fixes*, all wording. No class or attribute was renamed on one side only.

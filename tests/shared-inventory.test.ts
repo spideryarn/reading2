@@ -555,7 +555,7 @@ describe("what counts as shareable", () => {
 
   /* Plan 261008i stage 2: Claims' list on its own opens Sources to a
      visitor, as the public reading view draws it (Reader.tsx § "sources"). */
-  it("counts Reception when only its claims list is stored", () => {
+  it("opens Sources when only the Claims list is stored", () => {
     const listOnly = shareableArtefacts({
       arc: null,
       tweets: null,
