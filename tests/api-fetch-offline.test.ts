@@ -109,15 +109,13 @@ const NONE_YET_READS = [
 
 /**
  * **Old read paths still served, and for how long.** An expand and contract
- * rename (plan 261009w, F1) keeps the old GET answering for one deploy, for a
- * tab loaded before the rename, and that tab still sends the none-yet header,
- * so the old path wraps its read too. Each entry names what removes it.
+ * rename keeps the old GET answering for one deploy, for a tab loaded before
+ * the rename, and that tab still sends the none-yet header, so the old path
+ * wraps its read too. Each entry names what removes it. Empty since plan
+ * 261009w's three (`citations`, `debate`, `debate-claims`) went with its
+ * contract, plan 261227b.
  */
-const RETIRED_READ_PATHS: Readonly<Record<string, string>> = {
-  citations: "Bibliography's path until 2026-10-09; removed by plan 261009w's contract",
-  debate: "Reception's path until 2026-10-09; removed by plan 261009w's contract",
-  "debate-claims": "Claims' list path until 2026-10-09; removed by plan 261009w's contract",
-};
+const RETIRED_READ_PATHS: Readonly<Record<string, string>> = {};
 
 function assertNoneYetInventory(source: string, offlinePattern = NONE_YET_AS_NULL): void {
   /* Use actual call locations: comments must not stand in for a wrapper, and

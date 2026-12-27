@@ -13,7 +13,9 @@
  * code is not in the tree — through the view: the upsert `begin` (a first run
  * and a re-run), the fenced `finish`, the sweep, the load, the export's select,
  * and a delete. Then the new store on the table, read back through the view.
- * tests/reception-expand-pg.test.ts is the pattern.
+ * The pattern was tests/reception-expand-pg.test.ts, deleted with plan
+ * 261009w's contract (docs/plans/261227b-finish-the-sources-rename-drop-the-old-columns.md); it is
+ * in the repository's history.
  */
 import { randomUUID } from "node:crypto";
 

@@ -96,10 +96,11 @@
       // whole-repo `biome lint .` that carries them.
       "!tools/fleet/web/src/tailwind.css",
       "styles/**",
-      "vite.config.ts",
-      "vitest.config.ts",
-      "vite.api.config.ts",
-      "drizzle.config.ts"
+      // The Chrome extension and every root .ts were in the hole too until
+      // 2026-12-27: `npm run typecheck` refuses import loops through this list,
+      // so a source file missing from it is one whose loop passes.
+      "extension/**/*.ts",
+      "*.ts"
     ]
   },
 

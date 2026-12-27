@@ -13,9 +13,11 @@ class `.bibliography`, the export file `bibliography.json`, the chat origin `bib
 find-it job `citation-find` (`SPIDERYARN_CITATION_FIND_MODEL`). **What kept `citations`**, on
 purpose: the list inside the artefact (`Bibliography.citations`, one entry per cited work), the
 prompt version tag `citations/6`, the `cite-` CSS on a row, and everything that is a *web* citation
-in chat or a comment. Until the contract migration the old column, step name, route and origin word
-are still accepted alongside the new ones, so a tab or a worker from before the deploy keeps working;
-the plan's § The database says what each alias is and what removes it.
+in chat or a comment. For one deploy the old column, step name, route and origin word were accepted
+alongside the new ones; the contract
+([261227b](../plans/261227b-finish-the-sources-rename-drop-the-old-columns.md)) removed them, and rewrote the stored chat origins.
+An old step name a client sends, and the ledger's old rows, are still read as the new one
+(`RETIRED_STEPS`, `currentLedgerName`).
 
 A mode in the band between the spine and the prose. It answers *what does this piece lean on, and
 where do I find it*: the works the article cites — through a bibliography, footnotes, or a name in
@@ -1284,7 +1286,7 @@ Bibliography; the hover card's button reopens it too
 marks the conversation with Sources' icon and *Bibliography* under its title. A visitor has neither
 the button nor the line.
 
-It is the Glossary's button with a different origin, `{ mode: "bibliography", itemId, quote }` (`citations` until 2026-10-09, still read): the
+It is the Glossary's button with a different origin, `{ mode: "bibliography", itemId, quote }`: the
 work's id, which a re-run inherits by its key, and a snapshot of its title. Matched by the mode and
 the id alone, so a reworded title keeps the line. Everything else, and Greg's words, are in
 [glossary.md § Asking about an entry in chat](glossary.md#asking-about-an-entry-in-chat); the

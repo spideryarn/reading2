@@ -10,16 +10,17 @@ Up: [code-quality-overview.md](code-quality-overview.md)
 - [§ The `@/` alias, and where it may live](#the-alias-and-where-it-may-live) — adding an alias or a shadcn component
 - [§ The flags, and why](#the-flags-and-why) — what each strict flag is for, and the one left off
 - [§ The two guards in `npm run typecheck`](#the-two-guards-in-npm-run-typecheck) — empty-project and unowned-file checks
+- [§ Import loops](#import-loops) — the third thing the command refuses, and why it lives here
 - [§ Four ways to report it clean while it is red](#four-ways-to-report-it-clean-while-it-is-red) — piped output, edits after the run, other agents' files, a narrower `tsc`
 - [§ Where this fits](#where-this-fits) — neighbouring docs
 
 ```bash
-npm run typecheck             # every project, plus the checks that the checking happened
+npm run typecheck             # every project, that the checking happened, and no import loops
 npm run typecheck:committed   # ...but against what is in git, which is what the build reads
 ```
 
-Run the first before you commit, alongside `npm test` — see [testing.md](testing.md). It takes a few
-seconds and needs nothing running.
+Run the first before you commit, alongside `npm test` — see [testing.md](testing.md). It takes under
+a minute (45 s on the box, 2026-12-27) and needs nothing running.
 
 **Run the second before you commit anything another file depends on.** It answers a different
 question, and the difference is the subject of
@@ -316,6 +317,19 @@ costs, because you spend the difference in `tsconfig.base.json` looking for some
 there. So the binary is checked once before any project is, and a catch with no stdout now says
 *tsc did not run* rather than guessing at your config. Both were verified by breaking them: a tree
 with no `node_modules` at all, and one whose `tsc` was present but unexecutable.
+
+## Import loops
+
+`npm run typecheck` also runs [`npm run cycles`](static-analysis.md#cycles-gate), and a loop fails it
+with the files named. It is here because this is the command every session runs: while only
+`npm run check` looked, two loops reached `dev` on one day
+([postmortem](../postmortems/261024m-import-cycles-closed-by-a-new-caller.md)). Greg, 2026-12-27,
+to whether the check every session runs should refuse loops too: *"2A"*, yes
+([q-a7muuw](../user-feedback/questions/q-a7muuw.md)).
+
+It runs beside the compiler, so it adds almost no time, and each prints its result whatever the other
+says. A loop check that could not run fails too, and says that rather than naming a loop. To fix a
+loop, put the shared piece in a file that imports neither side; a lazy `import()` is still a loop.
 
 ## Four ways to report it clean while it is red
 

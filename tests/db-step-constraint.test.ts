@@ -46,12 +46,12 @@ import { RETIRED_STEPS } from "../src/step-order.js";
  * narrows the CHECK, and takes the entry out of this table in the same change.
  * Every key must be a retired step (`RETIRED_STEPS`), so this cannot become a
  * place to park a name nobody runs.
+ *
+ * Empty now: plan 261009w's three (`citations`, `debate`, `debate-claims`)
+ * went with its contract migration, plan
+ * docs/plans/261227b-finish-the-sources-rename-drop-the-old-columns.md. Kept for the next rename.
  */
-const ADMITTED_DURING_EXPAND: Readonly<Record<string, string>> = {
-  citations: "Bibliography's step until 2026-10-09; removed by plan 261009w's contract migration",
-  debate: "Reception's step until 2026-10-09; removed by plan 261009w's contract migration",
-  "debate-claims": "Claims' list step until 2026-10-09; removed by plan 261009w's contract migration",
-};
+const ADMITTED_DURING_EXPAND: Readonly<Record<string, string>> = {};
 
 const DRIZZLE = path.resolve(import.meta.dirname, "..", "drizzle");
 const CONSTRAINT = "revision_step_runs_step";

@@ -41,7 +41,7 @@ const CLEAN_ROWS = [
   row("typecheck", "clean"),
   row("build", "clean"),
   row("test", "clean"),
-  row("cycles", "clean"),
+  row("hook-deps", "clean"),
 ];
 const ENV_HASH = "e".repeat(64);
 const prepared = (sha: string, over: Partial<Preparation> = {}): Preparation => ({
@@ -273,12 +273,12 @@ describe("testEvidenceFor — when the deploy may skip running the suite", () =>
   });
 
   it("reuses a check that failed only on a gate the deploy does not run", () => {
-    const cyclesRed = check({
+    const hookDepsRed = check({
       outcome: "fail",
       exit: 1,
-      counts: { kind: "check", steps: [...CLEAN_ROWS.filter((r) => r.name !== "cycles"), row("cycles", "failed")] },
+      counts: { kind: "check", steps: [...CLEAN_ROWS.filter((r) => r.name !== "hook-deps"), row("hook-deps", "failed")] },
     });
-    expect(evidence(read(cyclesRed)).kind).toBe("reuse");
+    expect(evidence(read(hookDepsRed)).kind).toBe("reuse");
   });
 });
 

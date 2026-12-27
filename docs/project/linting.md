@@ -325,7 +325,7 @@ npm run lint:hook-deps   # correctness/useExhaustiveDependencies — about 2 s
 npm run lint:promises    # nursery/noFloatingPromises — about 5 s
 ```
 
-Both are gates in [`scripts/check.ts`](../../scripts/check.ts), beside `cycles`. And because
+Both are gates in [`scripts/check.ts`](../../scripts/check.ts), beside `typecheck`, which runs `cycles`. And because
 `npm run check` takes minutes,
 [`tests/biome-config-is-live.test.ts`](../../tests/biome-config-is-live.test.ts) runs the same two
 commands inside `npm test`, checks that Biome looked at thousands of files, and proves each rule

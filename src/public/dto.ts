@@ -777,22 +777,6 @@ function publicEntry(work: CitedWork, blockText: ReadonlyMap<string, string>): {
  * src/public-types.ts § `PublicBibliography`. `blockText` is this payload's own
  * blocks, which `publicEntry` checks an entry against.
  */
-function bothBibliographyKeys(list: PublicBibliography): { bibliography: PublicBibliography; citations: PublicBibliography } {
-  return { bibliography: list, citations: list };
-}
-
-/** Reception under its key and its old one (`debate`), for one deploy — plan 261009w F1. */
-function bothReceptionKeys(reception: PublicReception): { reception: PublicReception; debate: PublicReception } {
-  return { reception, debate: reception };
-}
-
-/** The claims list under its key and its old one (`debateClaims`), for one deploy — plan 261009w F1. */
-function bothSourcesClaimsKeys(
-  list: PublicSourcesClaimList,
-): { sourcesClaims: PublicSourcesClaimList; debateClaims: PublicSourcesClaimList } {
-  return { sourcesClaims: list, debateClaims: list };
-}
-
 function publicBibliographyList(
   bibliography: Bibliography,
   blockText: ReadonlyMap<string, string>,
@@ -1471,23 +1455,18 @@ export function publicArticle(row: {
     ...(isUsableSimpleSummary(row.simpleSummary)
       ? { simpleSummary: publicSimpleSummary(row.simpleSummary) }
       : {}),
-    /* Under both keys, the same object, for one deploy: `citations` is the
-       one a public tab loaded before 2026-10-09 reads (`PublicArticle.citations`;
-       plan 261009w F1, removed by its contract). */
-    ...(row.bibliography !== null ? bothBibliographyKeys(publicBibliographyList(row.bibliography, blockText, row.citationBlurbs)) : {}),
+    ...(row.bibliography !== null
+      ? { bibliography: publicBibliographyList(row.bibliography, blockText, row.citationBlurbs) }
+      : {}),
     /* The article's own address goes in with it: a direct row can carry it in
        its witness and its `linked` signal, and it is judged there by the policy
        `publicMeta` above applies to it. */
-    /* Reception and the claims list go under both keys too, the same object,
-       for one deploy: `debate` and `debateClaims` are the ones a public tab
-       loaded before 2026-10-09 reads (plan 261009w F1, removed by its
-       contract). */
-    ...(row.reception !== null ? bothReceptionKeys(publicReception(row.reception, row.finalUrl)) : {}),
+    ...(row.reception !== null ? { reception: publicReception(row.reception, row.finalUrl) } : {}),
     /* `Array.isArray`, not only `!== null`: a document without its `claims`
        is what the owner's read calls none, and a visitor is not sent a list
        their panel could not draw. */
     ...(row.sourcesClaims !== null && Array.isArray(row.sourcesClaims.claims)
-      ? bothSourcesClaimsKeys(publicSourcesClaimList(row.sourcesClaims))
+      ? { sourcesClaims: publicSourcesClaimList(row.sourcesClaims) }
       : {}),
     ...(row.sketch !== null ? { sketch: publicSketch(row.sketch) } : {}),
     ...(crossrefs === undefined ? {} : { crossrefs }),

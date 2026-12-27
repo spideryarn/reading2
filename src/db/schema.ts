@@ -1407,26 +1407,10 @@ export const articleRevisions = spideryarn.table(
      * quiz and the sketch make: a dropped paragraph should cost that row its
      * jump rather than take a delete with it or block one.
      *
-     * The column was `debate` until 2026-10-09 (plan 261009w), and the old one
-     * is still here below, kept equal to this one by a trigger.
+     * The column was `debate` until 2026-10-09 (plan 261009w); plan 261227b
+     * dropped the old one.
      */
     reception: jsonb("reception").$type<Reception>(),
-
-    /**
-     * **Retired: nothing reads or writes this.** Reception's column before plan
-     * 261009w renamed it to `reception` above, by expand and contract, exactly
-     * as `legacyCitations` below: the migration
-     * `drizzle/20261010…_reception_expand.sql` added the new column, copied this
-     * one into it, and widened the trigger `article_revisions_mirror_renamed` to
-     * keep the two equal whichever one a write names.
-     *
-     * Declared only so `drizzle-kit generate` does not propose dropping it
-     * before its time. Excluded from whole-row reads (`ACTIVE_REVISION_COLUMNS`),
-     * from the export bundle, and from the revision carry (the trigger fills
-     * it). **Dropped by the contract migration, plan 261009w's queue item**,
-     * with this declaration.
-     */
-    legacyDebate: jsonb("debate").$type<Reception>(),
 
     /**
      * The article's claims, listed for Sources › Claims to pick from —
@@ -1439,20 +1423,10 @@ export const articleRevisions = spideryarn.table(
      * A column of its own rather than a field inside `reception`, because the
      * two are made by different presses and go stale on different clocks.
      *
-     * The column was `debate_claims` until 2026-10-09 (plan 261009w), and the
-     * old one is still here below, kept equal to this one by a trigger.
+     * The column was `debate_claims` until 2026-10-09 (plan 261009w); plan
+     * 261227b dropped the old one.
      */
     sourcesClaims: jsonb("sources_claims").$type<SourcesClaimList>(),
-
-    /**
-     * **Retired: nothing reads or writes this.** The claims list's column
-     * before plan 261009w renamed it to `sources_claims` above, by expand and
-     * contract, as `legacyDebate` above. Declared only so `drizzle-kit
-     * generate` does not propose dropping it; excluded from whole-row reads,
-     * the export bundle and the revision carry. **Dropped by the contract
-     * migration, plan 261009w's queue item**, with this declaration.
-     */
-    legacyDebateClaims: jsonb("debate_claims").$type<SourcesClaimList>(),
 
     /**
      * Every work the piece cites — `Bibliography`, src/types.ts, written by the
@@ -1464,8 +1438,8 @@ export const articleRevisions = spideryarn.table(
      * No foreign key from a place's `blockId` to `revision_blocks`, on the
      * argument its neighbours make.
      *
-     * The column was `citations` until 2026-10-09 (plan 261009w), and the old
-     * one is still here below, kept equal to this one by a trigger.
+     * The column was `citations` until 2026-10-09 (plan 261009w); plan 261227b
+     * dropped the old one.
      */
     bibliography: jsonb("bibliography").$type<Bibliography>(),
 
@@ -1508,24 +1482,6 @@ export const articleRevisions = spideryarn.table(
      * neighbours' argument.
      */
     sourcesDigest: jsonb("sources_digest").$type<SourcesDigest>(),
-
-    /**
-     * **Retired: nothing reads or writes this.** Bibliography's column before
-     * plan 261009w renamed it to `bibliography` above, by expand and contract:
-     * the migration `drizzle/20261009…_bibliography_expand.sql` added the new
-     * column, copied this one into it, and put a trigger
-     * (`article_revisions_mirror_renamed`) on the table that keeps the two
-     * equal whichever one a write names. That is what lets the pre-rename code,
-     * which still says `citations`, run against the new schema for the minutes
-     * of the deploy without losing a write in either direction.
-     *
-     * Declared only so `drizzle-kit generate` does not propose dropping it
-     * before its time. Excluded from whole-row reads (`ACTIVE_REVISION_COLUMNS`
-     * in src/store/revision-columns.ts), from the export bundle, and from the
-     * revision carry (the trigger fills it). **Dropped by the contract
-     * migration, plan 261009w's queue item**, with this declaration.
-     */
-    legacyCitations: jsonb("citations").$type<Bibliography>(),
 
     /**
      * The article's own images, and what became of each — `Assets`,
@@ -2530,7 +2486,7 @@ export const refereePromises = spideryarn.table(
  *
  * ## One pending check per article, held by Postgres
  *
- * `debate_claim_checks_one_pending` is a **partial unique index** on
+ * `sources_claim_checks_one_pending` is a **partial unique index** on
  * `article_id` where `status = 'pending'`, and the route's reservation *is*
  * the insert, before any allowance or model call. Two tabs pressing Check at
  * once get one search and one 409 — a read-then-insert would let both through
@@ -2551,19 +2507,10 @@ export const refereePromises = spideryarn.table(
  * a row at a time, and never queried across: docs/project/sql.md's exception,
  * argued the way `referee_promises.promises` argues it.
  *
- * ## Renamed from `debate_claim_checks`, and why its constraints were not
- *
- * The table was `debate_claim_checks` until 2026-10-09 (plan 261009w, GPT
- * Sol's F3). The expand migration renamed the table and left a view of the
- * old name over it (`CREATE VIEW debate_claim_checks AS SELECT * FROM
- * sources_claim_checks`), which the code deployed before the rename reads and
- * writes through for the minutes of the deploy. **Every constraint and index
- * below keeps its `debate_claim_checks_*` name**, written out as a literal so
- * that `drizzle-kit generate` does not derive a new one from the table's name
- * and propose renaming it: the old store recognises the one-pending violation
- * by the index's literal name (src/store/pg-sources-claim-checks.ts accepts
- * either). The contract migration renames them, drops the view, and these
- * literals follow.
+ * The table was `debate_claim_checks` until 2026-10-09 (plan 261009w). Plan
+ * 261227b renamed its constraints and index to match and dropped the view of the
+ * old name. The names are written out as literals below so they are visibly the
+ * ones in the database.
  */
 export const sourcesClaimChecks = spideryarn.table(
   "sources_claim_checks",
@@ -2600,27 +2547,25 @@ export const sourcesClaimChecks = spideryarn.table(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
-    primaryKey({ name: "debate_claim_checks_article_id_id_pk", columns: [t.articleId, t.id] }),
-    /* `.references()` would name this after the table; the old name is kept
-       until the contract, as above. */
+    primaryKey({ name: "sources_claim_checks_article_id_id_pk", columns: [t.articleId, t.id] }),
     foreignKey({
-      name: "debate_claim_checks_article_id_articles_id_fk",
+      name: "sources_claim_checks_article_id_articles_id_fk",
       columns: [t.articleId],
       foreignColumns: [articles.id],
     }).onDelete("cascade"),
-    check("debate_claim_checks_id_format", sql`${t.id} ~ ${sql.raw(`'${SPIDERYARN_ID_REGEX}'`)}`),
-    check("debate_claim_checks_status", sql`${t.status} in ('pending','done','error')`),
+    check("sources_claim_checks_id_format", sql`${t.id} ~ ${sql.raw(`'${SPIDERYARN_ID_REGEX}'`)}`),
+    check("sources_claim_checks_status", sql`${t.status} in ('pending','done','error')`),
     /* A pending row is the one with an attempt; nothing else has one. */
     check(
-      "debate_claim_checks_attempt_while_pending",
+      "sources_claim_checks_attempt_while_pending",
       sql`(${t.status} = 'pending') = (${t.attemptId} is not null)`,
     ),
     /* Results only on a finished answer, as `referee_promises_empty_unless_done`. */
     check(
-      "debate_claim_checks_results_only_done",
+      "sources_claim_checks_results_only_done",
       sql`${t.status} = 'done' or jsonb_array_length(${t.results}) = 0`,
     ),
-    uniqueIndex("debate_claim_checks_one_pending")
+    uniqueIndex("sources_claim_checks_one_pending")
       .on(t.articleId)
       .where(sql`${t.status} = 'pending'`),
   ],
@@ -3757,15 +3702,8 @@ export const revisionStepRuns = spideryarn.table(
          literal is still a second copy kept by hand.
          `tests/db-step-constraint.test.ts` compares the last `ADD CONSTRAINT`
          in the migrations against `STEP_ORDER` in both directions, which is
-         what makes there not be a third drift.
-
-         **`'citations'`, `'debate'` and `'debate-claims'` are not steps any
-         more** and are still listed, on purpose: plan 261009w renamed them
-         `bibliography`, `reception` and `sources-claims` by expand and
-         contract, so through the deploy both spellings' rows exist, a trigger
-         mirroring each write onto the other. The contract migration deletes
-         the old rows and narrows this; the test names the allowance. */
-      sql`${t.stepName} in ('fetch','metadata','extract','blocks','matter','structure','labels','assets','arc','tweets','glossary','quotes','skim','ideas','timeline','quiz','faq','relations','explanations','sketch','illustrated','debate','reception','debate-claims','sources-claims','citations','bibliography','citation-blurbs','situate','sources-digest','crossrefs','simple')`,
+         what makes there not be a third drift. */
+      sql`${t.stepName} in ('fetch','metadata','extract','blocks','matter','structure','labels','assets','arc','tweets','glossary','quotes','skim','ideas','timeline','quiz','faq','relations','explanations','sketch','illustrated','reception','sources-claims','bibliography','citation-blurbs','situate','sources-digest','crossrefs','simple')`,
     ),
     check(
       "revision_step_runs_status",
@@ -4721,12 +4659,9 @@ export const chatThreads = spideryarn.table(
      *   citation's *Does it say that?*: a work id, its citing block and the
      *   title, plan 261024m), `quiz`, `situate`, `sources-digest` and
      *   `summary` (the digest or a paragraph of it, and a summary level, plan
-     *   261030b) are written. `citations` (a cited work) and `debate` (a claim or a
-     *   lens) are origins as written before 2026-10-09 (plan 261009w): still
-     *   admitted, never written now, and read as `bibliography`, and by shape
-     *   as `sources-claims` or `reception`, by `originFromColumns`
-     *   (src/thread-origin.ts). The contract migration rewrites those rows and
-     *   narrows the CHECKs below.
+     *   261030b) are written. Before 2026-10-09 a cited work's was `citations` and
+     *   a claim's and a lens's were both `debate`; plan 261227b's migration
+     *   rewrote those rows.
      * - `origin_item_id`: the item's id where it has a durable one (a glossary
      *   entry, a cited work, a literature-search finding, a digest or a
      *   summary level). Null for a claim,
@@ -4799,23 +4734,13 @@ export const chatThreads = spideryarn.table(
        article's and the quote is not empty. */
     check(
       "chat_threads_origin_mode",
-      sql`${t.originMode} is null or ${t.originMode} in ('debate','reception','sources-claims','summary','glossary','citations','bibliography','ideas','quiz','cite-check','situate','sources-digest')`,
+      sql`${t.originMode} is null or ${t.originMode} in ('reception','sources-claims','summary','glossary','bibliography','ideas','quiz','cite-check','situate','sources-digest')`,
     ),
     /* No mode, no origin: the original four shape columns mean nothing
        without it. The two Quiz columns have their own null-safe check below. */
     check(
       "chat_threads_origin_none",
       sql`${t.originMode} is not null or (${t.originItemId} is null and ${t.originBlockId} is null and ${t.originQuote} is null and ${t.originLens} is null)`,
-    ),
-    /* A `debate` origin, as written before 2026-10-09, is one of two shapes
-       and never a mix: a claim (a block and its words, no lens) or a lens (no
-       block, no words). Neither has an id. The mapper reads anything else as no
-       origin, so the database must not hold it (plan 261005k's review, F7).
-       Plan 261009w split it in two, the next two checks; this one goes with
-       the contract migration, which rewrites the old rows. */
-    check(
-      "chat_threads_origin_debate",
-      sql`${t.originMode} is distinct from 'debate' or (${t.originItemId} is null and ((${t.originBlockId} is not null and ${t.originQuote} is not null and ${t.originLens} is null) or (${t.originBlockId} is null and ${t.originQuote} is null and ${t.originLens} is not null)))`,
     ),
     /* Reception's lens: the angle the reader typed, no block, no words, no id. */
     check(
@@ -4834,7 +4759,7 @@ export const chatThreads = spideryarn.table(
        without the last arm being read. */
     check(
       "chat_threads_origin_item",
-      sql`${t.originMode} is null or ${t.originMode} not in ('glossary','citations','bibliography','ideas','situate','sources-digest','summary') or (${t.originItemId} is not null and ${t.originQuote} is not null and ${t.originBlockId} is null and ${t.originLens} is null)`,
+      sql`${t.originMode} is null or ${t.originMode} not in ('glossary','bibliography','ideas','situate','sources-digest','summary') or (${t.originItemId} is not null and ${t.originQuote} is not null and ${t.originBlockId} is null and ${t.originLens} is null)`,
     ),
     /* The digest's id, or one paragraph's: `SOURCES_DIGEST_ITEM_ID` in
        src/types.ts, the same pattern (plan 261030b). Null-safe: another mode
@@ -4887,11 +4812,10 @@ export const chatThreads = spideryarn.table(
       "chat_threads_origin_summary",
       sql`${t.originMode} is distinct from 'summary' or ${t.originItemId} ~ '^ss-(brief|fuller)-[0-9]{14,17}$'`,
     ),
-    /* Only Reception takes a lens (and `debate`, its word before plan 261009w,
-       until the contract migration rewrites those rows and renames this). */
+    /* Only Reception takes a lens. */
     check(
-      "chat_threads_origin_lens_debate_only",
-      sql`${t.originLens} is null or ${t.originMode} in ('reception','debate')`,
+      "chat_threads_origin_lens_reception_only",
+      sql`${t.originLens} is null or ${t.originMode} = 'reception'`,
     ),
     /* Only a chat is started from an item; the other kinds are about the
        whole article. */
@@ -6306,15 +6230,12 @@ export const STALE_NOTICE_TABLE = {
   ],
   /**
    * Words the check still admits and nothing writes: src/stale-notice.ts §
-   * `RETIRED_STALE_NOTICE_MODES`. `citations` was Bibliography's until plan
-   * 261009w, whose migration `…_stale_notice_bibliography.sql` widened the
-   * check to both, because the code deployed before it writes the old word;
-   * `debate` and `debate-claims` were Reception's and Claims' until the same
-   * plan's `…_reception_expand.sql` did the same for them; `claims` was
-   * Referee's Promises' until plan 261011g, whose `…_referee_promises.sql` did
-   * the same. Each plan's contract drops its words from this list.
+   * `RETIRED_STALE_NOTICE_MODES`. `claims` was Referee's Promises' until plan
+   * 261011g, whose `…_referee_promises.sql` widened the check to both, because
+   * the code deployed before it writes the old word; that plan's contract drops
+   * it from this list.
    */
-  retiredModes: ["citations", "debate", "debate-claims", "claims"],
+  retiredModes: ["claims"],
   maxIdentities: 50,
   maxIdentityLength: 120,
 } as const;
@@ -8931,14 +8852,10 @@ export const rateLimitEvents = spideryarn.table(
     /* `citation-find` is not in `RateBucket` (src/store/contracts.ts): its only
        spender went with POST …/find on 2026-10-04. It stays here for the rows
        already written. Removing it needs a migration that first proves no such
-       rows remain; the per-bucket sweep no longer reaches them (plan 261004h).
-       `debate-check` is `sources-claim-check`'s word before plan 261009w, still
-       written by the code deployed before it and still counted against the new
-       word (contracts.ts § `RETIRED_RATE_BUCKETS`); the contract migration
-       rewrites or deletes those rows, then drops it from this list. */
+       rows remain; the per-bucket sweep no longer reaches them (plan 261004h). */
     check(
       "rate_limit_events_bucket",
-      sql`${t.bucket} in ('link-preview-fetch', 'link-summary-fill', 'citation-find', 'shelf-topics', 'upload-source-guess', 'citation-investigate', 'dig-deeper', 'feedback-notice', 'help-chat', 'debate-check', 'sources-claim-check', 'related-work-search', 'citation-web-note', 'situate', 'cite-check', 'sources-digest')`,
+      sql`${t.bucket} in ('link-preview-fetch', 'link-summary-fill', 'citation-find', 'shelf-topics', 'upload-source-guess', 'citation-investigate', 'dig-deeper', 'feedback-notice', 'help-chat', 'sources-claim-check', 'related-work-search', 'citation-web-note', 'situate', 'cite-check', 'sources-digest')`,
     ),
     /** Both counting queries, and the sweep, run over exactly this. */
     index("rate_limit_events_owner_bucket_started").on(t.ownerId, t.bucket, t.startedAt),

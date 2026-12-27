@@ -11,7 +11,7 @@
  * search is a stub that counts its calls — nothing here reaches a model.
  *
  * And **the reservation is the insert**: the partial unique index
- * `debate_claim_checks_one_pending` is what makes two presses at once one
+ * `sources_claim_checks_one_pending` is what makes two presses at once one
  * search and one 409, so that is asked of two real connections, not of a
  * read-then-write in code.
  */
@@ -164,7 +164,7 @@ vi.mock("../src/reception.js", async (importOriginal) => {
 
 await pgReady({
   suite: "tests/sources-claim-checks-routes.test.ts",
-  tables: ["spideryarn.debate_claim_checks", "spideryarn.revision_blocks"],
+  tables: ["spideryarn.sources_claim_checks", "spideryarn.revision_blocks"],
   max: 3,
 });
 

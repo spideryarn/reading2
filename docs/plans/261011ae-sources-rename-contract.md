@@ -1,5 +1,9 @@
 # The Sources rename, the contract half (qi-mzfxw3q2)
 
+**Superseded, 2026-12-27.** Its first deploy (the first-draft insert) shipped; the contract itself was
+written again against that day's schema as
+[261227b](261227b-finish-the-sources-rename-drop-the-old-columns.md).
+
 Plan [261009w](261009w-peer-review-becomes-sources-all-the-way-down.md) renamed Bibliography's,
 Reception's and Claims' stored names by **expand and contract**: the expand migrations
 (`20261010030345_bibliography_expand`, `…044614_stale_notice_bibliography`, `…063350_reception_expand`)

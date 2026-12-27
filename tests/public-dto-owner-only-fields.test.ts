@@ -324,43 +324,12 @@ function cited(works: CitedWork[], blocks: Block[] = BLOCKS) {
 }
 
 /**
- * **The visitor's payload carries the list under both keys, for one deploy**
- * (plan 261009w, F1): `bibliography`, which this code reads, and `citations`,
- * which a public tab loaded before the rename reads. The same object, so the
- * two cannot say different things. Removed by the contract (the plan's queue
- * item), with this test.
+ * **Bibliography, Reception and Claims under their own keys only.** For one
+ * deploy after plan 261009w renamed them, the visitor's payload carried each
+ * under its old key as well (`citations`, `debate`, `debateClaims`) for a public
+ * tab loaded before the rename; the contract (plan 261227b) took those away.
  */
-describe("the Bibliography under its old public key", () => {
-  it("is the same list under `citations` as under `bibliography`", () => {
-    const list: Bibliography = {
-      version: "citations/6",
-      generator: "g",
-      slug: "piece",
-      sourceHash: "h",
-      citations: [work({})],
-      capped: false,
-      generatedAt: "2026-09-30T10:00:00.000Z",
-      elapsedMs: 1,
-    };
-    const built = publicArticle({ ...NONE, blocks: BLOCKS, bibliography: list });
-    expect(built.bibliography).toBeDefined();
-    expect(built.citations).toEqual(built.bibliography);
-  });
-
-  it("is absent under both when there is no list", () => {
-    const built = publicArticle({ ...NONE, blocks: BLOCKS });
-    expect("bibliography" in built).toBe(false);
-    expect("citations" in built).toBe(false);
-  });
-});
-
-/**
- * **Reception and the claims list under their old public keys too**, for the
- * same deploy (plan 261009w, F1, Stage 3): `reception` and `sourcesClaims`,
- * which this code reads, and `debate` and `debateClaims`, which a public tab
- * loaded before the rename reads. The same objects. Removed by the contract.
- */
-describe("Reception and Claims under their old public keys", () => {
+describe("Bibliography, Reception and Claims in the public payload", () => {
   const LIST = {
     version: "debate-claims/1",
     generator: "g",
@@ -369,24 +338,24 @@ describe("Reception and Claims under their old public keys", () => {
     createdAt: "2026-10-08T10:00:00.000Z",
     claims: [{ id: "spya-claaaa", blockId: P1.id, quote: "The measure cannot be computed", statement: "It cannot be computed." }],
   };
+  const BIBLIOGRAPHY: Bibliography = {
+    version: "citations/6",
+    generator: "g",
+    slug: "piece",
+    sourceHash: "h",
+    citations: [work({})],
+    capped: false,
+    generatedAt: "2026-09-30T10:00:00.000Z",
+    elapsedMs: 1,
+  };
 
-  it("is the same search under `debate` as under `reception`", () => {
-    const built = publish(reception([ROW_A]));
-    expect(built.reception).toBeDefined();
-    expect(built.debate).toEqual(built.reception);
-  });
-
-  it("is the same list under `debateClaims` as under `sourcesClaims`", () => {
-    const built = publicArticle({ ...NONE, sourcesClaims: LIST as never });
-    expect(built.sourcesClaims).toBeDefined();
-    expect(built.debateClaims).toEqual(built.sourcesClaims);
-  });
-
-  it("is absent under all four when there is neither", () => {
-    const built = publicArticle({ ...NONE });
-    for (const key of ["reception", "debate", "sourcesClaims", "debateClaims"]) {
-      expect(key in built, key).toBe(false);
-    }
+  it("are sent under their new keys and never their old ones", () => {
+    const built = {
+      ...publicArticle({ ...NONE, blocks: BLOCKS, bibliography: BIBLIOGRAPHY, sourcesClaims: LIST as never }),
+      ...publish(reception([ROW_A])),
+    };
+    for (const key of ["bibliography", "reception", "sourcesClaims"]) expect(key in built, key).toBe(true);
+    for (const key of ["citations", "debate", "debateClaims"]) expect(key in built, key).toBe(false);
   });
 });
 

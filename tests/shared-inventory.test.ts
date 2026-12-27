@@ -439,13 +439,6 @@ const WIRE_ROW = {
   /* Which stretches fold as front and back matter: ids of blocks in the text
      and closed kinds, so the text's row, which says so (plan 261018l). */
   matter: "text",
-  /* `bibliography` under its old key, the same object, for one deploy (plan
-     261009w F1; removed by its contract). Sources' row, as `bibliography`'s. */
-  citations: "sources",
-  /* `reception` and `sourcesClaims` under their old keys, likewise (plan
-     261009w F1; removed by its contract). */
-  debate: "sources",
-  debateClaims: "sources",
 } satisfies Record<keyof PublicArticle, string>;
 
 describe("the list against the wire", () => {
