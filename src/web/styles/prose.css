@@ -4,8 +4,8 @@
    reflow, and captions that arrived as paragraphs.
 
    Its last section is called `outline` and is a **different feature** from
-   outline-mode.css further down the order: this one is the same table with the
-   text column switched off, and that one is the `.outln-*` panel in the mode
+   structure-list.css further down the order: this one is the same table with the
+   text column switched off, and that one is the `.strl-*` panel in the mode
    band. Same word, two things. */
 
 /* ------------------------------------------------------------------ text --

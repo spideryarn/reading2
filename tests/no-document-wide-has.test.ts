@@ -310,7 +310,7 @@ describe("the check itself", () => {
   it.each([
     ":root:not(:has(:where(.reader) > .controls)) { a: b }",
     ":root:has(:where(.reader) > .controls):has(:where(.reader) > .controls:focus-within, :where(.reader.band-covers) .mode-band) { a: b }",
-    ":root:has(\n    :where(.reader.band-covers) .mode-band,\n    :where(.reader) .mode-band:where(.outln, .struct)\n  ) .controls { a: b }",
+    ":root:has(\n    :where(.reader.band-covers) .mode-band,\n    :where(.reader) .mode-band:where(.strl, .struct)\n  ) .controls { a: b }",
     ":root:has(.install-hint) { a: b }",
     ':root:has(.dock-drawer, .dock:focus-within, .dock-more-trigger[data-state="open"]) { a: b }',
     ".dock.dock-enter[data-skip-arrived],\n:root:has(.dock[data-skip-arrived]) .install-hint.dock-enter { a: b }",

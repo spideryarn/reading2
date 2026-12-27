@@ -246,8 +246,8 @@ const NO_CLAIM_CHATS: ReceptionAndClaimsChats = { summaries: [], onCheck: () => 
 const ARTICLE_TITLE = "Notes on my sourdough starter, week 3";
 
 /**
- * **Reception unless a test says Claims** — `?debate=`'s own default, so a test
- * that passes nothing is what a reader who has touched nothing sees.
+ * **Reception unless a test says Claims**, so a test
+ * that passes nothing sees the first of the two sub-modes.
  */
 function paint(
   o: UseReception,
@@ -361,7 +361,7 @@ function paintShared(
   });
 }
 
-/** A visitor's debate, as the public payload sends it. */
+/** A visitor's Reception artefact, as the public payload sends it. */
 function shared(over: Partial<PublicReception> = {}): PublicReception {
   return {
     searchedAt: "2026-09-05T10:00:00.000Z",
@@ -801,10 +801,10 @@ describe("the empty states are different sentences, in each sub-mode", () => {
     expect(host.querySelector(".rcp-empty")).toBeNull();
   });
 
-  /* **No claims search ran, so none found nothing** — a debate searched at
+  /* **No claims search ran, so none found nothing** — a search run at
      `debate/7` or later stores `claims: {pass: "not-run"}` (plan 261008i, F4).
      The empty-search sentences are about a search, and none happened. */
-  it("says the claims search did not run, never that it found nothing, on a debate searched since debate/7", () => {
+  it("says the claims search did not run, never that it found nothing, on a search run since debate/7", () => {
     const reception = artefact({
       direct: { rows: [], counts: counts(EMPTY) },
       claims: { pass: "not-run", rows: [] },
@@ -834,10 +834,10 @@ describe("the empty states are different sentences, in each sub-mode", () => {
     expect(text()).not.toContain(SOURCES_CLAIMS_NONE_SHARED);
   });
 
-  /* **A debate stored before `debate/7` is read as searched**: no marker, so
+  /* **A search stored before `debate/7` is read as searched**: no marker, so
      its empty group is a search that found nothing, said as before; and its
      rows are drawn as before, under a heading that says whose choice they were. */
-  it("reads a debate with no marker as searched, and heads its claim rows as the earlier search's", () => {
+  it("reads a search with no marker as searched, and heads its claim rows as the earlier search's", () => {
     const empty = artefact({ claims: { rows: [], counts: counts(EMPTY) } });
     paint(owner({ reception: empty }), "claims");
     expect(host.querySelector(".rcp-empty")?.textContent).toBe(SOURCES_CLAIMS_NONE);
@@ -1645,7 +1645,7 @@ describe("the owner's foot lines", () => {
     }
   });
 
-  /* **Every debate artefact in the local database predates `sourceIsCopy`**,
+  /* **Every Reception artefact in the local database predates `sourceIsCopy`**,
      which landed on 2026-09-06 — and `isReceptionDocument` validates two arrays and
      nothing else, so those artefacts reach this panel with the key simply
      absent. Read as a number it is `undefined`, and one `Math.min` away from a
@@ -1862,7 +1862,7 @@ describe("the head count", () => {
       "claims",
     );
     expect(card()).toContain("2 excerpts from 1 page on screen.");
-    /* The sub-mode on screen, not the whole debate; Reception's is the rows
+    /* The sub-mode on screen, not the whole artefact; Reception's is the rows
        found, since a row may be drawn in several sections (plan 261020n, F3). */
     paint(owner());
     expect(card()).toContain("1 source found; Every page lists it.");
@@ -2407,7 +2407,7 @@ describe("ReceptionAndClaimsPanel — threads", () => {
   };
   const titles = () => [...host.querySelectorAll(".rcp-title")].map((a) => a.textContent);
 
-  it("draws nothing for a debate searched before synthesis existed, or one too small to ask", () => {
+  it("draws nothing for a search run before synthesis existed, or one too small to ask", () => {
     paint(owner({ reception: withSynthesis(undefined) }), "claims", "prioritised");
     expect(host.querySelector(".rcp-threads")).toBeNull();
     expect(host.querySelector(".rcp-thread-failed")).toBeNull();
@@ -2513,7 +2513,7 @@ describe("ReceptionAndClaimsPanel — threads", () => {
     expect(threaded).toEqual(["key", null]);
   });
 
-  it("reads an id this debate does not have as no filter, not an empty list", () => {
+  it("reads an id this search does not have as no filter, not an empty list", () => {
     paint(owner({ reception: withSynthesis(made) }), "claims", "prioritised", new Map(), { thread: "spya-gone00" });
     expect(titles()).toEqual(["One", "Two", "Three"]);
     expect(host.querySelector(".rcp-thread-showing")).toBeNull();
@@ -2801,7 +2801,7 @@ describe("Claims' list of the article's claims", () => {
   });
 
   it("counts the listed claims on the segment when there is a list, and an older search's rows when not", () => {
-    /* The default debate carries one legacy claim row. */
+    /* The default artefact carries one legacy claim row. */
     paint(owner(), "claims");
     expect(segments()).toEqual(["Bibliography", "Links0", "Reception1", "Claims1"]);
     paint(owner(), "claims", "prioritised", new Map(), { claimList: ready() });

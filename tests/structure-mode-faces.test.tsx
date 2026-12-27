@@ -249,7 +249,7 @@ function edge(rootFontPx = 16): number {
 }
 
 const columns = () => host.querySelector(".mode-band.struct");
-const list = () => host.querySelector(".mode-band.outln");
+const list = () => host.querySelector(".mode-band.strl");
 
 describe("StructureBand", () => {
   it("draws the two columns on a wide band", () => {
@@ -260,7 +260,7 @@ describe("StructureBand", () => {
     expect(columns()?.textContent).toContain("SECOND PART TITLE");
   });
 
-  it("draws Outline's list on a narrow band, and calls it Structure", () => {
+  it("draws the nested list on a narrow band, and calls it Structure", () => {
     bandWidth = edge() - 60;
     mount();
     expect(columns()).toBeNull();
@@ -320,7 +320,7 @@ describe("Fisheye and Expanded", () => {
     Array.from(host.querySelectorAll<HTMLButtonElement>(".struct-view-btn")).find(
       (b) => b.textContent === label,
     );
-  const expanded = () => host.querySelector(".mode-band.outln.outln-expanded");
+  const expanded = () => host.querySelector(".mode-band.strl.strl-expanded");
 
   it("opens on Fisheye, with the toggle in both faces", () => {
     bandWidth = edge() + 100;
@@ -460,7 +460,7 @@ describe("the structure-arriving line", () => {
       (b) => b.textContent === "Expanded",
     );
     act(() => chip?.click());
-    const band = host.querySelector(".mode-band.outln.outln-expanded");
+    const band = host.querySelector(".mode-band.strl.strl-expanded");
     expect(band, "fixture: Expanded must be the presentation on screen").not.toBeNull();
     expect(band?.querySelector(".struct-arriving")?.textContent).toBe(STRUCTURE_ARRIVING);
   });

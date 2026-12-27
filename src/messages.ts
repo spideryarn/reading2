@@ -1887,7 +1887,7 @@ export const STRUCTURE_NOT_BUILT: ReaderFacingFailure = {
     "back the same way. [jb-no-structure]",
 };
 
-/* ----------------------------------------------------- asking the web (debate) -- */
+/* ----------------------------------------------------- asking the web (Reception and Claims) -- */
 
 /**
  * **The search tool was offered and either did not run or would not account for
@@ -5485,13 +5485,13 @@ export const ALWAYS_SHARED = [
  * a mode, and the sweep over `MODES` listed it instead; it is back as a row of
  * its own now that it is one of Summary's views.
  *
- * The arc is the extra rung Outline draws when there is one, so Outline is
+ * The arc is the extra rung Structure's list draws when there is one, so Structure is
  * shared either way and the arc is a separate row rather than a condition on it.
  */
 export const SHARED_ARC = {
   key: "arc",
   label: "The arc",
-  detail: "One sentence per part saying where the argument has got to — the top rung of Outline.",
+  detail: "One sentence per part saying where the argument has got to — in Structure's list.",
 };
 
 /**
@@ -5734,7 +5734,7 @@ export const TIMELINE_NO_CHRONOLOGY =
 export const TIMELINE_THIN =
   "This piece is not really telling a story in time. Here is everything it puts in a sequence.";
 
-/* ------------------------------------------------------------------ debate --
+/* ------------------------------------------------------------------ Reception --
    What the reader is told when the open web had nothing for this piece — and
    the two ways that can be true.
 
@@ -5988,7 +5988,7 @@ export const SOURCES_CLAIMS_LIST_LOADING = "Looking for the list of its claims�
 export const SOURCES_CLAIMS_NOT_SEARCHED_SHARED = "This search did not look into what the piece claims.";
 
 /**
- * **The heading over the claim rows an older search stored** — a debate
+ * **The heading over the claim rows an older search stored** — a search
  * searched before `debate/7`, when the press also picked three or four claims
  * by itself and searched them. Its rows are drawn as they always were, under
  * this, so they are not taken for claims the reader chose.

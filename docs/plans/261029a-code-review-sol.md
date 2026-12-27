@@ -2,7 +2,7 @@ No P0 findings. I found and fixed two P1s and one P2 test gap; nothing is left f
 
 ## Findings
 
-- **P1 — production shallow branches changed behavior.** [position.ts](/var/tmp/spideryarn-worktrees/fbpn7gvw-structure-one-level-deeper/src/web/position.ts:122), [outline.ts](/var/tmp/spideryarn-worktrees/fbpn7gvw-structure-one-level-deeper/src/web/outline.ts:249), [structure.ts](/var/tmp/spideryarn-worktrees/fbpn7gvw-structure-one-level-deeper/src/web/structure.ts:564)  
+- **P1 — production shallow branches changed behavior.** [position.ts](/var/tmp/spideryarn-worktrees/fbpn7gvw-structure-one-level-deeper/src/web/position.ts:122), [outline.ts](/var/tmp/spideryarn-worktrees/fbpn7gvw-structure-one-level-deeper/src/web/structure-list.ts:249), [structure.ts](/var/tmp/spideryarn-worktrees/fbpn7gvw-structure-one-level-deeper/src/web/structure.ts:564)  
   On a mixed tree, a part with leaves directly beneath it changed from leaf-granular navigation/current marking to one whole-part stop. That violated the required identity with today’s trees.  
   **Fixed:** the frontier now starts with the existing section-level answer and only substitutes a deeper internal node. Removed the “must have children” filters that prevented existing shallow leaves from being current.
 

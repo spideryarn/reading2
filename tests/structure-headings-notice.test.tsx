@@ -194,7 +194,7 @@ describe("the line, in each of Structure's three presentations", () => {
   it("is in the list", () => {
     bandWidth = edge() - 60;
     mount({ provisional: true, owner: false });
-    expect(host.querySelector(".mode-band.outln")).not.toBeNull();
+    expect(host.querySelector(".mode-band.strl")).not.toBeNull();
     expect(notice()?.textContent).toContain(LINE);
   });
 
@@ -202,7 +202,7 @@ describe("the line, in each of Structure's three presentations", () => {
     window.history.replaceState(null, "", "/?structure=expanded");
     bandWidth = edge() + 100;
     mount({ provisional: true, owner: false });
-    expect(host.querySelector(".mode-band.outln.outln-expanded")).not.toBeNull();
+    expect(host.querySelector(".mode-band.strl.strl-expanded")).not.toBeNull();
     expect(notice()?.textContent).toContain(LINE);
   });
 

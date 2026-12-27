@@ -122,10 +122,11 @@ import {
   askToCheckClaim,
   askAboutModelText,
   DIGEST_PARAGRAPH_QUESTION,
+  HELP_QUESTION,
 } from "../chat-handoff.js";
 import { digestChatText, digestOrigin, digestParagraphOrigin, type SourcesDigestChats } from "../SourcesDigestPanel.js";
 import { summaryLevelOrigin, summaryLevelText, type SummaryLevelChats } from "../SimplePanel.js";
-import { askAboutBlock, askDoesItSayThat } from "../../chat-question.js";
+import { aboutBlock, askAboutBlock, askDoesItSayThat } from "../../chat-question.js";
 import { findingLens, findingLensOrigin, findingOrigin, overviewOrigin, overviewQuestion } from "../situate-dossier.js";
 import { chatDraftsFor } from "../chat-draft.js";
 import type { QuizArrival } from "../QuizPanel.js";
@@ -261,6 +262,7 @@ import { markedModes, visitorGap } from "../visitor.js";
 import { SharedNotice, ViewOnlyChip, VisitorBand } from "../PublicChrome.js";
 import { originalOf, webSource } from "../SourceLink.js";
 import { SmallScreenHint } from "../SmallScreenHint.js";
+import { NewHereLine } from "../NewHereLine.js";
 import { useRenderCount } from "../perf.js";
 import { makeBlockBookmarker } from "../block-bookmark.js";
 import { FEEDBACK_BLOCK_IDS, setFeedbackArticleContext } from "../feedback-context.js";
@@ -725,7 +727,7 @@ export function Reader({
    * by the row each part starts on.
    *
    * **Structure's list face is the only thing that reads this now**, as its
-   * rung 4 (`OutlinePanel` § `row.arc`) — Outline mode's, until Outline became
+   * rung 4 (`StructureListPanel` § `row.arc`) — Outline mode's, until Outline became
    * that face on 2026-09-10. It used to draw Hierarchy's L0 column as
    * well, until that column went on 2026-09-05.
    *
@@ -1119,7 +1121,7 @@ export function Reader({
       question: string,
       then: "send" | "wait",
       origin?: ThreadOrigin,
-      passage?: { anchor: ChatAnchor; sourceCommentId?: string },
+      passage?: { anchor: ChatAnchor; sourceCommentId?: string; help?: true },
     ) => {
       setChatHandoff({
         slug,
@@ -1132,13 +1134,16 @@ export function Reader({
         ...(origin ? { origin } : {}),
         ...(passage ? { anchor: passage.anchor } : {}),
         ...(passage?.sourceCommentId ? { sourceCommentId: passage.sourceCommentId } : {}),
+        ...(passage?.help ? { help: true as const } : {}),
       });
       showBand("chat");
     },
     [slug, showBand],
   );
   /**
-   * Send a completed question about a passage. Outside the conversation modes
+   * Send a completed question about a passage: a comment's, a citation's, and
+   * since 2026-12-27 the gutter's "?" (Greg, spya-y2udxx: ask it inside Chat, as
+   * a new conversation; plan 261227d). Outside the conversation modes
    * the floating dialog owns the turn. Chat and Learn deliberately suppress
    * that dialog, so there the question must use the band's handoff path; a
    * hidden `chatDraft` would otherwise wait and spend on some later visit.
@@ -1155,7 +1160,7 @@ export function Reader({
         askAboutBlock({
           blockId: target.anchor.blockId,
           ...(quote ? { quote } : {}),
-          question: target.question,
+          question: target.help ? HELP_QUESTION : target.question,
         }),
         "send",
         /* A citation's *Does it say that?* carries its identity (plan 261024m). */
@@ -1163,6 +1168,7 @@ export function Reader({
         {
           anchor: target.anchor,
           ...(target.sourceCommentId ? { sourceCommentId: target.sourceCommentId } : {}),
+          ...(target.help ? { help: true as const } : {}),
         },
       );
     },
@@ -1240,9 +1246,10 @@ export function Reader({
     [slug, showBand],
   );
   /* The bar's *Guide* row (plan 261009i): `?guide=1` with Chat's band, the
-     same door the first open uses (params.ts § `guideParam`), which Chat turns
+     same door the "New here?" line uses (params.ts § `guideParam`), which Chat turns
      into the stored guide or a new one once its list has answered. Sends
      nothing, so it spends nothing. */
+  const [beganNewHere] = useState(() => owner?.newHere != null);
   const [, setGuideParam] = useQueryState("guide", guideParam);
   const openTheGuide = useCallback(() => {
     void setGuideParam(true);
@@ -2842,8 +2849,8 @@ export function Reader({
   /**
    * **Each block's position in the article** — Sources' Claims sub-mode puts
    * its claims in the order the piece makes them, and the artefact does not
-   * carry that; the blocks do. Built once here and handed to both debate
-   * bands. docs/plans/260929h-debate-mode-clearer-sources-and-orders.md F8.
+   * carry that; the blocks do. Built once here and handed to the owner's and
+   * visitor's Reception and Claims panel. docs/plans/260929h-debate-mode-clearer-sources-and-orders.md F8.
    */
   const blockOrder = useMemo(
     () => new Map(article.blocks.map((b, i) => [b.id, i])),
@@ -3161,18 +3168,36 @@ export function Reader({
    */
   const chatAboutBlock = useCallback(
     (blockId: BlockId) => {
-      const existing = threadFor(chatSummaries, blockId);
+      const inBand = mode === "learn" || mode === "chat";
+      const stored = threadFor(chatSummaries, blockId);
+      /* One Chat has that the list has not heard of yet. Outside Chat, only
+         one that has been asked something: a box still waiting there does not
+         take the reader out of the mode they are in. */
+      const pending = chatDraftsFor(slug).threadAbout(blockId, inBand ? "any" : "asked");
+      /* A paragraph's own chat beats a selection chat (`threadFor`), even
+         while that whole-paragraph chat is still waiting for its summary. */
+      const existing = stored?.anchor && !("quote" in stored.anchor) ? stored.id : pending ?? stored?.id;
       if (existing) {
+        /* Chat and Learn draw no floating chat, and one the list has not heard
+           of is in Chat's band alone. */
+        if (inBand || existing !== stored?.id) showBand("chat");
         setChatDraft(null);
         void setNote(null);
-        void setThread(existing.id);
+        void setThread(existing);
         /* It may be the one already open, collapsed in the column. */
         setChatReopen((n) => n + 1);
         return;
       }
-      startChatAboutBlock(blockId);
+      if (!inBand) {
+        startChatAboutBlock(blockId);
+        return;
+      }
+      /* **Chat and Learn draw no floating chat**, so the draft above would wait
+         behind them unseen. The conversation is begun in Chat instead, with
+         the paragraph named in its box and nothing sent (plan 261227d). */
+      handToChat(aboutBlock({ blockId, quote: blockText.get(blockId) }), "wait", undefined, { anchor: { blockId } });
     },
-    [chatSummaries, setNote, setThread, startChatAboutBlock],
+    [blockText, chatSummaries, handToChat, mode, setNote, setThread, showBand, slug, startChatAboutBlock],
   );
 
   /**
@@ -3242,6 +3267,7 @@ export function Reader({
        can go only once this same summary list has learned the thread. */
     const drafts = chatDraftsFor(slug);
     for (const id of known) drafts.clearOrigin(id);
+    for (const id of known) drafts.clearAnchor(id);
   }, [chatSummaries, slug]);
   const reopenItemChat = useCallback(
     (origin: ThreadOrigin | undefined): boolean => {
@@ -3555,7 +3581,8 @@ export function Reader({
    * The "?" beside a paragraph. Everything about it is the same conversation
    * the chat button starts — same anchor, same thread, no fourth `ThreadKind`
    * (the plan says why at length) — except that nobody stops to type: the
-   * question is `HELP_QUESTION` and `ChatDialog` sends it on mount.
+   * question is `HELP_QUESTION` and `ChatDialog` sends it on mount, or Chat's
+   * band does with Chat or Learn open (`askPassageInChat`).
    *
    * ## Pressing it twice must not cost twice, and there are two ways it can
    *
@@ -3605,25 +3632,31 @@ export function Reader({
    */
   const helpAboutBlock = useCallback(
     (blockId: BlockId) => {
-      const existing = helpThreadFor(chatSummaries, blockId);
+      const inBand = mode === "learn" || mode === "chat";
+      const stored = helpThreadFor(chatSummaries, blockId)?.id;
+      /* **Asked in Chat, and not in the list yet**: the summaries are read again
+         only when an answer settles or the reader leaves Chat, and a second
+         press inside that window must not buy a second answer. */
+      const existing = stored ?? chatDraftsFor(slug).threadAbout(blockId, "asked");
       if (existing) {
+        if (inBand || !stored) showBand("chat");
         setChatDraft(null);
         void setNote(null);
-        void setThread(existing.id);
+        void setThread(existing);
         /* As the chip: the answer they already bought may be collapsed. */
         setChatReopen((n) => n + 1);
         return;
       }
       void setNote(null);
-      void setThread(null);
-      setChatDraft({
+      if (!inBand) void setThread(null);
+      askPassageInChat({
         kind: "draft",
         anchor: { blockId },
         opening: blockText.get(blockId) ?? "",
         help: true,
       });
     },
-    [blockText, chatSummaries, setNote, setThread],
+    [askPassageInChat, blockText, chatSummaries, mode, setNote, setThread, showBand, slug],
   );
 
   /**
@@ -4563,7 +4596,7 @@ export function Reader({
             onOpenKey={setOpenTimelineKey}
           />
         ) : null;
-      /* **Sources, since 2026-10-09** — Bibliography's band and Debate's under
+      /* **Sources, since 2026-10-09** — Bibliography's band and Reception's and Claims' under
          one chip row (SourcesMode.tsx). **The owner/visitor pair**, each
          half since 2026-09-29: a visitor's rows arrive with every address
          re-judged by `publicCitationUrl` (src/public/dto.ts §
@@ -4824,6 +4857,9 @@ export function Reader({
         mode={mode}
         slug={slug}
         owner={owner !== null}
+        /* A question pressed while Chat's band was broken had nobody to take
+           it, and drawing the band again must not send it. */
+        onRetry={handoffTaken}
         onPlain={() => {
           leaveTheChat("plain");
           void setMode("plain");
@@ -5138,7 +5174,11 @@ export function Reader({
       {/* Everything constant about the article — see Masthead.tsx for why
           constant is the word that decides it belongs here and not in a
           column. */}
-      <Masthead article={article} slug={slug} onRenamed={onRenamed} archive={archive} readBand={readSoFarBand} />
+      <Masthead article={article} slug={slug} onRenamed={onRenamed} archive={archive} readBand={readSoFarBand}>
+        {/* In the title's own box, so it starts where the title does in every
+            layout (plan 261227d). */}
+        {owner?.newHere && <NewHereLine onOpen={openTheGuide} onDone={owner.newHere.done} />}
+      </Masthead>
       {/* The masthead again, in brief, while the reader scrolls back on a small
           device — ReminderBar.tsx says when. Not while a band is open: it
           would lie over the band's own head (plan 261029d). */}
@@ -5184,7 +5224,10 @@ export function Reader({
           Asking layout.ts is also what keeps it live without a listener of its
           own: `useWindowWidth` above re-measures on `resize` and
           `orientationchange`, and this recomputes with it. SmallScreenHint.tsx. */}
-      <SmallScreenHint bandCovers={bandCoversProse(windowWidth, showSpine)} />
+      {/* **Not on a visit that began with the "New here?" line**, even once
+          that is put away: a new reader on a phone gets one notice, not a
+          second in the first one's place (plan 261227d). */}
+      {!beganNewHere && <SmallScreenHint bandCovers={bandCoversProse(windowWidth, showSpine)} />}
       {/* **What is left of this bar after 2026-09-05**, and the list of what
           went is the point — Greg: *"The top bars are really crowded and
           confusing … They're all unnecessary and confusing."* Gone: the `Spine`

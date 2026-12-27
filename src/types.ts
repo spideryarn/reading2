@@ -3830,7 +3830,7 @@ export type StepName =
      metered web search and returns pages that answer the piece. Until
      `debate/7` (2026-10-08) a second search looked for the argument around
      the claims it makes; the reader now picks those (plan 261008i), from
-     the list `debate-claims` below makes.
+     the list `sources-claims` below makes.
 
      **It is deliberately NOT an `ArticleStage`** (src/models.ts). That type is
      the subset of these names that send the article bare on the Messages wire,
@@ -3851,7 +3851,7 @@ export type StepName =
      included, and a link derived by code from the article's own hrefs.
 
      **Deliberately NOT an `ArticleStage`** either, for a different reason from
-     `debate`'s: it is on the Messages wire, but it sends `articleWithIds` over
+     `reception`'s: it is on the Messages wire, but it sends `articleWithIds` over
      *every* block — the notes and the bibliography are the whole point — where
      `ideas`, `timeline`, `quiz`, `faq` and `sketch` send the body only. Different
      bytes from every `ArticleStage`, so no row in `STAGE_EFFORT` or
@@ -3897,7 +3897,7 @@ export type StepName =
 
 /**
  * **What a job's once-per-job marker can name** (`jobs.paid_step_begun`,
- * `JobStore.beginPaidStep`): a whole step marked `oncePerJob` (`debate`), or a
+ * `JobStore.beginPaidStep`): a whole step marked `oncePerJob` (`reception`), or a
  * purchase inside a step that a later window of the same job must not make
  * again — Illustrated's plates, which come after the step's own deliberate
  * hand-back and so cannot be marked at the step. Plans 261009l and 261009o.
@@ -7444,7 +7444,7 @@ export type CrossrefsFound = CrossrefsResponse;
  * request header, sent with any value, on every artefact read, `GET
  * /api/<name>/:slug`: quiz, crossrefs and bibliography — the three every owner's
  * article view makes whichever mode is open — then, in plan 261006h, simple,
- * ideas, faq, timeline, debate, glossary and quotes, and in plan 261007n
+ * ideas, faq, timeline, reception, glossary and quotes, and in plan 261007n
  * tweets, relations, skim, sketch, illustrated and arc. The list is
  * src/store/artefact-not-made-yet.ts.
  *
@@ -7464,8 +7464,8 @@ export type CrossrefsFound = CrossrefsResponse;
  */
 export const NONE_YET_AS_NULL_HEADER = "x-spideryarn-none-yet-as-null";
 
-/* ----------------------------------------------------------------- debate --
-   What the rest of the web says about this piece — the `debate` column on
+/* ----------------------------------------------------------------- Reception --
+   What the rest of the web says about this piece — the `reception` column on
    `article_revisions`, and the only artefact here whose content is **not in the
    article at all**. docs/plans/260905f-debate-mode-what-the-web-says-about-this-piece.md.
 
@@ -7592,7 +7592,7 @@ export type ReceptionLean = "leans-for" | "leans-against" | "neither" | "cannot-
  */
 interface ReceptionRowBase {
   /**
-   * `mintId`, so it is a block id by construction and a future `?debate=` would
+   * `mintId`, so it is a block id by construction and a future query parameter naming it would
    * validate for free.
    *
    * **Minted fresh on every run**, and there is deliberately no `BASELINE` row
@@ -8009,7 +8009,7 @@ export interface ReceptionGroup<Row> {
  * kept nothing*, and the panel says exactly that — so a run that never asked
  * would be told it found nothing. Hence two members:
  *
- * - **searched** — `pass` absent. Every debate stored before `debate/7`, rows,
+ * - **searched** — `pass` absent. Every search stored before `debate/7`, rows,
  *   counts and all; read and drawn as before.
  * - **`not-run`** — the press did not search for claims. No counts, because
  *   there was no search to count; `rows` is stored empty only so that every
@@ -8057,7 +8057,7 @@ export function anyLost(lost: ReceptionLosses): boolean {
  * Two jobs in one function because they are one fact.
  *
  * **It fills the gaps.** `sourceIsCopy` landed on 2026-09-06 and
- * `isReceptionDocument` validates two arrays and nothing else, so every debate
+ * `isReceptionDocument` validates two arrays and nothing else, so every search
  * stored before that day reads back with the key absent — as, that day, did
  * every one in the local database. The type says `number` because that is what
  * the stage writes; **JSONB read back is not bound by it**, and `undefined`
@@ -8114,7 +8114,7 @@ export function distinctSources(rows: readonly { url: string }[]): number {
 }
 
 /**
- * The artefact. The `debate` column on `article_revisions`.
+ * The artefact. The `reception` column on `article_revisions`.
  *
  * **Two groups, from two separately metered model calls** — not one call
  * producing two lists (Sol's F1). OpenRouter reports a search *count* and never
@@ -8122,7 +8122,7 @@ export function distinctSources(rows: readonly { url: string }[]): number {
  * to this piece"* from *"the model only ever searched for the topic"*, and group
  * one being empty is this mode's most common output. It must not be an
  * inference. **Since `debate/7` (2026-10-08) only the first call runs**, and
- * `claims` says so (`ReceptionClaims`); debates stored before then carry both.
+ * `claims` says so (`ReceptionClaims`); searches stored before then carry both.
  *
  * **The search is one atomic step**: a failure — zero or unreadable search
  * accounting, malformed JSON, `finish_reason: "length"`, timeout, provider
@@ -8162,7 +8162,7 @@ export interface Reception {
    * an optional search-free call over the rows the search *kept*
    * (src/reception-themes.ts; SPIDERYARN-READING2-6M, plan 260930j).
    *
-   * **Absent means the debate was searched before 2026-09-30**, not that the
+   * **Absent means the search ran before 2026-09-30**, not that the
    * call failed: a failure is stored as `{kind: "failed"}`, so the two cannot
    * be confused. Read it through `readStoredSynthesis` (src/reception-synthesis.ts), never directly — JSONB
    * comes back unchecked.
@@ -8235,7 +8235,7 @@ export interface ReceptionKeySource {
  * The outcome of the synthesis call, **every state named** so the panel never
  * has to guess what an empty list meant.
  *
- * - `made` — the call ran and answered. Either list may be empty: a debate
+ * - `made` — the call ran and answered. Either list may be empty: a search
  *   whose sources share no thread has no themes, and that is an answer.
  * - `too-few` — fewer kept rows than a theme needs, so nothing was asked.
  * - `failed` — the call ran and its answer was refused or unreadable. The rows
@@ -8248,7 +8248,7 @@ export type ReceptionSynthesis =
   | { kind: "failed" };
 
 /**
- * **Is this value a debate document at all?** — the one shallow shape check,
+ * **Is this value a Reception document at all?** — the one shallow shape check,
  * asked by all three readers.
  *
  * `SHAPE.reception` (src/store/artifacts.ts) asked only whether `direct` was an
@@ -8335,7 +8335,7 @@ export function isReceptionDocument(value: unknown): boolean {
   /* **The claims marker, when there is one, is the one this build writes**
      (`ReceptionClaims`) — and a not-run group with rows in it is a document
      nobody designed: the marker says no search ran, the rows say one did.
-     Absent is a debate stored before `debate/7`, which did search. */
+     Absent is a search stored before `debate/7`, which did search. */
   const pass = doc.claims.pass;
   if (pass === undefined) return true;
   return pass === "not-run" && doc.claims.rows.length === 0;

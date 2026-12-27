@@ -175,7 +175,7 @@ const { jobEngine } = await import("../src/web/jobEngine.js");
  * The band, reduced to the three facts this file is about: it calls the real
  * hook, it says whether a run is starting, and it offers the verb the empty
  * state's button calls. (It said whether the run had started *itself* until
- * 2026-09-13, when `useIdeas` dropped `automatic`; the timeline, debate and
+ * 2026-09-13, when `useIdeas` dropped `automatic`; the timeline, Reception and
  * illustrated bands below still can.)
  */
 function IdeasBand({ slug }: { slug: string }): ReactElement {

@@ -3066,7 +3066,7 @@ describe("the saved-from address a stranger receives", () => {
 });
 
 /**
- * **The Debate a shared link carries** — since 2026-09-29, plan 260929c stage
+ * **The Reception a shared link carries** — since 2026-09-29, plan 260929c stage
  * 4, by the contract 260905f § Security set. Its own block because two of its
  * cases need the article's own address set, and the artefact block above runs
  * with none.
@@ -3077,7 +3077,7 @@ describe("the saved-from address a stranger receives", () => {
  * row's words (a refused address in them drops the row). Every drop is counted
  * at the boundary.
  */
-describe("the debate a shared link carries", () => {
+describe("the Reception a shared link carries", () => {
   const TITLE = "The mythology of conscious AI";
   /** The article's own address with a credential in it — `publicMeta` leaves it off the masthead. */
   const CREDENTIALLED_SOURCE = "https://owner:hunter2@papers.example.org/piece";
@@ -3153,14 +3153,14 @@ describe("the debate a shared link carries", () => {
     };
   }
 
-  /** The claims group of a debate stored before `debate/7`, which did search — or a failed test. */
+  /** The claims group of a search stored before `debate/7`, which did search — or a failed test. */
   function searched<G extends { pass?: "not-run" | undefined }>(claims: G | undefined): Exclude<G, { pass: "not-run" }> {
     if (claims === undefined || claims.pass === "not-run") throw new Error("expected a searched claims group");
     return claims as Exclude<G, { pass: "not-run" }>;
   }
 
   /**
-   * **A debate searched at `debate/7` or later ran no claims search, and a
+   * **A search run at `debate/7` or later ran no claims search, and a
    * visitor is told so** — `{pass: "not-run"}` crosses as it is, with no
    * `sourceNotPublishable`, rather than as an empty group, which the panel
    * would read as a search that kept nothing (plan 261008i, F4).
@@ -3171,7 +3171,7 @@ describe("the debate a shared link carries", () => {
     expect(built.reception?.direct.rows.map((r) => r.id)).toEqual(["spya-dr0001"]);
   });
 
-  it("carries a debate stored before the marker as a searched group, with no pass", () => {
+  it("carries a search stored before the marker as a searched group, with no pass", () => {
     const built = publish(receptionOf([], [claimRow()]));
     expect(built.reception?.claims).not.toHaveProperty("pass");
     expect(searched(built.reception?.claims).sourceNotPublishable).toBe(0);
@@ -3442,7 +3442,7 @@ describe("the debate a shared link carries", () => {
     expect(JSON.stringify(built.reception)).not.toContain("valence");
   });
 
-  it("carries no debate key when nobody searched", () => {
+  it("carries no reception key when nobody searched", () => {
     const bare = publicArticle({
       slug: "noema",
       title: null,

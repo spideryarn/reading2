@@ -126,7 +126,7 @@ const NONE = {
   sourceGuess: null,
 };
 
-/* ------------------------------------------------------------- debate -- */
+/* ------------------------------------------------------------- reception -- */
 
 const COUNTS = {
   returnedSources: 3,
@@ -275,7 +275,7 @@ describe("Reception's threads and key sources (6M)", () => {
     expect(built.reception?.synthesis).toEqual({ kind: "made", themes: [], key: [] });
   });
 
-  it("cross `failed` and `too-few` as they are, and nothing for a debate that never had one", () => {
+  it("cross `failed` and `too-few` as they are, and nothing for a Reception that never had one", () => {
     expect(publish(reception([ROW_A], { kind: "failed" })).reception?.synthesis).toEqual({ kind: "failed" });
     expect(publish(reception([ROW_A], { kind: "too-few", rows: 1 })).reception?.synthesis).toEqual({
       kind: "too-few",

@@ -1122,7 +1122,7 @@ function SketchBody({
              this a screen reader hears the listbox once and nothing at all as
              the reader arrows through it. `aria-selected` is the visual half and
              was all this had; a browser pass caught the other half, 2026-08-30.
-             `OutlinePanel.tsx` makes the same call for the same reason. */
+             `StructureListPanel.tsx` makes the same call for the same reason. */
           aria-activedescendant={
             painted.nodes[focused] ? `${uid}-${painted.nodes[focused].node.id}` : undefined
           }

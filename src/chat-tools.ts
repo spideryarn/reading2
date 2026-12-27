@@ -118,6 +118,7 @@ import { untrusted } from "./untrusted-fence.js";
 import { searchWeb } from "./web-search-subagent.js";
 import { readCitedWork } from "./read-cited-work.js";
 import { savesAtOnce } from "./save-closeness.js";
+import { currentToolName } from "./retired-tools.js";
 
 /* --------------------------------------------------------------- the caps --
    All in characters, all small, and each one is the answer to "how much of this
@@ -1011,7 +1012,7 @@ export function clip(text: string, max: number): string {
  */
 export function describeCall(name: string, args: Record<string, unknown>): string {
   const quoted = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? `“${v}”` : "");
-  switch (name) {
+  switch (currentToolName(name)) {
     case "search_article_words":
     case "search_article_meaning": {
       const what = quoted(args.query ?? args.criterion);
@@ -2758,6 +2759,9 @@ export async function runTool(
   args: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
+  /* Direct callers also receive old names; keep the capability check on the
+     current name, just as the live HTTP boundary does (plan 261227e). */
+  name = currentToolName(name);
   if (!toolsOf(ctx).some((t) => t.function.name === name)) return noSuchTool(name, ctx);
   switch (name) {
     case "search_article_words":

@@ -23,7 +23,7 @@ I would accept either a normalized pre-migration DOM golden, or a narrower struc
 
 Stage 2 nevertheless requires every migrated variant to match “their baseline DOM and geometry” ([plan:246](</home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/docs/plans/260906f-the-active-mode-gets-one-surface-and-one-way-to-fit-the-screen.md:246>)). Those baselines do not yet exist.
 
-The current helper is also not reusable unchanged for Outline: it hardcodes exactly `class` and `aria-label`, while Outline legitimately carries `data-outline-rung` ([OutlinePanel.tsx:307](</home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/OutlinePanel.tsx:307>)).
+The current helper is also not reusable unchanged for Outline: it hardcodes exactly `class` and `aria-label`, while Outline legitimately carries `data-outline-rung` ([OutlinePanel.tsx:307](</home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/StructureListPanel.tsx:307>)).
 
 Capture each remaining band’s relevant pre-migration shapes before editing it, and make expected root attributes shape-specific.
 

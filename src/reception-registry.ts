@@ -3,7 +3,7 @@
  * (docs/plans/261001a-citations-read-the-cited-paper-and-a-shared-bibliographic-lookup.md),
  * the item 260929h deferred (SPIDERYARN-READING2-5P).
  *
- * After the `debate` step's searches, each distinct source address that
+ * After the `reception` step's searches, each distinct source address that
  * **carries** an identifier is looked up through stage 1's `lookupWork`:
  *
  * - a `doi.org` path, or an `arxiv.org` abstract or PDF path — `parseWorkId`,
@@ -26,7 +26,7 @@
  * identifier is not looked up.
  *
  * Attached after the model's answer, so the stamp and `PROMPT_VERSION` are
- * untouched; existing debates get it on a re-run. As in Bibliography, a one-minute
+ * untouched; stored Reception lists get it on a re-run. As in Bibliography, a one-minute
  * budget stops new lookups from making the pipeline step unbounded.
  */
 import { parseWorkId, type LookupResult, type WorkId } from "./bibliographic.js";

@@ -25,7 +25,7 @@ describe("Structure's list face", () => {
      own; widening every row's inset for it left ~55px blank down the list on
      a touch screen. */
   it("does not give the rows of the list the corner button's room", () => {
-    const widened = [...BARE.matchAll(/--outln-pad-r\s*:\s*([^;}]+)/g)].map((m) => m[1] ?? "");
+    const widened = [...BARE.matchAll(/--strl-pad-r\s*:\s*([^;}]+)/g)].map((m) => m[1] ?? "");
     expect(widened.length).toBeGreaterThan(0);
     for (const value of widened) expect(value).not.toContain("--band-about-room");
   });
@@ -41,7 +41,7 @@ describe("Structure's band while the bottom bar slides (spya-m5gxk9)", () => {
     );
   });
 
-  it.each([".mode-band.outln", ".mode-band.struct"])(
+  it.each([".mode-band.strl", ".mode-band.struct"])(
     "%s pads its foot by that travel, so its content box does not change",
     (selector) => {
       const padded = blocks(selector).map((b) => decl(b, "padding")).filter((v) => v !== undefined);
@@ -57,8 +57,8 @@ describe("Structure's band while the top bar would slide (GPT Sol, plan review F
   /* The band's top is `--bar-bottom`; a present bar sliding away grows the
      band. The guard that holds the bar home names Structure's band. */
   it("holds a present top bar home while Structure's band is open", () => {
-    /* `data-band-fitted` is held by the band itself while it is Outline's or
-       Structure's (src/web/band-root-flags.ts); it was
+    /* `data-band-fitted` is held by either of Structure's two faces
+       (src/web/band-root-flags.ts); it was
        `:where(.reader) .mode-band:is(.outln, .struct)` in a `:has()` until
        2026-10-29 (plan 261029k). */
     const guard = /:root\[data-bar-drawn\]\[data-bar-drawn\]:is\(([^{]*)\)\s*\{([^}]*)\}/.exec(BARE);

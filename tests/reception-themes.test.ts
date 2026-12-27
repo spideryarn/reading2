@@ -288,7 +288,7 @@ describe("keyCap", () => {
 describe("readStoredSynthesis", () => {
   const reception = (synthesis: unknown) => ({ synthesis, direct: { rows: [] }, claims: { rows } });
 
-  it("is null for a debate searched before synthesis existed, and for a shape it does not know", () => {
+  it("is null for a search run before synthesis existed, and for a shape it does not know", () => {
     expect(readStoredSynthesis(reception(undefined))).toBeNull();
     expect(readStoredSynthesis(reception({ kind: "something-new" }))).toBeNull();
     expect(readStoredSynthesis(reception("made"))).toBeNull();

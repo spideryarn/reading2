@@ -988,7 +988,7 @@ export type Task =
    * **A reader's claim check in Claims** — the ticked claims and the
    * typed one, searched on the open web in one call (src/reception.ts §
    * `generateClaimCheck`; plan docs/plans/261008i-debate-claims-picked-by-the-reader.md
-   * § 3). `debate`'s wire and model, its own job so the ledger files it as
+   * § 3). `reception`'s wire and model, its own job so the ledger files it as
    * interactive request work rather than a pipeline step.
    */
   | "sources-claim-check"
@@ -1385,12 +1385,12 @@ export const TASK_TIER: Record<Task, Tier> = {
      reception — the exact thing Stage 0 got back, and the thing every rule in
      src/reception.ts exists to refuse. */
   reception: "capable",
-  /* The same weighing as `debate`, for the claims a reader picked. */
+  /* The same weighing as `reception`, for the claims a reader picked. */
   "sources-claim-check": "capable",
   /* A pinned exception to the tier: `PINNED_MODEL` holds it on Haiku 5.5 at
      both powers (plan 261101c). "capable" because it is on the Messages wire. */
   bibliography: "capable",
-  /* Capable, for `debate`'s reason: the whole job is weighing a handful of
+  /* Capable, for `reception`'s reason: the whole job is weighing a handful of
      search results against one cited work and saying which, if any, is its
      own page. A shallow pick costs little here — code refuses a page whose
      title does not match — but a refusal is a work the reader goes without. */
@@ -1668,11 +1668,11 @@ export const TASK_WIRE: Record<Task, Wire> = {
      shape. Every other artefact-producing step is `"messages"`. See `Task`
      above, and src/pdf-read.ts for the precedent. */
   reception: "chat",
-  /* `debate`'s reason: the web search is a chat/completions tool. */
+  /* `reception`'s reason: the web search is a chat/completions tool. */
   "sources-claim-check": "chat",
   bibliography: "messages",
   /* Chat, because `openrouter:web_search` is a server tool on chat/completions
-     and does not exist on the Messages shape — `debate`'s reason. */
+     and does not exist on the Messages shape — `reception`'s reason. */
   "citation-find": "chat",
   /* Chat, for `citation-find`'s reason: it is the same web-search call. */
   "upload-source-guess": "chat",
@@ -1823,7 +1823,7 @@ export const MODEL_ENV_VAR: Record<Task, string | null> = {
   bibliography: null,
   /* It has one because it is on the chat wire, and every chat-wire task does —
      `REQUEST_PATH_TASKS` is derived from `TASK_WIRE`, and tests/models.test.ts
-     holds each of them to an override, `debate` included. 8d523739 took it out
+     holds each of them to an override, `reception` included. 8d523739 took it out
      to quiet the environment inventory and turned this test red on `dev`
      instead; the inventory's answer is its group of comparison-run names, where
      it now sits (tests/env-names-are-inventoried.test.ts). The question it is

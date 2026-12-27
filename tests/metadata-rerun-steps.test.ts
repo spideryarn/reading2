@@ -93,7 +93,7 @@ describe("the steps the Metadata page will re-run", () => {
    * one it borrows: unnamed is unforced, so `{ steps: [s], force: [s] }` forces
    * that step and nothing after it.
    *
-   * Membership does **not** mean one model call — `debate` makes two separately
+   * Membership does **not** mean one model call — `reception` makes two separately
    * metered ones, and the queue may buy any step up to `REQUEUE_BUDGET` times.
    * The plan's § Findings records that claim being made and withdrawn.
    */

@@ -1,5 +1,5 @@
 /**
- * Structure mode's list-face projection (src/web/outline.ts): the whole
+ * Structure mode's list-face projection (src/web/structure-list.ts): the whole
  * document as one nested list, expanded around the reader.
  *
  * Run against the `example/` fixture for the ordinary shape, and against a
@@ -8,18 +8,18 @@
  * docs/reusable/silent-success.md, a test whose fixture has a title on every
  * node is not testing the blank-row rule at all.
  *
- * The fit itself is a DOM question and is in tests/outline-panel.test.tsx.
+ * The fit itself is a DOM question and is in tests/structure-list-panel.test.tsx.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Block, NodeId, Tree, TreeNode } from "../src/types.js";
 import { buildGeometry, buildSummaryTree } from "../src/web/tree.js";
 import {
-  outlineProjection,
+  structureListProjection,
   PARAGRAPH_CAP,
   RUNGS,
   type Rung,
-} from "../src/web/outline.js";
+} from "../src/web/structure-list.js";
 
 const blocks: Block[] = JSON.parse(readFileSync("example/blocks.json", "utf8")).blocks;
 const tree: Tree = JSON.parse(readFileSync("example/tree.json", "utf8"));
@@ -27,7 +27,7 @@ const geometry = buildGeometry(tree, blocks);
 const root = buildSummaryTree(tree, blocks, geometry.leafDepth);
 
 const project = (rung: Rung, focusRow: number, allowParagraphs = true) =>
-  outlineProjection({
+  structureListProjection({
     root,
     supplementOf: geometry.supplementOf,
     arcByRow: null,
@@ -211,7 +211,7 @@ const projectHand = (
 ) => {
   const { tree, blocks } = handTree(spec);
   const g = buildGeometry(tree, blocks);
-  return outlineProjection({
+  return structureListProjection({
     root: buildSummaryTree(tree, blocks, g.leafDepth),
     supplementOf: g.supplementOf,
     arcByRow: null,
@@ -325,7 +325,7 @@ describe("the apparatus", () => {
     tree.nodes["n-root"]!.children = [...tree.nodes["n-root"]!.children, "n-notes"];
     tree.nodes["n-root"]!.range = [tree.nodes["n-root"]!.range[0], notesBlock];
     const g = buildGeometry(tree, blocks);
-    return outlineProjection({
+    return structureListProjection({
       root: buildSummaryTree(tree, blocks, g.leafDepth),
       supplementOf: g.supplementOf,
       arcByRow: null,
@@ -387,7 +387,7 @@ describe("monotonicity", () => {
    part. docs/plans/261001q-structure-fisheye-expanded-and-arrow-keys.md. */
 describe("Expanded draws everything above the paragraphs", () => {
   const expanded = (focusRow: number, r = root, supplementOf = geometry.supplementOf) =>
-    outlineProjection({
+    structureListProjection({
       root: r,
       supplementOf,
       arcByRow: null,

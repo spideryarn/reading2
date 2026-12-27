@@ -102,6 +102,22 @@ describe("articlesOpenedBefore", () => {
     expect(own).toBe(0);
   });
 
+  /* The "New here?" line's question (plan 261227d), over the same rows. */
+  it("hasOpenedAnother: an archived one counts, one never opened does not, and nor does a stranger's or this one", async () => {
+    const another = (owner: OwnerId, name: string) => runAsOwner(owner, () => pgShelfStore.hasOpenedAnother(slug(name)));
+    const db = getDb();
+    const set = (name: string, opens: number) =>
+      db.update(articles).set({ opens }).where(eq(articles.id, ids.get(name)?.article ?? ""));
+    expect(await another(READER, "here")).toBe(true);
+    expect(await another(STRANGER, "strangers"), "only this one").toBe(false);
+    for (const name of ["read1", "read2", "unpublished"]) await set(name, 0);
+    expect(await another(READER, "here"), "the archived one").toBe(true);
+    await set("archived", 0);
+    expect(await another(READER, "here"), "opened four times, and still the first").toBe(false);
+    expect(await another(READER, "neverOpened")).toBe(true);
+    for (const [name, n] of [["read1", 1], ["read2", 9], ["unpublished", 2], ["archived", 3]] as const) await set(name, n);
+  });
+
   it("refuses a slug that is not a slug, before any query", async () => {
     await expect(
       runAsOwner(READER, () => pgShelfStore.articlesOpenedBefore("../../etc")),

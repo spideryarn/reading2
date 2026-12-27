@@ -2033,7 +2033,7 @@ first step and the first step runs ungated.
 [261007g](../plans/261007g-raise-the-images-and-fetch-step-budgets-to-what-they-measure.md).
 
 **Five mode budgets followed the same day, sized by tokens rather than clocks.** `ideas`,
-`tweets`, `sketch`, the `illustrated` brief and `debate`'s up to three calls have no wall clock of their
+`tweets`, `sketch`, the `illustrated` brief and `reception`'s (then `debate`) up to three calls have no wall clock of their
 own: `streamMessage` sets none, the SDK's timeout stops at the response headers, and
 `openRouterJson` fetches without one. What the code does state is each call's `max_tokens`, and
 `deadlineFor` estimates full-token time at a measured Sonnet rate, so these rows reserve that

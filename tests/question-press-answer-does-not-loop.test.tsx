@@ -22,6 +22,19 @@ import type { Article } from "../src/types.js";
 
 const session: { user: { id: string; email: string } | null } = { user: null };
 
+/** Chat's band, made to throw while it draws: ConversationBand calls this first. */
+const crash = vi.hoisted(() => ({ on: false }));
+vi.mock("../src/web/modes/conversation/ConversationModes.js", async (original) => {
+  const real = await original<typeof import("../src/web/modes/conversation/ConversationModes.js")>();
+  return {
+    ...real,
+    ConversationBand: (props: Parameters<typeof real.ConversationBand>[0]) => {
+      if (crash.on) throw new Error("the band broke");
+      return createElement(real.ConversationBand, props);
+    },
+  };
+});
+
 vi.mock("../src/web/useSession.js", () => ({
   useSession: () => ({ session: null, user: session.user, loading: false, known: true }),
 }));
@@ -222,6 +235,7 @@ function reply(url: string, method: string, init?: RequestInit): Response {
 }
 
 const { App } = await import("../src/web/App.js");
+const { forgetChatDrafts } = await import("../src/web/chat-draft.js");
 const { resetForTests: resetExperimental } = await import("../src/web/experimental-store.js");
 
 let host: HTMLDivElement;
@@ -232,6 +246,7 @@ let thrown: unknown[] = [];
 enableHistorySync();
 
 beforeEach(() => {
+  forgetChatDrafts();
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   session.user = { id: "owner-1", email: "greg@example.com" };
   stream = null;
@@ -349,11 +364,10 @@ async function pressAndStream(search: string): Promise<void> {
 }
 
 /**
- * **Plain, and said out loud.** A bare address is a first open, which puts the
- * owner in Chat's band on the guide (last-view.ts), and there "?" opens no
- * dialog. Until 2026-12-24 these cases used the bare address and passed only
- * where a first open cannot be recorded: Node 26 has no `localStorage` without a
- * flag, Node 24 leaves jsdom's working.
+ * **Plain, and said out loud.** These cases exercise the floating dialog.
+ * Before plan 261227d a bare first open could instead put the owner on the
+ * guide in Chat, where no floating dialog is drawn. An explicit mode keeps
+ * these cases independent of arrival restoration and browser storage.
  */
 const PLAIN = "?mode=plain";
 
@@ -593,5 +607,214 @@ describe("a '?' answer streaming into the floating dialog", () => {
     const answer = host.querySelector(".chat-dialog .chat-turn.model")?.textContent ?? "";
     expect(answer.replace(/\s+/g, " ").trim()).toContain(BURST_WORD.repeat(N).trim());
     expect(loops()).toEqual([]);
+  });
+});
+
+/**
+ * **"?" and the chat button with Chat or Learn open** (q-v24m4h; plan 261227d).
+ *
+ * The floating dialog is off in those two modes, and both buttons used to set
+ * the draft only that dialog reads. So a press did nothing on screen, and the
+ * "?" was then sent, and paid for, when the reader later left for another mode.
+ */
+describe("pressed while a conversation mode is open", () => {
+  const params = () => new URLSearchParams(location.search);
+  const band = () => host.querySelector(".mode-band");
+  const waitFor = async (ok: () => boolean) => {
+    for (const until = Date.now() + 5_000; !ok() && Date.now() < until; ) await settle(1);
+    expect(ok()).toBe(true);
+  };
+  const chatButton = (block: string) => {
+    const button = host.querySelector<HTMLButtonElement>(`tr[data-block="${block}"] .block-chat`);
+    expect(button, `there must be a chat button on ${block}`).toBeTruthy();
+    return button;
+  };
+  const pressChat = async (block: string) => {
+    await act(async () => chatButton(block)?.click());
+    await settle();
+  };
+  const goPlain = async () => {
+    const plain = [...document.querySelectorAll<HTMLElement>("nav button, .dock button")].find((b) =>
+      /^Plain\b/.test(b.getAttribute("aria-label") ?? b.textContent ?? ""),
+    );
+    expect(plain, "there must be a Plain button").toBeTruthy();
+    await act(async () => plain?.click());
+    await waitFor(() => params().get("mode") !== "chat" && params().get("mode") !== "learn");
+    await settle();
+  };
+  const storedChat = (id: string, anchor?: unknown) => ({
+    id,
+    title: "Before",
+    createdAt: "2026-10-04T12:00:00.000Z",
+    updatedAt: "2026-10-04T12:00:00.000Z",
+    kind: "chat",
+    turns: 1,
+    ...(anchor ? { anchor } : {}),
+  });
+
+  it.each(["chat", "learn"])("in %s, '?' asks in Chat, once, and leaves nothing to send later", async (mode) => {
+    stored.push(storedChat("spya-before"));
+    await open(mode === "chat" ? "?mode=chat&thread=spya-before" : "?mode=learn");
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length > 0);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.body).toMatchObject({ help: true, anchor: { blockId: "spya-bbbbbb" } });
+    expect(String(posts[0]?.body.question)).toContain("Help me understand.");
+    expect(String(posts[0]?.body.question)).toContain("The first paragraph of the piece.");
+    await waitFor(() => params().get("thread") === posts[0]?.body.threadId);
+    expect(params().get("mode")).toBe("chat");
+    expect(host.querySelector(".chat-dialog"), "not a floating copy").toBeNull();
+    expect(band()?.textContent).toContain("Help me understand.");
+
+    await goPlain();
+    expect(posts, "leaving Chat sends nothing more").toHaveLength(1);
+  });
+
+  /* The way the old press was paid for later: the bar's Plain dropped the
+     hidden draft, and the browser's own Back did not. */
+  it("'?' then the browser's Back out of Chat sends the one question and no more", async () => {
+    await open("?mode=chat");
+    await press("spya-bbbbbb");
+    await settle(10);
+    const asked = posts.length;
+    await act(async () => {
+      history.replaceState(null, "", `/read/${SLUG}?mode=summary`);
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await settle(30);
+    expect(asked, "asked at the press").toBe(1);
+    expect(posts, "and not again on the way out").toHaveLength(1);
+  });
+
+  it("a second '?' on the paragraph, before the answer is in, reopens the first", async () => {
+    await open("?mode=chat");
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length > 0);
+    await press("spya-bbbbbb");
+    await settle();
+    expect(posts).toHaveLength(1);
+    expect(params().get("thread")).toBe(posts[0]?.body.threadId);
+  });
+
+  it("the chat button prefers a pending whole-paragraph question over a stored selection chat", async () => {
+    stored.push(storedChat("spya-select", { blockId: "spya-bbbbbb", quote: "first paragraph", start: 4 }));
+    await open("?mode=chat");
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length === 1 && params().get("thread") === posts[0]?.body.threadId);
+    const whole = posts[0]?.body.threadId;
+    expect(whole).not.toBe("spya-select");
+
+    await pressChat("spya-bbbbbb");
+    await settle(30);
+    expect(params().get("thread"), "the paragraph's own chat beats a selection, even before its summary arrives").toBe(whole);
+    expect(posts).toHaveLength(1);
+  });
+
+  it("a second '?' after the server renamed the conversation reopens it under its own id", async () => {
+    storeAs = "spya-srvown";
+    await open("?mode=chat");
+    await press("spya-bbbbbb");
+    await waitFor(() => stream !== null);
+    if (stream) await begin(stream, "spya-msgrep");
+    await waitFor(() => params().get("thread") === storeAs);
+    await press("spya-bbbbbb");
+    expect(posts).toHaveLength(1);
+    expect(params().get("thread")).toBe(storeAs);
+  });
+
+  /* The fallback stands in for the band, and the mode is still Chat, so the
+     handoff has nobody to take it. Postmortem 261227b. */
+  it("a '?' pressed while Chat's panel has crashed is not sent by trying the panel again", async () => {
+    crash.on = true;
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open("?mode=chat");
+    expect(band()?.textContent, "the control: it did crash").toContain("[mode-render]");
+    await press("spya-bbbbbb");
+    crash.on = false;
+    const again = [...host.querySelectorAll("button")].find((b) => b.textContent === "Try Chat again");
+    await act(async () => again?.click());
+    await settle();
+    said.mockRestore();
+    expect(band()?.textContent, "the control: it is back").not.toContain("[mode-render]");
+    expect(posts).toHaveLength(0);
+
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length === 1);
+  });
+
+  it("a refused '?' can be asked again", async () => {
+    refuse = "The model is not answering just now.";
+    await open("?mode=chat");
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length > 0);
+    await settle();
+    expect(band()?.textContent).toContain("The model is not answering just now.");
+    refuse = null;
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length > 1);
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.body).toMatchObject({ help: true, anchor: { blockId: "spya-bbbbbb" } });
+  });
+
+  it.each(["chat", "learn"])("in %s, a paragraph already asked about is reopened in Chat, and nothing is sent", async (mode) => {
+    stored.push(storedChat("spya-asked1", { blockId: "spya-bbbbbb" }));
+    await open(`?mode=${mode}`);
+    await press("spya-bbbbbb");
+    await waitFor(() => params().get("thread") === "spya-asked1" && params().get("mode") === "chat");
+    expect(posts).toHaveLength(0);
+  });
+
+  it.each(["chat", "learn"])("in %s, the chat button starts a conversation about the paragraph in Chat", async (mode) => {
+    await open(`?mode=${mode}`);
+    await pressChat("spya-bbbbbb");
+    const box = () => band()?.querySelector<HTMLTextAreaElement>("textarea");
+    await waitFor(() => (box()?.value ?? "").includes("The first paragraph of the piece."));
+    expect(params().get("mode")).toBe("chat");
+    expect(posts, "the chat button spends nothing").toHaveLength(0);
+    const first = params().get("thread");
+
+    await pressChat("spya-bbbbbb");
+    expect(params().get("thread"), "a second press is the same unsent conversation").toBe(first);
+
+    const el = box();
+    if (!el) return;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(el, `${el.value}Why?`);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const send = [...(band()?.querySelectorAll("button") ?? [])].find((b) => /^Send/.test(b.getAttribute("aria-label") ?? b.textContent ?? ""));
+    expect(send, "Chat must have a Send").toBeTruthy();
+    await act(async () => send?.click());
+    await waitFor(() => posts.length > 0);
+    expect(posts[0]?.body).toMatchObject({ anchor: { blockId: "spya-bbbbbb" }, threadId: first });
+    expect(posts[0]?.body.help).toBeUndefined();
+    expect(String(posts[0]?.body.question)).toContain("Why?");
+
+    /* Typed and sent, so it is asked: "?" goes back to it, and buys nothing
+       (GPT Sol's plan review, F1). */
+    await press("spya-bbbbbb");
+    expect(posts).toHaveLength(1);
+    expect(params().get("thread")).toBe(first);
+  });
+
+  it("a chat begun about one paragraph is found again after another, and after leaving Chat", async () => {
+    await open("?mode=chat");
+    const box = () => band()?.querySelector<HTMLTextAreaElement>("textarea")?.value ?? "";
+    await pressChat("spya-bbbbbb");
+    await waitFor(() => box().includes("The first paragraph of the piece."));
+    const first = params().get("thread");
+    await pressChat("spya-cccccc");
+    await waitFor(() => params().get("thread") !== first);
+    await goPlain();
+    /* Learn draws no floating chat either, and its band is another one. */
+    await act(async () => {
+      history.replaceState(null, "", `/read/${SLUG}?mode=learn`);
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await settle(10);
+    await pressChat("spya-bbbbbb");
+    await waitFor(() => params().get("mode") === "chat" && box().includes("The first paragraph of the piece."));
+    expect(params().get("thread")).toBe(first);
+    expect(posts).toHaveLength(0);
   });
 });

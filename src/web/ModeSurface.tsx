@@ -64,15 +64,15 @@ import { useBandRootFlags } from "./band-root-flags.js";
 /**
  * Everything an `<aside>` takes that this component does not name itself.
  *
- * **The seam this actually exists for is `data-outline-rung`.** `OutlinePanel`
+ * **The seam this actually exists for is `data-list-rung`.** `StructureListPanel`
  * writes a `ref` and that one attribute onto the band
- * (`OutlinePanel.tsx:307`), and without `{...rest}` the attribute would simply
- * be dropped on migration — a surface Outline could not adopt, which would
+ * (`StructureListPanel.tsx:307`), and without `{...rest}` the attribute would simply
+ * be dropped on migration — a surface the list could not adopt, which would
  * leave behind exactly the copy this file exists to remove.
  *
  * An earlier version of this comment also claimed Outline sets its own
  * `padding` and two custom properties on the element. **It does not**: those
- * are in `src/web/styles/outline-mode.css` under `.mode-band.outln`, and no
+ * are in `src/web/styles/structure-list.css` under `.mode-band.strl`, and no
  * mode panel writes `style` on its band today. GPT Sol F19, 2026-09-06 —
  * checked against the source, and the plan doc carried the same error.
  *
@@ -178,7 +178,7 @@ export function ModeSurface({
    * **Seven panels used it, not four**: `.gloss-foot` (until its run row moved
    * into the scroller in plan 261003c), `.ideas-again`,
    * `.quotes-foot`, `.tl-again`, and — missed by the first inventory and by the
-   * plan — Debate's `.rcp-again` and Quiz's `.quiz-rewrite`, plus Skim's
+   * plan — Reception's `.rcp-again` and Quiz's `.quiz-rewrite`, plus Skim's
    * `.skim-foot`. All are direct
    * children sitting after the scrolling child, and `reception.css` says of
    * `.rcp-again` in as many words: "Pinned under the scroller rather than at the
@@ -239,7 +239,7 @@ export function ModeSurface({
    * docs/plans/261002e-mode-corner-icons-and-gutter-icon-polish.md.
    */
   profile?: ReactNode;
-  /** For `OutlinePanel`, which measures the band to choose a rung. */
+  /** For `StructureListPanel`, which measures the band to choose a rung. */
   ref?: Ref<HTMLElement>;
 } & Corner & PassThrough) {
   const extra = typeof about !== "boolean" && about != null;

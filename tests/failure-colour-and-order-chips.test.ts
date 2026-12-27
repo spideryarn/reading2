@@ -38,10 +38,10 @@ import { parseSource, walkAst } from "./helpers/ts-ast.js";
 const ORDER_CALLERS = [
   { mode: "Glossary", file: "src/web/GlossaryPanel.tsx", label: "Order the terms by" },
   { mode: "Quotes", file: "src/web/QuotesPanel.tsx", label: "Order the quotes by" },
-  { mode: "Citations", file: "src/web/BibliographyPanel.tsx", label: "Order the citations by" },
+  { mode: "Bibliography", file: "src/web/BibliographyPanel.tsx", label: "Order the citations by" },
   { mode: "FAQ", file: "src/web/FaqPanel.tsx", label: "Order the questions by" },
   { mode: "Explanations", file: "src/web/ExplanationsPanel.tsx", label: "Order the explanations by" },
-  { mode: "Debate", file: "src/web/ReceptionAndClaimsPanel.tsx", label: "Order the sources by" },
+  { mode: "Reception", file: "src/web/ReceptionAndClaimsPanel.tsx", label: "Order the sources by" },
 ] as const;
 
 function attribute(tag: JSXOpeningElement, name: string): JSXAttribute | undefined {
@@ -256,7 +256,7 @@ describe("every failure sentence is drawn in --danger", () => {
 });
 
 describe("the order chips are one chip", () => {
-  /* Glossary's `.gloss-sort-btn` (Glossary, Quotes, Citations, FAQ, Debate)
+  /* Glossary's `.gloss-sort-btn` (Glossary, Quotes, Citations, FAQ, Reception)
      and Search's `.srch-sort-btn`, which keeps its own class and its own
      `display: contents` wrapping (plan 261007a § K4). */
   const base = (cls: string) => AT_REST.filter((r) => r.selectors.includes(cls));

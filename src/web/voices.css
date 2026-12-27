@@ -113,9 +113,9 @@
 :where(
     /* summaries and gists */
     .struct-gist,
-    .outln-gist,
-    .outln-arc,
-    .outln-card-gist,
+    .strl-gist,
+    .strl-arc,
+    .strl-card-gist,
     .root-gist,
     .tip-gist,
     .tip-navlabel,

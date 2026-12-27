@@ -12,15 +12,15 @@ No P0s. I found four P1s and three smaller plan gaps.
 
 2. **P1 — rung 1 still assumes its rows fit, so wrapped titles can hide part of the document.**
 
-   The higher rungs genuinely use rendered `scrollHeight`, but the fit initializes `best` to rung 1 and retains it when no candidate fits ([OutlinePanel.tsx:212](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/OutlinePanel.tsx:212)). `outline.ts` states the underlying assumption directly: “every part, one line each — if this will not fit, nothing will” ([outline.ts:20](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/outline.ts:20)).
+   The higher rungs genuinely use rendered `scrollHeight`, but the fit initializes `best` to rung 1 and retains it when no candidate fits ([OutlinePanel.tsx:212](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/StructureListPanel.tsx:212)). `outline.ts` states the underlying assumption directly: “every part, one line each — if this will not fit, nothing will” ([outline.ts:20](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/structure-list.ts:20)).
 
-   Because the panel deliberately hides overflow and never scrolls ([outline-mode.css:15](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/styles/outline-mode.css:15)), an oversized rung 1 clips later parts. Thus the plan’s “nothing overflows that did not before” claim ([plan:126](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/docs/plans/260910g-structure-mode-subsumes-outline.md:126)) contradicts its acknowledgement four lines later.
+   Because the panel deliberately hides overflow and never scrolls ([outline-mode.css:15](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/styles/structure-list.css:15)), an oversized rung 1 clips later parts. Thus the plan’s “nothing overflows that did not before” claim ([plan:126](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/docs/plans/260910g-structure-mode-subsumes-outline.md:126)) contradicts its acknowledgement four lines later.
 
    This needs an explicit fallback/product decision, not only evidence from today’s corpus. Test synthetic numerous, long titles in a short band and at a large root font.
 
 3. **P1 — removing only `-webkit-line-clamp` does not fully remove the clamp.**
 
-   The rule contains both `-webkit-line-clamp: 1` and `line-clamp: 1` ([outline-mode.css:209](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/styles/outline-mode.css:209)). The implementation instruction names only the prefixed declaration ([plan:124](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/docs/plans/260910g-structure-mode-subsumes-outline.md:124)). Remove both; otherwise the stylesheet still requests a one-line clamp in engines supporting the unprefixed property.
+   The rule contains both `-webkit-line-clamp: 1` and `line-clamp: 1` ([outline-mode.css:209](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/styles/structure-list.css:209)). The implementation instruction names only the prefixed declaration ([plan:124](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/docs/plans/260910g-structure-mode-subsumes-outline.md:124)). Remove both; otherwise the stylesheet still requests a one-line clamp in engines supporting the unprefixed property.
 
 4. **P1 — the reverse-mode inventory misses the sharing inventory’s untyped Outline rows.**
 
@@ -36,7 +36,7 @@ No P0s. I found four P1s and three smaller plan gaps.
 
    A `ResizeObserver` callback does not “run in a layout effect” as the plan says ([plan:78](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/docs/plans/260910g-structure-mode-subsumes-outline.md:78)). The safe pattern is a synchronous measurement inside `useLayoutEffect`, followed by registering the observer.
 
-   The current implementation does exactly that: `measure()` runs before `new ResizeObserver(...)` ([StructureMode.tsx:177](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/modes/structure/StructureMode.tsx:177)), matching Outline’s established pattern ([OutlinePanel.tsx:225](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/OutlinePanel.tsx:225)). Therefore I found no current first-paint flicker route, provided that synchronous read remains. Correct the plan and test the initial narrow render without manually firing the observer.
+   The current implementation does exactly that: `measure()` runs before `new ResizeObserver(...)` ([StructureMode.tsx:177](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/modes/structure/StructureMode.tsx:177)), matching Outline’s established pattern ([OutlinePanel.tsx:225](/home/greg/code/spideryarn2/.claude/worktrees/structure-outline-merge/src/web/StructureListPanel.tsx:225)). Therefore I found no current first-paint flicker route, provided that synchronous read remains. Correct the plan and test the initial narrow render without manually firing the observer.
 
 6. **P2 — legacy URLs create two intentional nonvisual disagreements.**
 

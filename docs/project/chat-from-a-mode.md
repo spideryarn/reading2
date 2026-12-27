@@ -35,6 +35,16 @@ just replace it with the ask in chat button"* (Greg, 2026-10-09, [261009k](../pl
 its kept answers went on 2026-12-27 (plan [261227e](../plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md)); the
 glossary's and comments' server half remains.
 
+**The two buttons beside a paragraph are not this, and share its path in Chat and Learn.** They
+record an *anchor*, not an origin. In every other mode the chat floats beside the prose; Chat and
+Learn draw no floating chat, so there **?** is asked in Chat as a new conversation and the chat
+button starts one with the paragraph named in its box (Greg, 2026-12-27, `spya-y2udxx`:
+[q-v24m4h](../user-feedback/questions/q-v24m4h.md),
+[261227d](../plans/261227d-new-here-line-and-question-mark-asks-in-chat.md)). The anchor waits beside
+the words as an origin does (`ChatDrafts`, [`chat-draft.ts`](../../src/web/chat-draft.ts)), which is
+also how a second press finds a conversation the list has not heard of. **Never set `chatDraft` in
+those two modes**: nothing shows it, and it is sent when the floating chat next mounts.
+
 ## Which modes have it
 
 | Mode | The button is on | Component | Owning section |

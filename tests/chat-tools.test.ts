@@ -144,7 +144,7 @@ const block = (id: string, text: string, over: Partial<Block> = {}): Block =>
 /**
  * **`sameTarget` — the one request identity, asked here because chat is one of
  * its two callers.** `articleLinks` and `read_web_page` both use it below; the
- * Debate stage is the third caller and the cases live where the function does.
+ * Reception stage is the third caller and the cases live where the function does.
  *
  * The percent-encoding rule is the subtle one, and it was wrong until
  * 2026-09-05 (GPT Sol's F30): `requestTarget` decoded the **whole** pathname,

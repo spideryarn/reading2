@@ -69,8 +69,8 @@ describe("threadSource", () => {
     });
   });
 
-  /* A stored origin keeps its old mode word as data (`citations`, `debate`)
-     until the deep rename; what it shows is Sources' icon and filter, with the
+  /* A stored origin is stored under its sub-mode's word (`bibliography`,
+     `reception`, `sources-claims`); what it shows is Sources' icon and filter, with the
      sub-mode in the row and tooltip (GPT Sol's F5 on plan 261009l). */
   it("names a glossary entry and a cited work, each under its own mode's icon and word", () => {
     expect(threadSource(t("chat", { origin: { mode: "glossary", itemId: "spya-ttm222", quote: "qualia" } }))).toEqual({

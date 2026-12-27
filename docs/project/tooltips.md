@@ -617,7 +617,7 @@ deep rather than two. The rail itself still only ever draws L1 and L2.
 that bit of the text)."*
 
 [Structure mode](granularity-zoom.md) has two faces, and only the narrow one had a card: the list
-face is `OutlinePanel`, which has carried a number/title/gist card since it was a mode of its own,
+face is `StructureListPanel`, which has carried a number/title/gist card since it was a mode of its own,
 while the two-column face had none. So the card below is the columns face's
 ([260916b](../plans/260916b-rich-tooltips-on-structure-mode-rows.md)).
 
@@ -657,7 +657,7 @@ a two-pixel band; here the mark is a highlight the reader can see, and a word co
 earns a panel.
 
 **Hover and focus only.** The rows are real `<button>`s, so a keyboard gets the card that a mouse
-does; a finger does not, and that is the same call `OutlinePanel` made and for the same reason
+does; a finger does not, and that is the same call `StructureListPanel` made and for the same reason
 (§ [the postmortem](../postmortems/260828g-spine-hover-cards.md)). Reveal-then-commit needs a
 *controlled* tooltip, which is the shape that took the rail's cards away for a day, and it buys far
 less here: a spine band is two pixels tall and tapping one blind is a coin flip, while a Structure

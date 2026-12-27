@@ -891,7 +891,7 @@ h1 a:hover { text-decoration: underline; text-decoration-color: var(--highlight)
    instead (mode-band.css § `--band-bar-travel`); this half is held, because
    `top` animates and a padding cannot follow an animation. It reaches only a
    reader with a bar in a band mode — a visitor's chip — and the selector's
-   specificity is unchanged: `.mode-band:is(.outln, .struct)` was (0,2,0), and
+   specificity is unchanged: `.mode-band:is(.strl, .struct)` was (0,2,0), and
    is now `data-band-fitted`, one more argument of the `:is()`. */
 :root[data-bar-drawn][data-bar-drawn]:is(
     [data-bar-focus],

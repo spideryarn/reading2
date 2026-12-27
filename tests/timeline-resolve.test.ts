@@ -1,7 +1,7 @@
 /* **The pragma is required and it is not decoration.** Without it this file
    silently gets no DOM — `document` is undefined, and the half of the suite
    below that renders would fail with an error about the environment rather than
-   about the panel. `tests/outline-panel.test.tsx` carries the same line. */
+   about the panel. `tests/structure-list-panel.test.tsx` carries the same line. */
 // @vitest-environment jsdom
 /**
  * The timeline panel's client half: **the words it puts in the date column**,

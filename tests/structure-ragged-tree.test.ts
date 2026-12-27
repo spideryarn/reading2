@@ -26,7 +26,7 @@ import { appendSupplement, splitBlocks } from "../src/supplement.js";
 import { checkTree } from "../src/tree-invariants.js";
 import type { Block, BlockId, NodeId, QuizQuestion, Tree, TreeNode } from "../src/types.js";
 import { navPlan, stepTarget } from "../src/web/keynav.js";
-import { outlineProjection, type Rung } from "../src/web/outline.js";
+import { structureListProjection, type Rung } from "../src/web/structure-list.js";
 import { buildSections, sectionDepth, structureFrontier } from "../src/web/position.js";
 import { sectionsOfQuestion, sectionTally } from "../src/web/quiz-sections.js";
 import { structureProjection } from "../src/web/structure.js";
@@ -268,7 +268,7 @@ describe("Quiz's \"where to look again\" counts a sub-section's question in its 
 
 describe("the list's fisheye (item 4)", () => {
   const project = (focusRow: number, rung: Rung, allowParagraphs = true) =>
-    outlineProjection({
+    structureListProjection({
       root: summary,
       supplementOf: geometry.supplementOf,
       arcByRow: null,
@@ -342,7 +342,7 @@ describe("the list's fisheye (item 4)", () => {
 
 describe("Expanded (item 5)", () => {
   const expanded = (focusRow: number) =>
-    outlineProjection({
+    structureListProjection({
       root: summary,
       supplementOf: geometry.supplementOf,
       arcByRow: null,
@@ -458,7 +458,7 @@ describe("a part with paragraphs directly under it, in both faces", () => {
   const focusRow = structureFrontier(geo, blocks)[1]!.row;
 
   it("marks the same leaf row the old section list supplied", () => {
-    const list = outlineProjection({
+    const list = structureListProjection({
       root,
       supplementOf: geo.supplementOf,
       arcByRow: null,

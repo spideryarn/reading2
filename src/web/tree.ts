@@ -271,7 +271,7 @@ export function navigableItems(
    (src/arc.ts).
 
    **This was Hierarchy's L0 column until 2026-09-05, and now it is Structure's
-   list face at rung 4** (OutlinePanel.tsx) — Greg took the column out of Hierarchy
+   list face at rung 4** (StructureListPanel.tsx) — Greg took the column out of Hierarchy
    with the rest of the top-bar clutter, and the artefact stayed exactly where
    it was: docs/plans/260905d-declutter-the-reading-view-top-bars.md § Decisions
    5, and 260903b decision 7, which says Argument mode v1 will be this and
@@ -518,7 +518,7 @@ export function buildOutline(
    The tree, nested and numbered, with the one-sentence gist stage 4 wrote onto
    every internal node. Named for summary mode, which drew it as an outline
    until 2026-10-01 (docs/plans/261001p-summary-loses-parts-and-sections-a-touch-wider.md);
-   Structure, Outline, Diagram and the graph read it now.
+   Structure, Diagram and the graph read it now.
 
    **This reads nothing but the tree**, which is the whole of what changed on
    2026-08-31 when the generated length ladder was removed

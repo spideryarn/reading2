@@ -46,7 +46,7 @@
  * revokes on the first typed or spoken submission, not something worked out
  * from the words or from a missing row, and once revoked it stays revoked.
  */
-import { sameOrigin, type LearnKind, type ThreadOrigin } from "../types.js";
+import { type ChatAnchor, sameOrigin, type LearnKind, type ThreadOrigin } from "../types.js";
 import type { PickedMention } from "./mentions.js";
 import { forgetOnReaderChange } from "./lib/reader-change.js";
 
@@ -74,6 +74,30 @@ export interface ChatDrafts {
    */
   threadForOrigin(origin: ThreadOrigin, skip?: (id: string) => boolean): string | undefined;
   setOrigin(id: string, origin: ThreadOrigin): void;
+
+  /**
+   * **The passage a conversation begun here is about**, until the server has
+   * the conversation: the gutter's chat button with Chat open begins one that
+   * waits for the reader's question, and "?" there begins one that is sent at
+   * once (plan 261227d). An origin's life exactly: stored with the thread's
+   * first question or never, moved and dropped with the words, and cleared by
+   * Reader once its summary list has the thread. Until then it is what a
+   * second press on the paragraph finds.
+   */
+  anchor(id: string): ChatAnchor | undefined;
+  setAnchor(id: string, anchor: ChatAnchor): void;
+  clearAnchor(id: string): void;
+  /**
+   * The pending or not-yet-summarised conversation about this whole paragraph,
+   * newest first. `asked` is one a question has been sent to and not refused,
+   * the only kind that may stand in for asking again; `any` includes one still
+   * waiting for its first question, or for another try at it.
+   */
+  threadAbout(blockId: string, which: "asked" | "any"): string | undefined;
+  /** Its first question was refused, so it is not stored. The next `submitted` takes this back. */
+  refused(id: string): void;
+  /** Whether it has an origin or an anchor the server may not have yet. */
+  pending(id: string): boolean;
   clearOrigin(id: string): void;
 
   /** A conversation's unsent words. `undefined` is "never written", `""` is "cleared". */
@@ -157,6 +181,8 @@ export function createChatDrafts(): ChatDrafts {
   const threads = new Map<string, string>();
   const threadRows = new Map<string, readonly PickedMention[]>();
   const origins = new Map<string, ThreadOrigin>();
+  const anchors = new Map<string, ChatAnchor>();
+  const refusals = new Set<string>();
   const fresh = new Set<string>();
   /* Kept so that `markFresh` after `submitted` is refused rather than trusted
      to never happen: the revocation is the safety, and a caller getting the
@@ -187,6 +213,8 @@ export function createChatDrafts(): ChatDrafts {
       threadRows.delete(id);
       fresh.delete(id);
       origins.delete(id);
+      anchors.delete(id);
+      refusals.delete(id);
       if (guide === id) guide = undefined;
     },
     moveThread(from, to) {
@@ -206,8 +234,31 @@ export function createChatDrafts(): ChatDrafts {
       const origin = origins.get(from);
       if (origin !== undefined) origins.set(to, origin);
       origins.delete(from);
+      const anchor = anchors.get(from);
+      if (anchor !== undefined) anchors.set(to, anchor);
+      anchors.delete(from);
+      if (refusals.delete(from)) refusals.add(to);
       if (guide === from) guide = to;
     },
+    anchor: (id) => anchors.get(id),
+    setAnchor(id, anchor) {
+      anchors.set(id, anchor);
+    },
+    clearAnchor(id) {
+      anchors.delete(id);
+    },
+    threadAbout(blockId, which) {
+      let found: string | undefined;
+      for (const [id, a] of anchors) {
+        if (a.blockId !== blockId || "quote" in a) continue;
+        if (which === "any" || (spent.has(id) && !refusals.has(id))) found = id;
+      }
+      return found;
+    },
+    refused(id) {
+      refusals.add(id);
+    },
+    pending: (id) => origins.has(id) || anchors.has(id),
     origin: (id) => origins.get(id),
     threadForOrigin(origin, skip) {
       for (const [id, held] of origins) if (sameOrigin(held, origin) && !skip?.(id)) return id;
@@ -225,6 +276,7 @@ export function createChatDrafts(): ChatDrafts {
     submitted(id) {
       fresh.delete(id);
       spent.add(id);
+      refusals.delete(id);
     },
     isFresh: (id) => fresh.has(id),
     list: () => list,

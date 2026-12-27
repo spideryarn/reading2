@@ -129,6 +129,8 @@ interface Props {
    * until the owner's reading time has answered.
    */
   readBand?: ReadBand | undefined;
+  /** One line under everything, in the title's own column: "New here?". */
+  children?: ReactNode;
 }
 
 /**
@@ -161,7 +163,7 @@ export function mastheadFactsAsWords(meta: Article["meta"], minutes: number): {
   };
 }
 
-export function Masthead({ article, slug, onRenamed, archive, readBand }: Props) {
+export function Masthead({ article, slug, onRenamed, archive, readBand, children }: Props) {
   const { meta, tree } = article;
   /* The same rename the shelf offers, from the page you are actually reading —
      Greg, 2026-08-27. See TitleEditor.tsx for why the request lives in a hook
@@ -427,6 +429,8 @@ export function Masthead({ article, slug, onRenamed, archive, readBand }: Props)
         {/* The whole piece in one sentence — the coarsest thing there is, and
             constant, so it belongs here rather than in a column. */}
         {root?.gist && <p className="root-gist">{root.gist}</p>}
+
+        {children}
       </div>
     </div>
   );

@@ -121,7 +121,7 @@ of the first, and the panel was half unreadable on screen for four days before G
   an inline style from `src/web` (the test reads those too, including the `--h${i}` family
   `annotate.ts` emits). An undefined custom property with no fallback is *invalid at computed value
   time*: the whole declaration is dropped and the property inherits. Nothing errors, and the rule
-  looks exactly like one that was applied. `.outln-row.here { color: var(--fg) }` — the mark on the
+  looks exactly like one that was applied. `.strl-row.here { color: var(--fg) }` — the mark on the
   reader's whole ancestor chain — did nothing at all.
 - **No `color:` is a surface token.** `--muted` is `oklch(0.245 0 0)` and the page is
   `oklch(0.145 0 0)`, so text painted in it sits at about 1.2:1. The text twin is

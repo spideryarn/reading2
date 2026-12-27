@@ -432,11 +432,11 @@ export interface ArticleReader {
    * the search is without the artefact declaring itself unusable.
    *
    * **A 404 is the ordinary case**, like the quiz and the sketch and unlike the
-   * timeline: `debate` is off `DEFAULT_INGEST_STEPS`, so most articles have
+   * timeline: `reception` is off `DEFAULT_INGEST_STEPS`, so most articles have
    * never had one, and the panel's job on a 404 is to offer the button. An
    * artefact with two EMPTY groups, on the other hand, is a perfectly good
    * answer and the commonest one — most pieces have no critical reception at
-   * all — so it is a 200 with a sentence, never a 404. `SHAPE.debate`
+   * all — so it is a 200 with a sentence, never a 404. `SHAPE.reception`
    * (src/store/artifacts.ts) makes the same call at the store boundary.
    */
   loadReception(slug: string): Promise<ReceptionFound>;
@@ -838,6 +838,14 @@ export interface ShelfStore {
    * need not be on the shelf: it is only left out of the count.
    */
   articlesOpenedBefore(slug: string): Promise<number>;
+
+  /**
+   * **Whether this reader has opened any article of theirs but this one** —
+   * the "New here?" line's question (plan 261227d). Archived ones count, which
+   * is why it is not the measure above: a reader who archives each article
+   * when they finish it is not new every time.
+   */
+  hasOpenedAnother(slug: string): Promise<boolean>;
 
   /**
    * **Destroy this article, for good.** The one irreversible act a reader can

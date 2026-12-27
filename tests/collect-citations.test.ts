@@ -240,7 +240,7 @@ describe("collectSearchEvidence", () => {
 
 /**
  * `extracts: "all"` — the opt-in for a caller that checks once the answer is
- * complete (Debate). The default above stays first-sighting-wins.
+ * complete (Reception). The default above stays first-sighting-wins.
  */
 describe('collectSearchEvidence with extracts: "all"', () => {
   const gatherAll = (annotations: unknown[], onDropped?: () => void): SearchEvidence[] => {

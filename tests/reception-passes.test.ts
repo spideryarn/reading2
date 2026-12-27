@@ -251,7 +251,7 @@ describe("one search, one artefact", () => {
     expect(run.reception.claims.rows).toEqual([]);
   });
 
-  it("runs the search-free synthesis as a second debate call over Reception's rows", async () => {
+  it("runs the search-free synthesis as a second Reception call over Reception's rows", async () => {
     answers = [
       answer({
         fenced: THREE_DIRECT_ROWS,

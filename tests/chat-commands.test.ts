@@ -43,8 +43,8 @@ const executor = (glossaryReady = true): CommandExecutor => ({
       terms: [{ id: "spya-g7w2dn", name: "Free energy", aliases: ["FE"] }],
     },
     /* What the reading view's door offers: the Dock's reachable set and its
-       sub-mode rows (command-runners.ts § `modeDoor`). Not Debate, which is
-       behind the switch here; not anything the catalogue has and this page
+       sub-mode rows (command-runners.ts § `modeDoor`). Not Sources, which this
+       fixture leaves out; not anything the catalogue has and this page
        does not draw. */
     modes: new Map([
       ["mode:glossary", { key: "mode:glossary", label: "Glossary", description: "Terms", generates: true }],

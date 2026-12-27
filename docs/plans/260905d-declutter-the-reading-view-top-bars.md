@@ -90,7 +90,7 @@ Product calls arbitrated by Fable, 2026-09-05, except where marked as Greg's.
    branches in `columnLabel`/`columnHint` and the arc rung in `navPlan` all go.
    [`src/arc.ts`](../../src/arc.ts), the `arc` job step and `arc.json` stay exactly as they are.
    Two reasons, and the first is decisive: **Outline mode renders the arc sentence for the current
-   part as its rung 4** ([`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx) § `row.arc`), so
+   part as its rung 4** ([`OutlinePanel.tsx`](../../src/web/StructureListPanel.tsx) § `row.arc`), so
    "remove the functionality altogether" would take a feature out of a mode Greg did not mention.
    Second, [260903b](260903b-one-structure-mode-hierarchy-and-outline-merged.md) decision 7 says
    *"Argument v1 is the existing arc and nothing more"*, so deleting the stage is work that gets

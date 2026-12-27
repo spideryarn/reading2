@@ -10,9 +10,8 @@
  * >
  * > — Greg, 2026-10-05
  *
- * Shown, not pressed. The first-open default turned the column on with nobody
- * pressing anything from 2026-10-05 to 2026-10-11 (last-view.ts §
- * `firstOpenSearch`), and a pasted link, a reload and a restored view still
+ * Shown, not pressed. A first-open default turned the column on with nobody
+ * pressing anything from 2026-10-05 to 2026-10-11, and a pasted link, a reload and a restored view still
  * do; while this hook waited for a press (`useAutoRun`, until 2026-10-05) such
  * an article arrived with a margin that had no words until the column was
  * turned off and on. So it is `useAutoRunOnArrival`, the rule Summary's thread already had: one

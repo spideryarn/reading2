@@ -26,14 +26,10 @@
  *   exists → cleared, nothing shown. Definitively none → cleared, asked. A
  *   failed read, or `purposeFailed` (the shelf could not be read, which must
  *   never pass for "you have not said") → kept for the next load. Sol's item 3.
- * - **Asked here only where the guide cannot ask instead** (plan 261007j F4).
- *   On a first open that `useLastView` claimed, with a band's room beside the
- *   text, the article opens on the guide in Chat (every first open has since
- *   2026-10-07, plan 261007p), whose greeting holds the same box — and no modal. Below that width (a phone, where a band covers
- *   the article), and on any open that was not a claimed first open, the modal
- *   as before. The one decision, and the race it settles with the first-open
- *   default, is src/web/first-open-purpose.ts; this component reports its read
- *   there with `settleFirstOpen` and asks only if told to.
+ * - **At every width, since 2026-12-27.** From 2026-10-07 a wide screen opened
+ *   the article on the guide, whose greeting holds the same box, and this
+ *   stayed away. The guide no longer opens by itself (plan 261227d), so this
+ *   is where the question is asked again.
  *
  * ## The dialog
  *
@@ -56,7 +52,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MAX_PURPOSE_CHARS } from "../types.js";
 import { clearAskPurpose, peekAskPurpose } from "./ask-purpose.js";
-import { settleFirstOpen } from "./first-open-purpose.js";
 import { ProfileBox } from "./ProfileBox.js";
 import { useMadeFor } from "./lib/made-for.js";
 import { leavePurpose, savePurpose, usePurpose } from "./purpose.js";
@@ -91,21 +86,14 @@ function Ask({ slug }: { slug: string }) {
   const decided = useRef(false);
   useEffect(() => {
     if (read.state === "loading") return;
-    /* Not a definitive answer: the mark stays, and a first open it was
-       holding gets its ordinary default (first-open-purpose.ts). */
-    if (read.state === "failed" || read.purposeFailed) {
-      settleFirstOpen(slug, madeFor, "unknown");
-      return;
-    }
+    /* Not a definitive answer: the mark stays. */
+    if (read.state === "failed" || read.purposeFailed) return;
     clearAskPurpose(slug);
-    /* No reason, on a first open with room for a band: the guide, whose
-       greeting holds this same box, instead of the modal (plan 261007j F4). */
-    const { modal } = settleFirstOpen(slug, madeFor, read.purpose !== null ? "stored" : "none");
-    if (!modal || decided.current) return;
+    if (read.purpose !== null || decided.current) return;
     decided.current = true;
     seed("");
     setOpen(true);
-  }, [read, slug, madeFor, seed]);
+  }, [read, slug, seed]);
 
   /* **Done, latched.** Set by the press; this closes once the save it started
      has landed, and lets go on a refusal so the reader can see why.

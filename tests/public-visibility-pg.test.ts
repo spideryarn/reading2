@@ -120,9 +120,9 @@ const PUBLIC_QUESTION = "What would a measurement of consciousness have to show?
 const PUBLIC_WORK = "Consciousness as integrated information";
 /** A cited work's address carrying a credential: its row crosses, the address never does. */
 const CREDENTIALLED_URL = "https://reader:hunter2@papers.example.org/phi.pdf";
-/** A stored Debate claim row's quotation — on the wire once published, never before (plan 260929c stage 4). */
+/** A stored claim row's quotation — on the wire once published, never before (plan 260929c stage 4). */
 const PUBLIC_RECEPTION_QUOTE = "Integration is not the same thing as experience.";
-/** A Debate row's source carrying a credential: the whole row stays behind, counted. */
+/** A Reception row's source carrying a credential: the whole row stays behind, counted. */
 const CREDENTIALLED_REPLY = "https://reader:opensesame@replies.example.org/answer";
 
 /* ── The owner's own work, which crosses since 2026-09-04 ────────────────────
@@ -307,7 +307,7 @@ const ARTEFACTS: {
     generatedAt: "2026-02-02T00:00:00.000Z",
     elapsedMs: 1,
   },
-  /* **The stored Debate, since 2026-09-29** (plan 260929c stage 4). The
+  /* **The stored Reception, since 2026-09-29** (plan 260929c stage 4). The
      article's own address is `SIGNED_URL`, which the masthead withholds for
      its query — and a direct row's `linked` signal and witness are exactly
      where that address turns up. Three direct rows: one whose signal carries
@@ -844,7 +844,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
     /* The route's cue joined 2026-09-29: a private article's stored
        Skim is on this row too, and must not be readable either. */
     /* The FAQ's question and the cited work's title joined the same day. */
-    /* And the Debate's claim quotation, since plan 260929c stage 4. */
+    /* And the legacy Claims row's quotation, since plan 260929c stage 4. */
     for (const canary of [PUBLIC_TERM, PUBLIC_IDEA, PUBLIC_TWEET, PUBLIC_CUE, PUBLIC_INTRO, PUBLIC_QUESTION, PUBLIC_WORK, PUBLIC_RECEPTION_QUOTE]) {
       expect(r.text, canary).not.toContain(canary);
     }
@@ -1166,14 +1166,14 @@ describe("sharing one article", { timeout: 60_000 }, () => {
    * and without its `key`, which embeds the same address.
    */
   /**
-   * **The stored Debate, since 2026-09-29** (plan 260929c stage 4), off a real
+   * **The stored Reception, since 2026-09-29** (plan 260929c stage 4), off a real
    * row: only a row answers whether the public `select` fetches the column.
    * The two rows the boundary refuses are gone and counted; the kept row's
    * `linked` signal has lost the article's signed address; neither the
    * signature nor the credential is anywhere in the response; and no stored
    * count crosses.
    */
-  it("serves the stored debate, without the rows or addresses the boundary refuses", async () => {
+  it("serves the stored Reception, without the rows or addresses the boundary refuses", async () => {
     const r = await call("GET", `/api/public/article/${SLUG}`);
     expect(r.status).toBe(200);
     const body = r.body as {
@@ -1702,7 +1702,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
        * The owner's sharing dialog lists them
        * (docs/plans/260902n-the-sharing-dialog-lists-what-goes-out-and-what-stays.md),
        * and the `false`s are the half that matters — an inventory that said
-       * *arc* here would name a rung of Outline this article does not have.
+       * *arc* here would name a rung of Structure's list this article does not have.
        *
        * **Not a count.** This said *"these five"* while `PublicArtefacts` held
        * seven, because timeline and sketch arrived on 2026-09-04 and a number

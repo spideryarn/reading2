@@ -159,7 +159,7 @@ rail is not blank:
 - `bandLabel` names an unnamed top-level band **"Untitled section"**, and a nested one
   `"Section 2 of 4"` ([`src/web/Spine.tsx:907`](../../src/web/Spine.tsx)).
 - Outline mode *drops* a row with neither title nor navLabel rather than drawing a blank one
-  ([`src/web/outline.ts:118`](../../src/web/outline.ts)).
+  ([`src/web/outline.ts:118`](../../src/web/structure-list.ts)).
 - If a marker lets an internal node omit its gist, `TableView` falls through to
   `navLabel ?? title`, so the root shows its title rather than an empty cell
   ([`src/web/TableView.tsx:797`](../../src/web/TableView.tsx)).
@@ -379,7 +379,7 @@ error beside it — which is the single most important thing the review changed.
 
 `navLabel`s are used in more places than "the leaf column, which only shows in outline mode":
 
-- outline mode's paragraph rung ([`src/web/outline.ts`](../../src/web/outline.ts))
+- outline mode's paragraph rung ([`src/web/outline.ts`](../../src/web/structure-list.ts))
 - the spine's band cards, via `titleOrNav` ([`src/web/Spine.tsx:887`](../../src/web/Spine.tsx))
 
 Internal nodes have real titles from the structure pass, so the *bands* are fine. It is the **leaf

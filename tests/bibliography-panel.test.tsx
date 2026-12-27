@@ -250,7 +250,7 @@ describe("the score orders", () => {
 });
 
 /* spya-xpxmjn, Greg, 2026-10-01: "In Citations mode, add a `sort` option for
-   publication-date." Oldest first, as Debate's date order is; the year is the
+   publication-date." Oldest first, as Reception's date order is; the year is the
    one the row draws, so the order cannot disagree with the by-line. */
 describe("the date order", () => {
   const OLD = work({ id: "spya-b2c3d4", title: "Old", year: "1932" });

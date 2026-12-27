@@ -64,19 +64,21 @@ never touched, the reading view asks *Why are you reading this?* once, in a smal
 if the article still has none — a one-shot `sessionStorage` mark from the add page, owner only
 ([`src/web/PurposePrompt.tsx`](../../src/web/PurposePrompt.tsx),
 [plan 261001s](../plans/261001s-imports-detail-on-home-and-why-reading-saved-state-and-first-open-prompt.md)).
-Since 2026-10-07, where that open is the article's first and a band fits beside the text, it opens
-on the guide in Chat instead, whose greeting asks why in the conversation (since 2026-10-09 there is
-no box: the reader answers below,
-[261009i](../plans/261009i-the-guide-greets-in-chat-takes-live-and-a-bar-row.md), and since
-[261009q](../plans/261009q-the-guide-offers-to-save-your-reason-and-about-you-in-your-words.md) the
-guide offers their reason, and anything new for *About you*, in close to their own words, as a card
-they press to save, with an Undo; since
-[261011s](../plans/261011s-the-guide-saves-your-reason-and-about-you-at-once-when-the-words-are-yours.md)
-an offer that is word for word what they typed saves itself, with the same Undo, and since
-[261012c](../plans/261012c-the-guide-saves-a-close-rewording-by-itself-the-safest-form-of-b.md) so
-does one whole sentence of theirs with only its spelling tidied), and there is no dialog; on a phone
-the dialog stays ([url-state.md § An article never opened here arrives at a default](url-state.md#an-article-never-opened-here-arrives-at-a-default),
-[plan 261007j](../plans/261007j-the-guide-a-conversation-about-how-to-read-this.md) F4).
+It asks at every width since 2026-12-27, when the guide stopped opening by itself
+([url-state.md](url-state.md#an-article-never-opened-before-opens-alone-with-one-line-for-a-new-reader)). From
+2026-10-07 until then, a first open with room for a band was the guide, whose greeting asks why
+([261007j](../plans/261007j-the-guide-a-conversation-about-how-to-read-this.md) F4), and there was no
+dialog.
+
+The guide still asks. The reader answers it as a message
+([261009i](../plans/261009i-the-guide-greets-in-chat-takes-live-and-a-bar-row.md)), and it offers
+their reason, and anything new for *About you*, in close to their own words, as a card they press to
+save, with an Undo
+([261009q](../plans/261009q-the-guide-offers-to-save-your-reason-and-about-you-in-your-words.md)). An
+offer that is word for word what they typed saves itself, with the same Undo
+([261011s](../plans/261011s-the-guide-saves-your-reason-and-about-you-at-once-when-the-words-are-yours.md)),
+and so does one whole sentence of theirs with only its spelling tidied
+([261012c](../plans/261012c-the-guide-saves-a-close-rewording-by-itself-the-safest-form-of-b.md)).
 
 **The add page's box saves as you type** since 2026-10-04 (Greg: *"B with a small debounce of some
 kind"*): one second after the last keystroke, on blur, and on the way out, as soon as the article's row

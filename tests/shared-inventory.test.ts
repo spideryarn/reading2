@@ -99,7 +99,7 @@ const FLAG = {
   faq: "faq",
   /* Citations and Debate are one row since 2026-10-09, Sources', which
      either flag moves (visitor.ts § POLICY, `any-artefact`). Keyed here by
-     the bibliography flag; the debate flag is the test after the sweep. */
+     the bibliography flag; the reception flag is the test after the sweep. */
   sources: "bibliography",
 } as const satisfies Record<string, keyof PublicArtefacts>;
 const ROWS = Object.keys(FLAG) as (keyof typeof FLAG)[];
@@ -287,12 +287,12 @@ describe("the sweep over the modes", () => {
 
   /* The other half of Sources' row: Reception's or Claims' artefact alone
      moves it as Bibliography's does (plan 261009l, GPT Sol's F3). */
-  it("moves Sources' row on the debate flag alone, and nothing else", () => {
+  it("moves Sources' row on the reception flag alone, and nothing else", () => {
     const oneOn = sharedInventory({ ...NOTHING, reception: true });
     expect(keys(oneOn.shared)).toContain("sources");
     for (const other of ROWS) {
       if (other === "sources") continue;
-      expect(keys(oneOn.ifBuilt), `${other} moved when only debate exists`).toContain(other);
+      expect(keys(oneOn.ifBuilt), `${other} moved when only reception exists`).toContain(other);
     }
   });
 
@@ -553,9 +553,9 @@ describe("what counts as shareable", () => {
     expect(available.glossary).toBe(true);
   });
 
-  /* Plan 261008i stage 2: Claims' list on its own opens Debate to a
-     visitor, as the public reading view draws it (Reader.tsx § "debate"). */
-  it("counts Debate when only its claims list is stored", () => {
+  /* Plan 261008i stage 2: Claims' list on its own opens Sources to a
+     visitor, as the public reading view draws it (Reader.tsx § "sources"). */
+  it("opens Sources when only the Claims list is stored", () => {
     const listOnly = shareableArtefacts({
       arc: null,
       tweets: null,

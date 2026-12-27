@@ -5,7 +5,7 @@
  *
  * `learn=quiz` beside `mode=chat` was reported as a leak (qi-e99pjdz2). It
  * is a decision: the Dock writes `mode` alone, so every sub-mode parameter
- * (`learn`, `diagram`, `referee`, `summary`, `structure`, `debate`) stays in
+ * (`learn`, `diagram`, `referee`, `summary`, `structure`, `sources`) stays in
  * the address when the reader leaves its mode, and that is what returns them to
  * the half or the picture they chose when they press the mode again. The first
  * half of this file pins that, so the next reader of the address finds a

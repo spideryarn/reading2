@@ -369,7 +369,7 @@ export interface ShapeCheck {
    * Ask `ok` about the **whole document** rather than about `field`, which then
    * names only what the failure message should say.
    *
-   * One kind uses it, `debate`, and it is here rather than in a second table
+   * One kind uses it, `reception`, and it is here rather than in a second table
    * because its usability genuinely spans two fields: an artefact with a
    * `direct` group and no `claims` group is half a document, and a check that
    * reads one field cannot see that. Adding a second such kind is a fine reason

@@ -17,7 +17,7 @@
  * docs/plans/260906c-separate-article-access-reader-composition-and-mode-controllers.md.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { awaitingStructure, type Article, type Comment, type Crossref, type Visibility } from "../../types.js";
 import { HomeLogo } from "../HomeLogo.js";
 import { LandingPage } from "../LandingPage.js";
@@ -37,7 +37,7 @@ import { useComments } from "../useComments.js";
 import { useChatAnchors } from "../useChatAnchors.js";
 import { useReadingTime } from "../useReadingTime.js";
 import { PurposePrompt } from "../PurposePrompt.js";
-import { settleFirstOpen } from "../first-open-purpose.js";
+import { useNewHere } from "../NewHereLine.js";
 import { useSourceGuess } from "../useSourceGuess.js";
 import { articleWaitTitle, useDocumentTitle } from "../page-title.js";
 import { viewAsNonce } from "../lib/view-as.js";
@@ -268,7 +268,14 @@ export function ArticlePage({
   return (
     <>
       {access.kind === "owned" ? (
-        <OwnedArticle key={slug} slug={slug} article={access.article} view={view} readerId={readerId} />
+        <OwnedArticle
+          key={slug}
+          slug={slug}
+          article={access.article}
+          firstArticle={access.firstArticle}
+          view={view}
+          readerId={readerId}
+        />
       ) : (
         <VisitorArticle
           key={slug}
@@ -305,11 +312,14 @@ export function ArticlePage({
 function OwnedArticle({
   slug,
   article: fetched,
+  firstArticle,
   view,
   readerId,
 }: {
   slug: string;
   article: Article;
+  /** access.ts § `firstArticle`. */
+  firstArticle: boolean | null;
   view: ArticleView;
   /** The account for which the owned read answered. */
   readerId: string | null;
@@ -473,7 +483,9 @@ function OwnedArticle({
         archive={archive}
       />
     );
-  return <OwnedReader slug={slug} article={article} onRenamed={renameTo} archive={archive} />;
+  return (
+    <OwnedReader slug={slug} article={article} firstArticle={firstArticle} onRenamed={renameTo} archive={archive} />
+  );
 }
 /** `useStepJob`'s completion callback, for a caller with nothing to re-read. Stable. */
 const NOTHING_TO_REFRESH = () => {};
@@ -533,11 +545,13 @@ function structureArrivalOf(
 function OwnedReader({
   slug,
   article: handed,
+  firstArticle,
   onRenamed,
   archive,
 }: {
   slug: string;
   article: Article;
+  firstArticle: boolean | null;
   onRenamed: OnRenamed;
   archive: ArchiveControl;
 }) {
@@ -574,6 +588,7 @@ function OwnedReader({
   const structureArrival = structureArrivalOf(late.structure, structureJob, late.retry);
   const comments = useComments(slug);
   const chatAnchors = useChatAnchors(slug);
+  const newHere = useNewHere(firstArticle);
   /**
    * **One read, shared with the band.** `useGlossaryRead` is the opening fetch
    * — the list and the three facts about whether it still describes the article
@@ -681,6 +696,7 @@ function OwnedReader({
           kind: "owner",
           comments,
           chatAnchors,
+          newHere,
           glossary,
           quotes,
           bibliography,
@@ -759,11 +775,6 @@ function VisitorArticle({
   sessionUnconfirmed: boolean;
   view: ArticleView;
 }) {
-  /* No owner's purpose read happens here, so a stale add-page mark naming this
-     slug must not hold a visitor's first-open default (first-open-purpose.ts). */
-  useEffect(() => {
-    settleFirstOpen(slug, null, "unknown");
-  }, [slug]);
   usePrivateLinkOpen(slug, sharedBy, shareKey, readerId, sessionUnconfirmed);
   if (view === "metadata")
     return (

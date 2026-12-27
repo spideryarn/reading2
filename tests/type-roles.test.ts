@@ -164,7 +164,7 @@ const REGISTRY: Row[] = [
   { file: "bibliography.css", selector: ".cite-quote blockquote", role: "quote" },
   { file: "bibliography.css", selector: ".cite-why", role: "body" },
   { file: "bibliography.css", selector: ".cite-meta", role: "meta" },
-  // Debate
+  // Reception and Claims
   { file: "reception.css", selector: ".rcp-title", role: "item" },
   { file: "reception.css", selector: ".rcp-quote", role: "quote" },
   { file: "reception.css", selector: ".rcp-applies", role: "body" },

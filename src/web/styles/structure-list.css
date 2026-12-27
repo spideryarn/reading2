@@ -1,7 +1,7 @@
-/* outline-mode.css — Structure mode's narrow face in the mode band: the whole
+/* structure-list.css — Structure mode's narrow face in the mode band: the whole
    document as one nested list. Its fisheye scrolls when the least it may draw
-   does not fit; Expanded always scrolls. OutlinePanel.tsx, outline.ts.
-   It was Outline mode until 2026-09-10, and kept its name and its classes when
+   does not fit; Expanded always scrolls. StructureListPanel.tsx, structure-list.ts.
+   It was Outline mode until 2026-09-10, when
    it became Structure's list (docs/plans/260910g-structure-mode-subsumes-outline.md).
 
    Not the same thing as prose.css § outline, which is the reading table with
@@ -11,7 +11,7 @@
    The whole document as one nested list, in the mode band.
    The shell is `.mode-band` far above; everything here is what goes inside it.
 
-   Read OutlinePanel.tsx and outline.ts first, and docs/plans/260828aw-outline-mode.md
+   Read StructureListPanel.tsx and structure-list.ts first, and docs/plans/260828aw-outline-mode.md
    for why the list is shaped this way. Three things here are load-bearing
    rather than decorative:
 
@@ -27,7 +27,7 @@
    docs/plans/261003k-structure-fisheye-list-always-shows-the-current-sections-and-summary-and-scrolls.md
 
    **The tiers step in SIZE, never in length.** Which rows get more words is
-   decided in outline.ts by the ladder; what varies with distance here is only
+   decided in structure-list.ts by the ladder; what varies with distance here is only
    the type. Discrete tiers, never a gradient — the research is in
    docs/project/column-context.md, and the short version is that a continuously
    shrunk periphery hits a just-legible dead zone and nobody reads it.
@@ -36,7 +36,7 @@
    grey smear over the half of the list the reader has been through — the
    mistake caught in the gist columns before it reached a screen. So `.read`
    sets colour, the tiers set size, and nothing sets a third multiplier. */
-.mode-band.outln {
+.mode-band.strl {
   overflow: hidden;
   /* The browser adjusts a scroll container's position to keep visible content
      still when content above it resizes — which is every boundary crossing
@@ -49,20 +49,20 @@
      wider than the content box by these two values — wrapping less, measuring
      shorter, and choosing a rung that then overflows a panel that cannot
      scroll. Nothing would error; the list would just run off the bottom. */
-  --outln-pad-l: 0.75rem;
-  --outln-pad-r: 0.5rem;
+  --strl-pad-l: 0.75rem;
+  --strl-pad-r: 0.5rem;
   /* The foot is the bottom bar's travel (mode-band.css § `--band-bar-travel`):
      zero at rest, and while the bar is away exactly the room it gave back, so
      the fit below measures the same room whether the bar is there or not and
      the list does not redraw because a bar slid (Greg, spya-m5gxk9, plan 261025e). */
-  padding: 0.75rem var(--outln-pad-r) var(--band-bar-travel) var(--outln-pad-l);
+  padding: 0.75rem var(--strl-pad-r) var(--band-bar-travel) var(--strl-pad-l);
 
   /* One step of nesting, and where that step's rail is drawn. Both are used by
      several rules below and by both pseudo-elements, so they are named once:
      a rail that does not sit in the gutter its own level opened is worse than
      no rail, because it groups the wrong rows. */
-  --outln-indent: 1.15rem;
-  --outln-rail: 0.45rem;
+  --strl-indent: 1.15rem;
+  --strl-rail: 0.45rem;
 }
 /* **No room kept for the (i) down the list.** The (i) sits in the band's
    top-right corner, in the head row, and the head row keeps clear of it on its
@@ -72,7 +72,7 @@
    button is raised. Greg, on a portrait iPad: *"there's just a gap in the
    right of the structure mode that's … being wasted"* (spya-tj0vqa, plan 261025e). */
 
-.outln-list {
+.strl-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -86,14 +86,14 @@
 /* One tab stop for the whole tree, so the rows are reachable without putting
    forty stops in front of the prose — the pattern Diagram mode already uses.
    The ring goes on the focused ROW, not on the list, so it says which. */
-.outln-list:focus { outline: none; }
-.outln-list:focus-visible { outline: none; }
+.strl-list:focus { outline: none; }
+.strl-list:focus-visible { outline: none; }
 
-.outln-row {
+.strl-row {
   /* **A grid, so the number sits BESIDE the title instead of above it.**
-     While all titles were clamped to one line (until 2026-09-10) `.outln-text`
+     While all titles were clamped to one line (until 2026-09-10) `.strl-text`
      was `display: -webkit-box`, a *block-level* box: as an inline-flow sibling
-     of `.outln-num` it took a line of its own, so every numbered row was two
+     of `.strl-num` it took a line of its own, so every numbered row was two
      lines tall. Nothing errored and nothing measured wrong — the panel just
      spent half its height on numbers.
 
@@ -107,7 +107,7 @@
      maximise-tracks step grows it to the full 40% before the `1fr` beside it
      gets anything. The number column became 40% of the panel on every row,
      with a hand's width of nothing between `1` and its title. Shipped, and
-     Greg saw it within the hour. `.outln-num`'s own `max-width` is the bound
+     Greg saw it within the hour. `.strl-num`'s own `max-width` is the bound
      that actually bounds, because it constrains the content the `auto` track
      is sizing to rather than the track itself. */
   grid-template-columns: auto minmax(0, 1fr);
@@ -128,11 +128,11 @@
      from the row rather than inherited per tier. */
   line-height: 1.35;
 }
-.outln-row.lvl-1 { margin-top: 0.5rem; font-weight: 600; }
-.outln-row.lvl-1:first-child { margin-top: 0; }
-.outln-row.lvl-2 { padding-left: var(--outln-indent); }
-.outln-row.lvl-3 {
-  padding-left: calc(var(--outln-indent) * 2);
+.strl-row.lvl-1 { margin-top: 0.5rem; font-weight: 600; }
+.strl-row.lvl-1:first-child { margin-top: 0; }
+.strl-row.lvl-2 { padding-left: var(--strl-indent); }
+.strl-row.lvl-3 {
+  padding-left: calc(var(--strl-indent) * 2);
   font-weight: 400;
 }
 /* **Level 4: a sub-section's paragraphs**, where an article divides a section
@@ -140,8 +140,8 @@
    one is `.paragraph`, a flag rather than a depth — and both are drawn alike
    at this indent; a sub-section reads as a section by what it carries, its
    number and its gist when current. */
-.outln-row.lvl-4 {
-  padding-left: calc(var(--outln-indent) * 3);
+.strl-row.lvl-4 {
+  padding-left: calc(var(--strl-indent) * 3);
   font-weight: 400;
 }
 
@@ -159,7 +159,7 @@
    step that makes a number subordinate is the size and the colour it already
    has (0.64 against a title's 0.78 or 0.97); dropping it further is walking
    back toward the 1.2:1 that started this. */
-.outln-num {
+.strl-num {
   grid-column: 1;
   color: var(--ink-faint);
   font-size: max(var(--text-min), 0.82em);
@@ -183,19 +183,19 @@
    corpus. And a supplement, whose number is deliberately the empty string,
    still reserves its gutter — so the apparatus lines up with the parts it sits
    after rather than hanging a step to their left. */
-/* **The number lifts with its row.** `.outln-num` sets an explicit colour, so
+/* **The number lifts with its row.** `.strl-num` sets an explicit colour, so
    it beat `.here` and `:hover` on directness and the current row's number
    stayed at the faintest value in the panel while its title went to `--ink` —
    Sol, 2026-08-30. One step below the title rather than equal to it, because
    the number is still the subordinate half of the row; what it must not be is
    the one part of "you are here" that does not say so. */
-.outln-row.here > .outln-num,
-.outln-row:hover > .outln-num { color: var(--ink-soft); }
+.strl-row.here > .strl-num,
+.strl-row:hover > .strl-num { color: var(--ink-soft); }
 
-.outln-row.lvl-1 .outln-num { min-width: 1.5em; }
-.outln-row.lvl-2 .outln-num { min-width: 2.9em; }
-.outln-row.lvl-3 .outln-num { min-width: 4.3em; }
-.outln-row.lvl-4 .outln-num { min-width: 5.7em; }
+.strl-row.lvl-1 .strl-num { min-width: 1.5em; }
+.strl-row.lvl-2 .strl-num { min-width: 2.9em; }
+.strl-row.lvl-3 .strl-num { min-width: 4.3em; }
+.strl-row.lvl-4 .strl-num { min-width: 5.7em; }
 
 /* ── Levels and siblings ─────────────────────────────────────────────────────
    Indent says how deep a row is; it does not say which rows it belongs with.
@@ -214,10 +214,10 @@
    A level-4 row — a sub-section's paragraph (plan 261029a) — needs three, and
    there are two pseudo-elements, so its `::before` is one indent wide and
    draws the two inherited rails as its own two edges. */
-.outln-row.lvl-2::before,
-.outln-row.lvl-3::before,
-.outln-row.lvl-3::after,
-.outln-row.lvl-4::after {
+.strl-row.lvl-2::before,
+.strl-row.lvl-3::before,
+.strl-row.lvl-3::after,
+.strl-row.lvl-4::after {
   content: "";
   position: absolute;
   top: 0;
@@ -225,21 +225,21 @@
   width: 1px;
   background: var(--rule-strong);
 }
-.outln-row.lvl-2::before,
-.outln-row.lvl-3::before { left: var(--outln-rail); }
-.outln-row.lvl-3::after { left: calc(var(--outln-rail) + var(--outln-indent)); }
-.outln-row.lvl-4::before {
+.strl-row.lvl-2::before,
+.strl-row.lvl-3::before { left: var(--strl-rail); }
+.strl-row.lvl-3::after { left: calc(var(--strl-rail) + var(--strl-indent)); }
+.strl-row.lvl-4::before {
   content: "";
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--outln-rail);
-  width: calc(var(--outln-indent) + 1px);
+  left: var(--strl-rail);
+  width: calc(var(--strl-indent) + 1px);
   border-left: 1px solid var(--rule-strong);
   border-right: 1px solid var(--rule-strong);
   box-sizing: border-box;
 }
-.outln-row.lvl-4::after { left: calc(var(--outln-rail) + var(--outln-indent) * 2); }
+.strl-row.lvl-4::after { left: calc(var(--strl-rail) + var(--strl-indent) * 2); }
 
 /* **A title wraps; it is never cut.** Until 2026-09-10 every row was clamped to
    one line (`-webkit-line-clamp: 1`), and in a 300px band with a nested number
@@ -249,7 +249,7 @@
    is Structure's narrow face now, so the two faces agree.
 
    What the clamp had been protecting is the fit, and the fit does not need
-   it: OutlinePanel measures every rung as real hidden markup and takes the
+   it: StructureListPanel measures every rung as real hidden markup and takes the
    largest that fits, so a wrapped title makes a rung taller and a short band
    gets a lower rung — no paragraph rows, no arc — rather than an overflow.
    From 2026-09-10 to 2026-10-03 the clamp was kept as the floor, for a band
@@ -257,7 +257,7 @@
    (§ a list that scrolls), so the clamp is gone. `overflow-wrap: anywhere`
    stays so a URL in a navLabel breaks rather than running off the band.
    docs/plans/260910g-structure-mode-subsumes-outline.md. */
-.outln-text {
+.strl-text {
   /* Named, never auto-placed. Auto-placement would put the title in whichever
      column happened to be free — the `auto` one, on any row whose number is
      missing — and there it would size itself to its own content and run off a
@@ -276,7 +276,7 @@
    2026-09-28, when Greg asked for the faces to look alike and the columns were
    still at 13px — docs/plans/260928a-structure-two-columns-readable.md. The
    values are the list's own, unchanged. */
-.mode-band.outln,
+.mode-band.strl,
 .mode-band.struct {
   --structure-tier-cur: 1.03rem;
   --structure-tier-near: 0.98rem;
@@ -285,20 +285,20 @@
 }
 
 /* The tiers. Size and colour only — see the header. */
-.outln-row.tier-cur  { font-size: var(--structure-tier-cur); }
-.outln-row.tier-near { font-size: var(--structure-tier-near); }
-.outln-row.tier-mid  { font-size: var(--structure-tier-mid); }
-.outln-row.tier-far  { font-size: var(--structure-tier-far); color: var(--ink-faint); }
+.strl-row.tier-cur  { font-size: var(--structure-tier-cur); }
+.strl-row.tier-near { font-size: var(--structure-tier-near); }
+.strl-row.tier-mid  { font-size: var(--structure-tier-mid); }
+.strl-row.tier-far  { font-size: var(--structure-tier-far); color: var(--ink-faint); }
 
 /* Where the reader is. `.here` is the whole ancestor chain and `.now` is the
    one deepest drawn row — two marks because at a shallow rung the part is the
    honest answer to "where am I", and a stripe repeated on four nested rows is
    not a mark anyone can find. */
-.outln-row.here { color: var(--ink); }
+.strl-row.here { color: var(--ink); }
 /* Before `.now`, so the current row keeps its own ground under the pointer.
    The ink half of this hover is further down, after `.read` — see there. */
-.outln-row:hover { background: var(--surface-raised); }
-.outln-row.now {
+.strl-row:hover { background: var(--surface-raised); }
+.strl-row.now {
   /* The orange tinted into the page, the token the rest of the app already
      uses for "this one" — and a real token, which `--panel-2` never was. */
   background: var(--highlight-wash);
@@ -307,8 +307,8 @@
 /* **Where the reader is, marked on the sibling rail as well as in the row.**
    The rail is the thing the eye runs down when it is asking "which of these am
    I in", so the answer belongs on it — a thumb on a track. */
-.outln-row.now.lvl-2::before,
-.outln-row.now.lvl-3::after {
+.strl-row.now.lvl-2::before,
+.strl-row.now.lvl-3::after {
   width: 2px;
   background: var(--highlight);
 }
@@ -316,7 +316,7 @@
    dimness that could be told apart. Both mean "periphery", and giving them a
    step each is how the panel would end up with an opacity ladder the header
    forbids. */
-.outln-row.read .outln-text { color: var(--ink-faint); }
+.strl-row.read .strl-text { color: var(--ink-faint); }
 /* The apparatus: present in the structure, outside the argument.
 
    **`:not(.here)`, because the reader can be inside it.** The apparatus is one
@@ -325,8 +325,8 @@
    specificity, which made the reader's own current row the faintest thing in
    the panel: 4.50:1 against 14.45:1. Found by Sol, 2026-08-30. Dimmed because
    it is outside the argument is right; dimmed while you are reading it is not. */
-.outln-row.supplement { font-style: italic; }
-.outln-row.supplement:not(.here) { color: var(--ink-faint); }
+.strl-row.supplement { font-style: italic; }
+.strl-row.supplement:not(.here) { color: var(--ink-faint); }
 
 /* **The ink half of the hover, and it sits here so it beats `.read` above.**
    A raised surface under unlifted faint text is a net LOSS of contrast —
@@ -336,8 +336,8 @@
    a hover is for. Lifting the ink fixes it at the source and takes the whole
    class with it, rather than hunting for a hover grey that happens to be dark
    enough for every one of the four faint states. Sol, 2026-08-30. */
-.outln-row:hover,
-.outln-row:hover .outln-text { color: var(--ink); }
+.strl-row:hover,
+.strl-row:hover .strl-text { color: var(--ink); }
 /* The orange, never `--accent`: tokens.css defines `--accent` as a raised
    dark SURFACE (shadcn's meaning), so a ring drawn in it is nearly invisible
    against the panel — and the native outline is suppressed on the list, so
@@ -346,17 +346,17 @@
 
    And `--highlight-text`, the orange that is legible as a mark in both themes,
    not raw `--highlight`: that is 2.2:1 on the light band. Inset, because the
-   list scrolls and the band hides its overflow. `OutlinePanel` sets `focused`
+   list scrolls and the band hides its overflow. `StructureListPanel` sets `focused`
    on a row whether or not the list has keyboard focus, so a mouse reader sees
    this ring too. */
-.outln-row.focused { box-shadow: inset 0 0 0 2px var(--highlight-text); }
+.strl-row.focused { box-shadow: inset 0 0 0 2px var(--highlight-text); }
 
 /* The sentence on the current section, and the arc sentence on the current
    part. Prose, so they take the reading face at reading size rather than the
    list's UI font — the mistake GPT's review caught in the gist columns, where
    an inherited UI font left a gist a step LARGER than the title above it. */
-.outln-gist,
-.outln-arc {
+.strl-gist,
+.strl-arc {
   /* Under the title, not under the number: a sentence hanging off its heading
      reads as belonging to it. */
   grid-column: 2;
@@ -368,20 +368,20 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.outln-arc { color: var(--ink-soft); font-style: italic; }
+.strl-arc { color: var(--ink-soft); font-style: italic; }
 
 /* The candidates being measured. Laid out for real at the non-scrolling list's
    width, with the same styles, and simply not painted. `visibility: hidden` rather than
    `display: none`, which would give every candidate a height of zero and make
    the fit choose rung 5 every time, silently. */
-.outln-measure {
+.strl-measure {
   position: absolute;
   top: 0;
-  /* Not `width: 100%` — see the note on `--outln-pad-*` above. Insets on both
+  /* Not `width: 100%` — see the note on `--strl-pad-*` above. Insets on both
      edges with `width: auto` is what makes the measured width the content
      width. */
-  left: var(--outln-pad-l);
-  right: var(--outln-pad-r);
+  left: var(--strl-pad-l);
+  right: var(--strl-pad-r);
   width: auto;
   visibility: hidden;
   pointer-events: none;
@@ -389,10 +389,10 @@
   overflow: hidden;
 }
 
-.outln-card { max-width: 22rem; }
-.outln-card-crumb { font-size: 0.85rem; color: var(--ink-faint); }
-.outln-card-title { font-weight: 600; margin-bottom: 0.2rem; }
-.outln-card-gist { margin: 0; font-family: var(--font-ui); }
+.strl-card { max-width: 22rem; }
+.strl-card-crumb { font-size: 0.85rem; color: var(--ink-faint); }
+.strl-card-title { font-weight: 600; margin-bottom: 0.2rem; }
+.strl-card-gist { margin: 0; font-family: var(--font-ui); }
 
 /* The L0 column's "arc still being written" tint went with the column on
    2026-09-05. Structure's list face simply omits the rung until the sentence
@@ -400,7 +400,7 @@
    say so next. */
 
 /* ------------------------------------------------ § a list that scrolls ----
-   Two cases, one rule, keyed on `data-outline-scroll` (OutlinePanel.tsx):
+   Two cases, one rule, keyed on `data-list-scroll` (StructureListPanel.tsx):
 
    **Expanded** — `?structure=expanded`, every part and section with its gist
    (docs/plans/261001q-structure-fisheye-expanded-and-arrow-keys.md).
@@ -414,7 +414,7 @@
    list so the last row can scroll clear of the dock. `overscroll-behavior`
    stops a drag that reaches the list's end from carrying on into the article
    underneath, which on a phone is a page the band is covering. */
-.mode-band.outln[data-outline-scroll="1"] > .outln-list {
+.mode-band.strl[data-list-scroll="1"] > .strl-list {
   flex: 1 1 0%;
   min-height: 0;
   overflow-y: auto;
@@ -424,12 +424,12 @@
 
 /* **The toggle's row, edge to edge.** `ModeSurface` puts `head` in a
    `.band-head` as the band's first child, and this band is padded on three
-   sides (`--outln-pad-*` above), so without these margins the row's rule would
+   sides (`--strl-pad-*` above), so without these margins the row's rule would
    stop short of both edges. The right margin is the inset including the (i)'s
    room when there is one, which `.band-head`'s own padding then gives back
    (mode-band.css § `.has-about > .band-head`). The fisheye's fit measures from
    the list's top, so this row is never counted as room
-   (OutlinePanel.tsx § `measure`). */
-.mode-band.outln > .band-head {
-  margin: -0.75rem calc(-1 * var(--outln-pad-r)) 0.5rem calc(-1 * var(--outln-pad-l));
+   (StructureListPanel.tsx § `measure`). */
+.mode-band.strl > .band-head {
+  margin: -0.75rem calc(-1 * var(--strl-pad-r)) 0.5rem calc(-1 * var(--strl-pad-l));
 }

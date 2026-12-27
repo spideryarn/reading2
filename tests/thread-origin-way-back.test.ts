@@ -117,8 +117,8 @@ describe("threadSource", () => {
 });
 
 /**
- * **The second shape, a lens** (plan 261005k, A). Both shapes say
- * `mode: "debate"`, so nothing may tell them apart by the mode.
+ * **The second shape, a lens** (plan 261005k, A). Both shapes said
+ * `mode: "debate"` until plan 261009w; they are told apart by what they carry.
  */
 describe("a lens and a claim", () => {
   it("are told apart by what they carry", () => {

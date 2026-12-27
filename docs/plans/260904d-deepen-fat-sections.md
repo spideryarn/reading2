@@ -421,7 +421,7 @@ written for this.
   continuation cells. `navigableItems` does not collapse continuations, so `buildSections` yields one
   nameless section per paragraph, and `?at=` becomes paragraph-granular and churns the URL. **The
   subtlest item on the list**; wants an explicit "deepest titled depth", not `leafDepth - 1`.
-- [`src/web/outline.ts:227-267`](../../src/web/outline.ts) — the outline band walks exactly three
+- [`src/web/outline.ts:227-267`](../../src/web/structure-list.ts) — the outline band walks exactly three
   rungs (`part → section → para`, `level` pushed as the literals 1, 2, 3), with `PARAGRAPH_CAP = 8`
   and `Rung = 1|2|3|4|5` tuned to it. On a four-level tree rung 3 lists sub-section titles where it
   promised paragraph labels, and the paragraphs become unreachable in that panel. The file says the

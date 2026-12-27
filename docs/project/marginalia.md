@@ -196,7 +196,7 @@ options passed over and GPT Sol's review are in
   toggle, a pasted `?margin=1` link, a reload, or this browser restoring the view you left. A press
   could not carry the last three. (From 2026-10-05 to 2026-10-11 the first-open default turned the
   column on too, which is why the rule was made; it no longer does —
-  [url-state.md § An article never opened here arrives at a default](url-state.md#an-article-never-opened-here-arrives-at-a-default).)
+  [url-state.md § An article never opened before opens alone](url-state.md#an-article-never-opened-before-opens-alone-with-one-line-for-a-new-reader).)
   - **One attempt per article per page load**, and unforced, so the step's own stamp check has the
     last word. Turning the column off and on again buys nothing, and a failed run does not loop.
   - **A stale list is hidden; an outdated one stays on screen.** Either starts one rewrite, and the

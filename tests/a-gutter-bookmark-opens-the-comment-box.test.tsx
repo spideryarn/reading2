@@ -381,7 +381,7 @@ describe("the gutter's bookmark button", () => {
 
      **The view is changed through the address**, as the command bar's
      sub-mode row and a Forward step change it, rather than by pressing the
-     band's chip: the chips are drawn only over a stored debate, and what is
+     band's chip: the chips are drawn only over a stored Reception list, and what is
      under test is `Reader`'s snapshot, which hears the parameter whoever wrote
      it. `enableHistorySync()` above is what makes nuqs hear a `pushState`. */
   const chooseClaims = async () => {
@@ -399,7 +399,7 @@ describe("the gutter's bookmark button", () => {
       release = go;
     });
     await open("?mode=sources&sources=reception");
-    expect(host.querySelector(".mode-band"), "Debate's band is open").not.toBeNull();
+    expect(host.querySelector(".mode-band"), "Sources' band is open").not.toBeNull();
     await pressBookmark();
     expect(commentPosts()).toHaveLength(1);
 
