@@ -209,3 +209,9 @@ and Structure's list, owner and visitor.
   code refuses the other's result and the reader has to retry. Nothing stored is lost. The remedy was a one-line alias
   in its own deploy first. For a window of minutes and a step production had queued seven times, that is not worth a
   second deploy; `20261010030345_bibliography_expand.sql` had the same gap.
+- **Browser check** of all three parts, on a migrated copy: Thread (owner, visitor, both old addresses), the shelf,
+  Bibliography, Structure's two faces and Chat, at 1440 and 390. All passed; no request for an old path.
+- **The full suite**: 40,991 passed. The one failure, `admin-store`, reads the shared local database, and passed once
+  the migration was applied there (2026-12-27). **Production is not migrated**: the deploy does that.
+- **Still to do, both the Overseer's to schedule:** the thread contract migration, once this is deployed; and what
+  becomes of `citation_investigations` (§ Part 2).
