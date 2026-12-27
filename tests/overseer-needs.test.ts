@@ -1,19 +1,21 @@
 /** **When the Overseer is told something, and when it is left alone**: scripts/overseer-needs.ts (plan 261227a). */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BOX_MESSAGE_MAX, type FetchLike } from "../scripts/box-notify.js";
 import {
   boxNeeds, composeMessage, decideNeeds, deployNeeds, type LastRun, type Need, type NeedsDeps, type NeedsState, productionNeeds, readinessNeeds, type Reading, releaseHeld, replyNeeds, runNeeds,
-  sessionNeeds, sweepNeeds,
+  isTheTimersRun, overseerTurnSince, sessionNeeds, sweepNeeds,
 } from "../scripts/overseer-needs.js";
 import type { QuestionsDocument } from "../scripts/overseer-questions.js";
 import type { TrunkRead } from "../scripts/overseer-watchdog-checks.js";
 import type { FleetRow } from "../tools/fleet/collect.js";
+import { readRecentMessages, slugifyDir } from "../tools/fleet/transcript.js";
 import { EMPTY_VIEW, type QueueView } from "../tools/overseer/idea-queue.js";
+import * as jsonl from "../tools/overseer/jsonl.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -24,6 +26,7 @@ const need = (key: string, over: Partial<Need> = {}): Need => ({ key, text: `do 
 
 const dirs: string[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -57,6 +60,46 @@ function box(over: Partial<NeedsDeps> = {}) {
   return { world, posted, root, run, state, heartbeat: path.join(root, "pacer-heartbeat") };
 }
 const has = (...needs: Need[]): Reading[] => [{ source: "a", needs }];
+
+describe("timer authorization", () => {
+  it("requires the exact service cgroup, rather than a prefix in another unit's name", () => {
+    expect(isTheTimersRun(() => "0::/system.slice/overseer-watchdog.service\n")).toBe(true);
+    expect(isTheTimersRun(() => "0::/system.slice/overseer-watchdog.service/child\n")).toBe(true);
+    expect(isTheTimersRun(() => "0::/system.slice/overseer-watchdog.service-review.scope\n")).toBe(false);
+    expect(isTheTimersRun(() => "0::/user.slice/tmux.scope\n")).toBe(false);
+    expect(isTheTimersRun(() => { throw new Error("ENOENT"); })).toBe(false);
+  });
+});
+
+describe("whether the Overseer answered", () => {
+  function transcript(contents: (at: number) => string) {
+    const root = mkdtempSync(path.join(tmpdir(), "needs-transcript-"));
+    dirs.push(root);
+    const dir = "/quiet-review";
+    const projects = path.join(root, "projects");
+    const folder = path.join(projects, slugifyDir(dir));
+    mkdirSync(folder, { recursive: true });
+    const at = Date.now();
+    writeFileSync(path.join(folder, `${ID}.jsonl`), contents(at));
+    const fetcher: FetchLike = async () => ({ status: 200, text: async () => JSON.stringify({ schema: 1, error: null, collectedAt: new Date(at).toISOString(), rows: [row("Overseer", { kind: "idle" }, { role: { kind: "overseer" }, meta: { version: 1, kind: "claude", repo: "", dir } })] }) });
+    const read: typeof readRecentMessages = (options) => readRecentMessages({ ...options, projectsDir: projects });
+    return { at, fetcher, read };
+  }
+
+  it("finds a model turn before a tool result larger than the first tail window", async () => {
+    const { at, fetcher, read } = transcript((time) => {
+      const assistant = { type: "assistant", timestamp: new Date(time - MINUTE).toISOString(), message: { id: "msg_1", content: [{ type: "tool_use", id: "tool_1", name: "Bash", input: { command: "some check" } }] } };
+      const output = { type: "user", timestamp: new Date(time).toISOString(), message: { content: [{ type: "tool_result", tool_use_id: "tool_1", content: "x".repeat(9 * 1024 * 1024) }] } };
+      return `${JSON.stringify(assistant)}\n${JSON.stringify(output)}\n`;
+    });
+    expect(await overseerTurnSince(at - HOUR, fetcher, read)).toBe(true);
+  });
+
+  it("cannot prove there was no answer when one transcript record is unreadable", async () => {
+    const { at, fetcher, read } = transcript(() => '{"type":"assistant","message":\n');
+    await expect(overseerTurnSince(at - HOUR, fetcher, read)).rejects.toThrow("unreadable records");
+  });
+});
 
 describe("one run after another", () => {
   it("sends nothing on a quiet box, and leaves its heartbeat", async () => {
@@ -109,6 +152,16 @@ describe("one run after another", () => {
     expect(b.state().marks).toEqual({});
   });
 
+  it("fails the unit for a reading that stays broken, and not for a blip; by hand, says so at once", async () => {
+    const b = box();
+    b.world.readings = [{ source: "sessions", failed: "role cannot be read" }];
+    expect(await b.run()).toMatchObject({ state: "ok", detail: expect.stringContaining("role cannot be read") });
+    expect((await b.run(15 * MINUTE)).state).toBe("unknown");
+    const byHand = box({ live: false });
+    byHand.world.readings = b.world.readings;
+    expect((await byHand.run()).state).toBe("unknown");
+  });
+
   it("sends an uncertain message again as itself, and nothing else meanwhile", async () => {
     const b = box();
     b.world.readings = has(need("x"));
@@ -125,6 +178,33 @@ describe("one run after another", () => {
     expect(b.posted[2]?.text).not.toContain("do x");
   });
 
+  it("counts a reply made after an uncertain delivery, before the next run confirms it", async () => {
+    const b = box({ turnSince: async (sinceMs) => sinceMs < NOW + MINUTE });
+    b.world.readings = has(need("x"));
+    b.world.answer = "throw";
+    await b.run();
+    b.world.answer = { status: 200, body: { ok: true, op: "receipt", replay: true, receipt: { state: "completed" } } };
+    await b.run(10 * MINUTE);
+    expect(b.state().unansweredSince).toBeNull();
+    expect((await b.run(45 * MINUTE)).state).toBe("ok");
+  });
+
+  it("says it again as a new message when nobody can tell whether the first arrived, one said only once included", async () => {
+    const b = box();
+    b.world.readings = has(need("sweep:x", { remindMs: Infinity }));
+    b.world.answer = "throw";
+    await b.run();
+    b.world.answer = { status: 409, body: { ok: false, code: "request-id-expired", why: "no receipt and too old" } };
+    await b.run(20 * MINUTE);
+    expect(b.state()).toMatchObject({ pending: null, marks: { "sweep:x": { said: null } } });
+    b.world.answer = SENT;
+    await b.run(10 * MINUTE);
+    expect(b.posted).toHaveLength(3);
+    expect(b.posted[2]?.requestId).not.toBe(b.posted[0]?.requestId);
+    await b.run(48 * HOUR);
+    expect(b.posted).toHaveLength(3);
+  });
+
   it("writes the message down before it posts it", async () => {
     const seen: (NeedsState["pending"])[] = [];
     const b = box();
@@ -133,6 +213,42 @@ describe("one run after another", () => {
     Object.defineProperty(inner, "answer", { get: () => (seen.push(b.state().pending), SENT) });
     await b.run();
     expect(seen).toEqual([expect.objectContaining({ keys: ["x"] })]);
+  });
+
+  it("replays the saved envelope after delivery succeeds but saving the result fails", async () => {
+    const b = box();
+    b.world.readings = has(need("x"));
+    const write = jsonl.writeAtomically;
+    let writes = 0;
+    const fail = vi.spyOn(jsonl, "writeAtomically").mockImplementation((...args) => {
+      if (++writes === 3) throw new Error("EIO saving delivery result");
+      return write(...args);
+    });
+    await expect(b.run()).rejects.toThrow("EIO saving delivery result");
+    expect(b.state().pending?.envelope.requestId).toBe(b.posted[0]?.requestId);
+    expect(existsSync(b.heartbeat)).toBe(false);
+    fail.mockRestore();
+    b.world.answer = { status: 200, body: { ok: true, op: "receipt", replay: true, receipt: { state: "completed" } } };
+    await b.run(10 * MINUTE);
+    expect(b.posted).toHaveLength(2);
+    expect(b.posted[1]?.requestId).toBe(b.posted[0]?.requestId);
+    expect(b.state().pending).toBeNull();
+    await b.run(10 * MINUTE);
+    expect(b.posted).toHaveLength(2);
+  });
+
+  it("posts nothing and leaves no heartbeat if saving the envelope fails", async () => {
+    const b = box();
+    b.world.readings = has(need("x"));
+    const write = jsonl.writeAtomically;
+    let writes = 0;
+    vi.spyOn(jsonl, "writeAtomically").mockImplementation((...args) => {
+      if (++writes === 2) throw new Error("ENOSPC saving envelope");
+      return write(...args);
+    });
+    await expect(b.run()).rejects.toThrow("ENOSPC saving envelope");
+    expect(b.posted).toEqual([]);
+    expect(existsSync(b.heartbeat)).toBe(false);
   });
 
   it("looks again after a refusal, and fails once nothing has got through for an hour", async () => {
@@ -188,6 +304,19 @@ describe("one run after another", () => {
     const b = box();
     b.world.readings = has(need("x"));
     writeFileSync(path.join(b.root, "needs.json"), text);
+    expect((await b.run()).state).toBe("unknown");
+    expect(b.posted).toEqual([]);
+    expect(existsSync(b.heartbeat)).toBe(false);
+  });
+
+  it.each([
+    { marks: { x: { source: "a", since: "yesterday", said: "never" } }, pending: null, owedSince: null, unansweredSince: null },
+    { marks: {}, pending: null, owedSince: "yesterday", unansweredSince: null },
+    { marks: {}, pending: null, owedSince: null, unansweredSince: "yesterday" },
+  ])("rejects malformed state instead of suppressing work or alarms forever: %j", async (state) => {
+    const b = box();
+    b.world.readings = has(need("x"));
+    writeFileSync(path.join(b.root, "needs.json"), JSON.stringify(state));
     expect((await b.run()).state).toBe("unknown");
     expect(b.posted).toEqual([]);
     expect(existsSync(b.heartbeat)).toBe(false);
@@ -250,6 +379,14 @@ const free = () => null;
 const keys = (needs: Need[]): string[] => needs.map((one) => one.key);
 
 describe("sessions", () => {
+  it("cannot call an unreadable role an empty list of sessions needing attention", () => {
+    expect(() => sessionNeeds([row("a", { kind: "idle" }, { role: { kind: "cannot-tell", why: "tmux timed out" } })], briefed, free)).toThrow("tmux timed out");
+  });
+
+  it("does not wait forever for a scheduled wake-up that already fired", () => {
+    const past = new Date(Date.now() - HOUR).toISOString();
+    expect(sessionNeeds([row("a", { kind: "idle" }, { pause: { kind: "scheduled-wakeup", at: past, overdue: false, source: "cron" } })], briefed, free)).toEqual([expect.objectContaining({ key: `look:${ID}` })]);
+  });
   it("leaves alone a working one, the Overseer, and one nobody briefed", () => {
     expect(sessionNeeds([row("a", { kind: "working" })], briefed, free)).toEqual([]);
     expect(sessionNeeds([row("Overseer", { kind: "idle" }, { role: { kind: "overseer" } })], briefed, free)).toEqual([]);
@@ -266,7 +403,7 @@ describe("sessions", () => {
     expect(sessionNeeds([row("a", status as FleetRow["status"], over as Partial<FleetRow>)], briefed, free)).toEqual([expect.objectContaining({ key: `look:${ID}`, holdMs: 40 * MINUTE })]);
   });
   it("waits for a wake-up that is set, and gives something still running six hours", () => {
-    expect(sessionNeeds([row("a", { kind: "idle" }, { pause: { kind: "scheduled-wakeup", at: "x", overdue: false, source: "cron" } })], briefed, free)).toEqual([]);
+    expect(sessionNeeds([row("a", { kind: "idle" }, { pause: { kind: "scheduled-wakeup", at: new Date(Date.now() + HOUR).toISOString(), overdue: false, source: "cron" } })], briefed, free)).toEqual([]);
     expect(sessionNeeds([row("a", { kind: "idle" }, { pause: { kind: "background-work", sinceMs: 1 } })], briefed, free)[0]?.holdMs).toBe(6 * HOUR);
   });
 

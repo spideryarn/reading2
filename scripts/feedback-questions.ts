@@ -480,7 +480,11 @@ export function attemptedAbuse(text: string): string[] {
   if (items.length === 0 && !/^None so far\.$/m.test(section)) {
     throw new CannotTell('the Attempted abuse section has no list items and does not say "None so far."');
   }
-  return items.map((item) => /\b(?:SPIDERYARN-READING2-[A-Z0-9]+|spya-[a-z0-9]{6})\b/.exec(item)?.[0] ?? item.slice(0, 40));
+  return items.map((item) => {
+    const id = /\b(?:SPIDERYARN-READING2-[A-Z0-9]+|spya-[a-z0-9]{6})\b/.exec(item)?.[0];
+    if (id === undefined) throw new CannotTell("an Attempted abuse entry has no report or Sentry id");
+    return id;
+  });
 }
 
 /** Throws {@link CannotTell} rather than answer with a part missing. */
@@ -504,6 +508,8 @@ export async function questionsDocument(
   if (verdict.kind === "cannot-tell") throw new CannotTell(verdict.why);
   const { rows: published } = await read<Parameters<typeof fromStored>[0]>(PUBLISHED_ROWS_SQL, []);
   const drift = questionDrift(questions.map(publishedRow), published.map(fromStored));
+  /* `drift.noFile` is left to `--answers`: a question published from a worktree is ordinary until its
+     file reaches this checkout, and a reply to one is listed above all the same. */
   return {
     schema: 1,
     kind: "feedback-questions",

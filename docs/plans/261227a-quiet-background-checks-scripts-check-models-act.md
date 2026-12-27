@@ -143,6 +143,20 @@ message cut at 1,500 characters lost its tail) settled by marking only what was 
 R4: the 24-hour hold is gone. R5 in part: two hours rather than none, so that the
 Overseer and a sweep do not both start on a fresh reply.
 
+## The code review
+
+GPT Sol found ten, one P0 and six P1s, and fixed them ([the review](261227a-code-review-sol.md), of commit
+b679f5291). Seven stand. Three were changed because each made ordinary trouble expensive. **Q1**, a message whose receipt has
+expired: its fix stopped all messages until somebody edited the state file; now it is said again as a new
+message, since hearing a reminder twice does no harm. **Q6**, a failed lookup: it failed the unit at once, which would wake
+the Overseer for a network blip; now once it has lasted 15 minutes. **Q7**, a published question with
+no file here: it refused every reply; a question published from a worktree looks like that until its file reaches
+the primary, and its replies are listed anyway.
+
+**Known and left:** the primary can be two hours behind `dev`. A note or `acted:` line that landed in
+that time reads as missing, which can start one sweep, or send one message, for work already done. It
+errs towards looking, and only on days with feedback.
+
 ## Stages
 
 1. The app's documents: `feedback-questions.ts --json`, `readiness-report.ts last-runs`.

@@ -24,6 +24,7 @@ import { type AppCommand, runAppCommand } from "../tools/fleet/app-command.js";
 import { collectHealth, type HealthReport } from "../tools/fleet/health.js";
 import { readRecentMessages } from "../tools/fleet/transcript.js";
 import type { FleetRow } from "../tools/fleet/collect.js";
+import { parseRequestId } from "../tools/fleet/receipt-journal.js";
 import { type QueueView, readQueue, viewOf } from "../tools/overseer/idea-queue.js";
 import { writeAtomically } from "../tools/overseer/jsonl.js";
 import { storeRoot } from "../tools/overseer/store.js";
@@ -132,11 +133,14 @@ export function releaseHeld(health: Pick<HealthReport, "load" | "memory" | "swap
  * Sessions to look at, and sessions to release. `briefed` is the conversations started with a
  * brief: anything else is somebody's own and none of the Overseer's business.
  */
-export function sessionNeeds(rows: readonly FleetRow[], briefed: ReadonlySet<string>, held: () => string | null): Need[] {
+export function sessionNeeds(rows: readonly FleetRow[], briefed: ReadonlySet<string>, held: () => string | null, nowMs: number = Date.now()): Need[] {
   const needs: Need[] = [];
+  for (const row of rows) {
+    if (row.role.kind === "cannot-tell") throw new Error(`the role of session ${row.name} cannot be read: ${row.role.why}`);
+  }
   const mine = rows.filter((row) => row.role.kind === "none" && row.claudeSessionId !== null && briefed.has(row.claudeSessionId));
   for (const row of mine) {
-    const why = unattended(row);
+    const why = unattended(row, nowMs);
     if (why !== null) {
       needs.push({
         key: `look:${row.claudeSessionId}`,
@@ -167,7 +171,7 @@ export function sessionNeeds(rows: readonly FleetRow[], briefed: ReadonlySet<str
 }
 
 /** Why a session has stopped, when nothing we can see will start it again. */
-function unattended({ status, pause }: FleetRow): { text: string; holdMs: number } | null {
+function unattended({ status, pause }: FleetRow, nowMs: number): { text: string; holdMs: number } | null {
   switch (status.kind) {
     case "working":
     case "waiting":
@@ -180,7 +184,9 @@ function unattended({ status, pause }: FleetRow): { text: string; holdMs: number
     case "unknown":
       return { text: "cannot be read", holdMs: IDLE_MS };
     case "idle":
-      if (pause?.kind === "scheduled-wakeup" && !pause.overdue) return null;
+      // `overdue: false` also means it fired and the session wrote something afterwards.
+      // Only a wake-up still in the future can bring an idle session back now.
+      if (pause?.kind === "scheduled-wakeup" && !pause.overdue && Date.parse(pause.at) > nowMs) return null;
       if (pause?.kind === "rate-limited") return { text: "stopped at a usage limit", holdMs: IDLE_MS };
       // A dev server left running would otherwise hide a finished session for good.
       if (pause?.kind === "background-work") return { text: "has been idle for six hours with something still running under it", holdMs: 6 * HOUR };
@@ -364,12 +370,19 @@ export async function readNeeds(trunk: TrunkRead, fetcher: FetchLike): Promise<R
 }
 
 /** Whether the Overseer has taken a turn since `sinceMs`. A usage-limit error is not one. */
-async function overseerTurnSince(sinceMs: number, fetcher: FetchLike): Promise<boolean> {
+export async function overseerTurnSince(sinceMs: number, fetcher: FetchLike, readMessages: typeof readRecentMessages = readRecentMessages): Promise<boolean> {
   const row = (await readRows(fetcher)).find((one) => one.role.kind === "overseer");
   if (row === undefined) throw new Error("no session holds the Overseer claim");
-  const read = await readRecentMessages({ claudeSessionId: row.claudeSessionId, dir: row.meta.version === 1 ? row.meta.dir : null, limit: 40, maxBytes: 8 * 1024 * 1024 });
-  if (read.kind !== "found") throw new Error(read.why);
-  return read.turns.some((turn) => turn.speaker === "assistant" && turn.at !== null && Date.parse(turn.at) > sinceMs);
+  // Tool results produce no displayed turn and can fill the whole first window. Widen it
+  // until we find a turn, cover the interval, or hit the budget; a bounded miss is unknown.
+  for (let scale = 1; scale <= 4; scale *= 2) {
+    const read = await readMessages({ claudeSessionId: row.claudeSessionId, dir: row.meta.version === 1 ? row.meta.dir : null, limit: 40 * scale, maxBytes: scale * 8 * 1024 * 1024 });
+    if (read.kind !== "found") throw new Error(read.why);
+    if (read.turns.some((turn) => turn.speaker === "assistant" && turn.at !== null && Date.parse(turn.at) > sinceMs)) return true;
+    if (read.recordsUnparseable > 0) throw new Error("the Overseer's transcript contains unreadable records");
+    if (read.reachedStartOfFile || read.turns.some((turn) => turn.at !== null && Date.parse(turn.at) <= sinceMs)) return false;
+  }
+  throw new Error("the Overseer's transcript tail does not reach back to the message, so whether it has taken a turn is unknown");
 }
 
 /* ------------------------------------------------------------------ *
@@ -392,6 +405,25 @@ const STATE_FILE = "needs.json";
 const OWED_MS = HOUR;
 const UNANSWERED_MS = 45 * MINUTE;
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isTime = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(value) && Number.isFinite(Date.parse(value));
+const isOptionalTime = (value: unknown): boolean => value === null || isTime(value);
+
+function isPending(value: unknown): boolean {
+  if (value === null) return true;
+  if (!isRecord(value) || typeof value.to !== "string" || value.to === "" || !Array.isArray(value.keys) || value.keys.length === 0 || !value.keys.every((key) => typeof key === "string" && key !== "")) return false;
+  const envelope = value.envelope;
+  if (!isRecord(envelope)) return false;
+  const request = parseRequestId(envelope.requestId, 0);
+  return envelope.speaker === "box" && request.ok && Number.isFinite(new Date(request.mintedAt).getTime()) &&
+    typeof envelope.sessionId === "string" && /^\$\d+$/.test(envelope.sessionId) &&
+    (envelope.paneId === null || (typeof envelope.paneId === "string" && /^%\d+$/.test(envelope.paneId))) &&
+    (envelope.claudeSessionId === null || typeof envelope.claudeSessionId === "string") &&
+    (envelope.panePid === null || (typeof envelope.panePid === "number" && Number.isSafeInteger(envelope.panePid) && envelope.panePid > 0)) &&
+    isRecord(envelope.status) && typeof envelope.status.kind === "string" &&
+    typeof envelope.text === "string" && envelope.text !== "" && oneLine(envelope.text) === envelope.text;
+}
+
 function readState(file: string): NeedsState {
   let text: string;
   try {
@@ -400,8 +432,9 @@ function readState(file: string): NeedsState {
     if ((cause as NodeJS.ErrnoException).code === "ENOENT") return EMPTY_NEEDS;
     throw cause;
   }
-  const state = JSON.parse(text) as Partial<NeedsState> | null;
-  if (typeof state?.marks !== "object" || state.marks === null || state.pending === undefined || state.owedSince === undefined || state.unansweredSince === undefined) {
+  const state: unknown = JSON.parse(text);
+  if (!isRecord(state) || !isRecord(state.marks) || !Object.values(state.marks).every((mark) => isRecord(mark) && typeof mark.source === "string" && mark.source !== "" && isTime(mark.since) && isOptionalTime(mark.said)) ||
+    !isPending(state.pending) || !isOptionalTime(state.owedSince) || !isOptionalTime(state.unansweredSince)) {
     throw new Error("it is not this check's state");
   }
   return state as NeedsState;
@@ -420,9 +453,11 @@ export async function runNeeds(deps: NeedsDeps): Promise<SessionCheck> {
   const { marks, due } = decideNeeds(state.marks, readings, deps.now());
   const failed = readings.flatMap((one) => ("failed" in one ? [`${one.source} (${cut(one.failed, 160)})`] : []));
   const seen = `${Object.keys(marks).length} known, ${due.length} to say${failed.length === 0 ? "" : `; could not read ${failed.join(", ")}`}`;
+  /* A blip is not worth waking anybody; one that lasts fails the unit as well as being said. */
+  const lasting = Object.entries(marks).some(([key, mark]) => key.startsWith("lookup:") && deps.now() - Date.parse(mark.since) >= FAILED_HOLD_MS);
   if (!deps.live) {
     if (due.length > 0) deps.log(`would tell the Overseer: ${composeMessage(due).text}`);
-    return check("ok", `${seen}; nothing sent or written, because this is not the timer's run`);
+    return check(failed.length > 0 ? "unknown" : "ok", `${seen}; nothing sent or written, because this is not the timer's run`);
   }
 
   const save = (next: NeedsState): void => {
@@ -435,10 +470,15 @@ export async function runNeeds(deps: NeedsDeps): Promise<SessionCheck> {
     deps.log(`needs: ${describeBoxNotify(outcome)}: ${pending.envelope.text}`);
     if (outcome.kind === "uncertain") return;
     const at = new Date(deps.now()).toISOString();
-    if (outcome.kind === "not-sent") return save({ ...state, pending: null });
-    // An abandoned one may have been typed, so it counts as said.
+    // An abandoned one may have been typed, and nobody can now say. Its needs stay unsaid, so the next
+    // run says them again as a new message: heard twice does no harm, and never heard does.
+    if (outcome.kind === "not-sent" || outcome.kind === "abandoned") return save({ ...state, pending: null });
+    const request = parseRequestId(pending.envelope.requestId, deps.now());
+    if (!request.ok) throw new Error("the saved message has an unreadable request id");
+    // A reply may precede the retry that confirms delivery; start at the original attempt.
+    const attemptedAt = new Date(request.mintedAt).toISOString();
     const said = Object.fromEntries(Object.entries(state.marks).map(([key, mark]) => [key, pending.keys.includes(key) ? { ...mark, said: at } : mark]));
-    save({ marks: said, pending: null, owedSince: null, unansweredSince: state.unansweredSince ?? at });
+    save({ marks: said, pending: null, owedSince: null, unansweredSince: state.unansweredSince ?? attemptedAt });
   };
 
   const owed = due.length > 0 || state.pending !== null;
@@ -471,13 +511,13 @@ export async function runNeeds(deps: NeedsDeps): Promise<SessionCheck> {
   writeAtomically(path.join(deps.root, PACER_HEARTBEAT_FILE), deps.root, `${new Date(nowMs).toISOString()}\n`);
   if (answered !== null) return check("unhealthy", answered);
   if (state.owedSince !== null && nowMs - Date.parse(state.owedSince) >= OWED_MS) return check("unhealthy", `no message has reached the Overseer since ${state.owedSince}, and there is something to say (${seen})`);
-  return check("ok", seen);
+  return check(lasting ? "unknown" : "ok", seen);
 }
 
 /** Only the timer's own run may type into the Overseer's session, whoever else runs the watchdog. */
-function isTheTimersRun(): boolean {
+export function isTheTimersRun(readCgroup: () => string = () => readFileSync("/proc/self/cgroup", "utf8")): boolean {
   try {
-    return readFileSync("/proc/self/cgroup", "utf8").includes("/overseer-watchdog.service");
+    return readCgroup().split("\n").some((line) => /^\d+:[^:]*:(.*)$/.exec(line)?.[1]?.split("/").includes("overseer-watchdog.service") === true);
   } catch {
     return false;
   }

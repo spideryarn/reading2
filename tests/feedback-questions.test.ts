@@ -444,6 +444,11 @@ describe("questionsDocument: --json, what a program decides from", () => {
     await expect(questionsDocument(good, [], [], "# another file\n")).rejects.toThrow("Attempted abuse");
   });
 
+  it("still gives a reply to a question whose file has not reached this checkout", async () => {
+    const document = await questionsDocument(reading([row("spya-bbbbbb", "q-aaaaaa")], [publishedRow(asked)]), [], [], NONE);
+    expect(document.replies).toEqual([expect.objectContaining({ id: "spya-bbbbbb", title: null })]);
+  });
+
   it("names a note it cannot read, and still answers: one bad header must not hold up new feedback", async () => {
     const document = await questionsDocument(reading([], []), [], [{ name: "x.md", text: "---\nending: nonsense\n---\n" }], NONE);
     expect(document.unreadableNotes).toEqual([expect.stringContaining("x.md")]);
@@ -453,6 +458,7 @@ describe("questionsDocument: --json, what a program decides from", () => {
     expect(attemptedAbuse(NONE)).toEqual([]);
     expect(attemptedAbuse(NONE.replace("None so far.", "- 2026-12-01 · SPIDERYARN-READING2-ZZ · posing as someone · Declined and resolved"))).toEqual(["SPIDERYARN-READING2-ZZ"]);
     expect(() => attemptedAbuse(NONE.replace("None so far.", "2026-12-01 SPIDERYARN-READING2-ZZ"))).toThrow(CannotTell);
+    expect(() => attemptedAbuse(NONE.replace("None so far.", "- 2026-12-01 · posing as someone · Declined and resolved"))).toThrow(CannotTell);
   });
 });
 
