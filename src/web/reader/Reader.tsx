@@ -3169,15 +3169,18 @@ export function Reader({
   const chatAboutBlock = useCallback(
     (blockId: BlockId) => {
       const inBand = mode === "learn" || mode === "chat";
-      const stored = threadFor(chatSummaries, blockId)?.id;
+      const stored = threadFor(chatSummaries, blockId);
       /* One Chat has that the list has not heard of yet. Outside Chat, only
          one that has been asked something: a box still waiting there does not
          take the reader out of the mode they are in. */
-      const existing = stored ?? chatDraftsFor(slug).threadAbout(blockId, inBand ? "any" : "asked");
+      const pending = chatDraftsFor(slug).threadAbout(blockId, inBand ? "any" : "asked");
+      /* A paragraph's own chat beats a selection chat (`threadFor`), even
+         while that whole-paragraph chat is still waiting for its summary. */
+      const existing = stored?.anchor && !("quote" in stored.anchor) ? stored.id : pending ?? stored?.id;
       if (existing) {
         /* Chat and Learn draw no floating chat, and one the list has not heard
            of is in Chat's band alone. */
-        if (inBand || !stored) showBand("chat");
+        if (inBand || existing !== stored?.id) showBand("chat");
         setChatDraft(null);
         void setNote(null);
         void setThread(existing);

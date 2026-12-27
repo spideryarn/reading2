@@ -364,11 +364,10 @@ async function pressAndStream(search: string): Promise<void> {
 }
 
 /**
- * **Plain, and said out loud.** A bare address is a first open, which puts the
- * owner in Chat's band on the guide (last-view.ts), and there "?" opens no
- * dialog. Until 2026-12-24 these cases used the bare address and passed only
- * where a first open cannot be recorded: Node 26 has no `localStorage` without a
- * flag, Node 24 leaves jsdom's working.
+ * **Plain, and said out loud.** These cases exercise the floating dialog.
+ * Before plan 261227d a bare first open could instead put the owner on the
+ * guide in Chat, where no floating dialog is drawn. An explicit mode keeps
+ * these cases independent of arrival restoration and browser storage.
  */
 const PLAIN = "?mode=plain";
 
@@ -695,6 +694,20 @@ describe("pressed while a conversation mode is open", () => {
     await settle();
     expect(posts).toHaveLength(1);
     expect(params().get("thread")).toBe(posts[0]?.body.threadId);
+  });
+
+  it("the chat button prefers a pending whole-paragraph question over a stored selection chat", async () => {
+    stored.push(storedChat("spya-select", { blockId: "spya-bbbbbb", quote: "first paragraph", start: 4 }));
+    await open("?mode=chat");
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length === 1 && params().get("thread") === posts[0]?.body.threadId);
+    const whole = posts[0]?.body.threadId;
+    expect(whole).not.toBe("spya-select");
+
+    await pressChat("spya-bbbbbb");
+    await settle(30);
+    expect(params().get("thread"), "the paragraph's own chat beats a selection, even before its summary arrives").toBe(whole);
+    expect(posts).toHaveLength(1);
   });
 
   it("a second '?' after the server renamed the conversation reopens it under its own id", async () => {

@@ -110,3 +110,11 @@ the guide.
 - The postmortem ([261227b](../postmortems/261227b-a-press-in-chat-was-kept-and-sent-later.md)) found
   one more way a press waited and was sent: "?" while Chat's panel shows its crash message, then *Try
   Chat again*. The retry now drops it.
+
+## After the code review
+
+GPT Sol, *ship with the fixes I made* ([its answer](261227d-code-review-sol.md)). F1, fixed: with an
+older chat about a selection in the paragraph, the chat button reopened that one rather than the
+question just asked ([261227a](../postmortems/261227a-stored-and-pending-conversation-candidates-must-share-one-ranking.md)).
+F2, left: a citation check adds its row to the list before the server has it, and the list is what
+clears what is waiting. It is older than this plan.
