@@ -674,7 +674,7 @@ to see its output.
 **Except `thread` and `glossary`, which an add never runs.** Both are in the pipeline's order and
 neither is in its default list, so each is produced only when something asks for it by name:
 `POST /api/jobs { slug, steps: ["thread"] }` / `{ steps: ["glossary"] }`. Each
-costs a model call over the whole article and each is somewhere you go — a page, and a mode — rather
+costs a model call over the whole article and each is somewhere you go — a view of Summary, and a mode — rather
 than part of making an article readable
 ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md#the-one-real-snag-stated-precisely),
 [glossary.md](glossary.md)). Read them back with `GET /api/thread/<slug>` and
