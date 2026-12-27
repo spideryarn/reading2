@@ -49,7 +49,7 @@ import {
  *
  * `string` rather than `ReceptionRelation`/`ReceptionLean` on purpose, and it is
  * not laziness: `DirectReceptionRow` and `ClaimReceptionRow` are both assignable to
- * it, *and* so is a row read straight back off `article_revisions.debate`,
+ * it, *and* so is a row read straight back off `article_revisions.reception`,
  * which is JSONB and is bound by no TypeScript type at all. The vocabulary
  * check therefore happens at runtime, where the data actually is —
  * `lossesOf`'s docblock makes the same argument about counters, for the same

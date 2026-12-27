@@ -1286,7 +1286,7 @@ Bibliography; the hover card's button reopens it too
 marks the conversation with Sources' icon and *Bibliography* under its title. A visitor has neither
 the button nor the line.
 
-It is the Glossary's button with a different origin, `{ mode: "bibliography", itemId, quote }` (`citations` until 2026-10-09, still read): the
+It is the Glossary's button with a different origin, `{ mode: "bibliography", itemId, quote }`: the
 work's id, which a re-run inherits by its key, and a snapshot of its title. Matched by the mode and
 the id alone, so a reworded title keeps the line. Everything else, and Greg's words, are in
 [glossary.md § Asking about an entry in chat](glossary.md#asking-about-an-entry-in-chat); the

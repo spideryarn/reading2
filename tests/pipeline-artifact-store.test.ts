@@ -713,7 +713,7 @@ function writeWholeArticle(store: MemoryArtifactStore): void {
     generatedAt: new Date().toISOString(),
     elapsedMs: 1,
   });
-  /* **An EMPTY list**, which `SHAPE["debate-claims"]` accepts, as `faq`'s: a piece
+  /* **An EMPTY list**, which `SHAPE["sources-claims"]` accepts, as `faq`'s: a piece
      with no claim an outsider could argue with is a real answer. */
   store.plant(SLUG, "sources-claims", "sources-claims", {
     generator: CAPABLE_MODEL,

@@ -863,7 +863,7 @@ const REVISION_READ_POLICY: Record<
        a fingerprint with an empty URL in it and report every quiz stale for
        ever, on every article that has one. */
     quiz: "value",
-    /* `debate` for that reason and for one more of its own: this is the stage
+    /* `reception` for that reason and for one more of its own: this is the stage
        that sends the article's own address to a *web search*, so the URL is not
        merely printed in its head — it is the thing pass A asks the web about,
        and it is what `selfSource` compares every returned citation against. A
@@ -1474,28 +1474,28 @@ export const REVISION_PROJECTIONS = {
        an article that has since moved reports itself current on the one page
        whose job is to say otherwise. */
     reception: articleRevisions.reception,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     bibliography: articleRevisions.bibliography,
     /* For `isCurrent`'s arm, which reads it beside `bibliography` above. */
     citationBlurbs: articleRevisions.citationBlurbs,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     faq: articleRevisions.faq,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     relations: articleRevisions.relations,
     /* For `isCurrent`'s arm, and an artefact that carries a `profileHash`. */
     explanations: articleRevisions.explanations,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     sourcesClaims: articleRevisions.sourcesClaims,
-    /* For `isCurrent`'s arm, as `debate` above. Owner only, and never
+    /* For `isCurrent`'s arm, as `reception` above. Owner only, and never
        personalised in the publish dialog's sense (`NeverShared`). */
     situate: articleRevisions.situate,
     /* As `situate` just above (plan 261030b). */
     sourcesDigest: articleRevisions.sourcesDigest,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     crossrefs: articleRevisions.crossrefs,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     matter: articleRevisions.matter,
-    /* For `isCurrent`'s arm, as `debate` above. */
+    /* For `isCurrent`'s arm, as `reception` above. */
     simpleSummary: articleRevisions.simpleSummary,
     /* For `isCurrent`'s arm, and a seventh artefact that can carry a
        `profileHash` — `personalisedSteps` must be exhaustive. */
@@ -4477,7 +4477,7 @@ const rawPgArticleReader: ArticleReader = {
    * `loadFaq`'s shape: the cited head and the tree, because the fingerprint is
    * FAQ's. **A 404 is the ordinary case** (the step runs only on a press on
    * Claims); an EMPTY list is a 200 — a piece with no claim an outsider could
-   * argue with — as `SHAPE["debate-claims"]` decides at the store boundary.
+   * argue with — as `SHAPE["sources-claims"]` decides at the store boundary.
    * docs/plans/261008i-debate-claims-picked-by-the-reader.md § 2.
    */
   async loadSourcesClaims(slug: string): Promise<SourcesClaimListFound> {
@@ -4745,7 +4745,7 @@ const rawPgArticleReader: ArticleReader = {
    * call a re-sectioned or re-addressed article's debate current while the
    * filesystem store called it stale.
    *
-   * **A 404 is the ordinary case**, like the quiz above: `debate` is off
+   * **A 404 is the ordinary case**, like the quiz above: `reception` is off
    * `DEFAULT_INGEST_STEPS`, so most articles have never had one.
    *
    * **But two EMPTY groups are a 200**, unlike the sketch's empty scene list

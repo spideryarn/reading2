@@ -215,6 +215,54 @@ async function seed(c: PoolClient): Promise<void> {
       [A, mode],
     );
   }
+  /* Actual reader history under the renamed table, not just its empty schema. */
+  for (const [article, id, status, attempt] of [
+    [A, "spya-ckaa04", "pending", "attempt"],
+    [B, "spya-ckbb04", "done", null],
+  ]) {
+    await c.query(
+      `insert into spideryarn.sources_claim_checks
+        (article_id, id, owner_id, status, attempt_id, list_source_hash, prompt_version, targets, created_at)
+       values ($1, $2, $3, $4, $5, 'list-hash', 'debate-check/1', '[]', $6)`,
+      [article, id, owner, status, attempt, T0],
+    );
+  }
+  await c.query(`update spideryarn.sources_claim_checks
+    set targets = $1, results = $2, model = 'saved-model', web_searches = 2, finished_at = $3
+    where article_id = $4 and id = 'spya-ckbb04'`, [
+    JSON.stringify([{ kind: "own", claimId: "spya-claa04", text: "A saved claim" }]),
+    JSON.stringify([{ claimId: "spya-claa04", outcome: "answered", rows: [] }]),
+    T1, B,
+  ]);
+}
+
+/** All kept fields and row identities, with only the intended names normalised. */
+async function keptHistory(c: PoolClient): Promise<unknown[]> {
+  const queries = [
+    `select to_jsonb(r) - array['citations', 'debate', 'debate_claims'] as row
+       from spideryarn.article_revisions r where article_id in ($1, $2) order by id`,
+    `select to_jsonb(r) as row from spideryarn.revision_step_runs r
+       where revision_id in (select id from spideryarn.article_revisions where article_id in ($1, $2))
+         and step_name not in ('citations', 'debate', 'debate-claims') order by revision_id, step_name`,
+    `select to_jsonb(t) || jsonb_build_object('origin_mode', case
+         when origin_mode = 'citations' then 'bibliography'
+         when origin_mode = 'debate' then case when origin_lens is not null then 'reception' else 'sources-claims' end
+         else origin_mode end) as row
+       from spideryarn.chat_threads t where article_id in ($1, $2) order by article_id, id`,
+    `select to_jsonb(c) as row from spideryarn.sources_claim_checks c
+       where article_id in ($1, $2) order by article_id, id`,
+    `select to_jsonb(n) as row from spideryarn.stale_notice_dismissals n
+       where article_id in ($1, $2) order by article_id, mode`,
+  ];
+  const rows: unknown[] = [];
+  for (const query of queries) rows.push((await c.query(query, [A, B])).rows);
+  rows.push((await c.query(
+    `select to_jsonb(e) || jsonb_build_object('bucket', case
+         when bucket = 'debate-check' then 'sources-claim-check' else bucket end) as row
+       from spideryarn.rate_limit_events e where started_at = $1 order by id`,
+    [T1],
+  )).rows);
+  return rows;
 }
 
 describe("the Sources contract, replayed against history", () => {
@@ -230,7 +278,9 @@ describe("the Sources contract, replayed against history", () => {
         "bibliography", "bibliography", "citations", "citations", "debate", "debate-claims", "quotes", "reception", "sources-claims",
       ]);
 
+      const before = await keptHistory(c);
       await contract(c);
+      expect(await keptHistory(c)).toEqual(before);
 
       const columns = await c.query(
         `select column_name from information_schema.columns
@@ -259,9 +309,13 @@ describe("the Sources contract, replayed against history", () => {
         { revision_id: RB, step_name: "bibliography", status: "done" },
         { revision_id: RB, step_name: "quotes", status: "done" },
       ]);
-      /* And a delete no longer reaches a twin: the mirror is gone. */
-      await c.query(`delete from spideryarn.revision_step_runs where revision_id = $1 and step_name = 'quotes'`, [RB]);
-      expect((await c.query(`select count(*)::int as n from spideryarn.revision_step_runs where revision_id = $1`, [RB])).rows[0].n).toBe(1);
+      /* A delete of a renamed step must work without the old mirror function. */
+      await c.query(`delete from spideryarn.revision_step_runs where revision_id = $1 and step_name = 'bibliography'`, [RB]);
+      expect((await c.query(`select step_name from spideryarn.revision_step_runs where revision_id = $1`, [RB])).rows).toEqual([{ step_name: "quotes" }]);
+      const mirrors = await c.query(`select tgname from pg_trigger
+        where tgrelid in ('spideryarn.article_revisions'::regclass, 'spideryarn.revision_step_runs'::regclass)
+          and tgname in ('article_revisions_mirror_renamed', 'revision_step_runs_mirror_renamed')`);
+      expect(mirrors.rows).toEqual([]);
 
       const threads = await c.query(
         `select id, origin_mode, origin_item_id, origin_block_id, origin_lens from spideryarn.chat_threads where article_id = $1 order by id`,
@@ -299,11 +353,13 @@ describe("the Sources contract, replayed against history", () => {
 
   it("leaves CHECKs that refuse every old spelling", async () => {
     const refused = [
-      `update spideryarn.revision_step_runs set step_name = 'citations' where revision_id = '${RB}' and step_name = 'bibliography'`,
+      ...["citations", "debate", "debate-claims"].map((step) =>
+        `update spideryarn.revision_step_runs set step_name = '${step}' where revision_id = '${RB}' and step_name = 'bibliography'`),
       `update spideryarn.chat_threads set origin_mode = 'debate' where id = 'spya-thbb04'`,
       `update spideryarn.chat_threads set origin_mode = 'citations' where id = 'spya-thaa04'`,
       `update spideryarn.rate_limit_events set bucket = 'debate-check' where bucket = 'sources-claim-check'`,
-      `update spideryarn.stale_notice_dismissals set mode = 'debate' where mode = 'bibliography'`,
+      ...["citations", "debate", "debate-claims"].map((mode) =>
+        `update spideryarn.stale_notice_dismissals set mode = '${mode}' where mode = 'bibliography'`),
     ];
     for (const statement of refused) {
       await inRolledBack(async (c) => {
@@ -312,6 +368,20 @@ describe("the Sources contract, replayed against history", () => {
         await expect(c.query(statement), statement).rejects.toMatchObject({ code: "23514" });
       });
     }
+  });
+
+  it("keeps equal SQL NULLs and current runs without an old twin", async () => {
+    await inRolledBack(async (c) => {
+      await seed(c);
+      await c.query(`update spideryarn.article_revisions
+        set bibliography = null, reception = null, sources_claims = null where id = $1`, [RB]);
+      await c.query("alter table spideryarn.revision_step_runs disable trigger revision_step_runs_mirror_renamed");
+      await c.query(`delete from spideryarn.revision_step_runs where revision_id = $1 and step_name = 'citations'`, [RB]);
+      await c.query("alter table spideryarn.revision_step_runs enable trigger revision_step_runs_mirror_renamed");
+      const before = await keptHistory(c);
+      await contract(c);
+      expect(await keptHistory(c)).toEqual(before);
+    });
   });
 
   describe("refuses, and changes nothing, where history is not what the expand guarantees", () => {
@@ -324,6 +394,7 @@ describe("the Sources contract, replayed against history", () => {
         await breakIt(c);
         await c.query("alter table spideryarn.article_revisions enable trigger article_revisions_mirror_renamed");
         await c.query("alter table spideryarn.revision_step_runs enable trigger revision_step_runs_mirror_renamed");
+        const before = await keptHistory(c);
         await c.query("savepoint before_contract");
         await expect(contract(c)).rejects.toThrow(message);
         await c.query("rollback to savepoint before_contract");
@@ -336,6 +407,7 @@ describe("the Sources contract, replayed against history", () => {
         );
         expect(still.rows[0]).toMatchObject({ view: true, col: 1 });
         expect(still.rows[0].runs).toBeGreaterThanOrEqual(1);
+        expect(await keptHistory(c)).toEqual(before);
       });
     }
 
@@ -354,6 +426,13 @@ describe("the Sources contract, replayed against history", () => {
       const current = { citations: "bibliography", debate: "reception", debate_claims: "sources_claims" }[column];
       await refusal(
         (c) => c.query(`update spideryarn.article_revisions set "${current}" = null where id = $1`, [RA]),
+        /refusing to drop the old columns/,
+      );
+    });
+
+    it.each(["citations", "debate", "debate_claims"])("a revision with `%s` NULL and a non-NULL new value", async (column) => {
+      await refusal(
+        (c) => c.query(`update spideryarn.article_revisions set "${column}" = null where id = $1`, [RA]),
         /refusing to drop the old columns/,
       );
     });
@@ -378,11 +457,20 @@ describe("the Sources contract, replayed against history", () => {
         /0 have no new-named twin and 1 differ/,
       );
     });
+
+    it.each(["prompt_version", "model", "started_at", "finished_at", "attempt_id"])("step-run twins that differ only in nullable `%s`", async (column) => {
+      const value = column.endsWith("_at") ? T1 : column === "attempt_id" ? RA : "different";
+      await refusal(
+        (c) => c.query(`update spideryarn.revision_step_runs set "${column}" = $1 where revision_id = $2 and step_name = 'debate'`,
+          [column === "started_at" ? null : value, RA]),
+        /0 have no new-named twin and 1 differ/,
+      );
+    });
   });
 
   describe("takes its locks all at once, without waiting for one while holding another", () => {
     /** The lock statement alone, on a table another connection has written to and not committed. */
-    async function whileInUse(tries: number, body: (lock: string, blocker: PoolClient, c: PoolClient) => Promise<void>) {
+    async function whileInUse(tries: number, body: (lock: string, blocker: PoolClient, c: PoolClient, pid: number) => Promise<void>) {
       const lock = CONTRACT[0] ?? "";
       expect(lock).toContain("NOWAIT");
       expect(lock).toContain("IN 1..50 LOOP");
@@ -394,7 +482,8 @@ describe("the Sources contract, replayed against history", () => {
         await c.query("begin");
         /* The lock names the view too, which this database has already dropped. */
         await c.query(the(RECEPTION_EXPAND, 'CREATE VIEW "spideryarn"."debate_claim_checks"'));
-        await body(lock.replace("IN 1..50 LOOP", `IN 1..${tries} LOOP`), blocker, c);
+        const { rows } = await c.query("select pg_backend_pid() as pid");
+        await body(lock.replace("IN 1..50 LOOP", `IN 1..${tries} LOOP`), blocker, c, rows[0].pid);
       } finally {
         await c.query("rollback");
         await blocker.query("rollback");
@@ -404,8 +493,17 @@ describe("the Sources contract, replayed against history", () => {
     }
 
     it("gives up, naming why, when a table stays in use, and has kept no lock meanwhile", async () => {
-      await whileInUse(5, async (lock, blocker, c) => {
+      await whileInUse(5, async (lock, blocker, c, pid) => {
         const tried = expect(c.query(lock)).rejects.toMatchObject({ code: "55P03", message: expect.stringContaining("stayed in use") });
+        /* Observe a failed attempt before probing. Without this, the blocker
+           can acquire its second lock before the migration has even started. */
+        await expect.poll(async () => {
+          await blocker.query("select pg_stat_clear_snapshot()");
+          return (await blocker.query(`select wait_event = 'PgSleep' and not exists (
+            select 1 from pg_locks where pid = $1
+              and relation = 'spideryarn.article_revisions'::regclass and granted
+          ) as released from pg_stat_activity where pid = $1`, [pid])).rows[0]?.released;
+        }, { timeout: 900, interval: 10 }).toBe(true);
         /* Between tries it holds nothing, so a reader's write to another of the
            tables goes through rather than waiting. */
         await blocker.query(`set local lock_timeout = '900ms'`);

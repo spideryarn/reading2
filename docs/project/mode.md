@@ -664,11 +664,11 @@ says `debate` as it was and the name it is now:
 - [`src/reception.ts`](../../src/reception.ts) § `PROMPT_VERSION` — stored in the artefact's `version` and
   `revision_step_runs.prompt_version` (still `debate/7`). A rename alone keeps this tag, as the Skim precedent did;
   changing it would mark unchanged output outdated. *A string, not checked by the compiler.*
-- [`src/db/schema.ts`](../../src/db/schema.ts) § `chat_threads_origin_mode`, `chat_threads_origin_debate`,
-  `chat_threads_origin_lens_debate_only` — the mode as a chat's origin, with `ORIGIN_MODES` in
+- [`src/db/schema.ts`](../../src/db/schema.ts) § `chat_threads_origin_mode`, `chat_threads_origin_sources_claims`,
+  `chat_threads_origin_reception`, `chat_threads_origin_lens_reception_only` — the mode as a chat's origin, with `ORIGIN_MODES` in
   [`src/types.ts`](../../src/types.ts) (`debate` was a claim or a lens; it became `sources-claims`
-  and `reception`, `chat_threads_origin_sources_claims` and `chat_threads_origin_reception`, and an
-  old row is read by its shape). *The CHECK is loud at write time; the rows need an `UPDATE`.*
+  and `reception`, and an
+  old row was rewritten by its shape in plan 261227b). *The CHECK is loud at write time; the rows need an `UPDATE`.*
 - [`src/cost-categories.ts`](../../src/cost-categories.ts) § `JOB_DISPOSITION` (compiler), and
   [`src/step-order.ts`](../../src/step-order.ts) § `currentLedgerName` — `ai_calls.purpose` and
   `ai_calls.step_name` are append-only and are **not** rewritten, so the old job/step name gets a
