@@ -189,6 +189,11 @@ describe("a thread's summary", () => {
     expect("gist" in summarise(thread([]))).toBe(false);
   });
 
+  it("puts a block id in a saved gist in words (plan 261227g)", () => {
+    const t = thread([{ text: "It does [spya-e68t9h].", status: "done" }]);
+    expect(summarise({ ...t, gist: "Paragraph e68t9h: whether AI matters" }).gist).toBe("This passage: whether AI matters");
+  });
+
   it("never shows a Learn answer's hint the reader has not opened", () => {
     /* The body sits in an HTML block here, so a cut that skipped HTML made the
        hidden hint the preview. GPT Sol, plan review F3. */

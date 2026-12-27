@@ -556,7 +556,9 @@ the conversation went. Two pieces fix that:
   turn has let go of the thread, and is awaited there so its spend reaches the ledger. It is written
   only if nothing has been stored in the thread since it was read (`chatStore.setGist`), only when
   this turn's answer is what landed, and never for Candidates. A failure costs the gist, never the
-  turn. It never replaces their title. **Since plan
+  turn. It never replaces their title. Its model never sees a block id, and one in an older line is
+  put in words when shown (`idsInWords`, plan
+  [261227g](../plans/261227g-gist-never-shows-a-block-id.md)). **Since plan
   [261010s](../plans/261010s-ask-in-chat-resumes-its-thread-and-becomes-an-icon.md) it is shown**,
   on the mark of the item a chat was started from (the thread summary carries it;
   [chat-from-a-mode.md § One chat per item](chat-from-a-mode.md#one-chat-per-item)). Until then it

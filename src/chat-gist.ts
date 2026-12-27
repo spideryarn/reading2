@@ -35,6 +35,7 @@
  * index falls back to the latest question beside the title.
  */
 import { openRouterJson, type AiRequestBody } from "./ai-call.js";
+import { idsInWords } from "./chat-question.js";
 import { withChatJsonSchema } from "./messages-structured-output.js";
 import { CHAT_GIST_MODEL } from "./models.js";
 import { answerAsSeen } from "./recall-hint.js";
@@ -96,15 +97,19 @@ function clipped(text: string, max: number): string {
  * Built on `settledExchanges`, the rule the tool and the model's own history
  * share, so a failed or interrupted answer is never described as said.
  */
-export function gistInput(thread: Pick<ChatThread, "messages" | "kind">): string | null {
+export function gistInput(thread: Pick<ChatThread, "messages" | "kind" | "anchor">): string | null {
   const { settled } = settledExchanges(thread.messages);
   if (settled.length === 0) return null;
   /* A Recall answer **as the reader saw it** (`answerAsSeen`), the rule
      `threadTranscript` follows: a hint they never opened must not reach a gist
      that another conversation's model will read. */
+  /* **No block ids in it**: a model shown "About block e68t9h" opens its line
+     with "Paragraph e68t9h", and telling it not to changed nothing (9 leaks in
+     120 against 10; docs/plans/261227g-gist-never-shows-a-block-id.md). */
+  const shown = (text: string): string => idsInWords(text, thread);
   const rows = settled.map(
     ({ question, answer }) =>
-      `reader: ${clipped(question.text, QUESTION_CHARS)}\nanswer: ${clipped(answerAsSeen(answer, thread.kind), ANSWER_CHARS)}`,
+      `reader: ${clipped(shown(question.text), QUESTION_CHARS)}\nanswer: ${clipped(shown(answerAsSeen(answer, thread.kind)), ANSWER_CHARS)}`,
   );
   const first = rows[0] as string;
   const kept: string[] = [];
@@ -201,7 +206,7 @@ export type ChatGistGateway = (
  * with no call when there is nothing finished to describe.
  */
 export async function gistOf(
-  thread: Pick<ChatThread, "messages" | "kind">,
+  thread: Pick<ChatThread, "messages" | "kind" | "anchor">,
   opts: { gateway?: ChatGistGateway; model?: string; signal?: AbortSignal } = {},
 ): Promise<string | null> {
   const input = gistInput(thread);

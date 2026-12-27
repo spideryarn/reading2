@@ -13,6 +13,9 @@
  * Pure: no DOM, no store, no clock.
  */
 
+import { ID_BODY, ID_PREFIX } from "./ids.js";
+import type { ChatThread } from "./types.js";
+
 /**
  * How much of a paragraph to show when the reader has not picked out a phrase.
  *
@@ -73,7 +76,7 @@ export function aboutBlock(opts: { blockId: string; quote?: string | undefined }
  * id's own letters only (src/ids.ts: no i, l, o or 1), so a reader's *About
  * block quotes:* is left as they wrote it.
  */
-const BLOCK_HEAD = /^About block [a-hjkmnp-z][a-hjkmnp-z02-9]{5}(?=:| \(")/;
+const BLOCK_HEAD = new RegExp(`^About block (${ID_BODY})(?=:| \\(")`);
 
 /**
  * **A question, or a title cut from one, as the reader is shown it**: the
@@ -88,6 +91,51 @@ const BLOCK_HEAD = /^About block [a-hjkmnp-z][a-hjkmnp-z02-9]{5}(?=:| \(")/;
  */
 export function questionAsShown(text: string): string {
   return text.replace(BLOCK_HEAD, "About this passage");
+}
+
+const PREFIXED_ID = new RegExp(`${ID_PREFIX}${ID_BODY}`, "g");
+
+/** Words the noun already belongs to: "Gwern's block …", "the next block …". */
+const HAS_DETERMINER = /(?:['’]s|\b(?:the|this|that|these|those|his|her|its|their)(?:\s+[\p{L}-]+)?)\s+$/iu;
+
+/**
+ * **Text from a conversation with its block ids said in words**, as
+ * `questionAsShown` says them. For the one-line gist (src/chat-gist.ts), twice:
+ * on what its model reads, so it has no id to copy, and on the line as the
+ * reader is shown it, which mends lines saved before that.
+ *
+ * **Only an id the conversation itself holds is replaced**, or one written
+ * with its prefix. *Future* and *number* fit an id's shape, and the gist's
+ * model reads nothing but the conversation, so an id it copied is in there.
+ * docs/plans/261227g-gist-never-shows-a-block-id.md.
+ */
+export function idsInWords(shown: string, thread: Pick<ChatThread, "messages" | "anchor">): string {
+  const known = new Set<string>();
+  for (const text of [thread.anchor?.blockId ?? "", ...thread.messages.map((m) => m.text)]) {
+    const head = BLOCK_HEAD.exec(text)?.[1];
+    if (head) known.add(head);
+    for (const [id] of text.matchAll(PREFIXED_ID)) known.add(id.slice(ID_PREFIX.length));
+  }
+  /* Not inside a longer word, a link or a slug. */
+  const id = String.raw`(?<![\p{L}\p{N}_/#=-])(?:${[ID_PREFIX + ID_BODY, ...known].join("|")})(?![\p{L}\p{N}_-])`;
+  const ids = String.raw`${id}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*[–&]\s*)${id})*`;
+  const aside = String.raw`[[(]\s*${ids}\s*[\])]`;
+  /* One id or a list of them: after its noun, alone in brackets, or bare. */
+  const mention = new RegExp(
+    String.raw`\b(?:block|paragraph|passage)s?\s+(?<nouned>${ids}|${aside})|\s*${aside}|(?<bare>${ids})`,
+    "giu",
+  );
+  return shown.replace(mention, (...args: unknown[]) => {
+    const { nouned, bare } = args.at(-1) as { nouned?: string; bare?: string };
+    const named = nouned ?? bare;
+    if (named === undefined) return "";
+    const before = shown.slice(0, args.at(-3) as number);
+    const many = (named.match(new RegExp(id, "giu"))?.length ?? 1) > 1;
+    const passage = many ? "passages" : "passage";
+    if (nouned && HAS_DETERMINER.test(before)) return passage;
+    const start = /(?:^|[.?!]\s+)$/.test(before);
+    return `${start ? "Th" : "th"}${many ? "ese" : "is"} ${passage}`;
+  });
 }
 
 function blockHead(opts: { blockId: string; quote?: string | undefined }): string {

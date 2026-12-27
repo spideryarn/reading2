@@ -469,6 +469,7 @@ import { type CitedCandidate, withCitedInSpideryarn } from "./cited-in-spideryar
 import { authoredSentence, sayToReader } from "./reader-sentence.js";
 import { otherConversationsSection, readerNotesDigest } from "./reader-notes.js";
 import { readingSoFarLine } from "./reading-so-far.js";
+import { idsInWords } from "./chat-question.js";
 import { gistOf, type ChatGistGateway } from "./chat-gist.js";
 import { placeQuoteInBlock } from "./quote-in-block.js";
 import { processSingleton } from "./process-state.js";
@@ -5434,8 +5435,9 @@ export function summarise(thread: ChatThread): ThreadSummary {
     turns: thread.messages.filter((m) => m.role === "user").length,
     ...(last ? { lastLine: last } : {}),
     /* The reader's own conversation, summarised for the reader: shown on the
-       mark of the item it was started from (plan 261010s, D4). */
-    ...(thread.gist ? { gist: thread.gist } : {}),
+       mark of the item it was started from (plan 261010s, D4). In words where
+       its model copied a block's id (plan 261227g). */
+    ...(thread.gist ? { gist: idsInWords(thread.gist, thread) } : {}),
   };
 }
 

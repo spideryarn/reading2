@@ -19,6 +19,7 @@ import {
   parseGistAnswer,
   type ChatGistGateway,
 } from "../src/chat-gist.js";
+import { idsInWords } from "../src/chat-question.js";
 import { buildConverseMessages } from "../src/converse.js";
 import {
   OTHER_CONVERSATIONS_CHARS,
@@ -258,4 +259,58 @@ describe("buildConverseMessages — only a Chat turn carries the list", () => {
     const built = buildConverseMessages({ meta, blocks, history: [], question: "Q", kind: "chat", others });
     expect(JSON.stringify(built.slice(0, -1))).not.toContain(others);
   });
+});
+
+/* Plan 261227g. The first two are gists from the local database, as stored. */
+describe("idsInWords: a saved gist never shows a block id", () => {
+  const about = (short: string, over: Partial<ChatThread> = {}) =>
+    thread("spya-thrd01", { messages: [msg("user", `About block ${short} ("AI is"):\n\nWhy?`), msg("assistant", "Because.")], ...over });
+
+  it("says the passage in words, where the gist named it by its id", () => {
+    expect(idsInWords("Paragraph e68t9h: whether AI consciousness matters", about("e68t9h"))).toBe(
+      "This passage: whether AI consciousness matters",
+    );
+    expect(idsInWords("Whether Kaplan et al support Gwern's block sctj6d: scaling yes", about("sctj6d"))).toBe(
+      "Whether Kaplan et al support Gwern's passage: scaling yes",
+    );
+    expect(idsInWords("What the next block e68t9h claims", about("e68t9h"))).toBe("What the next passage claims");
+    expect(idsInWords("Whether e68t9h begs the question", about("e68t9h"))).toBe("Whether this passage begs the question");
+    expect(idsInWords("Confounds in block spya-e68t9h, and caffeine", about("e68t9h"))).toBe(
+      "Confounds in this passage, and caffeine",
+    );
+  });
+
+  it("drops an id in brackets, and says several as several", () => {
+    const t = thread("spya-thrd01", { messages: [msg("user", "Q?"), msg("assistant", "Two [spya-e68t9h, spya-sctj6d].")] });
+    expect(idsInWords("Moral standing (e68t9h), then rights [spya-sctj6d].", t)).toBe("Moral standing, then rights.");
+    expect(idsInWords("Paragraph [e68t9h]: AI matters", t)).toBe("This passage: AI matters");
+    expect(idsInWords("Rights (in block e68t9h)", t)).toBe("Rights (in this passage)");
+    expect(idsInWords("How blocks e68t9h and sctj6d differ", t)).toBe("How these passages differ");
+  });
+
+  it("knows the id from the chat's anchor too", () => {
+    const t = thread("spya-thrd01", { anchor: { blockId: "spya-e68t9h" } as NonNullable<ChatThread["anchor"]> });
+    expect(idsInWords("Block e68t9h: why", t)).toBe("This passage: why");
+  });
+
+  it("leaves a real word that is only shaped like an id", () => {
+    /* All of these fit src/ids.ts's pattern, and are in local gists. */
+    const words = "Future charge: the number and phrase that answer the system, block design, paragraph themes";
+    expect(idsInWords(words, about("e68t9h"))).toBe(words);
+    expect(idsInWords("Block abc234 of the trial", about("e68t9h"))).toBe("Block abc234 of the trial");
+    expect(idsInWords("In block e68t9h and number", about("e68t9h"))).toBe("In this passage and number");
+    expect(idsInWords("xe68t9h and e68t9hx", about("e68t9h"))).toBe("xe68t9h and e68t9hx");
+  });
+});
+
+it("never shows the gist model a block id to copy (plan 261227g)", () => {
+  const t = thread("spya-thrd01", {
+    messages: [
+      msg("user", 'About block e68t9h ("AI is"):\n\nWhat is the answer?'),
+      msg("assistant", "It matters [spya-e68t9h]. Compare block spya-sctj6d, on the future: https://a.org/n/spya-e68t9h."),
+    ],
+  });
+  const input = gistInput(t) ?? "";
+  expect(input).toContain('reader: About this passage ("AI is"): What is the answer?');
+  expect(input).toContain("answer: It matters. Compare this passage, on the future: https://a.org/n/spya-e68t9h.");
 });

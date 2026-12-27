@@ -17,10 +17,15 @@ const LETTERS = ALPHABET.slice(0, 23);
 export const ID_PREFIX = "spya-";
 const ID_BODY_LENGTH = 6;
 
+/**
+ * An id's six characters without the prefix, as a regex source. **Real words
+ * fit it** (*future*, *number*), so on its own it proves nothing: a caller
+ * needs a context, or a set of ids to check against.
+ */
+export const ID_BODY = `[${LETTERS}][${ALPHABET}]{${ID_BODY_LENGTH - 1}}`;
+
 /** Matches ids we assigned, and only those. */
-export const ID_PATTERN = new RegExp(
-  `^${ID_PREFIX}[${LETTERS}][${ALPHABET}]{${ID_BODY_LENGTH - 1}}$`,
-);
+export const ID_PATTERN = new RegExp(`^${ID_PREFIX}${ID_BODY}$`);
 
 /**
  * A random id such as `spya-k3m9qt`.
