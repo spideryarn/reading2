@@ -31,7 +31,7 @@ function rowTooltip(file: string, component: string): string {
 }
 
 it.each([
-  ["OutlinePanel.tsx", "Row"],
+  ["StructureListPanel.tsx", "Row"],
   ["StructurePanel.tsx", "CardRow"],
 ])("%s § %s opens to the right and may drop below", (file, component) => {
   const tag = rowTooltip(file, component);

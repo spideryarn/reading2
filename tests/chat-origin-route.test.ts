@@ -170,7 +170,7 @@ async function call(
 
 const ask = (body: unknown) => call("POST", `/api/chat/${SLUG}`, body);
 const claim = () => ({ mode: "sources-claims", blockId: BLOCK, quote: QUOTE });
-/* The second shape (plan 261005k, A): Debate looked at from an angle the
+/* The second shape (plan 261005k, A): Reception looked at from an angle the
    reader typed. Their words, no block and no quote. */
 const LENS = "how it relates to Smith 2019";
 const lens = (words = LENS) => ({ mode: "reception", lens: words });

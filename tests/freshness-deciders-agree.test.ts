@@ -962,7 +962,7 @@ describe("when the article itself moves, every step gets the same answer from bo
       async () => {
         const { stale, disagree } = read(await askAll());
         expect(disagree).toEqual({});
-        /* `relations`, `simple`, `debate-claims` and `situate` send the
+        /* `relations`, `simple`, `sources-claims` and `situate` send the
            paragraphs without the section titles, as does `explanations`; `skim` lays its route over
            them. `labels` and `assets` hash the blocks alone. */
         expect(stale).toEqual(
@@ -1009,10 +1009,10 @@ describe("when the article itself moves, every step gets the same answer from bo
   });
 });
 
-/* --------------------------------------------- debate's model, overridden -- */
+/* --------------------------------------------- reception's model, overridden -- */
 
 /**
- * `debate` is the one stamped step whose model the environment can change
+ * `reception` is the one stamped step whose model the environment can change
  * (`SPIDERYARN_RECEPTION_MODEL`), so both deciders have to ask the resolver
  * rather than compare against `CAPABLE_MODEL`, the constant every neighbouring
  * arm uses and the obvious thing to copy.
@@ -1023,8 +1023,8 @@ describe("when the article itself moves, every step gets the same answer from bo
  * page's arm comparing `CAPABLE_MODEL`, this is the only case in the file that
  * goes red.
  */
-describe("debate, with its model overridden by the environment", () => {
-  it("both call a debate that model wrote current", async () => {
+describe("reception, with its model overridden by the environment", () => {
+  it("both call a Reception that model wrote current", async () => {
     const override = "test-only/debate-override";
     vi.stubEnv("SPIDERYARN_RECEPTION_MODEL", override);
     try {

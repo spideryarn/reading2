@@ -879,7 +879,7 @@ function publicReception(reception: Reception, finalUrl: string | null): PublicR
   return {
     searchedAt: reception.searchedAt,
     direct: { rows: direct, sourceNotPublishable: directWithheld },
-    /* A debate searched at `debate/7` or later ran no claims search, and says
+    /* A search run at `debate/7` or later ran no claims search, and says
        so rather than crossing as an empty group, which a visitor's panel would
        read as a search that kept nothing (src/types.ts § `ReceptionClaims`). It
        has no rows, so there is nothing above for it to withhold. */
@@ -944,7 +944,7 @@ function publicSynthesis(
 }
 
 /**
- * **Every address this boundary refuses to publish for this debate**, as the
+ * **Every address this boundary refuses to publish for this Reception artefact**, as the
  * strings to look for in a row's words — each one whole and without its
  * scheme, since a page's prose spells an address either way.
  *

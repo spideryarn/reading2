@@ -1128,7 +1128,7 @@ describe("the boundary will not retire a token newer than the one its render was
 
    Reception is behind the experimental-features switch, so every case turns it on:
    the bar draws an experimental mode only for a reader who has, or for the mode
-   they are already in. And every case answers the debate GET 404 — *nobody has
+   they are already in. And every case answers the Reception GET 404 — *nobody has
    searched the web about this piece* — which is both the commonest state and
    the only one in which a press costs anything. */
 
@@ -1143,8 +1143,8 @@ function containedInsideReception(): void {
   expect(probe.receptionThrows + probe.receptionAndClaimsPanelThrows, "the throwing mock never ran").toBeGreaterThan(
     0,
   );
-  expect(text(), "the Debate fallback").toContain("[mode-render]");
-  expect(host.querySelector(SOURCES_FALLBACK), "the fallback does not name Debate").not.toBeNull();
+  expect(text(), "the Sources fallback").toContain("[mode-render]");
+  expect(host.querySelector(SOURCES_FALLBACK), "the fallback does not name Sources").not.toBeNull();
   expect(text(), "the root fallback fired").not.toContain("[render]");
   expect(text(), "the exception text reached the reader").not.toContain(BOOM);
   expect(text(), "the prose went with it").toContain(PARAGRAPH);
@@ -1213,7 +1213,7 @@ describe("Reception that throws is replaced by a band, not by an empty page", ()
     await settle();
 
     expect(text(), "the fallback outlived a successful retry").not.toContain("[mode-render]");
-    expect(trace.some((r) => r.url === `/api/reception/${SLUG}`), "the fresh Debate never read").toBe(
+    expect(trace.some((r) => r.url === `/api/reception/${SLUG}`), "the fresh Reception never read").toBe(
       true,
     );
     expect(jobPosts(), "retry minted a fresh intent to spend").toEqual([]);
@@ -1259,7 +1259,7 @@ describe("Reception that throws is replaced by a band, not by an empty page", ()
     expect(text(), "the fallback followed the reader").not.toContain("[mode-render]");
     expect(
       trace.some((r) => r.url === `/api/reception/${OTHER_SLUG}`),
-      "the new article's Debate never mounted",
+      "the new article's Reception never mounted",
     ).toBe(true);
     expect(jobPosts(), "changing article is not a press").toEqual([]);
   });
@@ -1291,7 +1291,7 @@ describe("Reception that throws is replaced by a band, not by an empty page", ()
     expect(modeInUrl()).toBe("sources");
     expect(
       host.querySelector('.mode-band[aria-label="Not available on a shared link"]'),
-      "the visitor's owners-only band never replaced Debate",
+      "the visitor's owners-only band never replaced Sources",
     ).not.toBeNull();
     expect(text(), "the fallback survived the change of reader").not.toContain("[mode-render]");
     expect(text(), "the article went with it").toContain(PARAGRAPH);
@@ -1342,7 +1342,7 @@ describe("a Sources press that met a broken band cannot be spent later", () => {
     await modeAfterPress("plain");
     await settle();
 
-    expect(modeInUrl(), "Back did not return to Debate").toBe("sources");
+    expect(modeInUrl(), "Back did not return to Sources").toBe("sources");
     expect(trace.some((r) => r.url === `/api/bibliography/${SLUG}`), "the GET settled").toBe(true);
     expect(jobPosts(), "Back spent the retired press").toEqual([]);
   });
@@ -1395,7 +1395,7 @@ describe("a Sources press that met a broken band cannot be spent later", () => {
     expect(jobPosts(), "the closing press spent").toEqual([]);
     await press(MODE_LABEL.sources);
 
-    expect(text(), "Debate did not come back").not.toContain("[mode-render]");
+    expect(text(), "Sources did not come back").not.toContain("[mode-render]");
     expect(jobPosts(), "one job, attributable to that click").toHaveLength(1);
   });
 });
@@ -1906,7 +1906,7 @@ describe("a press that met any broken band is retired", () => {
   });
 });
 
-/* ------------------------------------------- Debate's two views are two bands --
+/* ------------------------------------------- Reception and Claims are two bands --
 
    Reception and Claims are chosen by `?debate=`, for the owner and for a
    visitor alike (DebateMode.tsx reads it in both `DebateBand` and
@@ -1948,7 +1948,7 @@ describe("a broken Reception view does not follow the reader to the other one", 
     expect(sourcesView(), "Back did not leave Claims").toBe("reception");
     expect(text(), "the broken Claims followed the reader to Reception").not.toContain("[mode-render]");
     expect(probe.receptionRenders, "the band was never tried again").toBeGreaterThan(renders);
-    expect(host.querySelector('.mode-band[aria-label="Sources"]'), "no Debate band").not.toBeNull();
+    expect(host.querySelector('.mode-band[aria-label="Sources"]'), "no Sources band").not.toBeNull();
   });
 
   it("visitor: the other view is a fresh band too", async () => {

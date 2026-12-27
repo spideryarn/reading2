@@ -1013,7 +1013,7 @@ describe("Backspace presses the chip", () => {
 
   it("presses it from Structure's tree, where a press on a section leaves the focus", () => {
     /* The `<ol role="tree" tabindex="0">` is the tree's one focus target; its
-       rows take none (OutlinePanel.tsx). */
+       rows take none (StructureListPanel.tsx). */
     jumped(at(block(15)), block(25));
     backspace(put('<ol role="tree" tabindex="0"><li role="treeitem">A</li></ol>', "ol"));
     expect(presses).toBe(1);

@@ -229,7 +229,7 @@ The Chrome baseline (2026-09-06, `-baseline.md`) turned up two things that would
 ### The surface has to carry what Outline puts on the band
 
 `OutlinePanel` sets a `ref` and a `data-outline-rung` attribute **on the band element itself**
-([`OutlinePanel.tsx:307`](../../src/web/OutlinePanel.tsx)), and Chat's class and label are both
+([`OutlinePanel.tsx:307`](../../src/web/StructureListPanel.tsx)), and Chat's class and label are both
 conditional. So `ModeSurface` forwards a ref and a passthrough of standard element attributes.
 Anything it cannot carry is a band it cannot migrate, which would leave the copies it exists to
 remove.

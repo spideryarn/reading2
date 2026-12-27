@@ -72,7 +72,7 @@ try {
   const page = await ctx.newPage();
   await signIn(page, base);
   await page.goto(`${base}/read/${slug}?mode=structure&structure=${view}`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".mode-band.outln .outln-list > li", { timeout: 60_000 });
+  await page.waitForSelector(".mode-band.strl .strl-list > li", { timeout: 60_000 });
   /* Let fonts, images and the first fit settle; then record from a still page. */
   await page.waitForTimeout(2500);
 
@@ -80,14 +80,14 @@ try {
     const w = window as unknown as { __states: State[]; __mutations: number };
     w.__states = [];
     w.__mutations = 0;
-    const band = document.querySelector<HTMLElement>(".mode-band.outln")!;
+    const band = document.querySelector<HTMLElement>(".mode-band.strl")!;
     const snap = (): State => {
-      const list = band.querySelector<HTMLElement>(":scope > .outln-list");
+      const list = band.querySelector<HTMLElement>(":scope > .strl-list");
       const pad = getComputedStyle(band);
       return {
         t: Math.round(performance.now()),
         now: list?.querySelector(".now")?.id ?? null,
-        rung: band.dataset.outlineRung ?? null,
+        rung: band.dataset.listRung ?? null,
         rows: list?.children.length ?? 0,
         listH: Math.round(list?.getBoundingClientRect().height ?? 0),
         contentH: Math.round(

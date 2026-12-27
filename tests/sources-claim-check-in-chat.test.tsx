@@ -468,7 +468,7 @@ describe("checking a Claims claim in chat", () => {
     expect(chatPosts(), "the press sent the question, once").toHaveLength(1);
     expect(releaseTurn).not.toBeNull();
     await act(async () => history.back());
-    await until(() => param("mode") === "sources" && claims().length === 2, "Debate");
+    await until(() => param("mode") === "sources" && claims().length === 2, "Claims");
     expect(marks()).toHaveLength(0);
     await act(async () => releaseTurn?.());
     await until(() => marks()[0]?.querySelector(".origin-chat-line")?.textContent === "A late answer.",
@@ -523,7 +523,7 @@ describe("checking a Claims claim in chat", () => {
 
     /* 4. The mark opens the conversation beside Claims. */
     await act(async () => mark.click());
-    await until(() => param("thread") === fresh && dialog() !== null, "the conversation beside Debate");
+    await until(() => param("thread") === fresh && dialog() !== null, "the conversation beside Claims");
     expect(param("mode"), "still in Sources").toBe("sources");
     expect(param("margin"), "and Marginalia was not switched on for it").toBeNull();
     expect(claims()[0]?.open, "and the claim was not folded by the press").toBe(true);

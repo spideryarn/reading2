@@ -753,7 +753,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
  * answered — the handler's cue to stop.
  *
  * For every artefact read — quiz, crossrefs and bibliography first, simple,
- * ideas, faq, timeline, debate, glossary and quotes in plan 261006h, and
+ * ideas, faq, timeline, reception, glossary and quotes in plan 261006h, and
  * tweets, relations, skim, sketch, illustrated and arc in plan 261007n: "not
  * made yet" is their ordinary answer, and as a 404 it was a red line in the
  * console for each one an ordinary page load asked for.
@@ -13464,7 +13464,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
   },
 
   /* Every work the piece cites — docs/plans/260911g-citations-mode.md. GET
-     only, and no DELETE, for the reason `ideas`, `timeline` and `debate` have
+     only, and no DELETE, for the reason `ideas`, `timeline` and `reception` have
      none: the step replaces, so finding them again is
      POST /api/jobs { slug, steps: ["bibliography"] }. This route never spends.
      The matching is `bibliographyForRoute` above.

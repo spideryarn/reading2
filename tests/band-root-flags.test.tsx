@@ -4,7 +4,7 @@
  * src/web/band-root-flags.ts, plan 261029k § 1.2.
  *
  * `data-band-covers` stands in for `:root:has(:where(.reader.band-covers) .mode-band)`
- * and `data-band-fitted` for `:root:has(:where(.reader) .mode-band:is(.outln, .struct))`.
+ * and `data-band-fitted` for `:root:has(:where(.reader) .mode-band:is(.strl, .struct))`.
  * Held by `ModeSurface`, which draws every band but the fallback's (that one is
  * in tests/the-band-fallback-must-not-use-modesurface.test.tsx), so the flag is
  * true exactly while the element exists. `BandCoversContext` carries the
@@ -62,7 +62,7 @@ describe("ModeSurface's flags", () => {
     expect(has("band-covers")).toBe(false);
   });
 
-  it.each(["struct", "outln", "outln outln-expanded"])("holds band-fitted for %s, covering or not", (feature) => {
+  it.each(["struct", "strl", "strl strl-expanded"])("holds band-fitted for %s, covering or not", (feature) => {
     inReader(false, band(feature));
     expect(has("band-fitted")).toBe(true);
     inReader(true, band(feature));

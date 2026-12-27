@@ -136,7 +136,7 @@ export function selectPassages(mode: BandMode, slots: PassageSlots): PassageSlot
     case "skim":
       return slots.skim;
     /* The ones with nothing to mark. `plain` has no band at all; `chat`,
-       `glossary`, `summary`, `diagram`, `learn`, `structure` and `debate`
+       `glossary`, `summary`, `diagram`, `learn`, `structure` and `sources`
        have one that publishes no passages — verified rather than
        assumed for chat and remember when they moved
        (docs/plans/260906c… § Stage 2), and `glossary`'s selection is a

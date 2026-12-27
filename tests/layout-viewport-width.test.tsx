@@ -47,7 +47,7 @@ const RAW_INNER_WIDTH_ALLOWED: Record<string, { count: number; reason: string }>
     count: 1,
     reason: "a ratio of innerWidth to innerHeight, which zoom scales together (Sol F3)",
   },
-  "src/web/OutlinePanel.tsx": {
+  "src/web/StructureListPanel.tsx": {
     count: 1,
     reason:
       "paired with getBoundingClientRect, whose coordinate space under iOS zoom is itself a WebKit bug (Sol F2)",

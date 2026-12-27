@@ -1946,7 +1946,7 @@ export interface LabelRun {
    * to be looked at anyway.**
    *
    * A dropped block is a leaf with no `navLabel`, and that renders as *nothing*:
-   * the outline skips the row (src/web/outline.ts), the spine draws an empty
+   * the outline skips the row (src/web/structure-list.ts), the spine draws an empty
    * string. There is no error, no gap, no mark. So the only place a reader of
    * this system can find out that an article quietly lost ten labels is this
    * number, which is why `acceptGap` exists on the condition that every caller
@@ -2399,7 +2399,7 @@ type GapDecision =
  * **What this re-opens.** `COVERAGE_FLOOR` was tightened to 1 in 2026-08 on the
  * argument that a block could no longer be legitimately unlabelled; this is the
  * path that makes that false again, and an unlabelled leaf renders as *nothing*
- * rather than as an error (src/web/outline.ts skips the row). So the price of it
+ * rather than as an error (src/web/structure-list.ts skips the row). So the price of it
  * is that every drop is named, counted, returned on `LabelRun`, written into
  * `labels.json` and logged by the step — docs/reusable/silent-success.md, and
  * the "the eval had to be told" lesson applied before rather than after.

@@ -48,7 +48,7 @@
  *
  * ## The two rules, both Glossary's
  *
- *  1. **An order that needs data this debate does not have is not offered, and
+ *  1. **An order that needs data this search does not have is not offered, and
  *     asking for it draws *as found*** (`effectiveReceptionOrder`, Glossary's
  *     `effectiveSort`; 260929h's F6).
  *  2. **An order that would draw exactly what another one draws is not offered
@@ -385,7 +385,7 @@ function signature<R extends OrderableRow>(
 }
 
 /**
- * The orders this debate has the data for **and** that draw something the
+ * The orders this search has the data for **and** that draw something the
  * others do not, in preference order — each paired with its signature, so
  * `effectiveReceptionOrder` can find which offered order draws what a hidden
  * one would have. Never empty: *as found* always has its data and is first.

@@ -499,7 +499,7 @@ three times on record; and **partial-accept with a bounded budget** — `dropped
 [`src/labels.ts`](../../src/labels.ts), read the formula there — with the dropped count surfaced in
 `LabelRun`. (An earlier draft of this plan restated that budget and got the arithmetic wrong, which
 is the argument for naming it rather than copying it.) The client already tolerates a bare leaf — `rowText`
-([`src/web/outline.ts:120`](../../src/web/outline.ts)) falls through to null and skips the row — so
+([`src/web/outline.ts:120`](../../src/web/structure-list.ts)) falls through to null and skips the row — so
 the visible cost is one blank row for a paragraph whose text is "or".
 
 **The risk, named plainly:** partial-accept re-opens the hole the 100% floor was closed to shut, and

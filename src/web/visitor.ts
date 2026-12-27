@@ -138,7 +138,7 @@ export function notBuiltGap(what: keyof PublicArtefacts): VisitorGap {
  *  - `any-artefact` carries several, for a mode whose sub-modes show one
  *    each: any one stored opens it. Its noun is the reader-facing names of
  *    those sub-modes, not the storage keys (Sources': `bibliography` and
- *    `debate`).
+ *    `reception`).
  */
 type VisitorPolicy =
   | { kind: "available" }
@@ -319,7 +319,7 @@ const POLICY: Record<Mode, VisitorPolicy> = {
   /**
    * **Sources, since 2026-10-09: open when any one of its artefacts is
    * stored** — Bibliography's list, Sources' Reception search or Claims' list
-   * (`debate` is set by either of the last two, public-artefacts.ts §
+   * (`reception` is set by either of the last two, public-artefacts.ts §
    * `artefactsIn`). GPT Sol's F3 on plan 261009l: one key could not say it,
    * so the policy shape is `any-artefact`. A sub-mode whose own artefact is
    * missing says so inside the open band (SourcesMode.tsx), rather than
@@ -329,7 +329,7 @@ const POLICY: Record<Mode, VisitorPolicy> = {
    * the public projections their rows' URLs must pass through were built —
    * `publicCitedWork` and `publicReception` in src/public/dto.ts, every address
    * re-judged by `publicCitationUrl`, a refused one taking the link off a work
-   * or dropping a debate row and counting it for the visitor's foot line. The
+   * or dropping a Reception row and counting it for the visitor's foot line. The
    * comments here said they spend, which is true of *making* them (one model
    * pass for Bibliography or Claims; one metered web search for Reception or
    * a claim check) and nothing to do with *showing* them.

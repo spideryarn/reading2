@@ -32,7 +32,7 @@
  * **Only one of Structure's two faces.** Structure was added as a third mode on
  * 2026-09-06 so that Greg could flip between three views of one tree; on
  * 2026-09-10 it kept these columns where the band has room for them and took
- * Outline's nested list (`OutlinePanel`) where it does not, and Outline stopped
+ * Outline's nested list (`StructureListPanel`) where it does not, and Outline stopped
  * being a mode. So this panel is only mounted on a band wide enough for two
  * columns (StructureMode.tsx § `structureFace`), and always draws two tracks —
  * the stacked layout it used to fall back to is what Greg called "very
@@ -385,7 +385,7 @@ function Row({
       className={classes.join(" ")}
         /* `aria-current="true"` and not `"location"`: the mark says the reader is
            inside this row, which is a position in a document rather than a place
-           in a set of navigation links. The same call `OutlinePanel` makes on its
+           in a set of navigation links. The same call `StructureListPanel` makes on its
            `now` row. Never set on a paragraph — structure.ts
            § `PARAGRAPH_IS_NEVER_CURRENT`. */
         {...(row.here ? { "aria-current": "true" as const } : {})}
@@ -397,7 +397,7 @@ function Row({
               2026-09-07, and the CSS beside it claimed the opposite: a supplement
               wears no number by design (structure.ts § `makeRow`), so its title
               hung a step to the left of the parts it sits after instead of
-              lining up with them. Outline renders its empty span for the same
+              lining up with them. The list face renders its empty span for the same
               reason. GPT Sol's code review, finding 5. */}
           <span className="struct-num">{row.number}</span>
           {/* The author's heading kept, or the model's title or navLabel
@@ -413,7 +413,7 @@ function Row({
             {row.matter ? <MatterMark /> : null}
           </span>
           {/* Inside the title's grid, in its column, so a gist starts where its
-              title does — the list face's `.outln-gist` does the same. */}
+              title does — the list face's `.strl-gist` does the same. */}
           {row.gist ? <span className="struct-gist">{row.gist}</span> : null}
         </span>
       </button>
@@ -503,7 +503,7 @@ function CardRow({
   const reveal = useTapReveal(true);
   return (
         /* **`right`, and deliberately without `keepSide`** — as Structure's
-            other face is too, since 2026-10-04 (OutlinePanel.tsx § `Row`). The band is the strip *between the spine and the
+            other face is too, since 2026-10-04 (StructureListPanel.tsx § `Row`). The band is the strip *between the spine and the
             prose* (layout.ts § the mode band), so a card thrown right lands on
             the article; thrown left it would land on a 12px rail and the window
             edge.
@@ -740,7 +740,7 @@ export function StructurePanel({
   /**
    * **Measure the full lists, hidden, and count how many rows fit.**
    *
-   * The discipline is `OutlinePanel`'s and the reason is the same: the thing
+   * The discipline is `StructureListPanel`'s and the reason is the same: the thing
    * being measured must not depend on the answer, or the measurement moves every
    * time the answer does and the panel oscillates. Here the hidden copies are
    * always the **whole** of each column, so a change of capacity cannot change
@@ -753,7 +753,7 @@ export function StructurePanel({
    * constant "rows per band" would be wrong on the row that matters most.
    *
    * `clientHeight` on the grid, which excludes the band's padding but includes
-   * nothing of its border — the trap `OutlinePanel` documents, where measuring
+   * nothing of its border — the trap `StructureListPanel` documents, where measuring
    * the padded box grants a candidate room it does not have.
    */
   /* Re-runs on a new set of rows, which is exactly when the measured heights

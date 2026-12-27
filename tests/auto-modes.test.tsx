@@ -172,8 +172,8 @@ describe("which steps are queued", () => {
       "simple",
       "skim",
       /* Sources' Bibliography, since 2026-10-09: out of the switch, and
-         its default sub-mode. Not `debate` (Reception's paid web search) nor
-         `debate-claims`: each runs on the press of its own chip (plan 261009l
+         its default sub-mode. Not `reception` (Reception's paid web search) nor
+         `sources-claims`: each runs on the press of its own chip (plan 261009l
          § On import). */
       "bibliography",
       "crossrefs",

@@ -53,7 +53,7 @@ one more behind the experimental switch ([§ Hover](#hover-an-experiment)), chos
 opened up around where you are reading. **Expanded** is one list in every band width — every part
 and every section under it, at any depth, each with its gist, and each part's arc — and its list
 always scrolls. It is the list face's own component with an `expanded` prop
-(`OutlinePanel`), built by the same `outlineProjection`, so the rows, the marks and the keyboard are
+(`StructureListPanel`), built by the same `structureListProjection`, so the rows, the marks and the keyboard are
 the list's. It follows the reader only when they cross into another section, so a reader who
 scrolls the column by hand keeps their place until then. No paragraph rows: the summaries Greg
 asked to see are the gists. The plan, and GPT Sol's review of it, is
@@ -77,7 +77,7 @@ sub-headings is not divided. The reading view draws it:
 - **The list's fisheye** draws, at its floor, the sub-sections of the section the reader is in;
   the gist goes on the sub-section they are in, and the paragraphs, when drawn, hang off it.
 - **Expanded** draws every sub-section one indent further in, with its gist, as a section rather
-  than a paragraph (`OutlineRow.paragraph` is a flag, not a depth).
+  than a paragraph (`StructureListRow.paragraph` is a flag, not a depth).
 - **"You are here" and ← / →** use Structure's own list, the frontier, so they can stand in a
   sub-section; everything outside Structure stays at the section level.
 - **The two columns: column B opens the section the reader is in**, listing its sub-sections under
@@ -200,7 +200,7 @@ What counts as a figure is [`src/figures.ts`](../../src/figures.ts), read off th
 no model call. The rows are counted **by row index** (`startRow`/`endRow`), never by comparing ids —
 [block-ids.md](block-ids.md). The mark is drawn by one component,
 [`src/web/FigureMark.tsx`](../../src/web/FigureMark.tsx), inside each face's one shared row body
-(`Row` in StructurePanel, `RowBody` in OutlinePanel), so the hidden copies the faces measure carry
+(`Row` in StructurePanel, `RowBody` in StructureListPanel), so the hidden copies the faces measure carry
 it too; if the drawn and measured rows differed, rows would be clipped and nothing would say so.
 `tests/structure-figure-marks.test.tsx` holds both faces to that.
 
@@ -307,7 +307,7 @@ reader's place, a chat mid-answer and a half-typed comment are not touched.
 - **The late tree is held beside the article**, so the images' second draw arriving afterwards
   cannot put the outline back.
 - **Node ids are positional**, so what held one across the swap lets go: Diagram's hover and
-  roving, Outline's focused row, the arrow keys' depth.
+  roving, the list's focused row, the arrow keys' depth.
 - **`useArc` does not ask for an arc, and Marginalia does not ask for its relation words**, until
   the real tree is in. Both steps come after `structure`, so the server would refuse them.
 
@@ -334,9 +334,8 @@ Each file's header comment says what it owns.
   controller, which picks the face; its header has the rule for which.
 - [`src/web/StructurePanel.tsx`](../../src/web/StructurePanel.tsx) — the two columns, drawn from the
   projection in [`src/web/structure.ts`](../../src/web/structure.ts).
-- [`src/web/OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx) and
-  [`src/web/outline.ts`](../../src/web/outline.ts) — the nested list, the narrow face, under its old
-  name.
+- [`src/web/StructureListPanel.tsx`](../../src/web/StructureListPanel.tsx) and
+  [`src/web/structure-list.ts`](../../src/web/structure-list.ts) — the nested list, the narrow face.
 - [`src/web/StructureFigures.tsx`](../../src/web/StructureFigures.tsx) — the Figures list.
 - [`src/web/useColumnContext.ts`](../../src/web/useColumnContext.ts) — which section the reader is
   in, Structure's "you are here" in both faces; the name is left over from the gist columns, and

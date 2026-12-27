@@ -260,7 +260,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * build does not know. A `made` whose lists are not arrays is not a `made`:
  * it reads as `failed`, so the panel says the threads could not be made rather
  * than implying there were none (Sol's F2, F4). Everything else goes back
- * through `settleSynthesis` against this debate's own rows.
+ * through `settleSynthesis` against this search's own rows.
  */
 export function readStoredSynthesis(reception: {
   synthesis?: unknown;

@@ -14,7 +14,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { figuresOf } from "../src/figures.js";
-import { OutlinePanel } from "../src/web/OutlinePanel.js";
+import { StructureListPanel } from "../src/web/StructureListPanel.js";
 import { StructurePanel } from "../src/web/StructurePanel.js";
 import { buildGeometry, buildSummaryTree } from "../src/web/tree.js";
 import type { Block, BlockId, NodeId, Tree, TreeNode } from "../src/types.js";
@@ -206,7 +206,7 @@ describe("the figure mark on Structure's list", () => {
   function render(expanded: boolean) {
     act(() => {
       reactRoot.render(
-        <OutlinePanel
+        <StructureListPanel
           root={root}
           figures={figures}
           supplementOf={geometry.supplementOf}
@@ -219,12 +219,12 @@ describe("the figure mark on Structure's list", () => {
         />,
       );
     });
-    return host.querySelector(".mode-band.outln")!;
+    return host.querySelector(".mode-band.strl")!;
   }
 
   it("marks the section holding figures and a table, its part, and nothing else", () => {
     const band = render(true);
-    const drawn = marks(band.querySelectorAll(".outln-list:not([data-rung]) .outln-row"), ".outln-text");
+    const drawn = marks(band.querySelectorAll(".strl-list:not([data-rung]) .strl-row"), ".strl-text");
     expect(drawn.get("Section A")).toBe("2 figures, 1 table");
     expect(drawn.get("Section B")).toBe("");
     expect(drawn.get("Part one")).toBe("2 figures, 1 table");
@@ -234,25 +234,25 @@ describe("the figure mark on Structure's list", () => {
 
   it("carries the same mark in the hidden candidates as in the drawn rows", () => {
     const band = render(false);
-    const drawn = band.querySelectorAll(".outln-list:not([data-rung]) .outln-row");
-    const measured = band.querySelectorAll(".outln-measure .outln-row");
+    const drawn = band.querySelectorAll(".strl-list:not([data-rung]) .strl-row");
+    const measured = band.querySelectorAll(".strl-measure .strl-row");
     expect(measured.length).toBeGreaterThan(0);
     /* The mark's own markup, not the row's: a candidate rung may draw a gist
        the chosen one does not, and that difference is the point of measuring. */
     const markHtml = (r: Element) => r.querySelector(".fig-mark")?.outerHTML ?? "";
-    const inner = new Map([...drawn].map((r) => [titleOf(r.querySelector(".outln-text")), markHtml(r)]));
+    const inner = new Map([...drawn].map((r) => [titleOf(r.querySelector(".strl-text")), markHtml(r)]));
     expect([...inner.values()].some((h) => h !== "")).toBe(true);
     let compared = 0;
     for (const row of measured) {
-      const d = inner.get(titleOf(row.querySelector(".outln-text")));
+      const d = inner.get(titleOf(row.querySelector(".strl-text")));
       if (d === undefined) continue;
       expect(markHtml(row)).toBe(d);
       compared++;
     }
     expect(compared).toBeGreaterThan(0);
     /* And each candidate marks Part one, since every rung draws the parts. */
-    for (const list of band.querySelectorAll(".outln-measure ol")) {
-      expect(marks(list.querySelectorAll(".outln-row"), ".outln-text").get("Part one")).toBe(
+    for (const list of band.querySelectorAll(".strl-measure ol")) {
+      expect(marks(list.querySelectorAll(".strl-row"), ".strl-text").get("Part one")).toBe(
         "2 figures, 1 table",
       );
     }
@@ -296,7 +296,7 @@ describe("the matter mark on Structure's rows", () => {
   it("is the same in the list face, drawn and measured", () => {
     act(() => {
       reactRoot.render(
-        <OutlinePanel
+        <StructureListPanel
           root={root}
           figures={figures}
           supplementOf={geometry.supplementOf}
@@ -310,12 +310,12 @@ describe("the matter mark on Structure's rows", () => {
         />,
       );
     });
-    const band = host.querySelector(".mode-band.outln")!;
-    const drawn = faint(band.querySelectorAll(".outln-list:not([data-rung]) .outln-row"), ".outln-text", "matter");
+    const band = host.querySelector(".mode-band.strl")!;
+    const drawn = faint(band.querySelectorAll(".strl-list:not([data-rung]) .strl-row"), ".strl-text", "matter");
     expect(drawn.get("Section A")).toBe(true);
     expect(drawn.get("Part one")).toBe(false);
-    for (const list of band.querySelectorAll(".outln-measure ol")) {
-      const m = faint(list.querySelectorAll(".outln-row"), ".outln-text", "matter");
+    for (const list of band.querySelectorAll(".strl-measure ol")) {
+      const m = faint(list.querySelectorAll(".strl-row"), ".strl-text", "matter");
       if (m.has("Section A")) expect(m.get("Section A")).toBe(true);
       expect(m.get("Part one")).toBe(false);
     }

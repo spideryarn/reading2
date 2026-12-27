@@ -934,7 +934,7 @@ const REVISION_READ_POLICY: Record<
     /* Pass B renders the article from the tree's body blocks and its
        `sourceHash` is `articleWithIdsFingerprint`, which hashes the outline as
        well as the paragraphs — so a blocks-only comparison would call a
-       re-sectioned article's debate current while the filesystem store called
+       re-sectioned article's Reception current while the filesystem store called
        it stale. */
     reception: "value",
     /* `bibliography` sends `articleWithIds` too, so it is judged on the cited
@@ -1470,7 +1470,7 @@ export const REVISION_PROJECTIONS = {
        about why this column could not be left off this read. */
     illustrated: articleRevisions.illustrated,
     /* For `isCurrent`'s arm alone — this one carries no `profileHash`. Without
-       the column that arm falls to `default: true` and a debate written against
+       the column that arm falls to `default: true` and a Reception search written against
        an article that has since moved reports itself current on the one page
        whose job is to say otherwise. */
     reception: articleRevisions.reception,
@@ -3787,7 +3787,7 @@ const rawPgArticleReader: ArticleReader = {
               inputHash: receptionFingerprint(blocks, tree, citedFingerprint),
               promptVersion: RECEPTION_PROMPT_VERSION,
               /* `standard` whatever the article's power: `sameStamp` compares by
-                 generation, so an Opus debate is current here too (plan 260930f). */
+                 generation, so an Opus search is current here too (plan 260930f). */
               model: modelFor("reception", "standard"),
             },
           );
@@ -4742,7 +4742,7 @@ const rawPgArticleReader: ArticleReader = {
    * Three inputs like `loadQuiz` above and the same **cited** head, because
    * pass B sends `articleWithIds`: the fingerprint covers the tree and the
    * metadata as well as the blocks, so comparing only the blocks here would
-   * call a re-sectioned or re-addressed article's debate current while the
+   * call a re-sectioned or re-addressed article's Reception current while the
    * filesystem store called it stale.
    *
    * **A 404 is the ordinary case**, like the quiz above: `reception` is off

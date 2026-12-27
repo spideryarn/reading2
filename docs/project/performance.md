@@ -1045,11 +1045,11 @@ profiler pointed here on the strength of that precedent looks in the wrong place
 1. **`sections.map(s => document.querySelector('tr[data-block="…"]'))`**, in `useReadingPosition`
    and `useColumnContext`. One document scan per section is `sections x nodes`, which is the
    quadratic. Now one `querySelectorAll` into a `Map` — [`rows.ts`](../../src/web/rows.ts).
-2. **`document.fonts.ready`**, read in `Spine`, `dock-fit` and `OutlinePanel` to re-measure after a
+2. **`document.fonts.ready`**, read in `Spine`, `dock-fit` and `StructureListPanel` to re-measure after a
    font swap. Reading that getter is not free, and **`Spine`'s effect re-runs on `layoutKey`, so it
    re-read it on every mode switch** — GPT Sol attributed the whole 2,727ms node to that one call
    site. The other two are cold (`dock-fit`'s effect depends on a `useCallback(…, [])` and runs once;
-   `OutlinePanel` mounts only in Outline) and were changed for consistency. A draft of this section
+   `StructureListPanel` mounts only in Outline) and were changed for consistency. A draft of this section
    said all three ran per switch; that was wrong, and it is the kind of wrong that sends the next
    person to optimise two things that cost nothing. Now the `loadingdone` event, which is cheaper
    *and* covers later font batches the one-shot promise misses —

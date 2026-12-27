@@ -73,7 +73,7 @@
  *
  * `readable()` below strips `[hidden]`, `[aria-hidden="true"]` and screen-reader
  * copies before matching, and every match is scoped to the exact band.
- * `BAND_SAYS`' docblock records why: `OutlinePanel` draws five `aria-hidden`
+ * `BAND_SAYS`' docblock records why: `StructureListPanel` draws five `aria-hidden`
  * copies of its rows to measure them, so deleting the visible list left the
  * expected text on the page and the sweep green.
  */
@@ -1201,7 +1201,7 @@ const UNREADABLE = '[aria-hidden="true"], [hidden], [class*="sr-only"]';
 
 /**
  * **What a reader can actually read.** `aria-hidden` and `hidden` subtrees and
- * screen-reader copies come out first — `OutlinePanel` alone draws five
+ * screen-reader copies come out first — `StructureListPanel` alone draws five
  * `aria-hidden` copies of its rows to measure them, so raw `textContent` has
  * Outline's rows on the page whether or not the visible list rendered at all.
  */

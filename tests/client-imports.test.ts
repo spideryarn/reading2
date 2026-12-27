@@ -56,13 +56,13 @@ const SHARED = new Set([
      the button from it. Imports only types. See src/preparable-modes.ts and
      plan 261019p § Stage 2b. */
   "preparable-modes.js",
-  /* The rules a Debate synthesis keeps — work identity, caps, lengths — which
+  /* The rules a Reception synthesis keeps — work identity, caps, lengths — which
      the server applies to the model's answer and the panel applies again to
      the stored one, so the two cannot drift. Imports `types.js` and `ids.js`
      and nothing else. See src/reception-synthesis.ts and plan 260930j. */
   "reception-synthesis.js",
   /* How a Crossref or DataCite record is read back off a stored row — the
-     server writes it into Citations and Debate, and the band, the hover card
+     server writes it into Bibliography and Reception, and the band, the hover card
      and the date order read it again, so both sides keep one reading. Imports
      `types.js` and nothing else. Plan 261001a, stages 5 and 6. */
   "registry-work.js",

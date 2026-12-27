@@ -240,7 +240,7 @@ describe("a successful run", () => {
     const [direct] = of("provider-response");
     expect(direct?.response.kind).toBe("body");
     const body = direct?.response as { json: unknown };
-    /* The extract survives verbatim. Only *kept* rows reach `debate.json`, so
+    /* The extract survives verbatim. Only *kept* rows reach `reception.json`, so
        without this a refused row is unreplayable and the run bought nothing. */
     expect(JSON.stringify(body.json)).toContain(BLOG.content);
     expect(JSON.stringify(body.json)).toContain("web_search_requests");

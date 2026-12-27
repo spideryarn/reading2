@@ -153,7 +153,7 @@ and the new build.
 
 - **F3** `OutlinePanel.tsx`, `outline.ts`, `styles/outline-mode.css`, `.outln-*`, `data-outline-rung` →
   `StructureListPanel.tsx`, `structure-list.ts`, `styles/structure-list.css`, `.strl-*`,
-  `data-structure-list-rung`. No stored value.
+  `data-list-rung`. No stored value.
 - **F5** Lowercase "a debate" for the stored artefact, in comments and test titles, says Reception.
 - **F6** `glossary-card.png` re-shot, by a Sonnet subagent.
 
@@ -181,3 +181,9 @@ and Structure's list, owner and visitor.
 - **Part 3 built and reviewed** ([answer](261227e-part-3-code-review-sol.md)): *land after fixes*. The alias
   was read only at the routes; `scripts/live-spike.ts` calls the dispatcher directly, so `runTool` and
   `describeCall` read it too. Its postmortem was dropped: nothing had shipped.
+- **Part 3 landed** on `dev`.
+- **The follow-ups built.** F3: also `outlineProjection` → `structureListProjection`. `OutlineEntry`,
+  `renderOutline` and Skim's `outline` stay: they mean an article's outline, not the old mode. One line a
+  reader could see still named the old mode ("the top rung of Outline", in the sharing list) and now says
+  "in Structure's list". F5: about 230 replacements; what is left is history, aliases, version tags, the
+  prompt's fence and ordinary English. F6: re-shot, with its alt text and the Help corpus.

@@ -40,7 +40,7 @@ Verdict: **accept with changes**. The core removal is correct, and I found no br
 
    - [App.tsx](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/App.tsx:1694) says the leaf column is not user-toggled and is meaningless beside prose; the Para pill below does exactly that.
    - [App.tsx](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/App.tsx:2737) says the deleted `auto` control clears `?cols=`.
-   - [tree.ts](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/tree.ts:332) and [outline.ts](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/outline.ts:139) still call the live projection “the arc column”; the former’s missing-`<td>` explanation no longer describes any reader.
+   - [tree.ts](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/tree.ts:332) and [outline.ts](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/structure-list.ts:139) still call the live projection “the arc column”; the former’s missing-`<td>` explanation no longer describes any reader.
    - [styles.css](/home/greg/code/spideryarn2/.claude/worktrees/declutter-top-bars/src/web/styles.css:966) still has unreachable `td.gist.depth-0` and `.ctx-panel.depth-0` selectors, plus empty “old arc column” and “arc while being written” sections. Keep the `--depth-0` token—it remains live elsewhere—but remove these selectors and empty sections.
 
 6. **Low — `offerableGists` is the right seam, but the caller now violates `fitView`’s documented input contract.**  

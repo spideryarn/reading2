@@ -171,10 +171,10 @@ const MANIFEST = [
   "diagram-drift.css",
   "narrow-window.css",
   "lightbox.css",
-  "outline-mode.css",
+  "structure-list.css",
   /* Straight after Outline, and the position is a claim rather than a
      convenience: the two sheets share no selector — `.mode-band.struct` against
-     `.mode-band.outln` — so the cascade cannot decide anything between them,
+     `.mode-band.strl` — so the cascade cannot decide anything between them,
      and putting them adjacent is what says the pair is meant to be read
      together. Since 2026-09-10 they are the two faces of one mode, Structure —
      its list and its columns — so neither goes without the other.

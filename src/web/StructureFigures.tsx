@@ -90,7 +90,7 @@ export function StructureFigures({
   const scroller = useRef<HTMLDivElement>(null);
   /* A new width rewraps the captions above the current group and can move it out
      of view, and a phone band returns from `display: none` at its old scroll
-     with the reader somewhere else (OutlinePanel.tsx § follow-along): both are
+     with the reader somewhere else (StructureListPanel.tsx § follow-along): both are
      reasons to follow again. **A new height is not**: a sliding bar changes it,
      and would take a list the reader had scrolled by hand off them. */
   const [size, setSize] = useState("");

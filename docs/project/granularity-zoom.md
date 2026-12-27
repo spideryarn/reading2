@@ -476,7 +476,7 @@ now — its nested-list face was Outline mode until then — and it has its own 
 
 Structure draws the same tree two ways: **two linked columns** (`StructurePanel`, every part on the
 left and the sections of the one you are in on the right) where the band is wide enough for them,
-and **the nested list** (`OutlinePanel`, which was Outline mode) where it is not
+and **the nested list** (`StructureListPanel`, which was Outline mode) where it is not
 ([260910g](../plans/260910g-structure-mode-subsumes-outline.md)). Greg, 2026-09-28:
 
 > The 1-column mode is fine. But the 2-column mode is a little hard to read because the text is
@@ -493,7 +493,7 @@ Three things follow from that, and each has one home:
   `structureColumnsBand` in [`layout.ts`](../../src/web/layout.ts) is the one statement of it;
   [narrow-windows.md](narrow-windows.md) has the arithmetic and what it means on an iPad.
 - **One type scale for both faces**: `--structure-tier-*`, declared once in
-  [`outline-mode.css`](../../src/web/styles/outline-mode.css). The list steps through all four with
+  [`structure-list.css`](../../src/web/styles/structure-list.css). The list steps through all four with
   distance; the columns use `near` for rows and `mid` for paragraphs and gists.
 - **One "you are here"**: the `--highlight-wash` ground at weight 650, and a 2px `--highlight` thumb
   on the rail — the list's `.now` and the columns' `aria-current` rows look the same. Rails and
@@ -679,7 +679,7 @@ whether that shouldn't be the default. **On 2026-09-05 the column went entirely*
 
 **Where it is today, first.** The arc is generated exactly as this section describes, and it is
 rendered as **rung 4 of Structure's nested-list face** — the sentence for the part you are in
-([`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx)), which was Outline mode until 2026-09-10
+([`StructureListPanel.tsx`](../../src/web/StructureListPanel.tsx)), which was Outline mode until 2026-09-10
 ([260910g](../plans/260910g-structure-mode-subsumes-outline.md)). It is no longer a column in Hierarchy: Greg,
 2026-09-05, *"let's get rid of the 'Arg' button and functionality altogether"*, and
 [260905d](../plans/260905d-declutter-the-reading-view-top-bars.md) § Decisions 5 took the column and

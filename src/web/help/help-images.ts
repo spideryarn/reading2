@@ -240,12 +240,12 @@ export const HELP_IMAGES: Readonly<Record<string, HelpImage>> = {
   },
   "glossary-card.png": {
     src: glossaryCardPng,
-    w: 1160,
+    w: 1240,
     h: 704,
     shows: "Pointing at an underlined term (Millikan) until its card shows, over pure prose.",
     article: "Cargo Cult Science (cargocult-spya-rz663q)",
     window: "1440×900 at 2×",
-    taken: "2026-10-09",
+    taken: "2026-12-27",
   },
   "mode-glossary.png": {
     src: modeGlossaryPng,

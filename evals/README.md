@@ -1007,7 +1007,7 @@ is **capture rather than scoring** — the loss-reason tables, the corpus manife
 judge are Stages B onward.
 
 It exists because two live debate runs cost $0.6252 and **bought no replayable evidence**. Only
-*kept* rows reach `debate.json`, so every refused row, every raw annotation and every page extract
+*kept* rows reach `reception.json`, so every refused row, every raw annotation and every page extract
 the model was reading was gone the moment the step ended — and the thing worth diagnosing was
 precisely the rows that did not survive.
 

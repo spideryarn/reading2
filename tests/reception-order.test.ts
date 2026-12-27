@@ -385,8 +385,8 @@ describe("which orders Reception offers, and which one is drawn", () => {
 
   /* GPT Sol round 2 of 260929h, R1: once a bar is drawn, the order on screen
      must be one of its buttons. */
-  it("always draws an order that is a button on the bar, over a spread of debates", () => {
-    const debates: { sections: DirectReceptionRow[][]; year: number | null }[] = [
+  it("always draws an order that is a button on the bar, over a spread of searches", () => {
+    const searches: { sections: DirectReceptionRow[][]; year: number | null }[] = [
       { sections: [forThenAgainst, []], year: null },
       { sections: [[], forThenAgainst], year: null },
       {
@@ -402,7 +402,7 @@ describe("which orders Reception offers, and which one is drawn", () => {
       },
     ];
     let checked = 0;
-    for (const d of debates) {
+    for (const d of searches) {
       const options = receptionOrderOptions(d.sections, d.year);
       if (options.length === 0) continue;
       for (const asked of ["prioritised", "date", "stance"] as const) {
@@ -410,7 +410,7 @@ describe("which orders Reception offers, and which one is drawn", () => {
         checked += 1;
       }
     }
-    /* A loop that skipped every debate would pass having checked nothing. */
+    /* A loop that skipped every search would pass having checked nothing. */
     expect(checked).toBeGreaterThanOrEqual(12);
   });
 });

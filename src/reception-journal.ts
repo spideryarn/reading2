@@ -5,7 +5,7 @@
  * Stage A of
  * docs/plans/260906b-an-evaluation-for-debate-mode-and-what-it-finds.md
  * § *Capture, as a two-event journal*. It exists because $0.6252 of live runs
- * bought no replayable evidence: only *kept* rows reach `debate.json`, so every
+ * bought no replayable evidence: only *kept* rows reach `reception.json`, so every
  * refused row, every raw annotation and every extract the model was actually
  * reading was gone the moment the step finished.
  *

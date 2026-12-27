@@ -353,7 +353,7 @@ const ARTICLE: PublicArticle = {
         gist: "What the piece says.",
       },
       /* **A child, and the tree had none until 2026-09-02.** A one-node tree is
-         a tree with no *structure*, and `outlineProjection` draws structure —
+         a tree with no *structure*, and `structureListProjection` draws structure —
          so Structure's list face rendered an empty band in every run of this file, and
          the sweep did not notice because it read the whole page and found the
          root's gist in the columns beside the prose. GPT Sol's review of stage
@@ -871,11 +871,11 @@ async function marginSettles(want: string | null): Promise<void> {
 /**
  * **What a reader can actually read**, which is not `host.textContent`.
  *
- * `OutlinePanel` draws five `aria-hidden` copies of its rows to measure them
- * (src/web/OutlinePanel.tsx § the candidates, measured and never seen), so the
+ * `StructureListPanel` draws five `aria-hidden` copies of its rows to measure them
+ * (src/web/StructureListPanel.tsx § the candidates, measured and never seen), so the
  * gists are in the DOM's text whether or not the visible list rendered at all.
  * GPT Sol's review of this stage proved it: delete the real `rows.map(...)` and
- * keep `.outln-measure`, and both sweeps below stayed green while a visitor
+ * keep `.strl-measure`, and both sweeps below stayed green while a visitor
  * looked at an empty band.
  *
  * Stripping `aria-hidden` here rather than naming Outline's selector fixes the
@@ -928,7 +928,7 @@ const OUTLINE_ROW = "The argument it makes";
  * was a false pass.** Read from the page as a whole, `outline`'s gist is
  * satisfied by the gist columns beside the prose, which are open in that mode
  * anyway — so the band could be empty. Read as raw `textContent`, it is
- * satisfied by `OutlinePanel`'s five `aria-hidden` measuring copies of the very
+ * satisfied by `StructureListPanel`'s five `aria-hidden` measuring copies of the very
  * rows in question. Scoped *and* stripped, deleting the visible list is red.
  *
  * The values are literals rather than calls into `visitor.ts`, deliberately:
@@ -986,7 +986,7 @@ const BAND_SAYS: Record<Mode, { where: string | null; says: string | null }> = {
      open on any one of their artefacts (visitor.ts § POLICY, `any-artefact`),
      so on the default fixture, which has none, the one sentence names both.
      The drawn ones are "draws a stored citations list" and "draws a stored
-     debate" below. */
+     Reception search" below. */
   sources: {
     where: VISITOR_BAND,
     says: "Nobody has built a Bibliography, a Reception search or a Claims list for this one yet",
@@ -1642,7 +1642,7 @@ describe("a signed-out browser on a shared document", () => {
     expect(trace.map((r) => r.url)).toEqual([`/api/public/article/${SLUG}`]);
   });
 
-  it("draws a stored debate from the payload, asking nothing", async () => {
+  it("draws a stored Reception search from the payload, asking nothing", async () => {
     await remount();
     served = {
       ...ARTICLE,
@@ -1720,7 +1720,7 @@ describe("a signed-out browser on a shared document", () => {
     expect(new URLSearchParams(location.search).get("sources")).toBe("claims");
     expect(readable(band as Element)).not.toContain(PUBLIC_RECEPTION_QUOTE);
     /* The row the boundary withheld is said, not silently missing — in the
-       band's (i) since 2026-10-01, with Debate's other counts (plan 261001m). */
+       band's (i) since 2026-10-01, with Reception's other counts (plan 261001m). */
     expect(text).not.toContain("1 more result that is not shown on a shared link");
     const about = band?.querySelector<HTMLButtonElement>(":scope > .band-about");
     expect(about, "the band's (i)").not.toBeNull();
@@ -1745,7 +1745,7 @@ describe("a signed-out browser on a shared document", () => {
    * the payload, one theme across both, each row judged; the band draws the
    * threads box and the rows' relevance words, from the payload alone.
    */
-  it("draws a stored debate's threads and relevance from the payload, asking nothing", async () => {
+  it("draws a stored Reception search's threads and relevance from the payload, asking nothing", async () => {
     await remount();
     const claim = (id: string, url: string, title: string, bears: "directly" | "partly") => ({
       id,

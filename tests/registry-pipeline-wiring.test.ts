@@ -23,7 +23,7 @@ describe("the Stage 5/6 pipeline wiring", () => {
     expect(position(body, "attachCitationRegistry")).toBeLessThan(position(body, "parts: { bibliography"));
   });
 
-  it("enriches Debate after its searches and before returning the artefact", () => {
+  it("enriches Reception after its searches and before returning the artefact", () => {
     const body = STEPS.reception.run.toString();
     expect(position(body, "generateReception")).toBeLessThan(position(body, "attachReceptionRegistry"));
     expect(position(body, "attachReceptionRegistry")).toBeLessThan(position(body, "parts: { reception"));

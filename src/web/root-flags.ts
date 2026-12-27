@@ -42,7 +42,7 @@ export type RootFlag =
   | "bar-crumbs"
   /** A `.mode-band` is drawn inside a `.reader.band-covers`. ModeSurface.tsx, FeatureBoundary.tsx (band-root-flags.ts). */
   | "band-covers"
-  /** A fitted band — Outline's or Structure's — is drawn inside `.reader`. The same two. */
+  /** A fitted band — either of Structure's faces — is drawn inside `.reader`. The same two. */
   | "band-fitted"
   /** Marginalia's "needs a wider window" line is drawn. MarginaliaColumn.tsx § `NarrowLine`. */
   | "marg-narrow"

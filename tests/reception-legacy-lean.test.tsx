@@ -6,7 +6,7 @@
  * On 2026-09-08 `ReceptionValence` became `ReceptionLean` and its four values went
  * from sentiment words to agreement words — `positive` → `leans-for`, and so on
  * (src/types.ts § `ReceptionLean`, and the plan's § E″ for why). Every row already
- * in `article_revisions.debate` was written under the old vocabulary.
+ * in `article_revisions.reception` was written under the old vocabulary.
  *
  * **Nothing revalidates those rows on the way out.** `isReceptionDocument` checks
  * that the two groups hold arrays and asks nothing at all about the rows inside
