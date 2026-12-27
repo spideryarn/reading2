@@ -50,6 +50,20 @@ export function askAboutBlock(opts: {
   /** What the reader typed. Empty means "just explain it". */
   question?: string | undefined;
 }): string {
+  /* An empty box means "explain this passage", which is Greg's call and is what
+     keeps the old one-press behaviour a keystroke away rather than gone. The
+     sentence is the reader's, phrased as they would phrase it. */
+  const asked = opts.question?.trim() || "Explain this passage.";
+  return `${aboutBlock(opts)}${asked}`;
+}
+
+/**
+ * **The heading alone, and a blank line for the question**: what the gutter's
+ * chat button puts in Chat's box when Chat or Learn is open (plan 261227d).
+ * There the paragraph is not drawn above the box, as the floating chat draws
+ * it, so the words are how the reader sees which one they pressed.
+ */
+export function aboutBlock(opts: { blockId: string; quote?: string | undefined }): string {
   const short = opts.blockId.replace(/^spya-/, "");
   const opening = opts.quote?.trim();
   const trimmed =
@@ -60,11 +74,7 @@ export function askAboutBlock(opts: {
   const head = trimmed
     ? `About block ${short} ("${trimmed}"):`
     : `About block ${short}:`;
-  /* An empty box means "explain this passage", which is Greg's call and is what
-     keeps the old one-press behaviour a keystroke away rather than gone. The
-     sentence is the reader's, phrased as they would phrase it. */
-  const asked = opts.question?.trim() || "Explain this passage.";
-  return `${head}\n\n${asked}`;
+  return `${head}\n\n`;
 }
 
 /**

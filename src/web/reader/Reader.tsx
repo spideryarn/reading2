@@ -122,10 +122,11 @@ import {
   askToCheckClaim,
   askAboutModelText,
   DIGEST_PARAGRAPH_QUESTION,
+  HELP_QUESTION,
 } from "../chat-handoff.js";
 import { digestChatText, digestOrigin, digestParagraphOrigin, type SourcesDigestChats } from "../SourcesDigestPanel.js";
 import { summaryLevelOrigin, summaryLevelText, type SummaryLevelChats } from "../SimplePanel.js";
-import { askAboutBlock, askDoesItSayThat } from "../../chat-question.js";
+import { aboutBlock, askAboutBlock, askDoesItSayThat } from "../../chat-question.js";
 import { findingLens, findingLensOrigin, findingOrigin, overviewOrigin, overviewQuestion } from "../situate-dossier.js";
 import { chatDraftsFor } from "../chat-draft.js";
 import type { QuizArrival } from "../QuizPanel.js";
@@ -1119,7 +1120,7 @@ export function Reader({
       question: string,
       then: "send" | "wait",
       origin?: ThreadOrigin,
-      passage?: { anchor: ChatAnchor; sourceCommentId?: string },
+      passage?: { anchor: ChatAnchor; sourceCommentId?: string; help?: true },
     ) => {
       setChatHandoff({
         slug,
@@ -1132,13 +1133,16 @@ export function Reader({
         ...(origin ? { origin } : {}),
         ...(passage ? { anchor: passage.anchor } : {}),
         ...(passage?.sourceCommentId ? { sourceCommentId: passage.sourceCommentId } : {}),
+        ...(passage?.help ? { help: true as const } : {}),
       });
       showBand("chat");
     },
     [slug, showBand],
   );
   /**
-   * Send a completed question about a passage. Outside the conversation modes
+   * Send a completed question about a passage: a comment's, a citation's, and
+   * since 2026-12-27 the gutter's "?" (Greg, spya-y2udxx: ask it inside Chat, as
+   * a new conversation; plan 261227d). Outside the conversation modes
    * the floating dialog owns the turn. Chat and Learn deliberately suppress
    * that dialog, so there the question must use the band's handoff path; a
    * hidden `chatDraft` would otherwise wait and spend on some later visit.
@@ -1155,7 +1159,7 @@ export function Reader({
         askAboutBlock({
           blockId: target.anchor.blockId,
           ...(quote ? { quote } : {}),
-          question: target.question,
+          question: target.help ? HELP_QUESTION : target.question,
         }),
         "send",
         /* A citation's *Does it say that?* carries its identity (plan 261024m). */
@@ -1163,6 +1167,7 @@ export function Reader({
         {
           anchor: target.anchor,
           ...(target.sourceCommentId ? { sourceCommentId: target.sourceCommentId } : {}),
+          ...(target.help ? { help: true as const } : {}),
         },
       );
     },
@@ -3161,18 +3166,33 @@ export function Reader({
    */
   const chatAboutBlock = useCallback(
     (blockId: BlockId) => {
-      const existing = threadFor(chatSummaries, blockId);
+      const inBand = mode === "learn" || mode === "chat";
+      const stored = threadFor(chatSummaries, blockId)?.id;
+      /* One Chat has that the list has not heard of yet. Outside Chat, only
+         one that has been asked something: a box still waiting there does not
+         take the reader out of the mode they are in. */
+      const existing = stored ?? chatDraftsFor(slug).threadAbout(blockId, inBand ? "any" : "asked");
       if (existing) {
+        /* Chat and Learn draw no floating chat, and one the list has not heard
+           of is in Chat's band alone. */
+        if (inBand || !stored) showBand("chat");
         setChatDraft(null);
         void setNote(null);
-        void setThread(existing.id);
+        void setThread(existing);
         /* It may be the one already open, collapsed in the column. */
         setChatReopen((n) => n + 1);
         return;
       }
-      startChatAboutBlock(blockId);
+      if (!inBand) {
+        startChatAboutBlock(blockId);
+        return;
+      }
+      /* **Chat and Learn draw no floating chat**, so the draft above would wait
+         behind them unseen. The conversation is begun in Chat instead, with
+         the paragraph named in its box and nothing sent (plan 261227d). */
+      handToChat(aboutBlock({ blockId, quote: blockText.get(blockId) }), "wait", undefined, { anchor: { blockId } });
     },
-    [chatSummaries, setNote, setThread, startChatAboutBlock],
+    [blockText, chatSummaries, handToChat, mode, setNote, setThread, showBand, slug, startChatAboutBlock],
   );
 
   /**
@@ -3242,6 +3262,7 @@ export function Reader({
        can go only once this same summary list has learned the thread. */
     const drafts = chatDraftsFor(slug);
     for (const id of known) drafts.clearOrigin(id);
+    for (const id of known) drafts.clearAnchor(id);
   }, [chatSummaries, slug]);
   const reopenItemChat = useCallback(
     (origin: ThreadOrigin | undefined): boolean => {
@@ -3555,7 +3576,8 @@ export function Reader({
    * The "?" beside a paragraph. Everything about it is the same conversation
    * the chat button starts — same anchor, same thread, no fourth `ThreadKind`
    * (the plan says why at length) — except that nobody stops to type: the
-   * question is `HELP_QUESTION` and `ChatDialog` sends it on mount.
+   * question is `HELP_QUESTION` and `ChatDialog` sends it on mount, or Chat's
+   * band does with Chat or Learn open (`askPassageInChat`).
    *
    * ## Pressing it twice must not cost twice, and there are two ways it can
    *
@@ -3605,25 +3627,31 @@ export function Reader({
    */
   const helpAboutBlock = useCallback(
     (blockId: BlockId) => {
-      const existing = helpThreadFor(chatSummaries, blockId);
+      const inBand = mode === "learn" || mode === "chat";
+      const stored = helpThreadFor(chatSummaries, blockId)?.id;
+      /* **Asked in Chat, and not in the list yet**: the summaries are read again
+         only when an answer settles or the reader leaves Chat, and a second
+         press inside that window must not buy a second answer. */
+      const existing = stored ?? chatDraftsFor(slug).threadAbout(blockId, "asked");
       if (existing) {
+        if (inBand || !stored) showBand("chat");
         setChatDraft(null);
         void setNote(null);
-        void setThread(existing.id);
+        void setThread(existing);
         /* As the chip: the answer they already bought may be collapsed. */
         setChatReopen((n) => n + 1);
         return;
       }
       void setNote(null);
-      void setThread(null);
-      setChatDraft({
+      if (!inBand) void setThread(null);
+      askPassageInChat({
         kind: "draft",
         anchor: { blockId },
         opening: blockText.get(blockId) ?? "",
         help: true,
       });
     },
-    [blockText, chatSummaries, setNote, setThread],
+    [askPassageInChat, blockText, chatSummaries, mode, setNote, setThread, showBand, slug],
   );
 
   /**
