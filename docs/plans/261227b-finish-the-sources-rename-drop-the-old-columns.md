@@ -119,3 +119,18 @@ Stays, each for a live use:
   tree that needs a dropped column or view.
 - **Seen to fail.** With the refusals removed and the twins deleted before their trigger goes, 10 of the
   13 migration tests go red; narrowing before rewriting, and waiting for locks, turn 5 red.
+- **Rehearsed on a full copy of the local database** (953 MB, 1,888 revisions, 259 old-named runs, 6 old
+  origins, 2 old rate rows). One `debate` made unequal: the real migrator exited 1 and every count and
+  checksum was as before. Equal again: applied in 3 seconds; no old column, run, origin, rate row or object
+  left; checksums of every kept revision, run, chat, claim check, rate row and stale notice identical.
+- **The deploy window.** The source production runs (86c7fb677) with only this migration, on 11 database
+  suites, the tests' own whole-row reads pointed at the current columns: 183 of 186 pass. Two of the
+  three failures assert the mirror; the third is a test's own read of `debate`. The other suites' failures
+  were all tests writing old words on purpose.
+- **Code review, GPT Sol** ([answer](261227b-code-review-sol.md)): *ship with fixes*. No data-loss or
+  reader-breaking defect, SQL unchanged. It strengthened the migration tests and corrected stale names.
+  One thing for the deploy: between the migration and the new build, `/api/health` answers 503, because
+  the old build still declares the dropped columns. Readers do not call it, and it clears itself.
+- **Browser check**, on a migrated copy of the local database: Bibliography, Reception and Claims show their
+  content to the owner and to a visitor, past claim checks are there, `?mode=citations` and `?mode=debate`
+  still land, chats keep their origin and their way back. No failed request, no old API path asked for.
