@@ -158,7 +158,7 @@ describe("the imported title through the page's rename", () => {
   it("is absent from the visitor's page even if handed an original", async () => {
     await act(async () => root.render(createElement(PublicMetadataPage, {
       slug: SLUG, article: article(), signedIn: false, sessionUnconfirmed: false, sharedBy: "public",
-      available: { arc: false, tweets: false, glossary: false, ideas: false, quotes: false,
+      available: { arc: false, thread: false, glossary: false, ideas: false, quotes: false,
         timeline: false, sketch: false, skim: false, faq: false, simpleSummary: false,
         bibliography: false, reception: false },
     })));

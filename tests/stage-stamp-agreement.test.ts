@@ -68,11 +68,11 @@
  * docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md
  * can now delete `src/store/artifacts-fs.ts` without this file noticing.
  *
- * **Mutation.** Run 2026-09-05. (1) `buildThread`'s `sourceHash` in src/tweets.ts
+ * **Mutation.** Run 2026-09-05. (1) `buildThread`'s `sourceHash` in src/article-thread.ts
  * made to fingerprint `(blocks, tree, null)` instead of `(blocks, tree, meta)` —
  * an artefact stamped without the metadata its stamp folds in: **2 of 20 red**,
- * *tweets, with metadata* on a hash mismatch and *and the metadata is actually
- * in the hash* on *tweets ignores the metadata*. (2) `memoryArtefactsFrom` made
+ * *thread, with metadata* on a hash mismatch and *and the metadata is actually
+ * in the hash* on *thread ignores the metadata*. (2) `memoryArtefactsFrom` made
  * to plant every kind but `meta`, so all three fixtures look metadata-less:
  * **2 red** — *arc ignores the metadata* and *the artefact's own sourceHash
  * ignores the publication date*, which are precisely the two properties that
@@ -267,7 +267,7 @@ function ctxFor(): StepContext {
  */
 const STAGES = [
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   "ideas",
   "quotes",
@@ -316,7 +316,7 @@ function scriptFor(stage: Stage, article: Article): string[] {
           arc: partsOf(article.tree).map((_, i) => `Part ${i + 1} says something.`),
         }),
       ];
-    case "tweets":
+    case "thread":
       return [JSON.stringify({ tweets: ["A post about the article.", "And a second one."] })];
     case "glossary":
       return [

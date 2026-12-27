@@ -13,7 +13,7 @@
  * That drift is the argument for this module rather than the line count.
  * `useGlossary` learned the `queue.error` trick and `useIdeas` did not, and
  * told the reader *"The request did not reach the server."* about jobs the
- * server had received and refused, for a day. `Tweets.tsx` worked out what
+ * server had received and refused, for a day. `ArticleThreadPanel.tsx` worked out what
  * forcing a step does to the steps after it and none of the other three
  * recorded it. Every paragraph below existed in one, two or three of the four.
  *
@@ -106,15 +106,15 @@ interface StepRun<S extends StepName> {
    * Being in that set means the force-cascade is not allowed to speak for them:
    * unnamed is unforced, silently, and the reader would watch a job start, run
    * and change nothing. (This said *"all four … `glossary`, `summary`, `ideas`,
-   * `tweets`"* until 2026-09-03, naming a step that no longer exists.)
+   * `thread`"* until 2026-09-03, naming a step that no longer exists.)
    *
    * The naming matters in the other direction too. **Forcing a step forces
    * every step after it** — `cascadeForce` in src/jobs.ts — so a force that
    * named something earlier in `STEP_ORDER` would buy extra model calls on
    * steps whose inputs never moved. Naming exactly the one step this job runs
    * is what keeps a rewrite the price of one artefact. (Recorded only in
-   * `Tweets.tsx` until this module existed, where it read as a fact about
-   * `tweets` being last in `STEP_ORDER` rather than a rule.)
+   * `ArticleThreadPanel.tsx` until this module existed, where it read as a fact about
+   * `thread` being last in `STEP_ORDER` rather than a rule.)
    */
   force?: boolean;
   /**

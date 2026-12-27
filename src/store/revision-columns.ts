@@ -12,17 +12,19 @@
  * So a read that wants the whole row selects `ACTIVE_REVISION_COLUMNS`, and
  * its row type is `ActiveRevisionRow`. A contract migration drops the legacy
  * columns and empties `LEGACY_REVISION_COLUMNS`, and this file stays,
- * empty-handed, for the next rename (as it is now, since plan 261227b).
+ * empty-handed, for the next rename.
  */
 import { getTableColumns } from "drizzle-orm";
 import { articleRevisions } from "../db/schema.js";
 
 /**
- * The retired names, as their `schema.ts` keys. Empty: plan 261009w's three
- * (`citations`, `debate`, `debate_claims`) were dropped by its contract, plan
- * 261227b. The next expand and contract rename lists its old column here.
+ * The retired names, as their `schema.ts` keys. `legacyTweets` is the `tweets`
+ * column, the thread's before 2026-12-27 (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md),
+ * which that plan's contract drops. Plan 261009w's three went with its own,
+ * plan 261227b.
  */
-export const LEGACY_REVISION_COLUMNS = [] as const;
+export const LEGACY_REVISION_COLUMNS = ["legacyTweets"] as const;
 
 export type LegacyRevisionColumn = (typeof LEGACY_REVISION_COLUMNS)[number];
 

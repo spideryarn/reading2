@@ -296,7 +296,7 @@ function needsAnExplicitPress(modeWord: string): boolean {
  * dropped, as the three above are.
  *
  * Opening the thread with none stored **writes one**, a model call, on arrival
- * rather than on a press (useTweets.ts § `useAutoRunOnArrival`; Greg,
+ * rather than on a press (useArticleThread.ts § `useAutoRunOnArrival`; Greg,
  * 2026-09-12), and a restore is the one arrival nobody chose. Summary at Brief
  * or Fuller arms nothing on arrival and is restored as it stands, so the
  * question needs both pairs: `mode` reads as Summary and the remembered
@@ -306,7 +306,7 @@ function needsAnExplicitPress(modeWord: string): boolean {
  *
  * `mode=tweets`, the word a browser may have remembered before 2026-10-03,
  * counts whatever `summary` says: `settleAddress` would lift it to the thread
- * (router.ts § `liftLegacyTweets`).
+ * (router.ts § `liftLegacyTweets`). Kept on purpose, plan 261227e.
  * docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md.
  */
 function opensTheThread(all: readonly string[]): boolean {

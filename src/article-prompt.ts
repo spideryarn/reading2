@@ -173,7 +173,7 @@ export function articleWithIds(
 
 /**
  * The article for prompts whose answers must **not** cite blocks — the arc, the
- * tweet thread, the glossary, and a whole-article summary.
+ * thread, the glossary, and a whole-article summary.
  *
  * Bare block text, no ids and no tags, because those stages ask for prose about
  * the piece rather than pointers into it, and an id in the prompt is an

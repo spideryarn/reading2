@@ -170,7 +170,7 @@ Two consequences worth knowing:
 ## What is generated, and when
 
 Stage 5d produces the `glossary` artefact (`data/<slug>/glossary.json` until 2026-09-05). It is in `STEP_ORDER` and **not** in
-`DEFAULT_INGEST_STEPS` — the same split `tweets` introduced, and the pair of them is what turned that
+`DEFAULT_INGEST_STEPS` — the same split `thread` introduced, and the pair of them is what turned that
 from an exception into the shape of the list: everything up to `arc` makes the article readable, and
 everything after it is a thing somebody asks for.
 
@@ -321,7 +321,7 @@ reading view's controls that held the tree's version
 ([`src/web/reader/Reader.tsx`](../../src/web/reader/Reader.tsx)). Those were the only three. Two survivors, both
 deliberate: [`src/web/Metadata.tsx`](../../src/web/Metadata.tsx) § `StageRow`, which is where an
 owner is *meant* to look, and the thread's *"Written by …"*
-([`src/web/Tweets.tsx`](../../src/web/Tweets.tsx)), which sat at the foot of the Tweets band (a page of its own until 2026-09-29) and since
+([`src/web/ArticleThreadPanel.tsx`](../../src/web/ArticleThreadPanel.tsx)), which sat at the foot of the thread's band (a page of its own until 2026-09-29) and since
 2026-10-01 is in the band's (i) with every other mode's ([mode.md](mode.md) § Every band has an (i)); it carries
 when and how long as well, and reads as a byline rather than as a build stamp. ⟨Fable⟩
 
@@ -1665,14 +1665,14 @@ How this came to be is in [261007g-glossary-history.md § Staleness, and the for
 
 `isStale` stays: it is the pure half, and the API response uses it to tell the panel the list is out of date.
 
-`hashBlocks` moved out of `src/tweets.ts` into [`src/source-hash.ts`](../../src/source-hash.ts) for
+`hashBlocks` moved out of `src/article-thread.ts` into [`src/source-hash.ts`](../../src/source-hash.ts) for
 this, and that is not tidying: two stages computing "the same" fingerprint two ways can only ever
 disagree, and the day they do, one artefact reports itself current against a different definition of
 current. The article fingerprints are beside it now, for exactly the same reason and across six
 stages rather than two — two functions, because `articleText` and `articleWithIds` do not print the
 same head.
 
-`glossary` is in `FORCE_ONLY_WHEN_NAMED` for two reasons, and the second is not shared with `tweets`.
+`glossary` is in `FORCE_ONLY_WHEN_NAMED` for two reasons, and the second is not shared with `thread`.
 It reads the blocks and the tree and nothing reads what it writes, so the positional cascade would
 buy a model call for nothing — **and** forcing this step appends, so being swept in would silently
 lengthen the reader's glossary as a side effect of re-fetching the article.

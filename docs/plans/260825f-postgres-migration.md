@@ -188,7 +188,7 @@ than carry across:
    expensive is cached on a content hash". For `toc` and `arc` that is still aspirational — the real
    mechanism is `stepIsDone`, an `access()` existence check. But `tweets` landed while this plan was
    being written and does it properly, via `hashBlocks` in
-   [`src/tweets.ts`](../../src/tweets.ts) and the new optional `isDone(ctx)` hook on `PipelineStep`.
+   [`src/tweets.ts`](../../src/article-thread.ts) and the new optional `isDone(ctx)` hook on `PipelineStep`.
 
    **Copy its choice of input, not just its existence.** It hashes `id \t text` per block, joined —
    deliberately *not* the bytes of `blocks.json`, because those bytes change when an unread field is

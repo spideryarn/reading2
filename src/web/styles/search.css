@@ -532,7 +532,7 @@
 .srch-upgrading > * { grid-area: 1 / 1; }
 .srch-upgrading-word { visibility: hidden; }
 
-/* The same banner the glossary and the tweet thread page carry, in the same
+/* The same banner the glossary and the thread carry, in the same
    words and the same box — see `StaleNote` in SearchPanel.tsx. Sits between the
    ticks and the results, so it reads as being about the marks below it. */
 .srch-stale {

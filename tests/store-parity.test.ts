@@ -454,7 +454,7 @@ describe("the Postgres store, over the whole corpus", () => {
        panel's button is for, into a server error. Nothing else in the tree
        checks that for these reads. */
     for (const [name, read] of [
-      ["tweets", (r: typeof pgArticleReader) => r.loadTweets(slug)],
+      ["thread", (r: typeof pgArticleReader) => r.loadArticleThread(slug)],
       ["glossary", (r: typeof pgArticleReader) => r.loadGlossary(slug)],
       ["ideas", (r: typeof pgArticleReader) => r.loadIdeas(slug)],
       /* `loadTimeline` is the one read whose staleness compares a fourth value
@@ -777,7 +777,7 @@ describe("the Postgres store, over the whole corpus", () => {
    * against, and the panel compares it against the article's fingerprint now to
    * say whether the run is out of date (docs/project/search.md § A saved search
    * says which article it answered). Two stores computing that fingerprint two
-   * ways is the failure src/source-hash.ts was pulled out of src/tweets.ts to
+   * ways is the failure src/source-hash.ts was pulled out of src/article-thread.ts to
    * prevent: they can only ever disagree, and the day they do, a run written
    * through one store reports itself current against the other's rule.
    *

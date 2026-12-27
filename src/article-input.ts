@@ -1,7 +1,7 @@
 /**
  * **The three things every article-reading stage reads, read once and handed in.**
  *
- * Seven stages — `arc`, `tweets`, `glossary`, `summary`, `ideas`, `quotes` and
+ * Seven stages — `arc`, `thread`, `glossary`, `summary`, `ideas`, `quotes` and
  * `sketch` — each opened `blocks.json`, `tree.json` and `meta.json` out of a
  * directory for themselves. Seven copies of the same three reads, and seven
  * places the move off the filesystem would have had to touch.

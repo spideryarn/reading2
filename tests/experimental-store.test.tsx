@@ -457,7 +457,7 @@ describe("the store's snapshot", () => {
   it("tells a component whether anybody is signed in", async () => {
     /* Stage 3 draws the switch in the bar for signed-in readers only, and
        `Dock`'s own `signedIn` prop cannot answer: it is visitor-copy input, and
-       Metadata.tsx and Tweets.tsx do not pass it. */
+       Metadata.tsx and ArticleThreadPanel.tsx do not pass it. */
     const probe = drive();
     announce("reader-a");
     await settle();

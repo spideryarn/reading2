@@ -175,19 +175,19 @@ describe("the pipeline", () => {
     expect(isStepName("toString")).toBe(false);
   });
 
-  it("accepts `tweets` as a step name, so the button can ask for one", () => {
+  it("accepts `thread` as a step name, so the button can ask for one", () => {
     // Missing from STEP_ORDER, this is rejected as a bad name and
-    // POST /api/jobs { steps: ["tweets"] } never works — see
+    // POST /api/jobs { steps: ["thread"] } never works — see
     // docs/plans/260825g-tweet-thread-page.md#the-one-real-snag-stated-precisely.
-    expect(isStepName("tweets")).toBe(true);
-    expect(STEP_ORDER).toContain("tweets");
+    expect(isStepName("thread")).toBe(true);
+    expect(STEP_ORDER).toContain("thread");
   });
 
-  it("leaves `tweets` out of what a bare add runs", () => {
+  it("leaves `thread` out of what a bare add runs", () => {
     // The half of the split that costs money if it's wrong: every article ever
     // added would write a thread nobody asked for. DEFAULT_INGEST_STEPS exists for
     // exactly this, and it must stay a strict subset of the order.
-    expect(DEFAULT_INGEST_STEPS).not.toContain("tweets");
+    expect(DEFAULT_INGEST_STEPS).not.toContain("thread");
     for (const name of DEFAULT_INGEST_STEPS) expect(STEP_ORDER).toContain(name);
   });
 
@@ -201,14 +201,14 @@ describe("the pipeline", () => {
     expect(DEFAULT_INGEST_STEPS).not.toContain("glossary");
   });
 
-  it("sorts `tweets` after the steps it reads", () => {
-    // Order is about running, not about forcing — `tweets` is exempt from the
+  it("sorts `thread` after the steps it reads", () => {
+    // Order is about running, not about forcing — `thread` is exempt from the
     // force-cascade (below) but it still has to run after the stages whose
     // artefacts it reads, which are `blocks` and `structure`. A name missing from
     // STEP_ORDER sorts to the FRONT, because `indexOf` gives it -1, so
-    // `{ steps: ["structure", "tweets"] }` would have written the thread from the
+    // `{ steps: ["structure", "thread"] }` would have written the thread from the
     // previous tree and then replaced that tree.
-    expect(orderSteps(["tweets", "structure", "blocks"])).toEqual(["blocks", "structure", "tweets"]);
+    expect(orderSteps(["thread", "structure", "blocks"])).toEqual(["blocks", "structure", "thread"]);
   });
 });
 
@@ -275,7 +275,7 @@ describe("unrunnableStepPlan", () => {
     // the article this rule exists to stop stranding.
     expect(unrunnableStepPlan(["structure"])).toBeUndefined();
     expect(unrunnableStepPlan(["fetch", "extract"])).toBeUndefined();
-    expect(unrunnableStepPlan(["tweets"])).toBeUndefined();
+    expect(unrunnableStepPlan(["thread"])).toBeUndefined();
   });
 
   it("allows `labels` alone, which is the whole shape of the successor job", () => {
@@ -369,17 +369,17 @@ describe("cascadeForce", () => {
     expect([...cascadeForce(["structure", "arc"], new Set(["fetch"]))]).toEqual([]);
   });
 
-  it("does not sweep `tweets` in by position", () => {
+  it("does not sweep `thread` in by position", () => {
     // The cascade encodes "each step eats what the one before it wrote", and
-    // `tweets` is not in that chain — it reads the blocks and the tree, the
+    // `thread` is not in that chain — it reads the blocks and the tree, the
     // same inputs the arc reads, and nothing reads what it writes. Swept in by
     // position, forcing the arc would buy a second model call for a thread
     // whose inputs never moved. See FORCE_ONLY_WHEN_NAMED in src/pipeline.ts.
-    expect(FORCE_ONLY_WHEN_NAMED.has("tweets")).toBe(true);
+    expect(FORCE_ONLY_WHEN_NAMED.has("thread")).toBe(true);
     expect([...cascadeForce([...STEP_ORDER], new Set(["arc"]))]).toEqual(["arc"]);
-    /* `arc` is absent here for the same reason `tweets` is, as of 2026-08-29 —
+    /* `arc` is absent here for the same reason `thread` is, as of 2026-08-29 —
        both can now judge their own freshness. */
-    expect([...cascadeForce(["structure", "arc", "tweets"], new Set(["structure"]))]).toEqual(["structure"]);
+    expect([...cascadeForce(["structure", "arc", "thread"], new Set(["structure"]))]).toEqual(["structure"]);
     /* And with `labels` in the job, forcing `structure` takes it too — the one
        step the cascade still speaks for after `structure`. */
     expect([...cascadeForce(["structure", "labels", "arc"], new Set(["structure"]))]).toEqual([
@@ -389,7 +389,7 @@ describe("cascadeForce", () => {
   });
 
   it("does not sweep `glossary` in by position either, and this one appends", () => {
-    /* Same argument as `tweets` — it reads the blocks and the tree, and nothing
+    /* Same argument as `thread` — it reads the blocks and the tree, and nothing
        reads what it writes — plus one that is sharper here. Forcing this step
        does not rewrite the list, it **adds a batch of terms to it**
        (src/glossary.ts § generateGlossary). So being swept into the cascade
@@ -404,20 +404,20 @@ describe("cascadeForce", () => {
     expect([...cascadeForce(["glossary"], new Set(["glossary"]))]).toEqual(["glossary"]);
   });
 
-  it("still forces `tweets` when it is named", () => {
+  it("still forces `thread` when it is named", () => {
     // Exempt from the cascade is not exempt from `force`. This is the rewrite
     // button: the thread looks current and you want a different one anyway.
-    expect([...cascadeForce(["tweets"], new Set(["tweets"]))]).toEqual(["tweets"]);
+    expect([...cascadeForce(["thread"], new Set(["thread"]))]).toEqual(["thread"]);
     /* `arc` is not here, and its absence is the same rule doing its job: it left
        the positional cascade on 2026-08-29 and was not named. `assets` stays,
        because it never left. */
-    expect([...cascadeForce([...STEP_ORDER], new Set(["structure", "tweets"]))]).toEqual([
+    expect([...cascadeForce([...STEP_ORDER], new Set(["structure", "thread"]))]).toEqual([
       "structure",
       /* In the cascade since 2026-09-06, and deliberately: forcing `structure`
          re-cuts the tree, which is the one input that makes a nav label wrong. */
       "labels",
       "assets",
-      "tweets",
+      "thread",
     ]);
   });
 

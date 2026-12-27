@@ -120,14 +120,14 @@
  *
  * - **`force: forceForRetry(old.steps)` replaced with `force: []`**, which is
  *   `retryJob` no longer passing the force set on: `AssertionError: the retry
- *   must ask for every step the refresh asked for, \`tweets\` included: expected
+ *   must ask for every step the refresh asked for, \`thread\` included: expected
  *   [] to deeply equal [ 'fetch', 'extract', 'blocks', …(2) ]`.
  *
  * - **`…forceForRetry(old.steps).slice(0, 1)`**, which is the thrifty version
  *   this whole rule replaced — hand `cascadeForce` the first forced step and let
  *   it reconstruct the rest. It reconstructs four of the five: `expected [
  *   'fetch', 'extract', 'blocks', …(1) ] to deeply equal [ 'fetch', 'extract',
- *   'blocks', …(2) ]`. The missing one is `tweets`, which is the argument
+ *   'blocks', …(2) ]`. The missing one is `thread`, which is the argument
  *   `forceForRetry`'s own comment makes and which nothing exercised until now.
  *
  * ## The mutation for the conversion, watched red on 2026-09-04
@@ -259,7 +259,7 @@ const CORPUS_FILES: Partial<Record<ArtifactKind, string>> = {
   meta: `data/${SCRATCH_SOURCE}/meta.json`,
   tree: `data/${SCRATCH_SOURCE}/tree.json`,
   labels: `data/${SCRATCH_SOURCE}/labels.json`,
-  tweets: `data/${SCRATCH_SOURCE}/tweets.json`,
+  thread: `data/${SCRATCH_SOURCE}/thread.json`,
   blocks: `output/${SCRATCH_SOURCE}.blocks.json`,
   extractedHtml: `output/${SCRATCH_SOURCE}.html`,
   stampedHtml: `output/${SCRATCH_SOURCE}.html`,
@@ -612,17 +612,17 @@ describe("retrying a job", () => {
    *    `cascadeForce` → `newStep` → the `spideryarn.jobs` row, `steps` column,
    *    that a later request reads.
    *
-   * **`tweets` is in the list on purpose.** It is in `FORCE_ONLY_WHEN_NAMED`
+   * **`thread` is in the list on purpose.** It is in `FORCE_ONLY_WHEN_NAMED`
    * (src/pipeline.ts), so `cascadeForce` will not sweep it in by position — only
    * by name. It is the whole reason `forceForRetry` hands back the entire forced
    * set rather than its first member, and until now nothing exercised it: a
-   * retry that passed only `["fetch"]` would come out with `tweets` unforced,
+   * retry that passed only `["fetch"]` would come out with `thread` unforced,
    * and the thread the reader explicitly asked to redo would quietly not be
    * redone.
    */
   itAsOwner("queues the retry of a real failure with the whole forced set on the new record", async () => {
     const slug = `${SLUG_PREFIX}refresh`;
-    const names: StepName[] = ["fetch", "extract", "blocks", "structure", "tweets"];
+    const names: StepName[] = ["fetch", "extract", "blocks", "structure", "thread"];
     const failed = await runToTheEnd(slug, names, {
       force: true,
       bodies: () => ({
@@ -645,7 +645,7 @@ describe("retrying a job", () => {
     expect(record, "the new job is not in the jobs table").toBeTruthy();
     expect(
       (record as Job).steps.filter((s) => s.force === true).map((s) => s.name),
-      "the retry must ask for every step the refresh asked for, `tweets` included",
+      "the retry must ask for every step the refresh asked for, `thread` included",
     ).toEqual(names);
 
     await settle(retried.id);

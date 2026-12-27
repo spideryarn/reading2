@@ -33,7 +33,7 @@ import { generateSourcesClaims } from "../src/sources-claims.js";
 import { generateSimpleSummary } from "../src/simple-summary.js";
 import { generateSketch } from "../src/sketch.js";
 import { generateTimeline } from "../src/timeline.js";
-import { generateTweets } from "../src/tweets.js";
+import { generateArticleThread } from "../src/article-thread.js";
 
 type RequestBody = { output_config?: { effort?: string; format?: unknown } };
 
@@ -63,7 +63,7 @@ beforeEach(() => {
 
 const RUNNERS = {
   arc: () => generateArc({ article, power: "standard" }),
-  tweets: () => generateTweets({ article, power: "standard" }),
+  thread: () => generateArticleThread({ article, power: "standard" }),
   glossary: () => generateGlossary({ article, previous: null, power: "standard" }),
   quotes: () => generateQuotes({ article, previous: null, power: "standard" }),
   ideas: () => generateIdeas({ article, previous: null, power: "standard" }),
@@ -81,7 +81,7 @@ const RUNNERS = {
 const STAGES = Object.keys(STAGE_EFFORT) as ArticleStage[];
 const STAGES_GAINING_SCHEMAS = [
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   "timeline",
   "quiz",

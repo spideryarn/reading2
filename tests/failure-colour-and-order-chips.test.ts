@@ -221,7 +221,7 @@ describe("every failure sentence is drawn in --danger", () => {
      is the fill's colour and is not text. */
   it.each([
     "src/web/JobProgress.tsx",
-    "src/web/Tweets.tsx",
+    "src/web/ArticleThreadPanel.tsx",
     "src/web/Metadata.tsx",
     "src/web/TitleEditor.tsx",
     "src/web/TagEditor.tsx",

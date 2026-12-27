@@ -160,7 +160,7 @@ publication date is the reference frame for almost every row: a publisher re-dat
 this artefact and not one word of any other.
 
 **Widening the shared `MetaFingerprint` instead would have been expensive and silent.** It feeds
-`arc`, `tweets`, `glossary`, `summary` and `quotes` directly and two more through
+`arc`, `thread`, `glossary`, `summary` and `quotes` directly and two more through
 `MetaFingerprintWithUrl`, and the date arrives *by re-extraction* — so the first article
 re-extracted would mark five paid artefacts stale over bytes no model ever saw. Not one of their
 prompts prints a publication date.

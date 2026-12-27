@@ -57,7 +57,7 @@ const ENTRY: LibraryEntry = {
   comments: 0,
   opens: 2,
   sourceReusable: true,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
 };
 
 /** What the button under test is supposed to call, recorded rather than run. */

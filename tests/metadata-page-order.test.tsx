@@ -872,7 +872,7 @@ describe("the top of the page: Archive, Share…, and what is shut", () => {
           personalised: [],
           available: {
             arc: true,
-            tweets: true,
+            thread: true,
             glossary: true,
             ideas: true,
             quotes: true,

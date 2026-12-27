@@ -106,7 +106,7 @@ const NONE = {
   glossary: null,
   ideas: null,
   quotes: null,
-  tweets: null,
+  thread: null,
   timeline: null,
   skim: null,
   faq: null,

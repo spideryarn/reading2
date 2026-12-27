@@ -35,7 +35,7 @@ import { shareableArtefacts } from "../src/store/pg.js";
 
 const NOTHING: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,
@@ -49,7 +49,7 @@ const NOTHING: PublicArtefacts = {
 };
 const EVERYTHING: PublicArtefacts = {
   arc: true,
-  tweets: true,
+  thread: true,
   glossary: true,
   ideas: true,
   quotes: true,
@@ -93,7 +93,7 @@ const FLAG = {
   ideas: "ideas",
   quotes: "quotes",
   arc: "arc",
-  tweets: "tweets",
+  thread: "thread",
   timeline: "timeline",
   skim: "skim",
   faq: "faq",
@@ -145,7 +145,7 @@ describe("the sweep over the modes", () => {
    * GPT Sol's list of mutations that would have stayed green, 2026-09-02, and
    * every one of them is a cross-wiring: `arc` never read at all (it was not,
    * for a day); Glossary consulting `available.ideas`; a parser that assigns
-   * `arc: row.tweets`. Two symmetric fixtures agree with all of those. Turning
+   * `arc: row.thread`. Two symmetric fixtures agree with all of those. Turning
    * exactly one flag on and asserting that exactly one row moves does not.
    */
   it.each(ROWS)("moves %s and nothing else when only that one exists", (key) => {
@@ -161,7 +161,7 @@ describe("the sweep over the modes", () => {
    * **The thread is one row of its own, and it follows the thread.**
    *
    * Hand-added beside the sweep while it was a page; the sweep's own row while
-   * Tweets was a mode (2026-09-29 to 2026-10-03, through `POLICY.tweets`); and
+   * Tweets was a mode (2026-09-29 to 2026-10-03, through `POLICY.thread`); and
    * hand-added again now that the thread is Summary's Thread view. Summary is
    * `available` whatever is stored, so its row is in *shared* either way and
    * cannot say whether a thread goes out — this row can (GPT Sol's closing
@@ -173,15 +173,15 @@ describe("the sweep over the modes", () => {
   ] as const)("lists the thread once, with %s, under %s — and Summary as shared either way", (_name, available, where) => {
     const inventory = sharedInventory(available);
     const { shared, ifBuilt, withheld } = inventory;
-    const rows = [...shared, ...ifBuilt, ...withheld].filter((i) => i.key === "tweets");
+    const rows = [...shared, ...ifBuilt, ...withheld].filter((i) => i.key === "thread");
     expect(rows).toEqual([SHARED_THREAD]);
-    expect(keys(inventory[where])).toContain("tweets");
+    expect(keys(inventory[where])).toContain("thread");
     expect(keys(shared)).toContain("summary");
   });
 
   it("names the thread to the owner only once a thread is stored", () => {
     /* The make-public dialog's *goes out now* list. */
-    const withThread = sharedInventory({ ...NOTHING, tweets: true });
+    const withThread = sharedInventory({ ...NOTHING, thread: true });
     const without = sharedInventory({ ...NOTHING, simpleSummary: true });
     expect(withThread.shared.map((i) => i.label)).toContain(SHARED_THREAD.label);
     expect(without.shared.map((i) => i.label)).not.toContain(SHARED_THREAD.label);
@@ -385,7 +385,7 @@ const WIRE_ROW = {
   glossary: "glossary",
   ideas: "ideas",
   quotes: "quotes",
-  tweets: "tweets",
+  thread: "thread",
   timeline: "timeline",
   /* The stored route, since 2026-09-29 — its own mode, like the timeline.
      docs/plans/260929c-a-visitor-sees-every-stored-mode-on-a-public-article.md. */
@@ -454,7 +454,7 @@ describe("reading the flags off the wire", () => {
   it("covers every artefact, so none can be validated into existence by omission", () => {
     const probe: Record<keyof PublicArtefacts, true> = {
       arc: true,
-      tweets: true,
+      thread: true,
       glossary: true,
       ideas: true,
       quotes: true,
@@ -476,7 +476,7 @@ describe("reading the flags off the wire", () => {
   /**
    * **Each flag read from its own key**, one at a time.
    *
-   * `asPublicArtefacts` reads the keys by hand, so `arc: row.tweets` is a live
+   * `asPublicArtefacts` reads the keys by hand, so `arc: row.thread` is a live
    * typo — it compiles, and an all-true fixture accepts it. GPT Sol listed it,
    * 2026-09-02. A one-hot body is the only shape that catches a cross-wire.
    */
@@ -537,7 +537,7 @@ describe("what counts as shareable", () => {
   it("counts a stale artefact, because a visitor reads it", () => {
     const available = shareableArtefacts({
       arc: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       sketch: null,
       skim: null,
@@ -558,7 +558,7 @@ describe("what counts as shareable", () => {
   it("counts Debate when only its claims list is stored", () => {
     const listOnly = shareableArtefacts({
       arc: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       sketch: null,
       skim: null,
@@ -590,7 +590,7 @@ describe("what counts as shareable", () => {
        glossary. */
     const empty = shareableArtefacts({
       arc: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       sketch: null,
       skim: null,
@@ -606,7 +606,7 @@ describe("what counts as shareable", () => {
     expect(empty.glossary).toBe(true);
     const none = shareableArtefacts({
       arc: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       sketch: null,
       skim: null,
@@ -625,7 +625,7 @@ describe("what counts as shareable", () => {
   it("reports a usable stored Simple, and only that", () => {
     const available = shareableArtefacts({
       arc: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       sketch: null,
       skim: null,
@@ -663,7 +663,7 @@ describe("what counts as shareable", () => {
   it("does not advertise a Simple the public payload refuses to publish", () => {
     const available = shareableArtefacts({
       arc: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       sketch: null,
       skim: null,

@@ -5,7 +5,7 @@
  * The read half is `GET /api/glossary/:slug`; the write half is a **job**,
  * because finding the terms is a model call over the whole article and takes
  * tens of seconds (docs/project/ingest-queue.md). So this hook is mostly the
- * same shape as the thread page's state (src/web/Tweets.tsx), lifted into a
+ * same shape as the thread page's state (src/web/ArticleThreadPanel.tsx), lifted into a
  * hook because the glossary lives in a band beside the prose rather than on a
  * page of its own.
  *

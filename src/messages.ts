@@ -1090,7 +1090,7 @@ export const ANSWER_OVERFLOWED_FIXED_ASK: ReaderFacingFailure = {
  * the provider's own words about a request that contained the whole article,
  * and we cannot promise it holds none of it back.
  *
- * Six pipeline stages — arc, labels, structure, glossary, tweets, quotes — each
+ * Six pipeline stages — arc, labels, structure, glossary, thread, quotes — each
  * threw `Model refused: ${JSON.stringify(message.stop_details)}` until
  * 2026-08-26, and that string is not thrown away afterwards: `jobs.ts` copies a
  * step's error onto the job, and the job's error is rendered on the progress
@@ -3051,10 +3051,10 @@ export const CHAT_BEING_UPDATED: ReaderFacingFailure = {
 /**
  * **A re-read that failed behind something that is still on screen.**
  *
- * The thread page reads `GET /api/tweets/:slug` on mount, and again whenever a
+ * The thread page reads `GET /api/thread/:slug` on mount, and again whenever a
  * job that writes a thread finishes. This sentence is for the second one: it
  * runs behind a page the reader is already looking at, so its failure must not
- * take that page away — src/web/Tweets.tsx keeps what it has and says this
+ * take that page away — src/web/ArticleThreadPanel.tsx keeps what it has and says this
  * beside it.
  *
  * It is here because the first version of that guard interpolated
@@ -3822,7 +3822,7 @@ export function notBuiltYet(noun: string): string {
  * **No artefact in the database is in that second state, and none can be.** All
  * three builders refuse to write an empty result, each with the same reason
  * spelled out beside the throw — src/glossary.ts § buildGlossary,
- * src/ideas.ts, src/tweets.ts: *writing it would make the
+ * src/ideas.ts, src/article-thread.ts: *writing it would make the
  * step report done for ever after.* There were four until src/summarise.ts went
  * with Summary mode on 2026-08-31. Checked against every stored artefact on
  * 2026-08-29; every one is absent or non-empty.
@@ -4645,7 +4645,7 @@ export const SHARING_MARK_NAME_PRIVATE = "Private — change who can read this";
  *
  * *"and whatever the model has written about it" was added 2026-09-02*, and it
  * is a correction rather than a flourish. Since slice 1b a shared link has
- * carried the glossary, the ideas, the quotes and the tweet thread, and this
+ * carried the glossary, the ideas, the quotes and the thread, and this
  * sentence still named only the article and its tree — true, and true by
  * omission of the four things an owner would most want to have been told.
  *
@@ -4888,7 +4888,7 @@ export const SHARING_NOT_PERSONALISED =
    erased `import type`. The exhaustiveness check therefore lives where both
    halves can be seen at once. */
 export const OWNED_ARTEFACT = {
-  tweets: "your tweet thread",
+  thread: "your tweet thread",
   glossary: "your glossary",
   ideas: "your list of ideas",
   quotes: "your set of quotes",
@@ -5486,7 +5486,7 @@ export const ALWAYS_SHARED = [
  * **The artefacts that cross but have no mode of their own** — this one and
  * `SHARED_THREAD` below.
  *
- * `SHARED_TWEETS` was here first, and GPT Sol pointed out on 2026-09-02 that
+ * The thread's row was here first, and GPT Sol pointed out on 2026-09-02 that
  * the arc was in the same position and quietly missing: `available.arc` was
  * computed, sent, and never read. From 2026-09-29 to 2026-10-03 the thread was
  * a mode, and the sweep over `MODES` listed it instead; it is back as a row of
@@ -5507,14 +5507,14 @@ export const SHARED_ARC = {
  * It is Summary's Thread view since 2026-10-03, and Summary is `available` to
  * a visitor whatever is stored (src/web/visitor.ts § `POLICY`), so the sweep's
  * Summary row cannot say whether a thread goes out. This row can: it is listed
- * as shared when `available.tweets`, and under *if built* otherwise — exactly
- * where the Tweets mode's row stood (src/web/shared-inventory.ts).
+ * as shared when `available.thread`, and under *if built* otherwise — exactly
+ * where the row stood while it was a mode (src/web/shared-inventory.ts).
  * `key` is the wire key, as the arc's is. The sentence is the one that row
- * carried, and `SHARED_TWEETS.detail` before it.
+ * carried.
  * docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md.
  */
 export const SHARED_THREAD = {
-  key: "tweets",
+  key: "thread",
   label: "The thread",
   detail: "The article rewritten as a numbered thread, each post linked to where it came from.",
 };

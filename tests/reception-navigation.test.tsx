@@ -82,7 +82,7 @@ function publish(reception: Reception): PublicReception {
     readingLanguage: null, readingIdeas: null, readingDifficultyReason: null,
     headingTitle: null, finalUrl: "https://example.org/piece",
     blocks: [], tree: { rootId: "spya-root", nodes: {} } as unknown as Tree,
-    arc: null, assets: null, glossary: null, ideas: null, quotes: null, tweets: null,
+    arc: null, assets: null, glossary: null, ideas: null, quotes: null, thread: null,
     timeline: null, skim: null, faq: null, simpleSummary: null, bibliography: null, citationBlurbs: null, matter: null, reception, sourcesClaims: null,
     crossrefs: null, crossrefsFresh: false, comments: [], searches: [], sketch: null,
     navLabelStatus: "ready", sourceGuess: null,

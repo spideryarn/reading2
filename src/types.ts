@@ -378,9 +378,9 @@ export interface Arc {
  * `chars` is counted by us, and **nothing is truncated to make it fit**: a post
  * over the limit is stored exactly as written and shown as over.
  */
-export interface Tweet {
+export interface ThreadPost {
   text: string;
-  /** Code points, counted by us. See `countChars` in src/tweets.ts. */
+  /** Code points, counted by us. See `countChars` in src/article-thread.ts. */
   chars: number;
   /**
    * The passages this post was drawn from, as block ids, so the band can link
@@ -389,25 +389,25 @@ export interface Tweet {
    * **Absent** means written before `tweets/5`, when the prompt was not shown
    * ids at all — every thread stored before then. **Present** means the ids
    * that survived validation against the article, and may be empty: a post that
-   * loses its ids keeps its text. src/tweets.ts § `buildThread`.
+   * loses its ids keeps its text. src/article-thread.ts § `buildThread`.
    */
   blocks?: BlockId[];
 }
 
 /**
- * The article as a numbered thread. Stage 5c, `data/<slug>/tweets.json`.
+ * The article as a numbered thread. Stage 5c, `data/<slug>/thread.json`.
  *
- * Generated on demand rather than as part of every ingest — `tweets` is in
+ * Generated on demand rather than as part of every ingest — `thread` is in
  * `STEP_ORDER` but not in `DEFAULT_INGEST_STEPS` (src/pipeline.ts).
  */
-export interface TweetThread {
+export interface ArticleThread {
   version: string;
   generator: string;
   slug: string;
   /**
    * Fingerprint of the blocks this was written from, so the page can say the
    * thread describes an older version of the article. The thing their version
-   * could not answer — src/tweets.ts `hashBlocks`.
+   * could not answer — src/article-thread.ts `hashBlocks`.
    */
   sourceHash: string;
   /**
@@ -426,23 +426,23 @@ export interface TweetThread {
   profileHash?: string | null;
   /** The per-post character limit `chars` was counted against. One number, one place. */
   limit: number;
-  tweets: Tweet[];
+  posts: ThreadPost[];
   generatedAt: string;
   /** Timed from outside the SDK, whose own timestamps came back empty. */
   elapsedMs: number;
 }
 
 /**
- * What `GET /api/tweets/:slug` returns.
+ * What `GET /api/thread/:slug` returns.
  *
  * `stale` is the whole reason this is not just the artefact: the page has to be
  * able to say that the thread describes an older version of the article, which
  * is the thing the original version of this feature could never answer. It is
- * computed at read time from the blocks on disk (`isStale` in src/tweets.ts),
+ * computed at read time from the blocks on disk (`isStale` in src/article-thread.ts),
  * not stored — a stored flag would go out of date exactly when it mattered.
  */
 export interface ThreadResponse {
-  thread: TweetThread;
+  thread: ArticleThread;
   stale: boolean;
   /**
    * The reader's profile has changed since this was written — a third fact,
@@ -2535,7 +2535,7 @@ export interface LibraryEntry {
    * parsing it, and Postgres knows a column is not null without fetching it.
    * A count would mean reading the artefact for every card on every load.
    */
-  has: { arc: boolean; tweets: boolean; glossary: boolean };
+  has: { arc: boolean; thread: boolean; glossary: boolean };
   /**
    * **`'minimal'` for a paper on the shelf with only its title, authors and
    * abstract read** — no blocks and no tree, so its `words`, `blocks`, `parts`
@@ -2997,7 +2997,7 @@ export type ShareLinkState =
  */
 export interface PublicArtefacts {
   arc: boolean;
-  tweets: boolean;
+  thread: boolean;
   glossary: boolean;
   ideas: boolean;
   quotes: boolean;
@@ -3751,7 +3751,7 @@ interface CommentFields {
 /**
  * One stage of the pipeline. Ordered by `STEP_ORDER` in src/step-order.ts.
  *
- * `tweets` and `glossary` are in that order but **not** in
+ * `thread` and `glossary` are in that order but **not** in
  * `DEFAULT_INGEST_STEPS` — they are steps you can ask for by name, not ones a
  * plain "add this URL" runs. Each costs model calls over the whole article and
  * each belongs to a page or a mode you have to go to. See
@@ -3782,7 +3782,7 @@ export type StepName =
      NOT in `DEFAULT_INGEST_STEPS`**, which is the whole of the change.
      docs/plans/260906a-labels-leave-the-blocking-hierarchy-step.md. */
   | "labels"
-  | "assets" | "arc" | "tweets" | "glossary"
+  | "assets" | "arc" | "thread" | "glossary"
   /* The lines worth keeping, in the article's own words — docs/project/quotes.md.
 
      **Which steps share a cached article is not written in this union.** These
@@ -5272,7 +5272,7 @@ export interface SearchRun {
   /**
    * Fingerprint of the blocks this run was answered against — `hashBlocks`,
    * src/source-hash.ts. The same field, the same function and the same word for
-   * it as `TweetThread` and `Glossary` carry.
+   * it as `ArticleThread` and `Glossary` carry.
    *
    * It is what lets the panel say the run is out of date. Without it a saved
    * search survives a re-extraction still presenting itself as an answer about
@@ -7613,7 +7613,7 @@ export type CrossrefsFound = CrossrefsResponse;
  * /api/<name>/:slug`: quiz, crossrefs and bibliography — the three every owner's
  * article view makes whichever mode is open — then, in plan 261006h, simple,
  * ideas, faq, timeline, debate, glossary and quotes, and in plan 261007n
- * tweets, relations, skim, sketch, illustrated and arc. The list is
+ * thread, relations, skim, sketch, illustrated and arc. The list is
  * src/store/artefact-not-made-yet.ts.
  *
  * "Not made yet" is the ordinary answer to all sixteen, and a browser prints

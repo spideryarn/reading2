@@ -66,7 +66,7 @@ import type {
   Quiz,
   Timeline,
   Tree,
-  TweetThread,
+  ArticleThread,
 } from "../types.js";
 import { isReceptionDocument, isUsableSimpleSummary } from "../types.js";
 import { isMatterDocument } from "../matter-shape.js";
@@ -103,7 +103,7 @@ export type ArtifactKind =
   | "labels"
   | "assets"
   | "arc"
-  | "tweets"
+  | "thread"
   | "glossary"
   | "ideas"
   | "quotes"
@@ -184,7 +184,7 @@ export interface ArtifactMap {
    */
   assets: Assets;
   arc: Arc;
-  tweets: TweetThread;
+  thread: ArticleThread;
   glossary: Glossary;
   ideas: Ideas;
   quotes: Quotes;
@@ -435,7 +435,7 @@ export const SHAPE: Record<ArtifactKind, ShapeCheck> = {
      fact from having no manifest at all (src/assets.ts). */
   assets: { field: "entries", ok: isArray },
   arc: { field: "entries", ok: isArray },
-  tweets: { field: "tweets", ok: isArray },
+  thread: { field: "posts", ok: isArray },
   glossary: { field: "entries", ok: isArray },
   ideas: { field: "ideas", ok: isArray },
   /* A `quotes` array. An EMPTY one is not usable, like the sketch below and
@@ -952,7 +952,7 @@ export interface StepStamp {
    *   current for ever.
    * - Every stage whose prompt reads the article hashes the blocks, the tree
    *   **and its own prompt head** — and there are two heads, so there are two
-   *   functions (src/source-hash.ts). `arc`, `tweets`, `glossary` and
+   *   functions (src/source-hash.ts). `arc`, `thread`, `glossary` and
    *   `quotes` send `articleText` and use `articleFingerprint`; `ideas` and
    *   `sketch` send `articleWithIds`, whose head also prints a `URL:` line and
    *   falls back to a synthetic title, and use `articleWithIdsFingerprint`.
@@ -1074,7 +1074,7 @@ export const STAMP_SOURCE: Record<StepName, ArtifactKind | null> = {
   labels: "labels",
   assets: "assets",
   arc: "arc",
-  tweets: "tweets",
+  thread: "thread",
   glossary: "glossary",
   ideas: "ideas",
   quotes: "quotes",
@@ -1145,7 +1145,7 @@ export const STAMP_SOURCE: Record<StepName, ArtifactKind | null> = {
  * The stamp fields as they are spelled inside the artefact itself.
  *
  * Stamped artefacts normally use the same three names — `sourceHash`,
- * `version`, `generator` — because they all grew out of src/tweets.ts. Simple
+ * `version`, `generator` — because they all grew out of src/article-thread.ts. Simple
  * is the deliberate exception: `version` is its stored-shape contract and
  * `promptVersion` is the prompt's provenance. Reading both spellings here is
  * what lets the pipeline store reject a contradiction without confusing those

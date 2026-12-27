@@ -29,7 +29,7 @@
  * cases 3 and 4 are the controls and stay green, which is right.
  *
  * - case 1 → `an awaiting publication did not queue exactly the structure job:
- *   expected [ [ 'labels' ], [ 'tweets' ], …(7) ] to deeply equal [ [ 'structure' ] ]`
+ *   expected [ [ 'labels' ], [ 'thread' ], …(7) ] to deeply equal [ [ 'structure' ] ]`
  * - case 7 → `expected [] to deeply equal [ 'queued', 'queued', 'queued', …(5) ]`
  *
  * The two clauses were not mutated one at a time.
@@ -78,7 +78,7 @@ const SLUG_RUBBLE = `${SLUG_PREFIX}%`;
 
 /** The main-mode jobs, written out again so the test does not read the code's list. */
 const MODES: StepName[][] = [
-  /* Not `tweets`, Summary's thread, since 2026-10-22: written when pressed (plan 261022b).
+  /* Not `thread`, Summary's thread, since 2026-10-22: written when pressed (plan 261022b).
      Not `ideas`, since 2026-10-29, nor inside Skim's job: opened, not imported (plan 261029c). */
   ["glossary"],
   ["quotes"],

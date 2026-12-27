@@ -167,8 +167,9 @@ export async function readCachedShelf(readerId: string | null): Promise<LibraryE
  * `null` means *paint nothing yet*, which is precisely where we were before.
  */
 export function shelfFromCachedBody(body: unknown): LibraryEntry[] | null {
-  if (!isRecord(body)) return null;
-  const { articles } = body;
+  const current = withRenamedFields(body);
+  if (!isRecord(current)) return null;
+  const { articles } = current;
   if (!Array.isArray(articles)) return null;
   if (!articles.every(isDrawableEntry)) return null;
   /* A saved response from before tags existed is valid, but from this boundary
@@ -182,6 +183,28 @@ export function shelfFromCachedBody(body: unknown): LibraryEntry[] | null {
     const { readBand: _band, ...rest } = saved;
     return { ...rest, tags: saved.tags ?? [] };
   }) as LibraryEntry[];
+}
+
+/**
+ * **A saved shelf in today's words**: `has.tweets`, the thread's flag until
+ * 2026-12-27, read as `has.thread` (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md,
+ * GPT Sol's F3). Without it every shelf saved before the rename fails
+ * `isDrawableEntry`, and the first visit after the deploy waits on a blank page.
+ *
+ * Asked wherever a saved shelf is read: `shelfFromCachedBody` above, and the
+ * offline answer (api.ts § `onlyWhatWeHave`'s caller). Never on a live answer.
+ */
+export function withRenamedFields(body: unknown): unknown {
+  if (!isRecord(body) || !Array.isArray(body.articles)) return body;
+  return {
+    ...body,
+    articles: body.articles.map((entry: unknown) => {
+      if (!isRecord(entry) || !isRecord(entry.has) || !("tweets" in entry.has)) return entry;
+      const { tweets, ...has } = entry.has;
+      return { ...entry, has: { thread: tweets, ...has } };
+    }),
+  };
 }
 
 /**
@@ -242,7 +265,7 @@ function isDrawableEntry(value: unknown): boolean {
     num(e.opens) &&
     isRecord(has) &&
     typeof has.arc === "boolean" &&
-    typeof has.tweets === "boolean" &&
+    typeof has.thread === "boolean" &&
     typeof has.glossary === "boolean" &&
     typeof e.sourceReusable === "boolean" &&
     maybe(e.byline, str) &&

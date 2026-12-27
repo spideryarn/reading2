@@ -85,7 +85,7 @@ vi.mock("../src/web/Dock.js", async (importOriginal) => ({
 }));
 
 const { useIdeas } = await import("../src/web/useIdeas.js");
-const { TweetsBand } = await import("../src/web/modes/summary/TweetsMode.js");
+const { ArticleThreadBand } = await import("../src/web/modes/summary/ArticleThreadMode.js");
 const { AddPage } = await import("../src/web/AddPage.js");
 const { jobEngine } = await import("../src/web/jobEngine.js");
 
@@ -167,7 +167,7 @@ beforeEach(() => {
       }
       /* No thread for this article yet — the ordinary 404, and the state the
          thread page's "Write the thread" button is pressed from. */
-      if (url.startsWith("/api/tweets/")) return new Response(null, { status: 404 });
+      if (url.startsWith("/api/thread/")) return new Response(null, { status: 404 });
       /* Nobody has asked for ideas on this article yet: the ordinary 404, and
          the state the button is pressed from. */
       return new Response(null, { status: 404 });
@@ -308,12 +308,12 @@ describe("the Thread view, whose page had its own copy of all this", () => {
    * hooks were fixed out of on 2026-08-28 and this one was not, because the
    * file held another session's uncommitted work that day.
    *
-   * Everything real runs: `useTweets`'s own `load`, the real `useJobs`, the real
+   * Everything real runs: `useArticleThread`'s own `load`, the real `useJobs`, the real
    * `apiFetch` and `readJson`. Only the dock is stubbed.
    */
   it("goes on saying what the server said after the next poll succeeds", async () => {
     await act(async () => {
-      root.render(createElement(TweetsBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
+      root.render(createElement(ArticleThreadBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
     });
     await settle();
     await answerPolls();
@@ -352,7 +352,7 @@ describe("the Thread view, whose page had its own copy of all this", () => {
   it("lets go of it the moment a run does start", async () => {
     /* The other half, on this surface too: durable must not mean stuck. */
     await act(async () => {
-      root.render(createElement(TweetsBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
+      root.render(createElement(ArticleThreadBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
     });
     await settle();
     await answerPolls();

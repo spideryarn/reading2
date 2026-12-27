@@ -155,7 +155,7 @@
  * docs/project/mode.md.
  *
  * `Thread` became `Tweets` in the same breath, matching the page's own name
- * (Tweets.tsx, `/read/<slug>/tweets`) and the route the button already pointed
+ * (`/read/<slug>/tweets`) and the route the button already pointed
  * at. The label was the only place the old word survived.
  */
 /* `useRef` and React's aliased `KeyboardEvent` both went with the mode
@@ -482,7 +482,7 @@ interface Props {
    * spelling is easy to reach for wrongly. `experimental.signedIn` comes from
    * the store, which knows the session, so it has one answer on every page. The
    * deleted prop was *optional visitor-copy input*, and `Metadata.tsx` and
-   * `Tweets.tsx` (then a page) mounted the bar without it — so any control drawn on it
+   * `ArticleThreadPanel.tsx` (then a page) mounted the bar without it — so any control drawn on it
    * vanished the moment an owner pressed Metadata, present on one page of their
    * own article and gone on the next. (GPT Sol, finding 2; Fable reached the
    * same conclusion independently.) If something here ever needs *is somebody
@@ -494,7 +494,7 @@ interface Props {
    * `signedIn` and the one every other piece of chrome keys on.
    *
    * Needed separately from `drawer` because the drawer's *shape* is not a
-   * reliable proxy for footing: the metadata page (and the tweets page until 2026-09-29) mounts the bar
+   * reliable proxy for footing: the metadata page (and the thread's page until 2026-09-29) mounts the bar
    * without one, and they exist for both readers. Inferring from its absence is
    * what left two of the three visitor pages saying "Your comments".
    */
@@ -641,7 +641,7 @@ interface Props {
  *
  * **Both of the features that list used to say we would never build are now
  * buttons in this bar**, and that is worth reading before writing a third
- * refusal anywhere. Tweet threads were "simply not what this is", written a
+ * refusal anywhere. Threads were "simply not what this is", written a
  * few hours before Greg asked for them. Chat was the stronger objection — its
  * own docs single it out as the one to be most suspicious of, and it sits
  * closest to our anti-goals (product-vision.md). Neither objection was waved away;
@@ -845,7 +845,7 @@ const MODES_UI = [
     mode: "summary",
     group: "shape",
   },
-  /* Tweets stood here from 2026-09-29 to 2026-10-03, with `ListOrdered`. The
+  /* The thread stood here, as Tweets, from 2026-09-29 to 2026-10-03, with `ListOrdered`. The
      thread is Summary's Thread view now, one button fewer on the bar — Greg:
      *"I would like to have fewer modes"* (spya-thpsnd,
      docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md). */
@@ -858,7 +858,7 @@ const MODES_UI = [
      the plan first put it and Greg had not yet placed it by hand.
 
      `Route`, used nowhere else — a path with stops on it, which is the mode.
-     Not `ListOrdered`, which was the Tweets mode's numbered thread.
+     Not `ListOrdered`, which was the numbered thread's, when it was a mode.
      docs/plans/260928a-trajectory-mode-skim-a-paper-at-increasing-depth.md § 5c.
 
      **In the shape run, straight after Summary, since 2026-10-08** — Greg: *"move the
@@ -1148,7 +1148,7 @@ function ModeIcon({ mode }: { mode: Mode }) {
  * exactly one button must be checked, so `?mode=timeline` with the switch off
  * and no Timeline button would leave a group announcing *one of these* with
  * none of them on — and the reader stranded in a mode with no way back that the
- * bar could show them. It holds on the links arm too (the metadata page; tweets too until 2026-09-29),
+ * bar could show them. It holds on the links arm too (the metadata page; the thread's page too until 2026-09-29),
  * which is where a first draft of the plan stopped short: `carriedSearch`
  * strips only `?panel=`, so `?mode=` is still in the string those links are
  * built from, and the bar there can read it back. GPT Sol, finding 9.
@@ -2776,7 +2776,7 @@ const TITLES: Record<Panel, { own: string; visitor: string }> = {
 /**
  * **The buttons in this bar that are not modes**, and the two sentences
  * each of them says on hover. Three of them since Help joined on 2026-10-02 —
- * Comments, Metadata, Help — after a spell at two when Tweets became a mode.
+ * Comments, Metadata, Help — after a spell at two when the thread became a mode.
  * Help was a visitor's only from 2026-10-04 to 2026-10-07, and is on every bar
  * again (`DockHelp`).
  *
@@ -2800,7 +2800,7 @@ const TITLES: Record<Panel, { own: string; visitor: string }> = {
  * button on the metadata page, and either of those seen by a
  * **visitor** rather than the owner. So *"pressing this writes the thread"* is
  * false for a visitor — the thread page writes only for the owner, and only
- * when there is none and this page load has not already tried (Tweets.tsx §
+ * when there is none and this page load has not already tried (ArticleThreadPanel.tsx §
  * `useAutoRunOnArrival`). The artefact-shaped sentence carries the same
  * fact and is true wherever it is drawn. The rule and the twelve wrong drafts
  * that produced it: src/mode-catalog.ts § `how`, and
@@ -4088,7 +4088,7 @@ function DockCommandBar({
   experimental: CommandBarExperimental;
   diagram: DiagramKind;
   /**
-   * **Which article the bar's Metadata row (and, until 2026-09-29, Tweets row) is about**, since
+   * **Which article the bar's Metadata row (and, until 2026-09-29, the thread's row) is about**, since
    * 2026-09-08 — the same `slug` and carried `search` the Dock's own links to
    * those two pages are built from, handed over rather than recomputed.
    */
@@ -4208,7 +4208,7 @@ function DockLink({
    *
    * This was a union — `{kind:"card"}` or `{kind:"title"}` — for one day. The
    * `title` arm was a **debt marked in the type** rather than a choice, and it
-   * named its own three callers: Comments, Tweets and Metadata, the buttons in
+   * named its own three callers: Comments, the thread and Metadata, the buttons in
    * this bar that are not modes. They took cards on 2026-09-07 (`NOT_A_MODE`
    * above) and the arm went with them, because a discriminant with nothing on
    * one side of it is a shape the next author has to read before finding out it

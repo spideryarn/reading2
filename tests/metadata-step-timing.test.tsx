@@ -270,7 +270,7 @@ describe("tookFor", () => {
  *
  * **`howLong` is shared with the Thread view** (`src/web/relative-time.ts`),
  * which had its own copy until 2026-09-08 — these are the cases the merge
- * added, and `tests/tweets-page.test.ts` still holds that page's own, which the
+ * added, and `tests/article-thread-page.test.ts` still holds that page's own, which the
  * merged version passes unchanged.
  */
 describe("howLong", () => {

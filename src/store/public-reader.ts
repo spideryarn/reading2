@@ -92,7 +92,7 @@ import { publicArticle, publicAuthorNames } from "../public/dto.js";
  * What a public reader can be asked for.
  *
  * **Two methods, and only one of them is a route.** Sol's answer 5 sketched six
- * — tweets, glossary and ideas as well — and those became slice 1b of
+ * — thread, glossary and ideas as well — and those became slice 1b of
  * docs/plans/260827ai-public-read-only-access.md, which carried them on the
  * article payload rather than as endpoints of their own. Declaring methods
  * nothing implements would be shapes nobody has checked against a real row,
@@ -373,7 +373,7 @@ const PUBLIC_PROJECTIONS = {
      *
      * They are JSONB columns on `article_revisions` — the row this query is
      * already fetching — so a visitor gets the glossary, the ideas, the quotes
-     * and the tweet thread for no extra query and no extra round trip.
+     * and the thread for no extra query and no extra round trip.
      * That is the whole of what Greg's "no new endpoints" decision buys, and it
      * is why there is no `PublicArtefactReader` beside this one.
      *
@@ -394,7 +394,7 @@ const PUBLIC_PROJECTIONS = {
     glossary: articleRevisions.glossary,
     ideas: articleRevisions.ideas,
     quotes: articleRevisions.quotes,
-    tweets: articleRevisions.tweets,
+    thread: articleRevisions.thread,
     /* **The sixth, and it is on the same row** — `article_revisions.timeline`
        is a `jsonb` column like the four above it, so a visitor gets the
        timeline for no extra query either.
@@ -1059,7 +1059,7 @@ export const pgPublicReader: PublicArticleReader = {
         },
         ideas: found.revision.ideas,
         quotes: found.revision.quotes,
-        tweets: found.revision.tweets,
+        thread: found.revision.thread,
         timeline: found.revision.timeline,
         skim: found.revision.skim,
         faq: found.revision.faq,

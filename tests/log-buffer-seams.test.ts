@@ -4,7 +4,7 @@
  *
  * The plan's first version said three seams saw every failure. They did not:
  * `src/web/upload.ts` is an `XMLHttpRequest` and never touches `apiFetch`,
- * `Tweets.tsx` catches its own failure, `leavingFetch` has its own path, and
+ * `ArticleThreadPanel.tsx` catches its own failure, `leavingFetch` has its own path, and
  * "recent API calls" needs the successes too. A buffer wired to three of seven
  * seams looks exactly like a buffer wired to all of them, right up until
  * somebody reads a report with nothing in it.

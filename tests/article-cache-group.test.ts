@@ -22,28 +22,28 @@ import type { StepName } from "../src/types.js";
 
 describe("the article cache group", () => {
   it("separates equal-effort, equal-renderer stages when their schemas differ", () => {
-    expect(STAGE_EFFORT.tweets).toBe(STAGE_EFFORT.ideas);
-    expect(ARTICLE_RENDERER.tweets).toBe(ARTICLE_RENDERER.ideas);
-    expect(ARTICLE_OUTPUT_FORMAT.tweets).not.toBeNull();
+    expect(STAGE_EFFORT.thread).toBe(STAGE_EFFORT.ideas);
+    expect(ARTICLE_RENDERER.thread).toBe(ARTICLE_RENDERER.ideas);
+    expect(ARTICLE_OUTPUT_FORMAT.thread).not.toBeNull();
     expect(ARTICLE_OUTPUT_FORMAT.ideas).not.toBeNull();
-    expect(ARTICLE_OUTPUT_FORMAT.tweets).not.toEqual(ARTICLE_OUTPUT_FORMAT.ideas);
-    expect(sharesArticleCache("tweets", ["ideas"])).toBe(false);
-    expect(sharesArticleCache("ideas", ["tweets"])).toBe(false);
+    expect(ARTICLE_OUTPUT_FORMAT.thread).not.toEqual(ARTICLE_OUTPUT_FORMAT.ideas);
+    expect(sharesArticleCache("thread", ["ideas"])).toBe(false);
+    expect(sharesArticleCache("ideas", ["thread"])).toBe(false);
   });
 
   it("does not share when effort and renderer match but the schemas differ", () => {
-    expect(ARTICLE_OUTPUT_FORMAT.tweets).not.toEqual(ARTICLE_OUTPUT_FORMAT.faq);
-    expect(sharesArticleCache("faq", ["tweets"])).toBe(false);
+    expect(ARTICLE_OUTPUT_FORMAT.thread).not.toEqual(ARTICLE_OUTPUT_FORMAT.faq);
+    expect(sharesArticleCache("faq", ["thread"])).toBe(false);
   });
 
-  it("no longer puts arc and tweets together, though they still think at the same effort", () => {
+  it("no longer puts arc and thread together, though they still think at the same effort", () => {
     /* They were this file's canonical pair until `tweets/5`, when each post
-       started naming its source blocks and tweets moved to the `ids` renderer.
+       started naming its source blocks and the thread moved to the `ids` renderer.
        Same effort, different bytes: arc now has no partner at all.
        docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md. */
-    expect(STAGE_EFFORT.arc).toBe(STAGE_EFFORT.tweets);
-    expect(sharesArticleCache("arc", ["tweets"])).toBe(false);
-    expect(sharesArticleCache("tweets", ["arc"])).toBe(false);
+    expect(STAGE_EFFORT.arc).toBe(STAGE_EFFORT.thread);
+    expect(sharesArticleCache("arc", ["thread"])).toBe(false);
+    expect(sharesArticleCache("thread", ["arc"])).toBe(false);
   });
 
   it("separates two text stages when their schemas differ", () => {
@@ -66,7 +66,7 @@ describe("the article cache group", () => {
        docs/research/260826b-prompt-caching-anthropic.md. */
     expect(STAGE_EFFORT.glossary).not.toBe(STAGE_EFFORT.arc);
     expect(sharesArticleCache("arc", ["glossary"])).toBe(false);
-    expect(sharesArticleCache("glossary", ["arc", "tweets"])).toBe(false);
+    expect(sharesArticleCache("glossary", ["arc", "thread"])).toBe(false);
   });
 
   it("keeps ideas away from arc even though its effort MATCHES", () => {
@@ -75,7 +75,7 @@ describe("the article cache group", () => {
        says the two share — and they cannot. `ideas` answers with block ids, so
        it sends `articleWithIds` where arc sends `articleText`; the two
        renderings of one article agree on the head and on nothing after it.
-       (It was first written about arc *and* tweets; tweets has since crossed
+       (It was first written about arc *and* thread; thread has since crossed
        over to the ids side, which is the same rule seen from the other end.)
 
        What that would have cost is not an error: it is `arc` marking the
@@ -136,7 +136,7 @@ describe("the article cache group", () => {
 
   it("treats a stage that does not read the article as sharing nothing", () => {
     for (const step of ["fetch", "extract", "blocks", "structure", "summary"] as StepName[]) {
-      expect(sharesArticleCache(step, ["arc", "tweets", "glossary", "ideas"])).toBe(false);
+      expect(sharesArticleCache(step, ["arc", "thread", "glossary", "ideas"])).toBe(false);
       expect(sharesArticleCache("arc", [step])).toBe(false);
     }
   });
@@ -183,7 +183,7 @@ describe("the article cache group", () => {
   it("marks none of the former three-mode group once their schemas differ", () => {
     /* Same `ids` rendering and `high` effort are no longer sufficient: every
        format is different, so no request should pay to mark its article. */
-    const job: StepName[] = ["tweets", "timeline", "quiz"];
+    const job: StepName[] = ["thread", "timeline", "quiz"];
     for (let i = 0; i < job.length; i++) {
       expect(cacheArticleForStep(job, i), `${job[i]} at ${i}`).toBe(false);
     }
@@ -194,9 +194,9 @@ describe("the article cache group", () => {
        bridge if any cache-key dimension is ignored. */
     expect(cacheArticleForStep(["arc", "glossary"], 0)).toBe(false);
     expect(cacheArticleForStep(["arc", "glossary"], 1)).toBe(false);
-    expect(cacheArticleForStep(["tweets", "glossary", "timeline"], 1)).toBe(false);
-    expect(cacheArticleForStep(["tweets", "glossary", "timeline"], 0)).toBe(false);
-    expect(cacheArticleForStep(["tweets", "glossary", "timeline"], 2)).toBe(false);
+    expect(cacheArticleForStep(["thread", "glossary", "timeline"], 1)).toBe(false);
+    expect(cacheArticleForStep(["thread", "glossary", "timeline"], 0)).toBe(false);
+    expect(cacheArticleForStep(["thread", "glossary", "timeline"], 2)).toBe(false);
   });
 
   it("filters by position, so a repeated step would not be filtered away with itself", () => {
@@ -230,13 +230,13 @@ describe("the article cache group", () => {
 
        Here even the plan cannot justify a marker: the formats differ, so no
        read is possible whether both calls run or not. */
-    expect(cacheArticleForStep(["tweets", "faq"], 0)).toBe(false);
-    expect(cacheArticleForStep(["tweets", "faq"], 1)).toBe(false);
+    expect(cacheArticleForStep(["thread", "faq"], 0)).toBe(false);
+    expect(cacheArticleForStep(["thread", "faq"], 1)).toBe(false);
   });
 
   it("does not mark a prefix during an ordinary ingest, where nothing reads it", () => {
     /* The whole point of the flag. `DEFAULT_INGEST_STEPS` ends at `assets` and
-       holds no article stage at all — arc, tweets and glossary are things a
+       holds no article stage at all — arc, thread and glossary are things a
        reader asks for later — so an ingest that marked the article would pay
        1.25x for an entry that expires unread.
 
@@ -254,7 +254,7 @@ describe("the article cache group", () => {
   });
 
   it("does not mark the former group when a job schedules both stages", () => {
-    const job: StepName[] = ["tweets", "faq"];
+    const job: StepName[] = ["thread", "faq"];
     expect(cacheArticleForStep(job, 0)).toBe(false);
     expect(cacheArticleForStep(job, 1)).toBe(false);
   });

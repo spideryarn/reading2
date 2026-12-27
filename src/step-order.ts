@@ -33,7 +33,7 @@ import type { StepName } from "./types.js";
  * decides which names the API will accept at all.
  *
  * It used to do a third — being the default for a job that named no steps — and
- * that is `DEFAULT_INGEST_STEPS` now, because `tweets` was the first step that
+ * that is `DEFAULT_INGEST_STEPS` now, because `thread` was the first step that
  * belongs in the order and not in the default. `glossary` is the second, and
  * the pair of them is what turned that from an exception into the shape of the
  * list: everything up to `arc` makes the article readable, and everything after
@@ -87,7 +87,7 @@ export const STEP_ORDER = [
      docs/plans/260829b-hosting-the-articles-images.md#the-step. */
   "assets",
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   /* **No two steps in this list share a cached article today, so no position
      here is about the prompt cache.** From here to `simple` the comments used
@@ -241,7 +241,9 @@ export const STEP_ORDER = [
  * `trajectory` was Skim's step until 2026-10-01 (plan 261001r); `hierarchy` was
  * Structure's until 2026-10-02 (plan 261002b); `citations` was Bibliography's,
  * `debate` Reception's and `debate-claims` Claims' until 2026-10-09 (plan
- * 261009w). The ledger also renames jobs, so
+ * 261009w); `tweets` was the thread's until 2026-12-27 (plan 261227e, also by
+ * expand and contract: `workKeyFor` in src/store/jobs.ts still hashes the old
+ * word). The ledger also renames jobs, so
  * `currentLedgerName` below reads this table together with `RETIRED_JOBS`.
  *
  * **Plan 261009w's three stay after its contract** (plan 261227b): the ledger's
@@ -255,6 +257,7 @@ export const RETIRED_STEPS: Readonly<Record<string, StepName>> = {
   citations: "bibliography",
   debate: "reception",
   "debate-claims": "sources-claims",
+  tweets: "thread",
 };
 
 /** A retired step name's successor, or the name as it came. */

@@ -17,7 +17,7 @@ build Greg was on contains it. What it covers is a **press**:
   `armActivationForTweets`);
 - the command bar's Tweets row arms the same token on Enter
   ([CommandBar.tsx](../../src/web/CommandBar.tsx));
-- [Tweets.tsx](../../src/web/Tweets.tsx) calls `useAutoRun(slug, "tweets", …)`, which spends the
+- [Tweets.tsx](../../src/web/ArticleThreadPanel.tsx) calls `useAutoRun(slug, "tweets", …)`, which spends the
   token once the thread GET says there is nothing, capped at one automatic attempt per
   `(slug, target)` per tab session by `jobEngine.beginAutoAttempt`.
 
@@ -118,7 +118,7 @@ Tweets.tsx and re-arming two links; the note says so.
 ## The implementation — fewer parts than before
 
 A mount *is* the intent now, so the activation token carries nothing for this page. In
-[Tweets.tsx](../../src/web/Tweets.tsx) the `useAutoRun` call becomes `useAutoRunOnArrival`, a
+[Tweets.tsx](../../src/web/ArticleThreadPanel.tsx) the `useAutoRun` call becomes `useAutoRunOnArrival`, a
 second, smaller export beside it in [useAutoRun.ts](../../src/web/useAutoRun.ts) — beside rather
 than inline, because that file's point is that the rules about spending live in one place:
 

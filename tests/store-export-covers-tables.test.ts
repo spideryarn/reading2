@@ -865,7 +865,9 @@ const COLUMNS_LEFT_OUT: Record<BundledTable, Readonly<Record<string, string>>> =
     assets: "Written whole as content/assets.json, the image manifest.",
     tree: "Written whole as augmentations/tree.json.",
     arc: "Written whole as augmentations/arc.json.",
-    tweets: "Written whole as augmentations/tweets.json.",
+    thread: "Written whole as augmentations/thread.json.",
+    legacyTweets:
+      "The thread's column before plan 261227e, kept equal to `thread` by a trigger until the contract drops it.",
     glossary: "Written whole as augmentations/glossary.json.",
     ideas: "Written whole as augmentations/ideas.json.",
     quotes: "Written whole as augmentations/quotes.json.",

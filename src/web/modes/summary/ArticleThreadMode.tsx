@@ -16,18 +16,18 @@
 
 import type { ReactNode } from "react";
 import type { Article, BlockId } from "../../../types.js";
-import type { PublicTweets } from "../../../public-types.js";
+import type { PublicArticleThread } from "../../../public-types.js";
 import { useRenderCount } from "../../perf.js";
-import { useTweets } from "../../useTweets.js";
-import { TweetsPanel } from "../../Tweets.js";
+import { useArticleThread } from "../../useArticleThread.js";
+import { ArticleThreadPanel } from "../../ArticleThreadPanel.js";
 
 /**
  * The thread, and the fetch and job that belong to it — a component of its own
- * because `useTweets` fetches on mount and `useAutoRun`'s owner must die with
- * the band. `useRenderCount("TweetsBand")` is the throw site
+ * because `useArticleThread` fetches on mount and `useAutoRun`'s owner must die with
+ * the band. `useRenderCount("ArticleThreadBand")` is the throw site
  * tests/a-broken-mode-leaves-the-article-readable.test.tsx § WITNESS uses.
  */
-export function TweetsBand({
+export function ArticleThreadBand({
   slug,
   article,
   onJump,
@@ -36,13 +36,13 @@ export function TweetsBand({
   slug: string;
   article: Article;
   onJump(id: BlockId): void;
-  /** Summary's Brief | Fuller | Thread row, drawn above the thread (Tweets.tsx § `controls`). */
+  /** Summary's Brief | Fuller | Thread row, drawn above the thread (ArticleThreadPanel.tsx § `controls`). */
   controls?: ReactNode;
 }) {
-  useRenderCount("TweetsBand");
-  const owner = useTweets(slug);
+  useRenderCount("ArticleThreadBand");
+  const owner = useArticleThread(slug);
   return (
-    <TweetsPanel
+    <ArticleThreadPanel
       access={{ kind: "owner", owner }}
       article={article}
       slug={slug}
@@ -54,10 +54,10 @@ export function TweetsBand({
 
 /**
  * **The same panel, for somebody who does not own the article.** The thread came
- * in the page's own payload: no `useTweets`, so no read of `/api/tweets/:slug`,
+ * in the page's own payload: no `useArticleThread`, so no read of `/api/thread/:slug`,
  * no `useAutoRun` and no job.
  */
-export function VisitorTweetsBand({
+export function VisitorArticleThreadBand({
   slug,
   thread,
   article,
@@ -65,14 +65,14 @@ export function VisitorTweetsBand({
   controls,
 }: {
   slug: string;
-  thread: PublicTweets;
+  thread: PublicArticleThread;
   article: Article;
   onJump(id: BlockId): void;
   controls?: ReactNode;
 }) {
-  useRenderCount("VisitorTweetsBand");
+  useRenderCount("VisitorArticleThreadBand");
   return (
-    <TweetsPanel
+    <ArticleThreadPanel
       access={{ kind: "visitor", thread }}
       article={article}
       slug={slug}

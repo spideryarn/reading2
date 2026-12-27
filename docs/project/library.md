@@ -96,7 +96,7 @@ active. `EnqueueTicket` in [`src/store/jobs.ts`](../../src/store/jobs.ts) has bo
 flight* holds the article row open so each race happens on purpose rather than by luck.
 
 The last two arrived together, and they are one
-route with two views rather than two routes (three until 2026-09-29, when the tweets page became a mode, and since 2026-10-03 Summary's Thread view): same article, same fetch, same bottom bar, so
+route with two views rather than two routes (three until 2026-09-29, when the thread's page became a mode, and since 2026-10-03 Summary's Thread view): same article, same fetch, same bottom bar, so
 `Route` carries a `view` and `ArticlePage` branches on it
 ([`article/ArticlePage.tsx`](../../src/web/article/ArticlePage.tsx)). The article payload is fetched
 above that branch, so stepping

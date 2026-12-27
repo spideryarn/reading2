@@ -14,6 +14,7 @@ import path from "node:path";
 const FORMER_NAMES = new Map([
   ["learn", "remember"],
   ["bibliography", "citations"],
+  ["thread", "tweets"],
 ]);
 
 /**

@@ -3,7 +3,7 @@
  * **A read that has finished is not `loading`, whatever an earlier read said.**
  *
  * After a clean 404, a failed recheck and then a failed *Try again* left
- * `useTweets` on `loading` beside the failure's sentence: the catch kept the
+ * `useArticleThread` on `loading` beside the failure's sentence: the catch kept the
  * view because an earlier read had answered, and `retryRead` had moved to
  * `loading` because nothing was loaded — both true after a 404.
  * docs/postmortems/261004f-a-previous-404-cannot-settle-the-next-failed-retry.md.
@@ -12,7 +12,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { THREAD_RECHECK_FAILED } from "../src/messages.js";
-import type { UseTweets } from "../src/web/useTweets.js";
+import type { UseArticleThread } from "../src/web/useArticleThread.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -35,11 +35,11 @@ vi.mock("../src/web/lib/api.js", () => ({
   readJson: async (res: Response) => res.json(),
 }));
 
-const { useTweets } = await import("../src/web/useTweets.js");
+const { useArticleThread } = await import("../src/web/useArticleThread.js");
 
-let view: UseTweets;
+let view: UseArticleThread;
 function Probe() {
-  view = useTweets("a-piece");
+  view = useArticleThread("a-piece");
   return null;
 }
 let host: HTMLDivElement;
@@ -86,7 +86,7 @@ it("still shows loading while that retry is in the air, and takes a thread if it
   });
   expect(view.status).toBe("loading");
   await act(async () => {
-    land(Response.json({ thread: { tweets: [], limit: 280, generatedAt: "2026-10-04T09:00:00.000Z" }, stale: false, profileChanged: false }));
+    land(Response.json({ thread: { posts: [], limit: 280, generatedAt: "2026-10-04T09:00:00.000Z" }, stale: false, profileChanged: false }));
     await retry;
   });
   expect(view.status).toBe("ready");

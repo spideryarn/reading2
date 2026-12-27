@@ -152,8 +152,8 @@ export interface UseJobs {
    *
    * `add` cannot do this: it posts `{ url }`, which means *the default ingest
    * steps*, and it throws the response away. The thread page needs both halves
-   * — `{ slug, steps: ["tweets"] }`, and the id that comes back — so this is
-   * `add`'s sibling rather than a flag on it. See src/web/Tweets.tsx.
+   * — `{ slug, steps: ["thread"] }`, and the id that comes back — so this is
+   * `add`'s sibling rather than a flag on it. See src/web/ArticleThreadPanel.tsx.
    *
    * Null on failure, with the reason in `error`: the caller has nothing useful
    * to do with the exception, and every other action here already reports that

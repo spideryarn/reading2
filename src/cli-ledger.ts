@@ -82,7 +82,7 @@ import { costStore } from "./store/ai-calls.js";
  * cost of keeping it is one memoised call.
  *
  * **There is one of them now, and there were eight.** The seven article-reading
- * stage CLIs — `arc`, `tweets`, `glossary`, `ideas`, `quotes`, `timeline`,
+ * stage CLIs — `arc`, `thread`, `glossary`, `ideas`, `quotes`, `timeline`,
  * `quiz` — were deleted on 2026-09-01: re-running one stage against one article
  * is a job (`{ slug, steps, force }`), and a second way to do it was a second
  * thing to keep in step. docs/plans/260831b-finish-the-database-move.md §

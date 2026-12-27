@@ -86,7 +86,7 @@ import { scratchArticleInPg, type ScratchArticle } from "./helpers/scratch-artic
 
 loadEnvLocal();
 
-/** The article the comment cases hang off, and the one the tweets route 404s on. */
+/** The article the comment cases hang off, and the one the thread route 404s on. */
 const SLUG = "test-routes-fixture";
 /** The shelf routes' own article, so their writes cannot reach anybody else's. */
 const SHELF = "test-routes-shelf";
@@ -120,7 +120,7 @@ const { adminStore, commentStore, readerStore, searchStore, shelfStore } = await
 /**
  * The five articles, seeded once.
  *
- * **`SLUG` has its `tweets.json` taken out on the way in**, which the tweets
+ * **`SLUG` has its `thread.json` taken out on the way in**, which the thread
  * block below depends on and which is the trap
  * docs/plans/260903f-… § *The seeder ships the artefact your oracle asserts*
  * names: `scratchArticleInPg` clones `writes`, and `writes` has a thread. Its
@@ -165,13 +165,13 @@ beforeAll(async () => {
     mutate: async (dir) => {
       const { rm } = await import("node:fs/promises");
       const { join } = await import("node:path");
-      await rm(join(dir, "tweets.json"), { force: true });
+      await rm(join(dir, "thread.json"), { force: true });
     },
   });
   expect(fixture.copied).toContain("blocks");
   /* The point of the `mutate` above, asserted rather than assumed: a step list
-     that still carried `tweets` would make the 404 case below a lie. */
-  expect(fixture.copied).not.toContain("tweets");
+     that still carried `thread` would make the 404 case below a lie. */
+  expect(fixture.copied).not.toContain("thread");
   shelfArticle = await scratchArticleInPg(SHELF, { ownerId: TEST_OWNER });
   purposeArticle = await scratchArticleInPg(PURPOSE_SLUG, { ownerId: TEST_OWNER });
   searchArticle = await scratchArticleInPg(SEARCH_SLUG, { ownerId: TEST_OWNER });
@@ -1159,7 +1159,7 @@ describe("the library route, continued", () => {
  *    the same way. **5 failed of 127** — every case in this block bar *still
  *    serves an ordinary slug*, plus *refuses a slug that is not a slug* in the
  *    shelf block and *refuses a slug that could climb out of data/* in the
- *    tweets one. All five `expected 404 to be 400`.
+ *    thread one. All five `expected 404 to be 400`.
  *
  * **So this block proves that *some* guard refuses, and cannot say which.** The
  * three are belt and braces over each other — `src/api.ts`'s own comment says
@@ -1184,7 +1184,7 @@ describe("a slug that is not a slug", () => {
     const cases: [string, string][] = [
       ["GET", `/api/article/${TRAVERSAL}`],
       ["GET", `/api/metadata/${TRAVERSAL}`],
-      ["GET", `/api/tweets/${TRAVERSAL}`],
+      ["GET", `/api/thread/${TRAVERSAL}`],
       ["GET", `/api/comments/${TRAVERSAL}`],
       ["DELETE", `/api/comments/${TRAVERSAL}/spya-k3m9qt`],
     ];
@@ -1725,27 +1725,27 @@ describe("making a comment costs nothing", () => {
 });
 
 /**
- * The tweets route — reads only. Writing a thread is a job, not a request, so
+ * The thread route — reads only. Writing a thread is a job, not a request, so
  * there is no POST here to test and nothing in this file can reach a model.
  *
  * **This block is the one that met the seeder trap head-on.** It asks for a 404
  * from an article that has no thread, and the corpus article `scratchArticleInPg`
- * clones — `writes` — ships a `tweets.json`. The fixture's `mutate` deletes it
- * on the way in and `beforeAll` asserts the `tweets` step was not copied, so the
+ * clones — `writes` — ships a `thread.json`. The fixture's `mutate` deletes it
+ * on the way in and `beforeAll` asserts the `thread` step was not copied, so the
  * 404 is about the article rather than about a step that quietly did nothing.
  * Read the other way round, that is the trap
  * docs/plans/260903f-… names: *the seeder ships the artefact your oracle asserts*.
  *
- * **Mutation.** `src/store/pg.ts` § `loadTweets`, its
- * `const thread = found.revision.tweets as TweetThread | null` replaced by
+ * **Mutation.** `src/store/pg.ts` § `loadArticleThread`, its
+ * `const thread = found.revision.thread as ArticleThread | null` replaced by
  * `null` — the read that has stopped reading. **1 failed of 129**, watched
  * 2026-09-04: *hands back the thread of an article that has one*, `expected 404
  * to be 200`. The two 404 cases stayed green under it, which is the point.
  *
  * **B2 waived a mutation here, and the argument does not hold.** It said the
- * block's only store call was `loadTweets` answering *"nothing here"*, which is
+ * block's only store call was `loadArticleThread` answering *"nothing here"*, which is
  * what every plausible break of it also answers. But only `SLUG` had its
- * `tweets.json` taken out on the way in: the other four `scratchArticleInPg`
+ * `thread.json` taken out on the way in: the other four `scratchArticleInPg`
  * articles kept theirs, so a read that lost track of *which* article — or which
  * revision — it was asked about answers with **another article's thread**, which
  * is not "nothing here". GPT Sol, reviewing B2, 2026-09-04. The positive case
@@ -1759,38 +1759,38 @@ describe("making a comment costs nothing", () => {
  * invisible here, and what the pair above can see is only a read that lost the
  * slug badly enough to answer for the article that has none. And to `stale`:
  * its type is asserted and its value is not, so the fingerprint arithmetic
- * (`tweetsStale`, the tree and the metadata head) is `tests/store-parity.test.ts`'s
+ * (`articleThreadStale`, the tree and the metadata head) is `tests/store-parity.test.ts`'s
  * to speak for.
  */
-describe("the tweets route", () => {
+describe("the thread route", () => {
 
   it("refuses a slug that could climb out of data/", async () => {
     // Not theoretical: `part()` percent-decodes, so `%2E%2E%2F` arrives as
-    // `../` and `path.join` is happy to follow it. `loadTweets` calls `isSlug`
+    // `../` and `path.join` is happy to follow it. `loadArticleThread` calls `isSlug`
     // before it touches the filesystem — docs/project/ingest-queue.md#the-one-security-check.
-    const r = await call("GET", `/api/tweets/${encodeURIComponent("../../../../etc")}`);
+    const r = await call("GET", `/api/thread/${encodeURIComponent("../../../../etc")}`);
     expect(r.status).toBe(400);
     expect(r.body.error).toMatch(/Not a slug/);
   });
 
   it("says there is no thread yet, and how to ask for one", async () => {
-    // The fixture's `tweets` step was deliberately not copied (see the block
+    // The fixture's `thread` step was deliberately not copied (see the block
     // header), so this is a real article with no thread on it. 404 here is the
     // ordinary case, not a fault, so the message has to be actionable rather
     // than apologetic.
-    const r = await call("GET", `/api/tweets/${SLUG}`);
+    const r = await call("GET", `/api/thread/${SLUG}`);
     expect(r.status).toBe(404);
-    expect(r.body.error).toMatch(/steps.*tweets/);
+    expect(r.body.error).toMatch(/steps.*thread/);
   });
 
   it("hands back the thread of an article that has one", async () => {
     /* **The positive half, and the block had none until B3.**
 
-       Without it the block's whole claim was two 404s, and a `loadTweets` that
+       Without it the block's whole claim was two 404s, and a `loadArticleThread` that
        had stopped reading anything at all would answer both of them correctly —
        "nothing here" is what a broken read says too. B2 waived a mutation on
        exactly that reasoning; the reasoning does not hold, because only `SLUG`
-       had its `tweets.json` taken out on the way in. The other four
+       had its `thread.json` taken out on the way in. The other four
        `scratchArticleInPg` articles kept theirs, so a read that lost track of
        *which* article it was asked about would hand this thread back for `SLUG`
        as well — which is not "nothing here", and which the pair of cases can now
@@ -1799,15 +1799,15 @@ describe("the tweets route", () => {
 
        `SHELF` rather than a sixth fixture: the shelf block writes opens on it
        and nothing writes its artefacts, so its thread is the corpus's own. */
-    const r = await call("GET", `/api/tweets/${SHELF}`);
+    const r = await call("GET", `/api/thread/${SHELF}`);
     expect(r.status).toBe(200);
     const body = r.body as unknown as {
-      thread?: { tweets?: { text: string }[] };
+      thread?: { posts?: { text: string }[] };
       stale?: unknown;
       profileChanged?: unknown;
     };
-    expect(body.thread?.tweets?.length).toBeGreaterThan(0);
-    expect(typeof body.thread?.tweets?.[0]?.text).toBe("string");
+    expect(body.thread?.posts?.length).toBeGreaterThan(0);
+    expect(typeof body.thread?.posts?.[0]?.text).toBe("string");
     /* Both flags present and boolean. A read that answered with the thread
        alone would leave the panel unable to say *the article has moved under
        this* — and a missing field reads as `false`, which is the reassuring
@@ -1822,7 +1822,7 @@ describe("the tweets route", () => {
     //
     // 404 rather than a fall-through, as above — the assertion that matters is
     // that no thread came back.
-    const r = await call("POST", `/api/tweets/${SLUG}`);
+    const r = await call("POST", `/api/thread/${SLUG}`);
     expect(r.status).toBe(404);
     expect(r.body).not.toHaveProperty("thread");
   });

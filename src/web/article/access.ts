@@ -124,7 +124,7 @@ type ArticleAccess =
        */
       crossrefs: readonly Crossref[] | null;
       /**
-       * **The glossary, the summaries, the ideas and the tweet thread**, as
+       * **The glossary, the summaries, the ideas and the thread**, as
        * they arrived — inside the same payload as the prose.
        *
        * A separate field rather than left on the article because the reading

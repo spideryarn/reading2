@@ -89,7 +89,7 @@ function release(): void {
    under the switch has something in all three of its lists. */
 const AVAILABLE: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: true,
   ideas: false,
   quotes: true,

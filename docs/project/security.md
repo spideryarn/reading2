@@ -626,7 +626,7 @@ and the store-level check is what stops the hole reopening the next time one of 
 called from somewhere that is not a route — which already happens, in `answer()`.
 
 Affected and now closed: `/api/article/:slug`, `/api/metadata/:slug`, `/api/comments/:slug` (GET,
-POST, DELETE). `/api/tweets/:slug` was guarded when it was written.
+POST, DELETE). `/api/thread/:slug` was guarded when it was written.
 
 ### The knowledge was already in the codebase
 
@@ -818,7 +818,7 @@ The two above are the content and the URL. There is now a third, and it is quiet
 not feel like input: **strings a language model produced, rendered as markup.**
 
 Everything the model writes in this app is rendered as **text**, deliberately — chat answers, gists,
-arc sentences, tweet posts, glossary entries. No `dangerouslySetInnerHTML` anywhere near any of them,
+arc sentences, thread posts, glossary entries. No `dangerouslySetInnerHTML` anywhere near any of them,
 and the prompts say plain prose partly for that reason. There are **three** exceptions, and they are
 the ones to watch.
 

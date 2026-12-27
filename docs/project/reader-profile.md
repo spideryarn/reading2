@@ -200,7 +200,7 @@ article never changes. [prompt-caching.md](prompt-caching.md) records the same m
 | `explain` | user part 1, breakpoint on it | user part 2, with the quote |
 | `converse` | user message 2, breakpoint on it | the final user message, with the question |
 | `glossary` | `system[0]`, breakpoint on it | the user message |
-| `tweets` | `system[0]`, breakpoint on it | the user message |
+| `thread` | `system[0]`, breakpoint on it | the user message |
 | `quiz` | `system[0]`, breakpoint on it | the user message, after the skeleton |
 
 The table is the calls that set the pattern, not every profiled call (a `summarise` row went with its
@@ -300,7 +300,7 @@ export carries them and deleting the article deletes them.
 ### The rules live in `SYSTEM`, and they are always there
 
 `PROFILE_RULES` in [`src/profile.ts`](../../src/profile.ts) is appended to every profiled system prompt —
-`grep -n PROFILE_RULES src/*.ts` is the list: explain, converse, glossary, sketch, ideas, tweets,
+`grep -n PROFILE_RULES src/*.ts` is the list: explain, converse, glossary, sketch, ideas, thread,
 quotes, skim, link-summary, simple-summary and citation-investigate (the quiz carries its own rules,
 below) —
 **whether or not the reader has a profile**. Two reasons, and the second decided it: `SYSTEM` sits
@@ -384,7 +384,7 @@ about either box. An earlier version of this paragraph said it without the quali
 review, 2026-08-26.
 
 `profileIsStale` in [`src/profile.ts`](../../src/profile.ts) is the one place those rules live.
-`GET /api/{glossary,summary,tweets,ideas}/:slug` answers it as `profileChanged`, a third boolean beside
+`GET /api/{glossary,summary,thread,ideas}/:slug` answers it as `profileChanged`, a third boolean beside
 `stale` and `outdated`, because it needs a third sentence: *stale* means the article moved,
 *outdated* means we would write it differently now, *profileChanged* means you are not who you were.
 
@@ -527,7 +527,7 @@ into account that we have done so"*. Fable's review objected that a checkbox rea
 [a label instead of a warning triangle](glossary.md) — and that flipping it means
 regenerate-and-wait, a model call hidden behind the lightest control in the interface. So the label
 went on the text, and a row reading *☑ Use your profile 👤* went beside every button that spends —
-the glossary's Find / Find them again / Find more, quotes, ideas, tweets, sketch, and the chat and
+the glossary's Find / Find them again / Find more, quotes, ideas, thread, sketch, and the chat and
 Remember composer. The checkbox was seeded from the artefact on screen, so it needed no storage; it
 was absent for a reader with no profile; the 👤 button beside it opened the panel and, alone, read
 *Your profile*, because that reader most needed to know what "your profile" meant (2026-08-30). A run
@@ -570,7 +570,7 @@ profile currently says ([`src/web/ProfilePanel.tsx`](../../src/web/ProfilePanel.
 2026-08-30 from [the plan](../plans/260830c-profile-panel.md)). Until
 2026-09-13 the 👤 button in the *Use your profile* row opened it too. **Since 2026-10-02 both boxes
 are edited in the panel, and it offers Regenerate** when the server says the text was written for a
-profile you have since changed — in Summary, Glossary, Ideas, Tweets and Sketch; Quotes has the
+profile you have since changed — in Summary, Glossary, Ideas, Summary's Thread and Sketch; Quotes has the
 editing but not yet the button
 ([261002b](../plans/261002b-written-for-your-profile-panel-edit-in-place-and-regenerate.md)).
 **Quiz joined the same day**: it now records a `profileHash` (not in its stamp), its GET answers

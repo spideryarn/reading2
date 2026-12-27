@@ -36,7 +36,7 @@
  *    would be a wrong answer nobody could see.
  *
  * **Every one of these runs against every route in the table**, not just one. Sol's
- * second finding: a test of the glossary alone would stay green while `tweets`,
+ * second finding: a test of the glossary alone would stay green while `thread`,
  * `summary` or `ideas` went back to awaiting first.
  *
  * No database and no network: everything below the route is mocked.
@@ -69,7 +69,7 @@ function held<T>() {
  * lives under. Every test below runs once per row.
  */
 const ROUTES = [
-  { name: "tweets", url: "/api/tweets/anything", stamp: "thread" },
+  { name: "thread", url: "/api/thread/anything", stamp: "thread" },
   { name: "glossary", url: "/api/glossary/anything", stamp: "glossary" },
   { name: "ideas", url: "/api/ideas/anything", stamp: "ideas" },
   { name: "quotes", url: "/api/quotes/anything", stamp: "quotes" },
@@ -149,7 +149,7 @@ vi.mock("../src/store/index.js", async (importActual) => {
      hoisted: it may not close over anything declared with `const` in this
      module, only over what it builds itself. */
   const loaders = {
-    loadTweets: "tweets",
+    loadArticleThread: "thread",
     loadGlossary: "glossary",
     loadIdeas: "ideas",
     loadQuotes: "quotes",

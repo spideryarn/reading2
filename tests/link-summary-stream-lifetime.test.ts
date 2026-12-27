@@ -9,7 +9,7 @@
  * contiguous slice at a time
  * (docs/plans/260907b-split-the-authenticated-api-dispatch-by-domain.md). The
  * article block — `article`, the two link routes, `visibility`, `source`,
- * `asset`, `export`, `metadata`, `tweets` — is a later slice, and one of its
+ * `asset`, `export`, `metadata`, `thread` — is a later slice, and one of its
  * guards streams:
  *
  *     await streamLinkSummary(at, query.get("url"), query.get("block"), res);

@@ -247,7 +247,7 @@ So the profile rides in the **last user part, after the breakpoint**, everywhere
 | `explain` | user part 1 | explicit, on part 1 | user part 2, beside the quote and `readerPositionLine` — [`src/explain.ts:379`](../../src/explain.ts) |
 | `converse` | user message 2 | explicit, **after step 0** | the final user message — [`src/converse.ts:435`](../../src/converse.ts) |
 | `glossary` | `system[0]` | on `system[0]`, **only when `cacheArticle`** | the user message, inside `renderPrompt` — [`src/glossary.ts:1105`](../../src/glossary.ts) |
-| `tweets` | `system[0]` | same | the user message, inside `renderPrompt` — [`src/tweets.ts:437`](../../src/tweets.ts) |
+| `tweets` | `system[0]` | same | the user message, inside `renderPrompt` — [`src/tweets.ts:437`](../../src/article-thread.ts) |
 | `summarise` | the user prompt, at the bottom | none — not cached, on purpose | beside the existing steer, near the top — `src/summarise.ts:513` |
 
 Summaries is the exception and it is not an inconsistency: that stage is deliberately uncached (each
@@ -426,7 +426,7 @@ answer". They have no rewrite and should not grow one for this.
 ### Staleness stops being one boolean
 
 `isStale` today compares one thing ([`src/glossary.ts:668`](../../src/glossary.ts),
-[`src/tweets.ts:103`](../../src/tweets.ts), `src/summarise.ts:743`) and
+[`src/tweets.ts:103`](../../src/article-thread.ts), `src/summarise.ts:743`) and
 the API carries one boolean. One boolean cannot say two different sentences, and after this change
 there are three:
 

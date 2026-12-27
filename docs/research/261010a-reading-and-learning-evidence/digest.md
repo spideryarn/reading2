@@ -236,7 +236,7 @@ watch its cost.
 
 **What it does.** Model-written paragraphs at two depths, each linked to the passages it rests on,
 checked by a fidelity guard; Thread is the same as a numbered thread
-([summaries.md](../../project/summaries.md), [tweets.md](../../project/tweets.md)). Its own doc says:
+([summaries.md](../../project/summaries.md), [tweets.md](../../project/thread.md)). Its own doc says:
 "No evidence it helps."
 
 **What the evidence says.** An orienting passage ahead of detail is the advance-organiser idea, which

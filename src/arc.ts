@@ -67,7 +67,7 @@ import { ARC_PROMPT_VERSION } from "./arc-version.js";
  * Exported since 2026-08-29 so that the pipeline's `stamp` can compare against it
  * without writing the string out a second time. Two copies of a prompt version are
  * free to drift, and the drift shows up as an artefact that never regenerates —
- * which is the reason `tweets` and `glossary` export theirs as well.
+ * which is the reason `thread` and `glossary` export theirs as well.
  *
  * `arc/4`, 2026-09-28: the prompt's own plain-words wording gave way to the shared `plainWords` section, one rule for every prompt (Greg, 2026-09-28; docs/plans/260926a-plainer-summaries-and-glossary.md, stage 3).
  *
@@ -403,7 +403,7 @@ export async function generateArc(opts: {
    * none of them caches anything for itself; the entry only pays off if a stage
    * with the same renderer, effort and output schema runs behind it, inside the
    * 5-minute TTL. No current peer has Arc's schema (`ARTICLE_OUTPUT_FORMAT` in
-   * src/pipeline.ts). Ordinary ingest stops at `arc` — tweets, glossary and summary
+   * src/pipeline.ts). Ordinary ingest stops at `arc` — the thread, glossary and summary
    * are things a reader asks for later — so on the normal path that reader never
    * arrives, and marking unconditionally was a premium paid on every article
    * against a read that does not come. src/jobs.ts sets this from the steps the

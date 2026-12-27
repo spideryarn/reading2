@@ -99,7 +99,7 @@ const IPHONE_P = { width: 393, height: 852 };
 const ROTATIONS: Rotation[] = [
   { name: "an iPad, Plain", from: IPAD_L, to: IPAD_P, fit: {} },
   { name: "an iPad, Structure's columns", from: IPAD_L, to: IPAD_P, fit: { modeBand: true, bandShape: "structure" } },
-  { name: "an iPad, Tweets' wide band", from: IPAD_L, to: IPAD_P, fit: { modeBand: true, bandShape: "wide" } },
+  { name: "an iPad, the thread's wide band", from: IPAD_L, to: IPAD_P, fit: { modeBand: true, bandShape: "wide" } },
   { name: "an iPad, Marginalia", from: IPAD_L, to: IPAD_P, fit: { margin: true } },
   { name: "an iPad, a band and Marginalia", from: IPAD_L, to: IPAD_P, fit: { modeBand: true, margin: true } },
   { name: "an iPad, rail off", from: IPAD_L, to: IPAD_P, fit: { showSpine: false } },

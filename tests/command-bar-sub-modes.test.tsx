@@ -425,7 +425,7 @@ describe("Enter on a sub-mode row, on the reading view", () => {
     expect(pendingActivation("a-piece", "simple")).not.toBeNull();
   });
 
-  /* **The Tweets mode's words open Summary's Thread** — GPT Sol's F3 on plan
+  /* **The words of Tweets, the mode it was, open Summary's Thread** — GPT Sol's F3 on plan
      261003l. As aliases of the Summary *mode* they would select the mode row,
      which opens whatever `?summary=` names — Brief by default — and arms
      `simple`: the wrong view, and a paid run nobody asked for. Offering the
@@ -445,7 +445,7 @@ describe("Enter on a sub-mode row, on the reading view", () => {
       /* The thread writes on arrival and claims no token (activation.ts §
          `activationForSummary`); a `simple` token here would wait for Back. */
       expect(pendingActivation("a-piece", "simple")).toBeNull();
-      expect(pendingActivation("a-piece", "tweets")).toBeNull();
+      expect(pendingActivation("a-piece", "thread")).toBeNull();
     },
   );
 

@@ -8,7 +8,7 @@
  * ## Semantic equality, not byte equality, and why that is the right bar
  *
  * The files do NOT come back byte-identical, and they cannot. `tree`, `arc`,
- * `tweets`, `glossary` and `labels` are stored as **JSONB**, and
+ * `thread`, `glossary` and `labels` are stored as **JSONB**, and
  * JSONB does not preserve key order — it is a parsed representation, not the
  * text you handed it. So a round trip reorders keys inside objects while
  * changing nothing about what they mean.

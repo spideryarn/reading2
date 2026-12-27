@@ -279,10 +279,10 @@
 .gloss-empty p { margin: 0 0 0.5rem; }
 .gloss-hint { font-size: 0.91rem; line-height: 1.45; }
 
-/* Tweets has no head until a thread exists; its empty and loading states are
+/* article-thread: Summary's Thread has no head until a thread exists; its empty and loading states are
    consequently the first row under the band's corner (i). */
-.mode-band.tweets.has-about > .gloss-quiet,
-.mode-band.tweets.has-about > .gloss-empty {
+.mode-band.article-thread.has-about > .gloss-quiet,
+.mode-band.article-thread.has-about > .gloss-empty {
   padding-right: calc(0.9rem + var(--band-about-room));
 }
 

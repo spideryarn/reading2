@@ -13,7 +13,7 @@
  * Three hooks were copied from that one **before** the guard landed, and none
  * of them had it: `useSummaries` (26 Aug, deleted 2026-08-31 with the summary
  * ladder), `useIdeas` (27 Aug) and the thread page's own loader in
- * `Tweets.tsx` (now `useTweets`, the Tweets mode's hook). Two of the three were live bugs, because `load()` is not only
+ * `ArticleThreadPanel.tsx` (now `useArticleThread`, Summary's Thread view's hook). Two of the three were live bugs, because `load()` is not only
  * the opening read — every one of them calls it again from `onFinished`
  * whenever a job that writes their artefact completes.
  *
@@ -41,14 +41,14 @@
  *
  * Written against the hooks rather than the reading view, for the reason
  * `tests/glossary-one-fetch.test.tsx` gives: mounting `Reader` drags in nuqs,
- * Supabase and the layout. The thread is mounted as its band, `TweetsBand` —
+ * Supabase and the layout. The thread is mounted as its band, `ArticleThreadBand` —
  * the read and the panel together, since the panel's `ready` gate is what a
  * failed reload used to trip — with only the Dock stubbed.
  */
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Article, Ideas, TweetThread } from "../src/types.js";
+import type { Article, Ideas, ArticleThread } from "../src/types.js";
 
 /* React only permits `act` when the environment says it is a test one. Without
    this every render below still runs, and warns, and the effects it is meant to
@@ -64,7 +64,7 @@ const held: Array<() => void> = [];
 
 /** What each artefact endpoint would return **right now**. Tests mutate these. */
 let ideaNames = ["ideas are cheap"];
-let tweetTexts = ["the first post"];
+let postTexts = ["the first post"];
 
 function ideasArtefact(slug: string): Ideas {
   return {
@@ -86,7 +86,7 @@ function ideasArtefact(slug: string): Ideas {
 }
 
 
-function threadArtefact(slug: string): TweetThread {
+function threadArtefact(slug: string): ArticleThread {
   return {
     version: "tweets/1",
     generator: "test",
@@ -94,10 +94,10 @@ function threadArtefact(slug: string): TweetThread {
     sourceHash: "abc",
     profileHash: null,
     limit: 280,
-    tweets: tweetTexts.map((text) => ({ text, chars: [...text].length })),
+    posts: postTexts.map((text) => ({ text, chars: [...text].length })),
     generatedAt: "2026-08-28T00:00:00.000Z",
     elapsedMs: 1,
-  } as unknown as TweetThread;
+  } as unknown as ArticleThread;
 }
 
 /**
@@ -118,7 +118,7 @@ function bodyFor(url: string): string {
     });
   }
 
-  if (url.startsWith("/api/tweets/")) {
+  if (url.startsWith("/api/thread/")) {
     return JSON.stringify({ thread: threadArtefact(slug), stale: false, profileChanged: false });
   }
   throw new Error(`the test made an unexpected request: ${url}`);
@@ -192,7 +192,7 @@ vi.mock("../src/web/Dock.js", async (importOriginal) => ({
 }));
 
 const { useIdeas } = await import("../src/web/useIdeas.js");
-const { TweetsBand } = await import("../src/web/modes/summary/TweetsMode.js");
+const { ArticleThreadBand } = await import("../src/web/modes/summary/ArticleThreadMode.js");
 
 /** A job for this article, landing in the hook's poll as finished. */
 function finishJob(step: string, slug = "constitution"): void {
@@ -237,7 +237,7 @@ beforeEach(() => {
   runResult = { id: "job1" };
   queueError = null;
   ideaNames = ["ideas are cheap"];
-  tweetTexts = ["the first post"];
+  postTexts = ["the first post"];
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -299,17 +299,17 @@ describe("the ideas panel", () => {
   });
 });
 
-describe("the Tweets band", () => {
+describe("Summary's Thread band", () => {
   it("keeps the thread when the reload after a job fails", async () => {
-    await render(createElement(TweetsBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
+    await render(createElement(ArticleThreadBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
     await settle();
     expect(host.textContent).toContain("the first post");
 
     fails = true;
     await act(async () => {
-      finishJob("tweets");
+      finishJob("thread");
     });
-    expect(asks("/api/tweets/")).toBe(2);
+    expect(asks("/api/thread/")).toBe(2);
     await settle();
 
     /* The thread renders only in the `ready` branch of a discriminated union,
@@ -331,7 +331,7 @@ describe("the Tweets band", () => {
 
   it("still reports a failure that leaves us with nothing", async () => {
     fails = true;
-    await render(createElement(TweetsBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
+    await render(createElement(ArticleThreadBand, { slug: "constitution", article: ARTICLE, onJump: () => {} }));
     await settle();
     expect(host.textContent).toContain("Failed to fetch");
     expect(host.textContent).not.toContain("the first post");

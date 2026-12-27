@@ -1021,7 +1021,7 @@ front of the list, kept short because what it is illustrating is the shape rathe
   labels    Labelling the paragraphs       → labels, tree          (never on a plain add)
   assets    Fetching the images            → assets
   arc       Writing the arc                → arc
-  tweets    Writing the thread             → tweets                (never on a plain add)
+  thread    Writing the thread             → thread                (never on a plain add)
 ```
 
 The names on the right are artefact kinds, not files: a step returns its product and the store
@@ -1041,7 +1041,7 @@ same machinery given a different sub-list, and none of them needed a special cas
   wait on it ([structure-step.md § Why they are two steps](structure-step.md#two-steps)).
 - **Re-run a stage** — `{ slug, steps: ["arc"], force: ["arc"] }`.
 - **Refresh from source** — the default steps, with `force: ["fetch"]`.
-- **Write the thread** — `{ slug, steps: ["tweets"] }`, which is the button in the thread's band — Summary's Thread view (a page until 2026-09-29, [plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md); a mode until 2026-10-03, [261003l](../plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md)); `useTweets.ts` sends it.
+- **Write the thread** — `{ slug, steps: ["thread"] }`, which is the button in the thread's band — Summary's Thread view (a page until 2026-09-29, [plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md); a mode until 2026-10-03, [261003l](../plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md)); `useArticleThread.ts` sends it.
 - **Buy the paragraph labels** — `{ slug, steps: ["labels"] }`, and nothing else. That is the whole
   shape of the successor job an ingest leaves behind, and `unrunnableStepPlan` is checked against it
   by name in `tests/jobs.test.ts`.
@@ -1098,35 +1098,35 @@ the tree lands is [structure.md § While the structure is still being built](str
 ### `STEP_ORDER` is not the default list
 
 They were the same array until the sixth step arrived, and separating them is the whole change the
-tweet thread needed in this file ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md#the-one-real-snag-stated-precisely)).
+thread needed in this file ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md#the-one-real-snag-stated-precisely)).
 The constant was quietly doing three jobs:
 
-| Read at | What it means there | Does `tweets` belong? |
+| Read at | What it means there | Does `thread` belong? |
 |---|---|---|
 | `orderSteps`, sorting by `STEP_ORDER.indexOf` | the chain's order | **yes** — a name that is missing gets `-1` and sorts to the *front*, so it would run before `fetch` |
-| `isStepName`, which is `STEP_ORDER.includes` | the names the API will accept | **yes** — otherwise `POST /api/jobs { steps: ["tweets"] }` is a bad request and the button can never work |
+| `isStepName`, which is `STEP_ORDER.includes` | the names the API will accept | **yes** — otherwise `POST /api/jobs { steps: ["thread"] }` is a bad request and the button can never work |
 | `enqueue`'s `request.steps ?? …` | what a bare "add this URL" runs | **no** — a thread costs a model call and nobody asked for one |
 
-So `STEP_ORDER` gained `tweets` and `enqueue` now defaults to `DEFAULT_INGEST_STEPS`, which is the
-same five as before. [`tests/jobs.test.ts`](../../tests/jobs.test.ts) pins both: that `tweets` is a
+So `STEP_ORDER` gained `thread` and `enqueue` now defaults to `DEFAULT_INGEST_STEPS`, which is the
+same five as before. [`tests/jobs.test.ts`](../../tests/jobs.test.ts) pins both: that `thread` is a
 valid name, and that it is **not** in the default list.
 
 ### The pipeline is no longer one straight line
 
 `cascadeForce` above encodes *"invalidating a step invalidates everything after it"*, and that is
-sound for a chain in which each step eats what the one before it wrote. **`tweets` is not a link in
+sound for a chain in which each step eats what the one before it wrote. **`thread` is not a link in
 that chain.** It reads `blocks.json` and `tree.json` — the same inputs the arc reads — and nothing
 reads what it writes. Its position after `arc` in `STEP_ORDER` is about *running order*, not about
 dependency, and reading it as dependency costs money: forcing `arc` in a job that also holds
-`tweets` would spend a second model call rewriting a thread whose inputs never moved.
+`thread` would spend a second model call rewriting a thread whose inputs never moved.
 
 So `FORCE_ONLY_WHEN_NAMED` in [`src/pipeline.ts`](../../src/pipeline.ts) holds the steps the
-positional cascade may not speak for, and `tweets` is in it. Forcing an earlier step no longer
-forces the thread; `force: ["tweets"]` still does, which is the rewrite button.
+positional cascade may not speak for, and `thread` is in it. Forcing an earlier step no longer
+forces the thread; `force: ["thread"]` still does, which is the rewrite button.
 
 **Read that together with the next section, because neither half is safe alone.** Taking a step out
 of the cascade is only defensible when the step can tell for itself whether it is current — and
-`tweets` can. `arc` stayed *in* the cascade for the inverse reason — it had no freshness check, so
+`thread` can. `arc` stayed *in* the cascade for the inverse reason — it had no freshness check, so
 its position was the only signal it had.
 
 **It has one as of 2026-08-29** ([`src/arc.ts`](../../src/arc.ts) § `inputFingerprint`, over the
@@ -1140,15 +1140,15 @@ docs/plans/260829f-defer-arc-and-rename-hierarchy.md § 2.1.
 ### A step can now say whether its artefact is *current*, not just present
 
 `stepIsDone` asked one question — are the files there? — and calling the answer a cache was
-generous. A `tweets.json` describing last week's text is present, so the step would skip, report
+generous. A `thread.json` describing last week's text is present, so the step would skip, report
 *"already done"* with a green tick, and the page would serve a thread about an article that has
 since changed. A [silent success](../reusable/silent-success.md) of the exact kind this repo keeps
 finding, and the reason the plan's `sourceHash` was not enough on its own: **nothing would ever have
 read it.**
 
 `PipelineStep` therefore has an optional freshness check. Existence still runs first and the override
-can only narrow the answer, so a freshness check can never declare a missing file fine. `tweets` was
-the first step to supply one, as `threadIsCurrent` in `src/tweets.ts`; since D0 on 2026-08-29 it is a
+can only narrow the answer, so a freshness check can never declare a missing file fine. `thread` was
+the first step to supply one, as `threadIsCurrent` in `src/article-thread.ts`; since D0 on 2026-08-29 it is a
 `stamp` in [`src/pipeline.ts`](../../src/pipeline.ts) like every other stamped step, and `sameStamp`
 compares the stored `sourceHash` against what the store holds, with the prompt version and the
 model id beside it — which is what [architecture.md § Storage](architecture.md#storage) has always
@@ -1156,7 +1156,7 @@ specified for a cached artefact and what nothing had implemented. Anything unrea
 current*: the cost of being wrong that way is one model call, and the other way round is a wrong
 thread served for ever.
 
-**A stamp has to cover everything the prompt reads, and four of them did not.** `tweets`, `glossary`
+**A stamp has to cover everything the prompt reads, and four of them did not.** `thread`, `glossary`
 and `summary` hashed the blocks alone; `ideas` and `sketch` added the tree and left out the
 metadata. Every one of those prompts is built out of the tree's skeleton and carries the article's
 title, byline and site at its head, so the sections could be re-cut or the page re-extracted under a
@@ -1170,7 +1170,7 @@ fault would have arrived with the reads that make skipping work.
 [260831b-finish-the-database-move.md](../plans/260831b-finish-the-database-move.md) § stage 1.
 
 The consequence worth stating: a refresh does not force the thread, but it does not strand one
-either. The next time anything asks for `tweets` the hash no longer matches, so the step runs
+either. The next time anything asks for `thread` the hash no longer matches, so the step runs
 without anyone having to remember.
 
 ### Forcing a step forces every step after it
@@ -2033,12 +2033,12 @@ first step and the first step runs ungated.
 [261007g](../plans/261007g-raise-the-images-and-fetch-step-budgets-to-what-they-measure.md).
 
 **Five mode budgets followed the same day, sized by tokens rather than clocks.** `ideas`,
-`tweets`, `sketch`, the `illustrated` brief and `debate`'s up to three calls have no wall clock of their
+`thread`, `sketch`, the `illustrated` brief and `debate`'s up to three calls have no wall clock of their
 own: `streamMessage` sets none, the SDK's timeout stops at the response headers, and
 `openRouterJson` fetches without one. What the code does state is each call's `max_tokens`, and
 `deadlineFor` estimates full-token time at a measured Sonnet rate, so these rows reserve that
 estimate with slack. This does not bound Opus, provider waits, slower streams or failed attempts: `ideas`
-120 s → **600 s** (587 s), `tweets` 90 s → **600 s** (561 s), `sketch` 240 s → **700 s** (685 s),
+120 s → **600 s** (587 s), `thread` 90 s → **600 s** (561 s), `sketch` 240 s → **700 s** (685 s),
 `debate` 120 s → **360 s** (318 s for one attempt per call, plus searches no token count describes).
 Production's worst runs were over every old row: 357.8 s, 114.7 s, 335.6 s and 161.6 s. Of those four, only
 `ideas` decides anything in today's app, because Skim's job is `quotes → ideas → skim`; the
@@ -2169,7 +2169,7 @@ than a shared path — see [block-ids.md § The freshness guard](block-ids.md#th
 
 1. **A freshness stamp for every step.** [architecture.md § Storage](architecture.md#storage)
    specifies that `tree.json` is keyed on `hash(blocks.json) + prompt version + model id`. Three
-   steps implement it — `tweets` and `summary` via the optional `isDone` above, `glossary` via the
+   steps implement it — `thread` and `summary` via the optional `isDone` above, `glossary` via the
    newer `stamp`, which hands the store four values and lets one `sameStamp` do the comparing.
    (Now: every mode step and `arc` and `assets` declare a `stamp`; only `structure` is still
    presence-only, with an `isDone` that refuses a stand-in tree, and it deliberately has no stamp —
@@ -2440,7 +2440,7 @@ derivation so the two agree by construction rather than by trust.
 ## The routes
 
 ```
-  GET    /api/tweets/:slug     the thread, and whether it still describes the article
+  GET    /api/thread/:slug     the thread, and whether it still describes the article
   GET    /api/jobs             every job this server knows about, newest first
   POST   /api/uploads          { filename, bytes, sha256 } → 201, where to PUT a PDF and for how long
   GET    /api/uploads/:id      what became of one upload
@@ -2838,7 +2838,7 @@ contract; stage E of
 [260903f](../plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md) has the
 reasoning.
 
-**`npm run arc` is gone, and so are its seven siblings** — `tweets`, `glossary`, `ideas`, `quotes`,
+**`npm run arc` is gone, and so are its seven siblings** — `thread`, `glossary`, `ideas`, `quotes`,
 `timeline`, `quiz`, `sketch`. Deleted on 2026-09-01, because *re-run a stage* is one of the three
 things listed above and the queue already does it: `{ slug, steps: ["arc"], force: ["arc"] }`. A CLI
 beside it was a second way to do the same thing, and the queue's way is the one that exercises the

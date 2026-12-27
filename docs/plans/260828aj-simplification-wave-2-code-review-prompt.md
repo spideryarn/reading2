@@ -711,7 +711,7 @@ index dc2befc..73ac2b9 100644
 +Only the opening read has nothing to fall back on. **The error is still
 +reported** — `error` is a separate field from `status`, and the panels put it
 +above the list — so this is not a swallowed failure, it is a failure said beside
-+the thing it failed to replace. [`Tweets.tsx`](../../src/web/Tweets.tsx) has to
++the thing it failed to replace. [`Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx) has to
 +say it in a second state (`reloadError`) because its `Loaded` union cannot hold a
 +thread and a message at once.
 +
@@ -1391,7 +1391,7 @@ index 43dd955..b1b008d 100644
  | [`tests/ingest.test.ts`](../../tests/ingest.test.ts) | what an article gets called, and whether that name is safe to make a path out of |
 -| [`tests/glossary.test.ts`](../../tests/glossary.test.ts) | stage 5d's deterministic halves — the matching rule (including both directions in which `\b` is wrong about an accented letter), the **richness-scored dedup** that keeps the more specific phrase, the `javascript:` URL check, the occurrence pass, and `glossaryIsCurrent` ([glossary.md](glossary.md)) |
 +| [`tests/glossary.test.ts`](../../tests/glossary.test.ts) | stage 5d's deterministic halves — the matching rule (including both directions in which `\b` is wrong about an accented letter), the **richness-scored dedup** that keeps the more specific phrase, the `javascript:` URL check, the occurrence pass, and `isStale` ([glossary.md](glossary.md)) |
- | [`tests/tweets.test.ts`](../../tests/tweets.test.ts) | stage 5c's deterministic halves — counting a post's characters, the artefact shape, how many posts to ask for, and **`threadIsCurrent`**, the first step freshness check in the repo ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)) |
+ | [`tests/tweets.test.ts`](../../tests/article-thread.test.ts) | stage 5c's deterministic halves — counting a post's characters, the artefact shape, how many posts to ask for, and **`threadIsCurrent`**, the first step freshness check in the repo ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)) |
  | [`tests/chat.test.ts`](../../tests/chat.test.ts) | chat's checkable arithmetic — what a conversation gets called, which whole turns go back to the model, which cited block ids are real, and what a **retry** and an **edit** are allowed to do to a stored conversation ([260826a-chat-mode.md](../plans/260826a-chat-mode.md)) |
  | [`tests/converse-stop.test.ts`](../../tests/converse-stop.test.ts) | that pressing **stop** ends in a `done` and never in a throw — through `converse` with a stubbed `fetch`, on all three ways the stream can end. It goes through `converse` rather than building the message row by hand because [a test that built the row by hand](../plans/260826a-chat-mode.md#the-second-review-and-what-it-found) passed while the code did the opposite |
 diff --git a/src/glossary.ts b/src/glossary.ts

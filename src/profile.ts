@@ -143,7 +143,7 @@ export function renderProfile(opts: {
  *
  * **The obvious somewhere was here, and it was wrong.** This string is appended
  * to SEVEN system prompts — explain, converse twice, glossary, sketch,
- * summarise, ideas, tweets — and the second clause read *"if the piece does not
+ * summarise, ideas, thread — and the second clause read *"if the piece does not
  * say it, it does not go in"*. That is exactly right for a summary and exactly
  * backwards for two of the others: `ideas` defines its more valuable half as
  * propositions *"the piece leans on and never states"*, and `glossary`'s

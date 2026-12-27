@@ -30,7 +30,7 @@ export const STALE_NOTICE_MODES = [
   "timeline",
   "simple",
   "bibliography",
-  "tweets",
+  "thread",
   "reception",
   "sources-claims",
   "quotes",
@@ -54,12 +54,16 @@ export function isStaleNoticeMode(x: unknown): x is StaleNoticeMode {
  * renamed by expand and contract: the `mode` column's check admits both until
  * that plan's contract narrows it, rows the old code wrote keep the old word
  * until then, and they, and a request from a tab open across the deploy, are
- * read through here. Nothing writes an old word. (Plan 261009w's three words
+ * read through here. The thread's was `tweets` until 2026-12-27, the same way
+ * (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md).
+ * Nothing writes an old word. (Plan 261009w's three words
  * went with its contract, plan 261227b.) `RETIRED_STEPS` (src/step-order.ts)
  * is the sibling.
  */
 export const RETIRED_STALE_NOTICE_MODES: Readonly<Record<string, StaleNoticeMode>> = {
   claims: "promises",
+  tweets: "thread",
 };
 
 /** A retired notice mode's successor, or the value as it came. */
@@ -109,7 +113,8 @@ export function parseStaleNoticeDismissal(body: unknown): StaleNoticeDismissalRe
     if (key !== "mode" && key !== "identities") return "That request has a field this endpoint does not take";
   }
   const { mode: asked, identities } = body as { mode?: unknown; identities?: unknown };
-  /* A tab open across plan 261011g's deploy still says `claims`. */
+  /* A tab open across plan 261011g's deploy still says `claims`; one across
+     261227e's, `tweets`. */
   const mode = currentStaleNoticeMode(asked);
   if (!isStaleNoticeMode(mode)) return "That is not a mode whose notice can be dismissed";
   if (!Array.isArray(identities) || identities.length === 0 || identities.length > MAX_DISMISSED_IDENTITIES) {

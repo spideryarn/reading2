@@ -49,7 +49,7 @@ import type {
   SimpleSummary,
   Skim,
   Timeline,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 import type { ReceptionOwner } from "../src/web/ReceptionAndClaimsPanel.js";
 import type { GlossaryOwner } from "../src/web/GlossaryPanel.js";
@@ -64,7 +64,7 @@ import type { UseFaq } from "../src/web/useFaq.js";
 import type { SavedSearch } from "../src/web/useSearch.js";
 import type { UseSimple } from "../src/web/useSimple.js";
 import type { UseSkim } from "../src/web/useSkim.js";
-import type { UseTweets } from "../src/web/useTweets.js";
+import type { UseArticleThread } from "../src/web/useArticleThread.js";
 
 /* ------------------------------------------------------------ the mocks --
    As tests/mode-surface-changes-no-markup.test.tsx has them, and for its
@@ -120,7 +120,7 @@ const { FaqPanel } = await import("../src/web/FaqPanel.js");
 const { TimelinePanel } = await import("../src/web/TimelinePanel.js");
 const { SimplePanel } = await import("../src/web/SimplePanel.js");
 const { BibliographyPanel } = await import("../src/web/BibliographyPanel.js");
-const { TweetsPanel } = await import("../src/web/Tweets.js");
+const { ArticleThreadPanel } = await import("../src/web/ArticleThreadPanel.js");
 const { ReceptionAndClaimsPanel } = await import("../src/web/ReceptionAndClaimsPanel.js");
 const { QuotesPanel } = await import("../src/web/QuotesPanel.js");
 const { SkimPanel } = await import("../src/web/SkimPanel.js");
@@ -197,7 +197,7 @@ const AT = {
   timeline: "2026-09-01T04:00:00.000Z",
   simple: "2026-09-01T05:00:00.000Z",
   bibliography: "2026-09-01T06:00:00.000Z",
-  tweets: "2026-09-01T07:00:00.000Z",
+  thread: "2026-09-01T07:00:00.000Z",
   reception: "2026-09-01T08:00:00.000Z",
   sourcesClaims: "2026-09-01T09:00:00.000Z",
   quotes: "2026-09-01T10:00:00.000Z",
@@ -508,21 +508,21 @@ function bibliographyOwner(): UseBibliography {
   };
 }
 
-const TWEET_THREAD: TweetThread = {
+const ARTICLE_THREAD: ArticleThread = {
   version: "tweets/5",
   generator: "test-model",
   slug: SLUG,
   sourceHash: "hash",
   limit: 280,
-  tweets: [{ text: "First post.", chars: 11, blocks: ["spya-bbbbbb" as BlockId] }],
-  generatedAt: AT.tweets,
+  posts: [{ text: "First post.", chars: 11, blocks: ["spya-bbbbbb" as BlockId] }],
+  generatedAt: AT.thread,
   elapsedMs: 4000,
 };
 
-function tweetsOwner(): UseTweets {
+function articleThreadOwner(): UseArticleThread {
   return {
     status: "ready",
-    thread: TWEET_THREAD,
+    thread: ARTICLE_THREAD,
     stale: true,
     profileChanged: false,
     error: null,
@@ -844,10 +844,10 @@ const ROWS: Record<StaleNoticeMode, Row> = {
       }),
     identity: AT.bibliography,
   },
-  tweets: {
+  thread: {
     mount: () =>
-      createElement(TweetsPanel, { access: { kind: "owner", owner: tweetsOwner() }, article: ARTICLE, slug: SLUG, onJump: noop }),
-    identity: AT.tweets,
+      createElement(ArticleThreadPanel, { access: { kind: "owner", owner: articleThreadOwner() }, article: ARTICLE, slug: SLUG, onJump: noop }),
+    identity: AT.thread,
   },
   reception: { mount: () => mountReception("reception"), identity: AT.reception },
   "sources-claims": { mount: () => mountReception("claims"), identity: AT.sourcesClaims },

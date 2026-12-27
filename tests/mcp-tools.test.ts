@@ -50,7 +50,7 @@ const shelfEntry = (slug: string, title: string) => ({
   comments: 0,
   sourceReusable: true,
   opens: 0,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
   tags: ["ai"],
 });
 

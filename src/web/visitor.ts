@@ -24,7 +24,7 @@
  * distinguishable.
  *
  * **Since slice 1b the commonest answer is `null`.** A visitor gets the
- * glossary, the ideas, the quotes and the tweet thread, so the question this
+ * glossary, the ideas, the quotes and the thread, so the question this
  * file answers is no longer *which excuse* but *is there anything in the way at
  * all* — and for the modes those artefacts serve, on an article that has them,
  * there is not. `POLICY` below is the list, mode by mode; a count here would
@@ -73,7 +73,7 @@ export type VisitorGap =
 /**
  * **The noun phrase each artefact is called in a sentence, article included.**
  *
- * One table, so that the tweet thread on its own page and the three modes in
+ * One table, so that the thread on its own page and the three modes in
  * the reading view cannot end up calling the same thing two names.
  *
  * **Exported since 2026-09-02**, because the visitor's own metadata page had
@@ -89,7 +89,7 @@ export const NOUN: Record<keyof PublicArtefacts, string> = {
   glossary: "a glossary",
   ideas: "a list of ideas",
   quotes: "a set of quotes",
-  tweets: "a tweet thread",
+  thread: "a tweet thread",
   timeline: "a timeline",
   skim: "a skim route",
   faq: "an FAQ",
@@ -108,9 +108,9 @@ export const NOUN: Record<keyof PublicArtefacts, string> = {
  * this paragraph was written about.)
  *
  * **`VisitorTweetsPage` was the one caller, and this replaced a `tweetsGap`
- * that took the five booleans.** The tweets page has to branch on the artefact
+ * that took the five booleans.** The thread's page had to branch on the artefact
  * key anyway — it renders the thread when there is one, and TypeScript will not
- * narrow `artefacts.tweets` from the return value of a policy function — so a
+ * narrow `artefacts.thread` from the return value of a policy function — so a
  * `tweetsGap` beside that branch would have been a second answer to a question
  * already decided, which is exactly the shape GPT Sol caught on 2026-08-28
  * when a constant claimed a thread the wire said was absent. Branching on the
@@ -380,10 +380,10 @@ const POLICY: Record<Mode, VisitorPolicy> = {
    * a follow-up if Greg wants one (the plan's § Not built).
    */
   explanations: { kind: "owners-only" },
-  /* `tweets` was a row here from 2026-09-29 to 2026-10-03, `artefact` on the
-     `tweets` key. The thread is Summary's Thread view now, and `summary` above
+  /* `thread` was a row here from 2026-09-29 to 2026-10-03, `artefact` on the
+     `thread` key. The thread is Summary's Thread view now, and `summary` above
      is `available`: `VisitorSummaryBand` draws a stored thread through
-     `VisitorTweetsBand`, which mounts no `useTweets`, and says so in a line
+     `VisitorArticleThreadBand`, which mounts no `useArticleThread`, and says so in a line
      when there is none.
      docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md. */
 };

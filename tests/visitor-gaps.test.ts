@@ -63,7 +63,7 @@ import {
 
 const NOTHING_BUILT: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,
@@ -77,7 +77,7 @@ const NOTHING_BUILT: PublicArtefacts = {
 };
 const EVERYTHING_BUILT: PublicArtefacts = {
   arc: true,
-  tweets: true,
+  thread: true,
   glossary: true,
   ideas: true,
   quotes: true,
@@ -112,7 +112,7 @@ const EVERYTHING_BUILT: PublicArtefacts = {
 function only(built: keyof PublicArtefacts): PublicArtefacts {
   return {
     arc: built === "arc",
-    tweets: built === "tweets",
+    thread: built === "thread",
     quotes: built === "quotes",
     glossary: built === "glossary",
     ideas: built === "ideas",
@@ -247,9 +247,9 @@ describe("what a visitor is told, mode by mode", () => {
     },
   );
 
-  it("does not let the tweets flag stand in for a mode's", () => {
+  it("does not let the thread's flag stand in for a mode's", () => {
     for (const mode of ["glossary", "quotes", "ideas"] as const) {
-      expect(visitorGap(mode, only("tweets"))?.kind).toBe("not-built");
+      expect(visitorGap(mode, only("thread"))?.kind).toBe("not-built");
     }
   });
 
@@ -260,7 +260,7 @@ describe("what a visitor is told, mode by mode", () => {
      (plan 261003l). A gate here would take the control away with it. */
   it("leaves Summary open to a visitor with or without a thread or a summary", () => {
     expect(visitorGap("summary", NOTHING_BUILT)).toBeNull();
-    expect(visitorGap("summary", only("tweets"))).toBeNull();
+    expect(visitorGap("summary", only("thread"))).toBeNull();
     expect(visitorGap("summary", only("simpleSummary"))).toBeNull();
   });
 
@@ -273,12 +273,12 @@ describe("what a visitor is told, mode by mode", () => {
    * `notBuiltGap`, with no `tweetsGap` beside it — a policy function returning
    * a value TypeScript cannot narrow on would have been a second answer to a
    * question already decided (GPT Sol, 2026-08-28). `VisitorSummaryBand` does
-   * the same again now (SummaryMode.tsx), having been `POLICY.tweets`'s in
+   * the same again now (SummaryMode.tsx), having been `POLICY.thread`'s in
    * between. tests/public-network-trace.test.tsx drives both branches on the band.
    */
   it("has a sentence for a thread nobody wrote", () => {
-    expect(notBuiltGap("tweets")).toEqual({ kind: "not-built", noun: expect.any(String) });
-    expect(visitorSentence(notBuiltGap("tweets"))).toContain("tweet thread");
+    expect(notBuiltGap("thread")).toEqual({ kind: "not-built", noun: expect.any(String) });
+    expect(visitorSentence(notBuiltGap("thread"))).toContain("tweet thread");
   });
 
   /**
@@ -492,7 +492,7 @@ describe("the sentences themselves", () => {
    * different things rather than one thing said four times.
    */
   it("names each artefact distinctly", () => {
-    const nouns = (["tweets", "glossary", "quotes", "ideas"] as const).map(
+    const nouns = (["thread", "glossary", "quotes", "ideas"] as const).map(
       (what) => (notBuiltGap(what) as { noun: string }).noun,
     );
     expect(new Set(nouns).size).toBe(nouns.length);
@@ -547,7 +547,7 @@ describe("what the payload says it has", () => {
   it("reads a present key as yes and an absent one as no", () => {
     expect(artefactsIn(BARE)).toEqual({
       arc: false,
-      tweets: false,
+      thread: false,
       glossary: false,
       ideas: false,
       quotes: false,

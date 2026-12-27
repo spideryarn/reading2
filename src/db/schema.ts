@@ -117,7 +117,7 @@ import type {
   AnswerEffort,
   MessageModality,
   Tree,
-  TweetThread,
+  ArticleThread,
 } from "../types.js";
 
 export const spideryarn = pgSchema("spideryarn");
@@ -726,7 +726,7 @@ export const articleTags = spideryarn.table(
  * once.** A job opens a draft (`openOrBeginJobDraft` → `beginDraftIn`, in
  * src/store/pg-revisions.ts), every step of that job writes into *that draft's*
  * row, and a `done` ending publishes it (`publishRevisionIn`, called from
- * src/store/pg-session.ts). `structure`, `arc`, `tweets` and `glossary` take
+ * src/store/pg-session.ts). `structure`, `arc`, `thread` and `glossary` take
  * exactly that path, the same as `fetch`, `extract` and `blocks`.
  *
  * **One draft per job, not one per step**, and that distinction is the whole
@@ -1109,13 +1109,30 @@ export const articleRevisions = spideryarn.table(
      */
     arc: jsonb("arc").$type<Arc>(),
     /**
-     * The WHOLE `TweetThread`. Storing `Tweet[]` alone would drop `sourceHash`,
+     * The WHOLE `ArticleThread`. Storing `ThreadPost[]` alone would drop `sourceHash`,
      * and `sourceHash` is the entire reason this feature can say a thread
      * describes an older version of the article — the thing the original
      * version could never answer. It would also drop `limit`, which is what
      * `chars` was counted against. Not a tidy-up: a functional break.
      */
-    tweets: jsonb("tweets").$type<TweetThread>(),
+    thread: jsonb("thread").$type<ArticleThread>(),
+    /**
+     * **Retired: nothing reads or writes this.** The thread's column before plan
+     * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md
+     * renamed it to `thread` above, by expand and contract. The migration
+     * `drizzle/20261227124947_thread_expand.sql` added the new column, copied this one
+     * into it, and put a trigger (`article_revisions_mirror_renamed`) on the table
+     * that keeps the two equal whichever one a write names, so the code deployed
+     * before the rename can run against the new schema for the minutes of the deploy.
+     * **Equal but for one key**: the posts are `tweets` inside this one and `posts`
+     * inside `thread`, and the trigger renames it each way.
+     *
+     * Declared only so `drizzle-kit generate` does not propose dropping it before
+     * its time. Excluded from whole-row reads (`ACTIVE_REVISION_COLUMNS`), the
+     * export bundle and the revision carry (the trigger fills it). **Dropped by the
+     * plan's contract migration**, with this declaration.
+     */
+    legacyTweets: jsonb("tweets").$type<unknown>(),
     /**
      * The WHOLE `Glossary`, for the same reason as the two above, plus one of
      * its own: `passes` and `elapsedMs` accumulate across calls, so a column
@@ -3702,8 +3719,14 @@ export const revisionStepRuns = spideryarn.table(
          literal is still a second copy kept by hand.
          `tests/db-step-constraint.test.ts` compares the last `ADD CONSTRAINT`
          in the migrations against `STEP_ORDER` in both directions, which is
-         what makes there not be a third drift. */
-      sql`${t.stepName} in ('fetch','metadata','extract','blocks','matter','structure','labels','assets','arc','tweets','glossary','quotes','skim','ideas','timeline','quiz','faq','relations','explanations','sketch','illustrated','reception','sources-claims','bibliography','citation-blurbs','situate','sources-digest','crossrefs','simple')`,
+         what makes there not be a third drift.
+
+         **`'tweets'` is not a step any more** and is still listed, on purpose:
+         plan 261227e renamed it `thread` by expand and contract, so through the
+         deploy both spellings' rows exist, a trigger mirroring each write onto
+         the other. The contract migration deletes the old rows and narrows
+         this; the test names the allowance. */
+      sql`${t.stepName} in ('fetch','metadata','extract','blocks','matter','structure','labels','assets','arc','tweets','thread','glossary','quotes','skim','ideas','timeline','quiz','faq','relations','explanations','sketch','illustrated','reception','sources-claims','bibliography','citation-blurbs','situate','sources-digest','crossrefs','simple')`,
     ),
     check(
       "revision_step_runs_status",
@@ -5308,7 +5331,7 @@ export const searchRuns = spideryarn.table(
      * itself as an answer about *this* article: hits whose blocks are gone are
      * silently dropped and the rest may quote text that has moved. Nothing
      * about that has a symptom. The same field, the same function and the same
-     * word for it as `tweet_threads`, the glossary and the summaries carry —
+     * word for it as the thread, the glossary and the summaries carry —
      * one definition of "current" for the whole article, which is the reason
      * src/source-hash.ts exists.
      *
@@ -6218,7 +6241,7 @@ export const STALE_NOTICE_TABLE = {
     "timeline",
     "simple",
     "bibliography",
-    "tweets",
+    "thread",
     "reception",
     "sources-claims",
     "quotes",
@@ -6233,9 +6256,11 @@ export const STALE_NOTICE_TABLE = {
    * `RETIRED_STALE_NOTICE_MODES`. `claims` was Referee's Promises' until plan
    * 261011g, whose `…_referee_promises.sql` widened the check to both, because
    * the code deployed before it writes the old word; that plan's contract drops
-   * it from this list.
+   * it from this list. `tweets` was the thread's until plan 261227e, whose
+   * `20261227124947_thread_expand.sql` did the same; its contract rewrites any such row, then
+   * drops the word.
    */
-  retiredModes: ["claims"],
+  retiredModes: ["claims", "tweets"],
   maxIdentities: 50,
   maxIdentityLength: 120,
 } as const;

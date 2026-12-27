@@ -84,7 +84,7 @@ import {
   citationWebNote,
   guessSource,
   loadTimeline,
-  loadTweets,
+  loadArticleThread,
   fetchAllowanceStore,
 } from "./store/index.js";
 import { defaultShelfTopicSetDeps, shelfTopicSet } from "./shelf-topic-sets.js";
@@ -754,7 +754,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
  *
  * For every artefact read — quiz, crossrefs and bibliography first, simple,
  * ideas, faq, timeline, debate, glossary and quotes in plan 261006h, and
- * tweets, relations, skim, sketch, illustrated and arc in plan 261007n: "not
+ * thread, relations, skim, sketch, illustrated and arc in plan 261007n: "not
  * made yet" is their ordinary answer, and as a 404 it was a red line in the
  * console for each one an ordinary page load asked for.
  * `NONE_YET_AS_NULL_HEADER` in src/types.ts says why it is opt-in;
@@ -7103,7 +7103,7 @@ async function runHiddenCheck(slug: string, res: ServerResponse): Promise<void> 
    id. Those are looked up in a list or a map; nothing joins them onto a path.
 
    `slugPart` for every capture that becomes a **directory name**. That is
-   `:slug` on /api/article, /api/metadata, /api/tweets, /api/glossary,
+   `:slug` on /api/article, /api/metadata, /api/thread, /api/glossary,
    /api/ideas and /api/comments.
 
    The next person to add a route will copy whichever line they happen to read
@@ -10488,7 +10488,7 @@ const READER_PATH = "/api/reader";
 /* Filed by POST, listed back by GET — one matcher, two methods, so both rows
    name this constant (tests/authenticated-api-route-contract.test.ts). */
 const FEEDBACK_PATH = "/api/feedback";
-/* Same shape and same reasoning as the tweet thread's route — most articles have no
+/* Same shape and same reasoning as the thread's route — most articles have no
    glossary, so putting one on the article payload would make every reader of
    every article download a `null`.
 
@@ -12606,11 +12606,11 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
      page almost none of them open. GET only — *writing* a thread is a job, not
      a request, because it is a model call that takes half a minute
      (docs/plans/260825g-tweet-thread-page.md#generation-on-demand-through-the-queue-we-already-have).
-     POST /api/jobs { slug, steps: ["tweets"] } is how you ask for one. */
+     POST /api/jobs { slug, steps: ["thread"] } is how you ask for one. */
   {
     kind: "pattern",
     method: "GET",
-    pattern: /^\/api\/tweets\/([\w.%-]+)$/,
+    pattern: /^\/api\/thread\/([\w.%-]+)$/,
     article: "first-capture",
     viewAs: "read",
     handler: async ({ request: { req, res } }, captures) => {
@@ -12619,7 +12619,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
            `orNullWhenNotMadeYet`, outside `withProfileChanged` as glossary has it. */
         const at = slugPart(captures, 1);
         const found = await orNullWhenNotMadeYet({ req, res }, () =>
-          withProfileChanged<ThreadResponse>(at, () => loadTweets(at), (found) => found.thread),
+          withProfileChanged<ThreadResponse>(at, () => loadArticleThread(at), (found) => found.thread),
         );
         if (!found) return;
         send(res, 200, found);
@@ -13809,7 +13809,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
      the article payload because only one of the six diagram pictures wants it,
      and only when the reader presses that toggle — charging every reader of
      every article for a model call almost none of them will look at is exactly
-     what the note on the `tweets` row refuses to do. */
+     what the note on the `thread` row refuses to do. */
   /**
    * **POST, not GET, and the method is the load-bearing part.**
    *

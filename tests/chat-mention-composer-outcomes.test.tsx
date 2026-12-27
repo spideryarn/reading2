@@ -53,7 +53,7 @@ function entry(slug: string, title: string): LibraryEntry {
     comments: 0,
     sourceReusable: true,
     opens: 1,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
   } as LibraryEntry;
 }
 

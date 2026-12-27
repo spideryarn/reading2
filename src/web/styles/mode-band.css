@@ -2058,7 +2058,7 @@ a.chat-also-reading-item:hover { color: var(--highlight-ink); }
 .mode-band.has-about {
   --band-corner-btn: 1.5rem;
   /* `.band-head`'s own vertical padding, so the corner and a 24px control in
-     a head row share a centre line (Tweets' copy button sat 2px below it). */
+     a head row share a centre line (the thread's copy button sat 2px below it). */
   --band-corner-top: 0.55rem;
   --band-corner-right: 0.4rem;
   --band-corner-gap: 0.2rem;

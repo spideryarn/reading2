@@ -5,7 +5,7 @@
  * The Access & Sharing confirmation used to say *"the whole extracted text"*
  * and one sentence about visitors, which is true and is the smallest true thing
  * we could have said. A shared link also carries the tree, the arc, the
- * glossary, the ideas, the quotes and the tweet thread — every one written by a
+ * glossary, the ideas, the quotes and the thread — every one written by a
  * model, several of them possibly shaped by the owner's reader profile. Greg,
  * 2026-09-02:
  *
@@ -46,7 +46,7 @@
  * (`ALWAYS_SHARED` — comments crossed over on 2026-09-04); glossary lookups,
  * reader profile, private rename, uploaded file and the cost of it all on the
  * other (`NEVER_SHARED`); and the arc, which crosses like an artefact but has
- * no mode to be swept (`SHARED_ARC`), and the tweet thread, which is one of
+ * no mode to be swept (`SHARED_ARC`), and the thread, which is one of
  * Summary's views and so has none either (`SHARED_THREAD`).
  * `visitorGap` has nothing to say about
  * any of them, and each is settled in a different file — the projection in
@@ -135,14 +135,14 @@ export function sharedInventory(available: PublicArtefacts): SharedInventory {
      nothing reading it until GPT Sol found it on 2026-09-02.
 
      **The thread is the second**, again, since 2026-10-03: it was a row here
-     until 2026-09-29, then a mode the sweep listed through `POLICY.tweets`, and
+     until 2026-09-29, then a mode the sweep listed through `POLICY.thread`, and
      is now Summary's Thread view. Summary's own row is `available` whatever is
      stored, so without this one the owner would not be told that a stored
      thread goes out — or that one written later would (GPT Sol's closing note
      on plan 261003l).
      docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md. */
   (available.arc ? shared : ifBuilt).push({ ...SHARED_ARC });
-  (available.tweets ? shared : ifBuilt).push({ ...SHARED_THREAD });
+  (available.thread ? shared : ifBuilt).push({ ...SHARED_THREAD });
 
   withheld.push(...NEVER_SHARED.map((it) => ({ ...it })));
   return { shared, ifBuilt, withheld };

@@ -1547,7 +1547,7 @@ function ControlsAcrossModes() {
           </>
         }
         finger={<>32px drawn; the button's own box is the target.</>}
-        usedBy="every JobProgress (Glossary, Ideas, Timeline, Quotes, Bibliography, FAQ, Simple, Skim, Reception, Claims, Tweets, Learn, Structure, Sketch, Illustrated, Metadata), Referee's five, Search's find, Glossary's Look up and Find more, and Glossary's and Bibliography's Ask in chat"
+        usedBy="every JobProgress (Glossary, Ideas, Timeline, Quotes, Bibliography, FAQ, Simple, Skim, Reception, Claims, Thread, Learn, Structure, Sketch, Illustrated, Metadata), Referee's five, Search's find, Glossary's Look up and Find more, and Glossary's and Bibliography's Ask in chat"
       >
         <RunButton label="Find the terms" />
         <Button variant="outline" size="sm" aria-disabled="true">

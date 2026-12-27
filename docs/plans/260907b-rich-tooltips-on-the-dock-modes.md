@@ -238,7 +238,7 @@ number of moving parts.
 | | the unguessable half | checked against |
 |---|---|---|
 | Comments | saving one costs nothing and asks the model nothing; it is pinned to the block id before the quote, so the comment outlives the sentence it marked | [comments.md](../project/comments.md) § What a comment is now, § Anchoring, § Asking the model |
-| Tweets | one model pass per thread, kept until asked again; not part of adding an article; nothing is shortened to fit and the page marks the overrun | [`src/tweets.ts`](../../src/tweets.ts) header and `buildThread`, [`Tweets.tsx`](../../src/web/Tweets.tsx) `over` and `Rewrite` |
+| Tweets | one model pass per thread, kept until asked again; not part of adding an article; nothing is shortened to fit and the page marks the overrun | [`src/tweets.ts`](../../src/article-thread.ts) header and `buildThread`, [`Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx) `over` and `Rewrite` |
 | Metadata | opening it spends nothing — every number on it is read off what has already been written | [`Metadata.tsx`](../../src/web/Metadata.tsx), [`PublicPages.tsx`](../../src/web/PublicPages.tsx) |
 
 **Three of those six sentences were wrong in first draft, and all three were wrong the same way as

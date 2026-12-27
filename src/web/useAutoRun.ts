@@ -14,7 +14,7 @@
  * plain-words levels, and Referee's Promises and Candidates (whose chip stopped
  * arming it on 2026-10-03, so nothing reaches that one today). A target can have
  * more than one control: Diagram's bar button and its Sketch chip both arm the
- * Sketch. The Tweets page was a target a press armed until 2026-09-15 and now
+ * Sketch. The thread's page was a target a press armed until 2026-09-15 and now
  * starts on arrival instead: `useAutoRunOnArrival` at the foot of this file.
  * This is the whole of it, in one place, because a copy per mode of a rule
  * about spending money is a chance per mode to get it wrong.
@@ -40,7 +40,7 @@
  *     per `(slug, target)` per session, which is what closes the
  *     generate-fail-generate loop structurally rather than by remembering to set
  *     a flag on every error path. That loop is not hypothetical: it is the bug
- *     the Tweets page's button was written to avoid in 2026-08-25, back when
+ *     the thread's page's button was written to avoid in 2026-08-25, back when
  *     this hook did not exist, and the reason the button could stop being the
  *     thing that avoids it.
  *
@@ -206,8 +206,8 @@ export function useAutoRun(
  * Two callers. Marginalia's relation words since 2026-10-05, asked for when
  * the owner's column is on screen (useRelations.ts, which has Greg's words for
  * it). And the first, which the rest of this note is about: the thread's band
- * (useTweets.ts), Summary's Thread view — the
- * Tweets page until it became a mode on 2026-09-29, when the arrival rule came
+ * (useArticleThread.ts), Summary's Thread view — the
+ * the thread's page until it became a mode on 2026-09-29, when the arrival rule came
  * with it (docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md).
  *
  * > The Tweets mode should automatically start generating (if it hasn't already

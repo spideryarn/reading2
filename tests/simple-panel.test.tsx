@@ -819,7 +819,7 @@ describe("choosing a plain-words length", () => {
   });
 
   it("writes nothing for Thread, even with the plain-words hook there to claim a press", async () => {
-    /* The thread writes on arrival, from its own band (useTweets.ts); pressing
+    /* The thread writes on arrival, from its own band (useArticleThread.ts); pressing
        its segment must arm nothing for the lengths. */
     await open("brief");
     await pressSegment("Thread");

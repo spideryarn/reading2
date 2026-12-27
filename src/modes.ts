@@ -339,7 +339,7 @@ export const RETIRED_MODES: Readonly<Record<string, BandMode>> = {
      (docs/plans/261001r-trajectory-becomes-skim-and-marginalia-rename-audit.md). */
   trajectory: "skim",
   /* The thread, a mode of its own from 2026-09-29 to 2026-10-03, is Summary's
-     Thread view. **This row alone opens Summary at Brief**: the word has to
+     Thread view. The old word is kept on purpose, for old links (plan 261227e). **This row alone opens Summary at Brief**: the word has to
      become `?mode=summary&summary=thread`, which is `liftLegacyTweets` in
      src/web/router.ts, on boot, on a client navigation and on Back. This row
      is what the frame before that rewrite, the tab title and a feedback

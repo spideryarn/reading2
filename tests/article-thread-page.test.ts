@@ -2,7 +2,7 @@
 /**
  * The Thread view's one pure part: the text that lands on the clipboard.
  *
- * Everything else in `?mode=tweets` (a page at `/read/<slug>/tweets` until
+ * Everything else in Summary's Thread view (a page at `/read/<slug>/tweets` until
  * 2026-09-29) is rendering, and the rendering is
  * checked in a browser (docs/project/browser-testing.md). This is the piece
  * that has a right answer and can drift without looking wrong: the numbering,
@@ -14,14 +14,14 @@
  * being in the copy is a product decision (docs/plans/260825g-tweet-thread-page.md),
  * not a formatting detail, and it should break a test if it goes.
  *
- * The write half is tested in tweets.test.ts; the panel is src/web/Tweets.tsx.
+ * The write half is tested in article-thread.test.ts; the panel is src/web/ArticleThreadPanel.tsx.
  */
 import { describe, expect, it } from "vitest";
 import { cascadeForce } from "../src/jobs.js";
 import { parseJobRequest } from "../src/routes.js";
-import { threadMarkdown } from "../src/web/Tweets.js";
+import { threadMarkdown } from "../src/web/ArticleThreadPanel.js";
 import { howLong } from "../src/web/relative-time.js";
-import type { Article, TweetThread } from "../src/types.js";
+import type { Article, ArticleThread } from "../src/types.js";
 
 /** @param url omitted entirely when null — an article fetched from a file has no URL at all. */
 function article(url: string | null = "https://paulgraham.com/writes.html"): Article {
@@ -43,14 +43,14 @@ function article(url: string | null = "https://paulgraham.com/writes.html"): Art
   };
 }
 
-function thread(texts: string[]): TweetThread {
+function thread(texts: string[]): ArticleThread {
   return {
     version: "tweets/1",
     generator: "claude-opus-5",
     slug: "writes",
     sourceHash: "1ee2ebde490b347e",
     limit: 280,
-    tweets: texts.map((text) => ({ text, chars: [...text].length })),
+    posts: texts.map((text) => ({ text, chars: [...text].length })),
     generatedAt: "2026-08-25T12:12:58.535Z",
     elapsedMs: 6136,
   };
@@ -98,9 +98,9 @@ describe("threadMarkdown", () => {
  */
 describe("the request the button sends", () => {
   it("is accepted, and keeps the steps it asked for", () => {
-    expect(parseJobRequest({ slug: "writes", steps: ["tweets"] })).toEqual({
+    expect(parseJobRequest({ slug: "writes", steps: ["thread"] })).toEqual({
       slug: "writes",
-      steps: ["tweets"],
+      steps: ["thread"],
     });
   });
 
@@ -124,19 +124,19 @@ describe("the request the button sends", () => {
  */
 describe("the request the Metadata rewrite sends", () => {
   it("keeps the force alongside the steps", () => {
-    expect(parseJobRequest({ slug: "writes", steps: ["tweets"], force: ["tweets"] })).toEqual({
+    expect(parseJobRequest({ slug: "writes", steps: ["thread"], force: ["thread"] })).toEqual({
       slug: "writes",
-      steps: ["tweets"],
-      force: ["tweets"],
+      steps: ["thread"],
+      force: ["thread"],
     });
   });
 
   it("really does force the step once the queue has cascaded it", () => {
-    // `tweets` is in FORCE_ONLY_WHEN_NAMED, so it is forced only when named —
+    // `thread` is in FORCE_ONLY_WHEN_NAMED, so it is forced only when named —
     // which is what makes naming it the whole difference between this request
     // and the one the empty state sends.
-    expect([...cascadeForce(["tweets"], new Set(["tweets"]))]).toEqual(["tweets"]);
-    expect([...cascadeForce(["tweets"], new Set())]).toEqual([]);
+    expect([...cascadeForce(["thread"], new Set(["thread"]))]).toEqual(["thread"]);
+    expect([...cascadeForce(["thread"], new Set())]).toEqual([]);
   });
 });
 

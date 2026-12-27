@@ -552,8 +552,8 @@ function count(n: number, one: string): string {
  *   while that column is showing: the row's em dash already says never, and
  *   saying it again is the row twice.
  * - **Size beyond words** — parts, sections and blocks. Words is a column.
- * - **Built** — which of the arc, the tweet thread and the glossary exist,
- *   named as `Details` names them ("thread" for tweets). Presence, not
+ * - **Built** — which of the arc, the thread and the glossary exist,
+ *   named as `Details` names them. Presence, not
  *   freshness: the flags are `is not null` on the revision's columns
  *   (store/pg.ts § `PRESENCE_OF`), so one built before a re-fetch still counts,
  *   and "built" is the word that claims no more than that. **Omitted when none
@@ -609,7 +609,7 @@ export function rowCardFacts(entry: LibraryEntry, hidden: readonly string[]): Ro
 
   const built = [
     entry.has.arc && "arc",
-    entry.has.tweets && "thread",
+    entry.has.thread && "thread",
     entry.has.glossary && "glossary",
   ].filter((b): b is string => Boolean(b));
   if (built.length > 0) facts.push({ label: "Built", value: built.join(" · ") });

@@ -98,7 +98,7 @@ where 260929f put it (the cap still binds from ~1310 up). Not tuned further; Gre
 
 ## 6H — copy buttons become icons
 
-`CopyButton` in [`src/web/Tweets.tsx`](../../src/web/Tweets.tsx) draws an icon plus a visible word
+`CopyButton` in [`src/web/Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx) draws an icon plus a visible word
 ("Copy", "Copy the thread"). It becomes icon-only, following the `BackLink` idiom:
 
 - The icon (`Copy`, then `Check` for a moment on success, `X` on failure; all `aria-hidden`) inside

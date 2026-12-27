@@ -98,7 +98,7 @@ const NONE_YET_READS = [
   "sources-digest",
   "glossary",
   "quotes",
-  "tweets",
+  "thread",
   "relations",
   "explanations",
   "skim",
@@ -675,6 +675,18 @@ describe("the offline shelf offers only what it can open", () => {
 
     const res = await apiFetch("/api/library");
     expect(await res.json()).toEqual({ articles: [{ slug: "kept" }], archived: false });
+  });
+
+  it("reads the thread's old flag, `tweets`, as `thread` (plan 261227e)", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+    readCache.mockResolvedValue({
+      body: { articles: [{ slug: "kept", has: { arc: false, tweets: true, glossary: false } }] },
+      savedAt: 1000,
+    });
+    slugsHeld.mockResolvedValue(new Set(["kept"]));
+
+    const res = await apiFetch("/api/library");
+    expect(await res.json()).toEqual({ articles: [{ slug: "kept", has: { arc: false, thread: true, glossary: false } }] });
   });
 
   it("strips read bands from a legacy shelf before replaying it offline", async () => {

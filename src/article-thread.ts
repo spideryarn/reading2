@@ -5,7 +5,7 @@
  * **There is no command line here.** Re-running this stage against one
  * article is a job, not a script:
  *
- *   POST /api/jobs { slug, steps: ["tweets"], force: ["tweets"] }
+ *   POST /api/jobs { slug, steps: ["thread"], force: ["thread"] }
  *
  * That is the path the pipeline itself takes, so it exercises the store
  * writes — the half that actually breaks. The folder-reading CLI this file
@@ -13,14 +13,14 @@
  * 2026-09-01 (docs/project/ingest-queue.md § The pipeline is a list, not a function;
  * docs/plans/260831b-finish-the-database-move.md § sub-stage I).
  *
- * Why this exists, and the awkwardness it has to answer to. A tweet thread sits
+ * Why this exists, and the awkwardness it has to answer to. A thread like this sits
  * close to two of product-vision.md's anti-goals — "read this in 2 minutes" and
  * "auto-generated confident claims with no path back to the source". Greg asked
  * for it anyway, and said what it is for: a reading aid first, copyable second.
  * So the prompt below is written against hype rather than for it, and when
  * accuracy and "good on X" pull apart, accuracy wins.
  *
- * **It is not part of a plain "add this URL".** `tweets` is in `STEP_ORDER` so
+ * **It is not part of a plain "add this URL".** `thread` is in `STEP_ORDER` so
  * it sorts and so the API will accept the name, but `DEFAULT_INGEST_STEPS` in
  * src/pipeline.ts deliberately excludes it: a thread costs a model call and
  * exists only for articles somebody asks for one for.
@@ -49,7 +49,7 @@ import {
   type MetaFingerprintWithUrl,
 } from "./source-hash.js";
 import { budgetFor } from "./token-budget.js";
-import type { Block, Meta, Tree, Tweet, TweetThread } from "./types.js";
+import type { ArticleThread, Block, Meta, ThreadPost, Tree } from "./types.js";
 import { parseJsonAnswer } from "./parse-json.js";
 import {
   assertNoBlockIdEnums,
@@ -75,12 +75,19 @@ import { paperwork } from "./paperwork.js";
  *
  * `tweets/4`, 2026-09-28: the prompt's own plain-words wording gave way to the shared `plainWords` section, one rule for every prompt (Greg, 2026-09-28; docs/plans/260926a-plainer-summaries-and-glossary.md, stage 3).
  *
- * `tweets/7`, 2026-10-02: the request gained `TWEETS_OUTPUT_SCHEMA`; the
+ * `tweets/7`, 2026-10-02: the request gained `ARTICLE_THREAD_OUTPUT_SCHEMA`; the
  * prompt text is unchanged.
  *
  * `tweets/8`, 2026-10-03: the shared paperwork rule names the title block and
  * the reference list as paperwork (Greg, spya-abs6bj;
  * docs/plans/261003c-summary-and-structure-skip-the-front-matter.md).
+ *
+ * **The tag stays `tweets/N`** though the step, its column and this file are
+ * `thread` since 2026-12-27 (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md).
+ * It is stored on every thread and its step run, and compared, so a new tag would
+ * mark all of them outdated for a prompt that did not change. The next version is
+ * `tweets/9`; `sentIds` below reads the number.
  */
 export const PROMPT_VERSION = "tweets/8";
 
@@ -154,7 +161,7 @@ export { hashBlocks };
  * document changes", enforced by a database row nobody re-checked, so a thread
  * outlived the article it summarised with nothing anywhere saying so.
  *
- * Pure, and read at both ends: `GET /api/tweets/:slug` puts the answer in the
+ * Pure, and read at both ends: `GET /api/thread/:slug` puts the answer in the
  * response so the page can say the thread is out of date, and the step's
  * `stamp` (src/pipeline.ts) asks the same question of the store so the pipeline
  * will not skip a step whose artefact has gone stale.
@@ -178,7 +185,7 @@ export { hashBlocks };
  * docs/plans/260831b-finish-the-database-move.md § stage 1.
  */
 export function isStale(
-  thread: TweetThread,
+  thread: ArticleThread,
   blocks: BlockFingerprint[],
   tree: Tree,
   meta: MetaFingerprintWithUrl | null,
@@ -203,7 +210,7 @@ export function isStale(
  * review, 2026-09-29.
  */
 function fingerprintFor(
-  thread: TweetThread,
+  thread: ArticleThread,
   blocks: BlockFingerprint[],
   tree: Tree,
   meta: MetaFingerprintWithUrl | null,
@@ -249,14 +256,14 @@ export function suggestedLength(words: number): number {
  * because the model reads the whole piece to write it and thinks about it
  * inside this same number. See src/token-budget.ts. Exported so
  * tests/jobs-lease-budget.test.ts derives the admission estimate in
- * `STEP_BUDGET_MS.tweets` (src/jobs.ts) from the call's actual token sizing.
+ * `STEP_BUDGET_MS.thread` (src/jobs.ts) from the call's actual token sizing.
  * Token time is an estimate, not a wall-clock bound.
  */
 export function threadAnswerTokens(posts: number): number {
   return 500 + posts * 140;
 }
 
-export const TWEETS_SYSTEM = `You are writing a NUMBERED THREAD: one long article compressed into a short
+export const ARTICLE_THREAD_SYSTEM = `You are writing a NUMBERED THREAD: one long article compressed into a short
 sequence of standalone posts, each a few sentences long.
 
 It is a READING AID. Someone reads the thread to decide whether to read the
@@ -408,6 +415,18 @@ ${skeleton}`;
 }
 
 /**
+ * **The model's answer, whose array is `tweets`** — the key the prompt and
+ * `ARTICLE_THREAD_OUTPUT_SCHEMA` ask for. Kept on purpose when the stored key
+ * became `posts` (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md):
+ * renaming it would change what we send the model, and with it what the threads
+ * already stored were written from. `buildThread` maps it to `posts`.
+ */
+interface ModelAnswer {
+  tweets?: unknown;
+}
+
+/**
  * Read the model's answer, fence, preamble, sign-off and all.
  *
  * `parseJsonAnswer`, never a bare `JSON.parse` — src/parse-json.ts has the
@@ -415,11 +434,11 @@ ${skeleton}`;
  * not enough, because a thrown error is logged where it is caught and V8 quotes
  * the input in it.
  */
-function parseJson(raw: string): { tweets?: unknown } {
-  return parseJsonAnswer<{ tweets?: unknown }>(raw, "the tweet-thread response");
+function parseJson(raw: string): ModelAnswer {
+  return parseJsonAnswer<ModelAnswer>(raw, "the article-thread response");
 }
 
-const tweetObjectSchema = {
+const postObjectSchema = {
   type: "object",
   properties: {
     text: { type: "string" },
@@ -429,21 +448,24 @@ const tweetObjectSchema = {
   additionalProperties: false,
 } as const;
 
-/** The object row the current prompt requires; the parser below remains tolerant of stored legacy rows. */
-export const TWEETS_OUTPUT_SCHEMA = {
+/**
+ * The object row the current prompt requires; the parser below remains tolerant of stored legacy rows.
+ * Its key is `tweets` on purpose: `ModelAnswer` above.
+ */
+export const ARTICLE_THREAD_OUTPUT_SCHEMA = {
   type: "object",
   properties: {
     tweets: {
       type: "array",
-      items: tweetObjectSchema,
+      items: postObjectSchema,
     },
   },
   required: ["tweets"],
   additionalProperties: false,
 } as const;
 
-validateAnthropicJsonSchema(TWEETS_OUTPUT_SCHEMA);
-assertNoBlockIdEnums(TWEETS_OUTPUT_SCHEMA, ["blocks"]);
+validateAnthropicJsonSchema(ARTICLE_THREAD_OUTPUT_SCHEMA);
+assertNoBlockIdEnums(ARTICLE_THREAD_OUTPUT_SCHEMA, ["blocks"]);
 
 /** One post as the model sent it, before anything is checked. */
 interface RawPost {
@@ -526,7 +548,7 @@ function checkBlocks(
  * step report done for ever after.
  */
 export function buildThread(
-  parsed: { tweets?: unknown },
+  parsed: ModelAnswer,
   opts: {
     slug: string;
     sourceHash: string;
@@ -543,19 +565,19 @@ export function buildThread(
     /** The power it was written at — the stamp names the model (plan 260930f). */
     power: ModelPower;
   },
-): TweetThread {
+): ArticleThread {
   const order = new Map(opts.shown.map((b, i) => [b.id, i] as const));
   const dropped = opts.dropped ?? emptyPostBlocksDropped();
-  const posts = rawPosts(parsed.tweets)
+  const written = rawPosts(parsed.tweets)
     .map((p) => ({ text: p.text.trim(), blocks: p.blocks }))
     .filter((p) => p.text.length > 0);
-  if (posts.length === 0) {
+  if (written.length === 0) {
     throw new Error("The model returned no posts. Nothing to write.");
   }
   /* **A post is never dropped for losing its passages** — the rule at the top
      of this file: nothing the model wrote is silently removed. It keeps its
      text and draws no link, and the count says so. */
-  const tweets: Tweet[] = posts.map((p) => {
+  const posts: ThreadPost[] = written.map((p) => {
     const blocks = checkBlocks(p.blocks, order, dropped);
     if (blocks.length === 0) dropped.unlinkedPosts++;
     return { text: p.text, chars: countChars(p.text), blocks };
@@ -570,19 +592,19 @@ export function buildThread(
        once the reader has one. src/profile.ts § profileIsStale. */
     profileHash: opts.profile ? hashProfile(opts.profile) : null,
     limit: LIMIT,
-    tweets,
+    posts,
     generatedAt: new Date().toISOString(),
     elapsedMs: opts.elapsedMs,
   };
 }
 
 /** How many posts went over the limit. What the step reports on its run. */
-export function overLimit(thread: TweetThread): number {
-  return thread.tweets.filter((t) => t.chars > thread.limit).length;
+export function overLimit(thread: ArticleThread): number {
+  return thread.posts.filter((t) => t.chars > thread.limit).length;
 }
 
-export interface TweetsRun {
-  thread: TweetThread;
+export interface ArticleThreadRun {
+  thread: ArticleThread;
   blocks: number;
   words: number;
   over: number;
@@ -620,7 +642,7 @@ export interface TweetsRun {
  * rather than as "we don't know". See
  * docs/project/original-version/borrow-list.md.
  */
-export async function generateTweets(opts: {
+export async function generateArticleThread(opts: {
   article: Article;
   onProgress?: (detail: string) => void;
   /** Cancel the call. The queue passes its job's signal — src/jobs.ts. */
@@ -632,8 +654,8 @@ export async function generateTweets(opts: {
    * reads never earns it back.** Each of these stages makes one call per run, so
    * none of them caches anything for itself; the entry only pays off if a stage
    * with the same renderer, effort and output schema runs behind it, inside the
-   * 5-minute TTL. No current peer has Tweets' schema (`ARTICLE_OUTPUT_FORMAT`
-   * in src/pipeline.ts). Ordinary ingest stops at `arc` — tweets, glossary and summary
+   * 5-minute TTL. No current peer has the thread's schema (`ARTICLE_OUTPUT_FORMAT`
+   * in src/pipeline.ts). Ordinary ingest stops at `arc` — the thread, glossary and summary
    * are things a reader asks for later — so on the normal path that reader never
    * arrives, and marking unconditionally was a premium paid on every article
    * against a read that does not come. src/jobs.ts sets this from the steps the
@@ -651,7 +673,7 @@ export async function generateTweets(opts: {
   profile?: string | null;
   /** Which capable model writes it — the article's High-powered AI setting (plan 260930f). */
   power: ModelPower;
-}): Promise<TweetsRun> {
+}): Promise<ArticleThreadRun> {
   /* `meta` is `null` when the article has no metadata, and that is a state
      rather than a failure: the thread loses the author's name, which the prompt
      handles in so many words, and the fingerprint below is handed the same
@@ -702,10 +724,10 @@ export async function generateTweets(opts: {
      `anthropicCallFailed` never sees them. See docs/project/logging.md. */
   let message: Anthropic.Message;
   try {
-    const call = streamMessage("tweets", withMessagesJsonSchema({
+    const call = streamMessage("thread", withMessagesJsonSchema({
       max_tokens: maxTokens,
       thinking: { type: "adaptive" },
-      output_config: { effort: effortFor("tweets") },
+      output_config: { effort: effortFor("thread") },
       /* Article first, this stage's instructions second — the prefix runs from the
          top of the request, so the article has to precede anything stage-specific
          for matching article bytes to be cache-compatible. Distinct output
@@ -722,10 +744,10 @@ export async function generateTweets(opts: {
           text: articleWithIds(meta, evidence),
           ...(opts.cacheArticle ? { cache_control: { type: "ephemeral" as const } } : {}),
         },
-        { type: "text" as const, text: TWEETS_SYSTEM },
+        { type: "text" as const, text: ARTICLE_THREAD_SYSTEM },
       ],
       messages: [{ role: "user", content: renderPrompt({ meta: realMeta, tree, posts, profile }) }],
-    }, TWEETS_OUTPUT_SCHEMA), { power: opts.power, ...(opts.signal ? { signal: opts.signal } : {}) });
+    }, ARTICLE_THREAD_OUTPUT_SCHEMA), { power: opts.power, ...(opts.signal ? { signal: opts.signal } : {}) });
 
     if (opts.onProgress) {
       const report = opts.onProgress;

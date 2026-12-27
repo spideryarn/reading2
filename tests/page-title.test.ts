@@ -106,7 +106,6 @@ describe("an article", () => {
       faq: "FAQ",
       explanations: "Explanations",
       skim: "Skim",
-      tweets: "Tweets",
       marginalia: "Marginalia",
     };
     for (const mode of BAND_MODES) {

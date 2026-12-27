@@ -285,7 +285,7 @@ describe("a private link's key on the public article request", () => {
  *
  * **One direction only, deliberately.** Every route the client asks for must be
  * in the inventory; the reverse is not asserted, because slice 1b lands public
- * glossary, summaries, ideas and tweets on the server before the client has
+ * glossary, summaries, ideas and the thread on the server before the client has
  * loaders for them, and a test that went red for the whole of that would be
  * turned off rather than read.
  */

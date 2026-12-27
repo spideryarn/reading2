@@ -466,7 +466,7 @@ function opensLine(entry: LibraryEntry): string {
 export function Details({ entry }: { entry: LibraryEntry }) {
   const built = [
     entry.has.arc && "arc",
-    entry.has.tweets && "thread",
+    entry.has.thread && "thread",
     entry.has.glossary && "glossary",
   ].filter(Boolean) as string[];
 

@@ -166,7 +166,7 @@ describe("who sees it at all", () => {
   /**
    * **The trap this design was chosen to avoid**, and it is worth a test of its
    * own. `Dock`'s `signedIn` prop is optional visitor-copy input that
-   * `Metadata.tsx` and `Tweets.tsx` do not pass, so a switch keyed on it would
+   * `Metadata.tsx` and `ArticleThreadPanel.tsx` do not pass, so a switch keyed on it would
    * be present on the reading view and gone the moment the owner pressed
    * Metadata. Keyed on the store's answer, it survives the page change.
    * (GPT Sol, finding 2; Fable independently.)

@@ -1122,7 +1122,7 @@ wrong — but worth knowing.
   is smaller — but it is the same harm. A separate landing, noted here because this is where the
   shape of the fix is written down.
 - **No copy button.** Worth having; it needs a decision about whether it copies the quote, the quote
-  and a citation, or a deep link. [`src/web/Tweets.tsx`](../../src/web/Tweets.tsx) already has a
+  and a citation, or a deep link. [`src/web/ArticleThreadPanel.tsx`](../../src/web/ArticleThreadPanel.tsx) already has a
   private `CopyButton`, with its card and its touch behaviour.
 - **Keyboard traversal of the list is ← / → since 2026-10-02**, not ↑ / ↓, which still belong to the
   article ([keyboard.md](keyboard.md) § ← / → in Quotes). The rows and the ⓘ are ordinary tab stops

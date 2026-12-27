@@ -214,7 +214,7 @@ describe("rememberableSearch", () => {
     );
     expect(rememberableSearch("?mode=learn&learn=quiz")).toBe("?learn=quiz");
     /* **Summary's Thread** (the Tweets mode until 2026-10-03): opening it with
-       no thread writes one on arrival (useTweets.ts § `useAutoRunOnArrival`),
+       no thread writes one on arrival (useArticleThread.ts § `useAutoRunOnArrival`),
        and a restore is the one arrival nobody chose. So the mode is dropped
        when the remembered view is the thread — and `summary=thread` itself
        stays, dormant, as `diagram=force` does above. Plan 261003l. */

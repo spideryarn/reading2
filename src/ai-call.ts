@@ -1430,7 +1430,7 @@ export type ChatJob = Exclude<
   | "structure"
   | "labels"
   | "arc"
-  | "tweets"
+  | "thread"
   | "glossary"
   | "quotes"
   | "ideas"

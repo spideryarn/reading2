@@ -93,7 +93,7 @@ import { markUnreachable, ReaderFacingError } from "./reader-facing.js";
 import { heldReader, heldToken, onSession, sessionObserved, sessionRevision, tokenOwnerOf } from "./session.js";
 import { supabase } from "./supabase.js";
 import { noteRequest } from "./writes.js";
-import { withoutReadBands } from "./cached-shelf.js";
+import { withoutReadBands, withRenamedFields } from "./cached-shelf.js";
 import {
   endViewAsTab,
   VIEW_AS_ENDED_CODE,
@@ -904,7 +904,7 @@ async function attempt(
     noteServedCopy(saved.savedAt);
 
     const body = input.split("?")[0] === "/api/library"
-      ? await onlyWhatWeHave(withoutReadBands(saved.body), owner)
+      ? await onlyWhatWeHave(withoutReadBands(withRenamedFields(saved.body)), owner)
       : saved.body;
 
     /* A real `Response`, so every caller downstream — `readJson`, the hooks,
@@ -1063,7 +1063,7 @@ function saving(
  * a file, and a missing artefact there is a missing plate.
  */
 export const NONE_YET_AS_NULL =
-  /^\/api\/(?:quiz|crossrefs|bibliography|simple|ideas|faq|timeline|reception|sources-claims|situate|sources-digest|glossary|quotes|tweets|relations|explanations|skim|sketch|illustrated|arc)\/[^/?]+$/;
+  /^\/api\/(?:quiz|crossrefs|bibliography|simple|ideas|faq|timeline|reception|sources-claims|situate|sources-digest|glossary|quotes|thread|relations|explanations|skim|sketch|illustrated|arc)\/[^/?]+$/;
 
 /** `application/json`, whatever parameters follow it. */
 function isJson(res: Response): boolean {
@@ -1173,7 +1173,7 @@ const CACHEABLE = [
   "/api/sources-digest/",
   "/api/bibliography/",
   "/api/metadata/",
-  "/api/tweets/",
+  "/api/thread/",
   "/api/chat/",
   "/api/comments/",
   "/api/search/",

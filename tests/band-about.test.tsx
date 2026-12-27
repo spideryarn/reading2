@@ -41,26 +41,26 @@ const draw = (el: ReactElement) => act(() => root.render(el));
 describe("ModeSurface's about", () => {
   it("puts one (i) first in the band, as a direct child, and marks the band", () => {
     draw(
-      <ModeSurface label="Tweets" feature="tweets" head="12 posts" about="What this is.">
+      <ModeSurface label="Thread" feature="thread" head="12 posts" about="What this is.">
         <ol>body</ol>
       </ModeSurface>,
     );
     const band = host.querySelector("aside")!;
-    expect(band.className).toBe("mode-band tweets has-about");
+    expect(band.className).toBe("mode-band thread has-about");
     expect(band.firstElementChild?.matches("button.band-about")).toBe(true);
     expect(band.querySelectorAll(".band-about")).toHaveLength(1);
     expect(band.firstElementChild?.getAttribute("aria-label")).toBe("About this mode");
   });
 
   it("opens a card carrying what it was given", async () => {
-    draw(<ModeSurface label="Tweets" about="What this is.">body</ModeSurface>);
+    draw(<ModeSurface label="Thread" about="What this is.">body</ModeSurface>);
     await act(async () => (host.querySelector(".band-about") as HTMLButtonElement).click());
     expect(document.querySelector(".band-about-card")?.textContent).toContain("What this is.");
   });
 
   it("opens with the mode's own words from the catalog, then what the mode adds", async () => {
     draw(
-      <ModeSurface label="Tweets" mode="summary" about={<p>12 posts.</p>}>
+      <ModeSurface label="Thread" mode="summary" about={<p>12 posts.</p>}>
         body
       </ModeSurface>,
     );
@@ -75,7 +75,7 @@ describe("ModeSurface's about", () => {
      the one that lets the pointer in. */
   it("ends a mode's card with a link to that mode's page of Help, and lets the pointer in", async () => {
     draw(
-      <ModeSurface label="Tweets" mode="summary" about={<p>12 posts.</p>}>
+      <ModeSurface label="Thread" mode="summary" about={<p>12 posts.</p>}>
         body
       </ModeSurface>,
     );
@@ -89,7 +89,7 @@ describe("ModeSurface's about", () => {
   });
 
   it("has no link, and stays a card the pointer cannot enter, for a band with no mode", async () => {
-    draw(<ModeSurface label="Tweets" about="What this is.">body</ModeSurface>);
+    draw(<ModeSurface label="Thread" about="What this is.">body</ModeSurface>);
     await act(async () => (host.querySelector(".band-about") as HTMLButtonElement).click());
     expect(document.querySelector(".band-about-card a")).toBeNull();
     expect(document.querySelector(".tooltip-anchor")?.classList.contains("interactive")).toBe(false);
@@ -97,7 +97,7 @@ describe("ModeSurface's about", () => {
 
   it("toggles closed on a mouse click while its interactive card is hover-open", async () => {
     vi.useFakeTimers();
-    draw(<ModeSurface label="Tweets" mode="summary">body</ModeSurface>);
+    draw(<ModeSurface label="Thread" mode="summary">body</ModeSurface>);
     const button = host.querySelector(".band-about") as HTMLButtonElement;
     button.dispatchEvent(new MouseEvent("mouseenter"));
     await act(async () => vi.advanceTimersByTime(500));
@@ -117,8 +117,8 @@ describe("ModeSurface's about", () => {
      toggle through the button's own click, which Floating UI never hears of,
      so the timer outlived them and reopened a card the reader had just shut. */
   it.each([
-    ["with a Help link", <ModeSurface key="a" label="Tweets" mode="summary">body</ModeSurface>],
-    ["without one", <ModeSurface key="b" label="Tweets" about={<p>About.</p>}>body</ModeSurface>],
+    ["with a Help link", <ModeSurface key="a" label="Thread" mode="summary">body</ModeSurface>],
+    ["without one", <ModeSurface key="b" label="Thread" about={<p>About.</p>}>body</ModeSurface>],
   ])("stays shut after a quick double press, %s", async (_name, el) => {
     vi.useFakeTimers();
     draw(el);
@@ -149,7 +149,7 @@ describe("ModeSurface's about", () => {
     vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Chrome");
     vi.stubGlobal("scrollTo", vi.fn());
     const navigate = vi.spyOn(window.history, "pushState").mockImplementation(() => {});
-    draw(<ModeSurface label="Tweets" mode="summary">body</ModeSurface>);
+    draw(<ModeSurface label="Thread" mode="summary">body</ModeSurface>);
     const button = host.querySelector(".band-about") as HTMLButtonElement;
     // jsdom has no pointer modality or :focus-visible implementation. A touch
     // focuses a button without making it focus-visible in the browser.
@@ -186,7 +186,7 @@ describe("ModeSurface's about", () => {
 
   it("lets a real mouse take over when it enters a touch-open interactive card directly", async () => {
     vi.useFakeTimers();
-    draw(<ModeSurface label="Tweets" mode="summary">body</ModeSurface>);
+    draw(<ModeSurface label="Thread" mode="summary">body</ModeSurface>);
     const button = host.querySelector(".band-about") as HTMLButtonElement;
     const touchDown = new MouseEvent("pointerdown", { bubbles: true });
     Object.defineProperty(touchDown, "pointerType", { value: "touch" });
@@ -211,19 +211,19 @@ describe("ModeSurface's about", () => {
   });
 
   it("has an (i) from the mode alone, when there is nothing to add yet", () => {
-    draw(<ModeSurface label="Tweets" mode="summary" about={null}>body</ModeSurface>);
+    draw(<ModeSurface label="Thread" mode="summary" about={null}>body</ModeSurface>);
     expect(host.querySelector("aside > .band-about")).not.toBeNull();
   });
 
   it("draws nothing extra, and no class, without one", () => {
-    draw(<ModeSurface label="Tweets">body</ModeSurface>);
+    draw(<ModeSurface label="Thread">body</ModeSurface>);
     const band = host.querySelector("aside")!;
     expect(band.className).toBe("mode-band");
     expect(band.querySelector(".band-about")).toBeNull();
   });
 
   it("treats a null about as absent", () => {
-    draw(<ModeSurface label="Tweets" about={null}>body</ModeSurface>);
+    draw(<ModeSurface label="Thread" about={null}>body</ModeSurface>);
     expect(host.querySelector(".band-about")).toBeNull();
     expect(host.querySelector("aside")!.className).toBe("mode-band");
   });

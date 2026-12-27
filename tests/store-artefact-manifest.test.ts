@@ -225,7 +225,7 @@ const HOMES: Record<string, string> = {
      is deliberately no delete on success. */
   "labels-progress.json": "checkpoints (namespace 'structure-labels')",
   "arc.json": "article_revisions.arc",
-  "tweets.json": "article_revisions.tweets",
+  "thread.json": "article_revisions.thread",
   "glossary.json": "article_revisions.glossary",
   "ideas.json": "article_revisions.ideas",
   "quotes.json": "article_revisions.quotes",

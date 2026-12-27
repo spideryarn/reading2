@@ -54,7 +54,7 @@ export const ROUNDTRIP_JSON_ARTEFACTS = [
   "tree.json",
   "assets.json",
   "arc.json",
-  "tweets.json",
+  "thread.json",
   "glossary.json",
   "ideas.json",
   "quotes.json",

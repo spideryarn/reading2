@@ -181,7 +181,7 @@ const LAYOUT: {
   },
   assets: { assets: (at) => path.join(at.dir, "assets.json") },
   arc: { arc: (at) => path.join(at.dir, "arc.json") },
-  tweets: { tweets: (at) => path.join(at.dir, "tweets.json") },
+  thread: { thread: (at) => path.join(at.dir, "thread.json") },
   glossary: { glossary: (at) => path.join(at.dir, "glossary.json") },
   ideas: { ideas: (at) => path.join(at.dir, "ideas.json") },
   quotes: { quotes: (at) => path.join(at.dir, "quotes.json") },

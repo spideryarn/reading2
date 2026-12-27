@@ -258,7 +258,7 @@ async function open(onPrivateLink?: (slug: string, on: boolean | null) => void):
  */
 const ALL_BUILT: PublicArtefacts = {
   arc: true,
-  tweets: true,
+  thread: true,
   glossary: true,
   ideas: true,
   quotes: true,
@@ -333,7 +333,7 @@ describe("the sharing card, on the page that owns it", () => {
       personalised: [],
       available: {
         arc: false,
-        tweets: true,
+        thread: true,
         glossary: true,
         ideas: false,
         quotes: false,
@@ -694,7 +694,7 @@ describe("the sharing card, on the page that owns it", () => {
       personalised: [],
       available: {
         arc: false,
-        tweets: false,
+        thread: false,
         glossary: true,
         ideas: false,
         quotes: false,

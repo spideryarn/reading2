@@ -54,7 +54,7 @@ describe("the steps the Metadata page will re-run", () => {
          mode". Why it was out and what answers that is in src/rerun-steps.ts. */
       "structure",
       "arc",
-      "tweets",
+      "thread",
       "glossary",
       "quotes",
       "ideas",

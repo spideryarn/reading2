@@ -306,7 +306,7 @@ export const NO_SEARCHES: SavedSearch[] = [];
  */
 export const OWNER_HAS_EVERYTHING: PublicArtefacts = {
   arc: true,
-  tweets: true,
+  thread: true,
   glossary: true,
   ideas: true,
   quotes: true,

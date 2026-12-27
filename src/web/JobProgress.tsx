@@ -160,7 +160,7 @@ export function JobProgress({
    * **Optional, and the reason given for that was wrong.** This said until
    * 2026-09-03 that the thread page and the quiz *"watch a job they did not
    * start and have no such gap"*. Neither does: `write` in src/web/useQuiz.ts
-   * and `write` in Tweets.tsx both start their own runs, so both had exactly
+   * and `write` in ArticleThreadPanel.tsx both start their own runs, so both had exactly
    * the gap this prop exists for and both re-armed their button between the
    * press and the first poll.
    *

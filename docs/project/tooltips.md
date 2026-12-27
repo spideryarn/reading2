@@ -448,7 +448,7 @@ Three things about it are not true of any other set here.
   figure, and a tooltip on the button beside it must not be more disclosed than the bar is.
 - **The same modes are drawn by two different components**, and only one of them had a
   card. On the reading view they are a `role="radiogroup"` segment; on the metadata page (and, until
-  2026-09-29, the tweets page — now a mode, [plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md))
+  2026-09-29, the thread's page — now a mode, [plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md))
   they are loose `DockLink`s, and those carried a `title` attribute while the segment had a panel.
   `DockLink`'s hover became a two-member union rather than a `title: string` so that the arm a link
   took was a choice the compiler could see, with the three buttons that are *not* modes sitting

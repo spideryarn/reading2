@@ -224,9 +224,9 @@ create-only marker file (`open(…, "wx")`) for that, and Postgres needs one con
 ### What outlived it: what a stage's cache is keyed on
 
 **Caching was not what the docs claimed, and since 2026-08-31 it very nearly is.** "Anything
-expensive is cached on a content hash" began as a claim about `tweets` and `glossary` alone, via
+expensive is cached on a content hash" began as a claim about `thread` and `glossary` alone, via
 `hashBlocks` in [`src/source-hash.ts`](../../src/source-hash.ts) and the optional `isDone(ctx)` hook
-on `PipelineStep`. (That helper began life inside `src/tweets.ts` and moved out when the glossary
+on `PipelineStep`. (That helper began life inside `src/article-thread.ts` and moved out when the glossary
 needed the identical question answered — two stages computing "the same" fingerprint two ways can
 only ever disagree.) Which steps carry a stamp is read off each entry's `stamp` in
 [`src/pipeline.ts`](../../src/pipeline.ts) § `STEPS`, not counted here.

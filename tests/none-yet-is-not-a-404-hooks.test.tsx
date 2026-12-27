@@ -20,7 +20,7 @@
  *
  * docs/plans/261006h-the-other-seven-artefact-reads-answer-none-yet-as-200-null.md.
  *
- * **And the last six** — Tweets, Relations, Skim, Sketch, Illustrated, Arc —
+ * **And the last six** — Thread, Relations, Skim, Sketch, Illustrated, Arc —
  * with the two side reads of `/api/sketch/`: Illustrated's readiness check and
  * the Sketch chip's caption. Three of these report no failure to the reader and
  * keep their own handling: Relations draws nothing, readiness says `unknown`
@@ -69,7 +69,7 @@ const { useTimelineRead } = await import("../src/web/useTimeline.js");
 const { useReceptionRead } = await import("../src/web/useReception.js");
 const { useGlossaryRead } = await import("../src/web/useGlossary.js");
 const { useQuotesRead } = await import("../src/web/useQuotes.js");
-const { useTweets } = await import("../src/web/useTweets.js");
+const { useArticleThread } = await import("../src/web/useArticleThread.js");
 const { useSkim } = await import("../src/web/useSkim.js");
 const { useRelations } = await import("../src/web/useRelations.js");
 const { useArc } = await import("../src/web/useArc.js");
@@ -325,7 +325,7 @@ describe.each(SEVEN)("%s", (name, use, held, body, sent) => {
 });
 
 /* --------------------------------------------------------- the last six --
-   Tweets, Skim, Sketch, Illustrated and Arc publish a status and the artefact;
+   Thread, Skim, Sketch, Illustrated and Arc publish a status and the artefact;
    Relations publishes only the words (below). One row each: the URL's name,
    the hook, the field it publishes the artefact under, what it calls "none",
    the field the route sends the artefact in, and a reply the route could
@@ -375,13 +375,13 @@ interface LastRead {
 
 const LAST_SIX = [
   {
-    name: "tweets",
-    use: useTweets as (slug: string) => unknown,
+    name: "thread",
+    use: useArticleThread as (slug: string) => unknown,
     held: "thread",
     none: "none",
     sent: "thread",
     body: {
-      thread: { ...STAMP, version: "tweets/5", limit: 280, tweets: [{ text: "A post.", chars: 7, blocks: ["spya-bbbbbb"] }] },
+      thread: { ...STAMP, version: "tweets/5", limit: 280, posts: [{ text: "A post.", chars: 7, blocks: ["spya-bbbbbb"] }] },
       stale: false,
       profileChanged: false,
     },

@@ -166,7 +166,7 @@ import type { IdeasOwner } from "../src/web/IdeasPanel.js";
 import type { QuotesOwner } from "../src/web/QuotesPanel.js";
 import type { TimelineOwner } from "../src/web/TimelinePanel.js";
 import type { UseQuiz } from "../src/web/useQuiz.js";
-import type { UseTweets } from "../src/web/useTweets.js";
+import type { UseArticleThread } from "../src/web/useArticleThread.js";
 import type { Found } from "../src/web/search-hits.js";
 import type { PublicSketch } from "../src/public-types.js";
 import type {
@@ -185,7 +185,7 @@ import type {
   Quotes,
   StepName,
   Timeline,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 
 /* ------------------------------------------------- the reader, for Referee --
@@ -268,7 +268,7 @@ const { QuizPanel } = await import("../src/web/QuizPanel.js");
 const { QuotesPanel } = await import("../src/web/QuotesPanel.js");
 const { VisitorSummaryBand } = await import("../src/web/modes/summary/SummaryMode.js");
 const { TimelinePanel } = await import("../src/web/TimelinePanel.js");
-const { TweetsPanel } = await import("../src/web/Tweets.js");
+const { ArticleThreadPanel } = await import("../src/web/ArticleThreadPanel.js");
 const { assignSlots } = await import("../src/web/hit-colours.js");
 const { buildGeometry, buildSummaryTree } = await import("../src/web/tree.js");
 
@@ -1559,7 +1559,7 @@ function mountTimeline(timeline: Timeline | null, over: Partial<TimelineOwner> =
    (docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md),
    so there is no pre-migration panel to have printed. The literals in the
    Tweets shapes below are simply what the band draws *now*, printed from the
-   mounted panel and then checked against `Tweets.tsx` by eye: they pin the
+   mounted panel and then checked against `ArticleThreadPanel.tsx` by eye: they pin the
    shape from here on, against the next refactor, and say nothing about a
    baseline. GPT Sol code review, findings 3 and 4.
 
@@ -1570,13 +1570,13 @@ function mountTimeline(timeline: Timeline | null, over: Partial<TimelineOwner> =
 /** Stands in for `SummaryControls`: the shape is the row's, not the control's. */
 const THREAD_CONTROLS = createElement("div", { className: "summ-views" });
 
-const TWEET_THREAD: TweetThread = {
+const ARTICLE_THREAD: ArticleThread = {
   version: "tweets/5",
   generator: "test-model",
   slug: SLUG,
   sourceHash: "hash",
   limit: 280,
-  tweets: [
+  posts: [
     { text: "First post.", chars: 11, blocks: ["spya-aaaaaa" as BlockId] },
     { text: "Second post.", chars: 12, blocks: [] },
   ],
@@ -1584,7 +1584,7 @@ const TWEET_THREAD: TweetThread = {
   elapsedMs: 4000,
 };
 
-function tweetsOwner(thread: TweetThread | null, over: Partial<UseTweets> = {}): UseTweets {
+function articleThreadOwner(thread: ArticleThread | null, over: Partial<UseArticleThread> = {}): UseArticleThread {
   return {
     status: thread ? "ready" : "none",
     thread,
@@ -1605,8 +1605,8 @@ function tweetsOwner(thread: TweetThread | null, over: Partial<UseTweets> = {}):
   };
 }
 
-function mountTweets(owner: UseTweets): ReactNode {
-  return createElement(TweetsPanel, {
+function mountArticleThread(owner: UseArticleThread): ReactNode {
+  return createElement(ArticleThreadPanel, {
     access: { kind: "owner", owner },
     article: OWNED,
     slug: SLUG,
@@ -1615,9 +1615,9 @@ function mountTweets(owner: UseTweets): ReactNode {
   });
 }
 
-function mountVisitorTweets(): ReactNode {
-  return createElement(TweetsPanel, {
-    access: { kind: "visitor", thread: { limit: TWEET_THREAD.limit, tweets: TWEET_THREAD.tweets } },
+function mountVisitorArticleThread(): ReactNode {
+  return createElement(ArticleThreadPanel, {
+    access: { kind: "visitor", thread: { limit: ARTICLE_THREAD.limit, posts: ARTICLE_THREAD.posts } },
     article: OWNED,
     slug: SLUG,
     onJump: noop,
@@ -1863,11 +1863,11 @@ const TIMELINE_LOADING: BandShape = {
   headChildren: [],
 };
 
-/* Tweets — see the note above `TWEET_THREAD`: these are what the band draws
+/* Tweets — see the note above `ARTICLE_THREAD`: these are what the band draws
    now, not a baseline. The band is Summary's (its label, and `summ` in its
    class), and its first row after the (i) is Summary's control row. */
-const TWEETS_SHAPE: BandShape = {
-  className: "mode-band summ gloss tweets has-about",
+const ARTICLE_THREAD_SHAPE: BandShape = {
+  className: "mode-band summ gloss article-thread has-about",
   label: "Summary",
   head: true,
   /* No foot for a settled thread since 2026-10-01: who wrote it went into the
@@ -1882,23 +1882,23 @@ const TWEETS_SHAPE: BandShape = {
 };
 
 /** No thread yet: no header, no footer, only the control row and the empty state. */
-const TWEETS_NONE: BandShape = {
-  className: "mode-band summ gloss tweets has-about",
+const ARTICLE_THREAD_NONE: BandShape = {
+  className: "mode-band summ gloss article-thread has-about",
   label: "Summary",
   head: false,
   children: ["button.band-about[aria-expanded,aria-haspopup,aria-label,type]", "div.summ-controls", "div.gloss-empty"],
 };
 
-const TWEETS_LOADING: BandShape = {
-  className: "mode-band summ gloss tweets has-about",
+const ARTICLE_THREAD_LOADING: BandShape = {
+  className: "mode-band summ gloss article-thread has-about",
   label: "Summary",
   head: false,
   children: ["button.band-about[aria-expanded,aria-haspopup,aria-label,type]", "div.summ-controls", "p.band-waiting.gloss-quiet[role]"],
 };
 
 /** A visitor has the posts and the (i), and no footer. */
-const TWEETS_VISITOR: BandShape = {
-  className: "mode-band summ gloss tweets has-about",
+const ARTICLE_THREAD_VISITOR: BandShape = {
+  className: "mode-band summ gloss article-thread has-about",
   label: "Summary",
   head: true,
   children: [
@@ -2287,23 +2287,23 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
   });
 
   it("draws the thread's band for the owner with a thread: the (i), the control row, header and posts", async () => {
-    await paint(mountTweets(tweetsOwner(TWEET_THREAD)));
-    expectShape(TWEETS_SHAPE);
+    await paint(mountArticleThread(articleThreadOwner(ARTICLE_THREAD)));
+    expectShape(ARTICLE_THREAD_SHAPE);
   });
 
   it("draws the thread's band with no header and no footer when nobody has written a thread", async () => {
-    await paint(mountTweets(tweetsOwner(null)));
-    expectShape(TWEETS_NONE);
+    await paint(mountArticleThread(articleThreadOwner(null)));
+    expectShape(ARTICLE_THREAD_NONE);
   });
 
   it("draws the thread's band with no header while the thread is being looked for", async () => {
-    await paint(mountTweets(tweetsOwner(null, { status: "loading" })));
-    expectShape(TWEETS_LOADING);
+    await paint(mountArticleThread(articleThreadOwner(null, { status: "loading" })));
+    expectShape(ARTICLE_THREAD_LOADING);
   });
 
   it("draws the thread's band for a visitor, with the (i), the control row and the posts, and no footer", async () => {
-    await paint(mountVisitorTweets());
-    expectShape(TWEETS_VISITOR);
+    await paint(mountVisitorArticleThread());
+    expectShape(ARTICLE_THREAD_VISITOR);
   });
 
   it("draws Referee's band, through the whole reader", async () => {

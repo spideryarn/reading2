@@ -206,7 +206,7 @@ describe("what the buffer refuses to keep", () => {
    */
   it("keeps an error's name and drops anything sentence-shaped in its place", () => {
     recordLog({ kind: "client-error", source: "boundary", name: "AbortError" });
-    recordLog({ kind: "client-error", source: "tweets", name: `Failed to fetch: ${PROSE}` });
+    recordLog({ kind: "client-error", source: "thread", name: `Failed to fetch: ${PROSE}` });
 
     const names = readLogBuffer().map((e) => (e.kind === "client-error" ? e.name : ""));
     expect(names).toEqual(["AbortError", "Error"]);
@@ -230,7 +230,7 @@ describe("what the buffer refuses to keep", () => {
       error: `TypeError: ${PROSE}`,
     });
     recordLog({ kind: "upload", phase: "failed", status: 400, bytes: 12, ms: 3 });
-    recordLog({ kind: "client-error", source: "tweets", name: PROSE });
+    recordLog({ kind: "client-error", source: "thread", name: PROSE });
 
     const blob = serialiseLogBuffer();
     expect(blob).not.toContain("Nagel");

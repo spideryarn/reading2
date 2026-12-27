@@ -227,7 +227,7 @@ asked for less motion gets the bar at once. Which mount plays it is
   passages, not in the paper's order, walked with a handful of stops, then a dozen, then more. Open
   it for Greg's dictated brief, verbatim, and the defaults taken on his behalf to keep the build
   moving, each cheap for him to change.
-- **[tweets.md](tweets.md)** — the article as a numbered thread, in a wide band beside the prose,
+- **[thread.md](thread.md)** — the article as a numbered thread, in a wide band beside the prose,
   each post linked to the passages it came from. Summary's Thread view since 2026-10-03, a mode of
   its own (Tweets) before; `?mode=tweets` lands there. **The one view that writes on arrival**
   rather than on a press. Open it for why, and for the plans and the code.

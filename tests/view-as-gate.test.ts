@@ -453,7 +453,7 @@ const EXPECTED_ON_THE_LIST = [
   "^\\/api\\/source\\/([\\w.%-]+)$",
   "^\\/api\\/asset\\/([\\w.%-]+)\\/([0-9a-f]{64})\\.(png|jpeg|gif)$",
   "^\\/api\\/metadata\\/([\\w.%-]+)$",
-  "^\\/api\\/tweets\\/([\\w.%-]+)$",
+  "^\\/api\\/thread\\/([\\w.%-]+)$",
   "^\\/api\\/glossary\\/([\\w.%-]+)$",
   "^\\/api\\/ideas\\/([\\w.%-]+)$",
   "^\\/api\\/quotes\\/([\\w.%-]+)$",

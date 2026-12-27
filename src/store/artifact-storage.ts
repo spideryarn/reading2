@@ -24,7 +24,7 @@ export type WholeColumn =
   | "labels"
   | "assets"
   | "arc"
-  | "tweets"
+  | "thread"
   | "glossary"
   | "ideas"
   | "quotes"
@@ -137,7 +137,7 @@ export const STORAGE: {
      the document. docs/plans/260829b-hosting-the-articles-images.md § Where the bytes go. */
   assets: { assets: { at: "column", column: "assets" } },
   arc: { arc: { at: "column", column: "arc" } },
-  tweets: { tweets: { at: "column", column: "tweets" } },
+  thread: { thread: { at: "column", column: "thread" } },
   glossary: { glossary: { at: "column", column: "glossary" } },
   ideas: { ideas: { at: "column", column: "ideas" } },
   quotes: { quotes: { at: "column", column: "quotes" } },

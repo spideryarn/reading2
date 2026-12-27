@@ -39,8 +39,8 @@
  * **Two artefacts, so two owner halves.** The plain-words lengths are one
  * artefact: the owner's `OwnerSimple` mounts `useSimple` (a GET, a job, the
  * press) and supplies the badge. The thread is another, and its band is the
- * one it had as a mode — `TweetsBand` (src/web/modes/summary/TweetsMode.tsx),
- * with `useTweets` and its write-on-arrival — handed this file's control row
+ * one it had as a mode — `ArticleThreadBand` (src/web/modes/summary/ArticleThreadMode.tsx),
+ * with `useArticleThread` and its write-on-arrival — handed this file's control row
  * to draw above itself. Each mounts only while its view is showing, so each
  * hook's `useAutoRun` owner lives exactly as long as what it would fill. The
  * visitor's band takes both off the public payload with no hook at all.
@@ -49,7 +49,7 @@
 import { type ReactNode, useRef } from "react";
 import { useQueryState } from "nuqs";
 import type { Article, BlockId } from "../../../types.js";
-import type { PublicSimpleSummary, PublicTweets } from "../../../public-types.js";
+import type { PublicSimpleSummary, PublicArticleThread } from "../../../public-types.js";
 import { activationForSummary, armActivation } from "../../activation.js";
 import { SUMMARY_SUB_MODES } from "../../sub-modes.js";
 import { SUMMARY_VIEWS, type SummaryView, summaryParam } from "../../params.js";
@@ -62,7 +62,7 @@ import { useSimple } from "../../useSimple.js";
 import { useRevealChosen } from "../../useRevealChosen.js";
 import { notBuiltGap, visitorSentence } from "../../visitor.js";
 import { WrittenForYou } from "../../WrittenForYou.js";
-import { TweetsBand, VisitorTweetsBand } from "./TweetsMode.js";
+import { ArticleThreadBand, VisitorArticleThreadBand } from "./ArticleThreadMode.js";
 
 /** The two views that are plain-words lengths — what `SimplePanel` can draw. */
 type SummaryLength = Exclude<SummaryView, "thread">;
@@ -73,7 +73,7 @@ type SummaryLength = Exclude<SummaryView, "thread">;
  * does — and stay mounted across a move between Brief and Fuller, which share
  * one artefact. On Thread it is the thread's own band.
  *
- * See docs/project/summaries.md and docs/project/tweets.md.
+ * See docs/project/summaries.md and docs/project/thread.md.
  */
 export function SummaryBand({
   slug,
@@ -83,7 +83,7 @@ export function SummaryBand({
   chats = null,
 }: {
   slug: string;
-  /** For the thread's copy text and its counts (Tweets.tsx). */
+  /** For the thread's copy text and its counts (ArticleThreadPanel.tsx). */
   article: Article;
   onJump(id: BlockId): void;
   /**
@@ -106,7 +106,7 @@ export function SummaryBand({
   const onChange = (next: SummaryView) => void setView(next);
   const controls = <SummaryControls slug={slug} value={view} onChange={onChange} />;
   if (view === "thread") {
-    return <TweetsBand slug={slug} article={article} onJump={onJump} controls={controls} />;
+    return <ArticleThreadBand slug={slug} article={article} onJump={onJump} controls={controls} />;
   }
   return (
     <OwnerSimple
@@ -202,16 +202,16 @@ function OwnerSimple({
  * **The same band, for somebody who does not own the article.**
  *
  * The paragraphs and the thread each came in the page's own payload
- * (`simpleSummary`, `tweets`), or did not, which means nobody has made that
- * one. No `useSimple` and no `useTweets`, so no read of `/api/simple/:slug` or
- * `/api/tweets/:slug`, no `useAutoRun` and no job, and the control arms nothing
+ * (`simpleSummary`, `thread`), or did not, which means nobody has made that
+ * one. No `useSimple` and no `useArticleThread`, so no read of `/api/simple/:slug` or
+ * `/api/thread/:slug`, no `useAutoRun` and no job, and the control arms nothing
  * — nothing here can ask the model. A second band rather than a flag because a
  * hook cannot be called conditionally (src/web/reader-capability.ts).
  *
  * **Summary is `available` to a visitor whatever is stored** (visitor.ts §
  * `POLICY`), so the absence of each artefact is said here, in the band, under
  * the control that could choose the other: `SimplePanel` for the paragraphs,
- * and one line below for the thread — the sentence a visitor read when Tweets
+ * and one line below for the thread — the sentence a visitor read when it
  * was a mode with nothing built.
  */
 export function VisitorSummaryBand({
@@ -223,7 +223,7 @@ export function VisitorSummaryBand({
 }: {
   slug: string;
   simple: PublicSimpleSummary | undefined;
-  thread: PublicTweets | undefined;
+  thread: PublicArticleThread | undefined;
   article: Article;
   onJump(id: BlockId): void;
 }) {
@@ -233,12 +233,12 @@ export function VisitorSummaryBand({
   const controls = <SummaryControls slug={null} value={view} onChange={onChange} />;
   if (view === "thread") {
     if (thread) {
-      return <VisitorTweetsBand slug={slug} thread={thread} article={article} onJump={onJump} controls={controls} />;
+      return <VisitorArticleThreadBand slug={slug} thread={thread} article={article} onJump={onJump} controls={controls} />;
     }
     return (
       <SummarySurface controls={controls}>
         <div className="summ-scroll">
-          <p className="summ-quiet">{visitorSentence(notBuiltGap("tweets"))}</p>
+          <p className="summ-quiet">{visitorSentence(notBuiltGap("thread"))}</p>
         </div>
       </SummarySurface>
     );
@@ -292,7 +292,7 @@ function SummarySurface({
           control and nothing else — the badge is in the band's corner since
           2026-10-02 (plan 261002e). The thread's band draws the same row, in
           the same class, so the control does not move between views
-          (Tweets.tsx § `controls`). */}
+          (ArticleThreadPanel.tsx § `controls`). */}
       <div className="summ-controls">{controls}</div>
       {children}
     </ModeSurface>
@@ -303,7 +303,7 @@ function SummarySurface({
  * Each view's name and what it is, for the card on its segment. Short and very
  * simple, a little longer — Greg's words for the two lengths
  * (SPIDERYARN-READING2-7J), until Fuller was made longer still on 2026-10-04
- * (spya-azft06, plan 261004b); the thread's are the Tweets mode's.
+ * (spya-azft06, plan 261004b); the thread's are the ones it had as a mode.
  */
 const VIEW: Record<SummaryView, { label: string; what: string; how: string }> = {
   brief: {

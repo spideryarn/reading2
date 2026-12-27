@@ -496,10 +496,10 @@ function reply(url: string, method: string): Response {
      reason: citations since plan 261006g, and Simple, FAQ, Timeline and
      Reception since 261006h, each of which the fall-through's `{}` is now a
      reported fault for rather than an `undefined` quietly published — and
-     Tweets, Relations, Skim, Sketch and Illustrated since 261007n, and
+     Thread, Relations, Skim, Sketch and Illustrated since 261007n, and
      Situate since 261024o (the owner's margin reads it whatever the switch
      says since 261026g). */
-  if (/^\/api\/(glossary|quotes|quiz|bibliography|simple|faq|timeline|reception|sources-claims|tweets|relations|explanations|skim|sketch|illustrated|situate)\//.test(url)) {
+  if (/^\/api\/(glossary|quotes|quiz|bibliography|simple|faq|timeline|reception|sources-claims|thread|relations|explanations|skim|sketch|illustrated|situate)\//.test(url)) {
     return new Response(null, { status: 404 });
   }
   /* **Arc too since 261007n, but as one that is there**: a missing arc starts
@@ -1463,9 +1463,9 @@ const WITNESS: Partial<Record<AnyMode, Witness[]>> = {
     { label: "VisitorSummaryBand", as: "visitor" },
     /* The thread, Summary's third view since 2026-10-03 (plan 261003l) and a
        mode of its own before: a second owner band behind the same boundary.
-       `VisitorTweetsBand` needs a stored thread on the payload, and the owner
+       `VisitorArticleThreadBand` needs a stored thread on the payload, and the owner
        witness proves its composition, as for the artefact twins above. */
-    { label: "TweetsBand", as: "owner", extra: "&summary=thread" },
+    { label: "ArticleThreadBand", as: "owner", extra: "&summary=thread" },
     { label: "VisitorSummaryBand", as: "visitor", extra: "&summary=thread" },
   ],
   diagram: [
@@ -1536,7 +1536,7 @@ const NOTHING_AVAILABLE: PublicArtefacts = {
   glossary: false,
   ideas: false,
   quotes: false,
-  tweets: false,
+  thread: false,
   timeline: false,
   sketch: false,
   skim: false,

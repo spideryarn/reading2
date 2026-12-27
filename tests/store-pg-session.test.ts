@@ -231,7 +231,7 @@ import type {
   OwnerId,
   StepName,
   Tree,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 import { waitUntilBlockedBy } from "./helpers/blocked-by.js";
 import { pgReady } from "./helpers/pg-ready.js";
@@ -401,21 +401,21 @@ function arcSaying(slug: string, blocks: Block[], text: string): Arc {
  * exists only so that a job can have a step that is **already current**.
  *
  * The two-request case below needs a job of two steps where the second one
- * skips, and a real `tweets` stamp compares a block hash, a prompt version and a
- * model id. The fake `tweets` step has no stamp, so all this has to satisfy is
- * `SHAPE.tweets` — a `tweets` array — and the run row beside it.
+ * skips, and a real `thread` stamp compares a block hash, a prompt version and a
+ * model id. The fake `thread` step has no stamp, so all this has to satisfy is
+ * `SHAPE.thread` — a `thread` array — and the run row beside it.
  */
-function threadSaying(slug: string, text: string): TweetThread {
+function threadSaying(slug: string, text: string): ArticleThread {
   return {
     version: "tweets/1",
     generator: "fixture",
     slug,
     sourceHash: "unstamped",
     limit: 280,
-    tweets: [{ text, chars: text.length }],
+    posts: [{ text, chars: text.length }],
     generatedAt: "2026-08-29T00:00:00.000Z",
     elapsedMs: 0,
-  } as TweetThread;
+  } as ArticleThread;
 }
 
 /** One step run, as the seam records it — the stamp is defined in src/store/artifacts.ts. */
@@ -448,7 +448,7 @@ interface Fixture {
  * optional because two of the tests need a draft that carries an arc forward
  * and two need one that does not.
  *
- * `withThread` is the same choice for `tweets`, and only the two-request case
+ * `withThread` is the same choice for `thread`, and only the two-request case
  * asks for it: a step that is *already current* on the published revision is
  * what makes a second request skip everything while a first request's work sits
  * unpublished in the draft.
@@ -496,7 +496,7 @@ async function publishArticle(
       stampedHtml: blocks.map((b) => b.html).join("\n"),
       tree: treeFor(slug, blocks),
       ...(arcText === undefined ? {} : { arc: arcSaying(slug, blocks, arcText) }),
-      ...(withThread ? { tweets: threadSaying(slug, "the thread that was already there") } : {}),
+      ...(withThread ? { thread: threadSaying(slug, "the thread that was already there") } : {}),
     })
     .where(eq(articleRevisions.id, begun.revisionId));
 
@@ -511,7 +511,7 @@ async function publishArticle(
   /* The column is not enough on its own: `hasArtefacts` reads the run row
      first and answers `false` without one, so a thread with no `done` run
      beside it is a step that would run again rather than skip. */
-  if (withThread) await stepRun(begun.revisionId, "tweets");
+  if (withThread) await stepRun(begun.revisionId, "thread");
 
   await publishRevision({ slug, revisionId: begun.revisionId });
 
@@ -572,42 +572,42 @@ function fakeArc(
 }
 
 /**
- * A **converted** `tweets`, and the only thing it is for is skipping.
+ * A **converted** `thread`, and the only thing it is for is skipping.
  *
  * The two-request case needs a job whose *second* step is already current on the
- * second request, and the real `tweets` stamp compares a block hash, a prompt
+ * second request, and the real `thread` stamp compares a block hash, a prompt
  * version and a model id — none of which a fixture can honestly supply. This has
  * no stamp, so `stepIsDone` reduces to *is the thread there and is the step not
  * interrupted*, which is the question that case is about. It throws if it is
  * ever run, because in that case the test is no longer testing what it says.
  */
-function fakeTweets(): PipelineStep<"tweets"> {
+function fakeArticleThread(): PipelineStep<"thread"> {
   return {
-    name: "tweets",
+    name: "thread",
     label: "Writing the thread",
-    produces: ["tweets"],
+    produces: ["thread"],
     async run() {
-      throw new Error("the fake tweets step must not run: the fixture published a current thread");
+      throw new Error("the fake thread step must not run: the fixture published a current thread");
     },
   };
 }
 
 /** The registry the coordinator is driven with: the real steps, with fakes over them. */
-function registryWith(step: PipelineStep<"arc">, tweets?: PipelineStep<"tweets">): StepRegistry {
-  return { ...STEPS, arc: step, ...(tweets ? { tweets } : {}) };
+function registryWith(step: PipelineStep<"arc">, thread?: PipelineStep<"thread">): StepRegistry {
+  return { ...STEPS, arc: step, ...(thread ? { thread } : {}) };
 }
 
 /** The parts `advanceJobWith` takes — a Postgres session, and that registry. */
 function partsWith(
   step: PipelineStep<"arc">,
-  tweets?: PipelineStep<"tweets">,
+  thread?: PipelineStep<"thread">,
   leaseMs?: number,
 ): AdvanceParts {
   return {
     power: async () => "standard",
     session: (job, attempt) =>
       openPgStoreSession({ slug: job.slug, job: { id: job.id, attemptId: attempt } }),
-    steps: registryWith(step, tweets),
+    steps: registryWith(step, thread),
     ...(leaseMs === undefined ? {} : { leaseMs }),
   };
 }
@@ -615,7 +615,7 @@ function partsWith(
 /**
  * A claim short enough that one step fits and the next does not.
  *
- * `tweets` is budgeted at 90s, and the walk keeps its claim only while
+ * `thread` is budgeted at 90s, and the walk keeps its claim only while
  * `deadlineAt - now` covers the next step — so a 100s lease, less the 20s
  * margin, leaves 80s and the walk hands back **after** `arc` rather than before
  * it. There is no budget check in front of the *first* step, which is what
@@ -1008,7 +1008,7 @@ describe("the transactional session", () => {
     mine(fixture.test, async () => {
       const slug = `${SLUG_PREFIX}carried-${fixture.name}`;
       await publishArticle(slug, "the carried arc");
-      const claimed = await claimWithSession(slug, ["arc", "tweets"]);
+      const claimed = await claimWithSession(slug, ["arc", "thread"]);
       const ctx = contextFor(slug);
 
       /* The state that makes this test mean something, asserted rather than
@@ -1068,7 +1068,7 @@ describe("the transactional session", () => {
   mine("refuses a commit whose claim moved on, and leaves the draft as it was", async () => {
     const slug = `${SLUG_PREFIX}stale`;
     await publishArticle(slug, "the carried arc");
-    const claimed = await claimWithSession(slug, ["arc", "tweets"]);
+    const claimed = await claimWithSession(slug, ["arc", "thread"]);
     const ctx = contextFor(slug);
 
     await claimed.session.beginStep(slug, "arc");
@@ -1208,7 +1208,7 @@ describe("the transactional session", () => {
   mine("reports the cancellation a release resolved into, and disposes of the draft", async () => {
     const slug = `${SLUG_PREFIX}stop`;
     const fixture = await publishArticle(slug, "the carried arc");
-    const claimed = await claimWithSession(slug, ["arc", "tweets"]);
+    const claimed = await claimWithSession(slug, ["arc", "thread"]);
     const ctx = contextFor(slug);
 
     await claimed.session.beginStep(slug, "arc");
@@ -1290,8 +1290,8 @@ describe("the transactional session", () => {
 
     /* Two steps, so the transition the coordinator works out is a *release*.
        With one step it would be an `end` and this would be an ordinary finish. */
-    const jobId = await queueJob(slug, ["arc", "tweets"], true);
-    const advancing = advanceWhenSlotFree(jobId, partsWith(step, fakeTweets()));
+    const jobId = await queueJob(slug, ["arc", "thread"], true);
+    const advancing = advanceWhenSlotFree(jobId, partsWith(step, fakeArticleThread()));
     /* If the advance ever returns without entering the step — a wedged running
        slot, a claim that went elsewhere — this says so instead of hanging until
        the 60s timeout, which says nothing about anything. */
@@ -1539,7 +1539,7 @@ describe("the transactional session", () => {
   mine("waits for the article row before it writes anything", async () => {
     const slug = `${SLUG_PREFIX}lock`;
     const fixture = await publishArticle(slug, "the carried arc");
-    const claimed = await claimWithSession(slug, ["arc", "tweets"]);
+    const claimed = await claimWithSession(slug, ["arc", "thread"]);
     const ctx = contextFor(slug);
     await claimed.session.beginStep(slug, "arc");
 
@@ -1658,9 +1658,9 @@ describe("the transactional session", () => {
    * So this is the real shape, in two requests over one job:
    *
    * 1. `arc` is not current, so it runs, writes into the draft, and **releases**
-   *    the claim — `tweets` is still pending, so the job is not over. Nothing is
+   *    the claim — `thread` is still pending, so the job is not over. Nothing is
    *    published, and that new arc exists only in the draft.
-   * 2. The next request finds `arc` done (it is in the draft now) and `tweets`
+   * 2. The next request finds `arc` done (it is in the draft now) and `thread`
    *    current (the fixture published one), skips both, and reaches `endJob`
    *    with no `commit` anywhere in the request.
    *
@@ -1683,15 +1683,15 @@ describe("the transactional session", () => {
       }),
       seen,
     );
-    const parts = partsWith(step, fakeTweets(), ONE_STEP_LEASE_MS);
+    const parts = partsWith(step, fakeArticleThread(), ONE_STEP_LEASE_MS);
 
-    const jobId = await queueJob(slug, ["arc", "tweets"]);
+    const jobId = await queueJob(slug, ["arc", "thread"]);
 
     /* Request one: it runs the arc and hands the claim back, because its lease
-       will not cover `tweets`. */
+       will not cover `thread`. */
     const first = await advanceWhenSlotFree(jobId, parts);
     expect(first?.ran).toBe("arc");
-    expect(first?.done, "tweets is still pending, so the job is not over").toBe(false);
+    expect(first?.done, "thread is still pending, so the job is not over").toBe(false);
     expect(first?.job.status).toBe("queued");
 
     const draftId = (await jobRow(jobId))?.draftRevisionId;
@@ -1795,7 +1795,7 @@ describe("the transactional session", () => {
   mine("clears the draft pointer when a lapsed claim is swept", async () => {
     const slug = `${SLUG_PREFIX}expired`;
     await publishArticle(slug, "the carried arc");
-    const claimed = await claimWithSession(slug, ["arc", "tweets"]);
+    const claimed = await claimWithSession(slug, ["arc", "thread"]);
 
     /* The state this case is about, asserted rather than assumed. */
     expect((await jobRow(claimed.jobId))?.draftRevisionId).toBe(claimed.revisionId);
@@ -1847,7 +1847,7 @@ describe("the transactional session", () => {
   mine("clears the draft pointer when Stop lands on a claim that has lapsed", async () => {
     const slug = `${SLUG_PREFIX}stopped-lapsed`;
     await publishArticle(slug, "the carried arc");
-    const claimed = await claimWithSession(slug, ["arc", "tweets"]);
+    const claimed = await claimWithSession(slug, ["arc", "thread"]);
     expect((await jobRow(claimed.jobId))?.draftRevisionId).toBe(claimed.revisionId);
 
     await db()
@@ -1887,7 +1887,7 @@ describe("the transactional session", () => {
   mine("clears the draft pointer when a queued job is stopped, and not a running one", async () => {
     const queuedSlug = `${SLUG_PREFIX}stop-queued`;
     await publishArticle(queuedSlug, "the carried arc");
-    const queued = await claimWithSession(queuedSlug, ["arc", "tweets"]);
+    const queued = await claimWithSession(queuedSlug, ["arc", "thread"]);
     await pgJobStore.releaseStep(queued.jobId, queued.attempt, queued.steps, {});
 
     const released = await jobRow(queued.jobId);
@@ -1907,7 +1907,7 @@ describe("the transactional session", () => {
        in flight per article. */
     const runningSlug = `${SLUG_PREFIX}stop-running`;
     await publishArticle(runningSlug, "the carried arc");
-    const running = await claimWithSession(runningSlug, ["arc", "tweets"]);
+    const running = await claimWithSession(runningSlug, ["arc", "thread"]);
 
     const asked = await pgJobStore.requestCancel(running.jobId, OWNER);
     expect(asked?.status, "a running job is asked to stop rather than stopped").toBe("running");
@@ -1989,6 +1989,6 @@ describe("the transactional session", () => {
       "the carried arc",
     );
     expect(await claimed.session.reads.has(slug, "arc", ["arc"])).toBe(true);
-    expect(await claimed.session.reads.has(slug, "tweets", ["tweets"])).toBe(false);
+    expect(await claimed.session.reads.has(slug, "thread", ["thread"])).toBe(false);
   });
 });

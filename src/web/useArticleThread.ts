@@ -1,7 +1,7 @@
 /**
- * **The thread's read and its job**, for the Tweets band.
+ * **The thread's read and its job**, for Summary's Thread view.
  *
- * Lifted out of the Tweets *page* on 2026-09-29, when the thread stopped being a
+ * Lifted out of the thread's own *page* on 2026-09-29, when the thread stopped being a
  * page of its own and became a mode (Greg, SPIDERYARN-READING2-5A;
  * docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md).
  * The shape is `useFaq`'s: `useOrderedRead` for the ordering, `useStepJob` for
@@ -30,7 +30,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { THREAD_RECHECK_FAILED } from "../messages.js";
-import { NONE_YET_AS_NULL_HEADER, type Job, type ThreadResponse, type TweetThread } from "../types.js";
+import { NONE_YET_AS_NULL_HEADER, type Job, type ArticleThread, type ThreadResponse } from "../types.js";
 import { recordLog } from "./log-buffer.js";
 import { useOrderedRead } from "./useOrderedRead.js";
 import { type StepFailure, useStepJob } from "./useStepJob.js";
@@ -40,11 +40,11 @@ import { MalformedReply } from "./lib/reader-facing.js";
 import { describeFetchFailure } from "./lib/describe-failure.js";
 import { useFreshReads, useRewriteHold } from "./rewrite-hold.js";
 
-export type TweetsStatus = "loading" | "none" | "ready" | "error";
+export type ArticleThreadStatus = "loading" | "none" | "ready" | "error";
 
-export interface UseTweets {
-  status: TweetsStatus;
-  thread: TweetThread | null;
+export interface UseArticleThread {
+  status: ArticleThreadStatus;
+  thread: ArticleThread | null;
   /** The article moved under this thread. */
   stale: boolean;
   /** The reader's profile changed since it was written. `ThreadResponse.profileChanged`. */
@@ -75,8 +75,8 @@ export interface UseTweets {
   cancel(id: string): void;
 }
 
-export function useTweets(slug: string): UseTweets {
-  const [status, setStatus] = useState<TweetsStatus>("loading");
+export function useArticleThread(slug: string): UseArticleThread {
+  const [status, setStatus] = useState<ArticleThreadStatus>("loading");
   const [loaded, setLoaded] = useState<ThreadResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fresh = useFreshReads();
@@ -103,7 +103,7 @@ export function useTweets(slug: string): UseTweets {
       try {
         /* The header asks for "none yet" as `200 null` rather than a 404, which
            a browser prints in red (`NONE_YET_AS_NULL_HEADER`, src/types.ts). */
-        const res = await apiFetch(`/api/tweets/${encodeURIComponent(slug)}`, {
+        const res = await apiFetch(`/api/thread/${encodeURIComponent(slug)}`, {
           headers: { [NONE_YET_AS_NULL_HEADER]: "1" },
         });
         if (!current()) return;
@@ -125,7 +125,7 @@ export function useTweets(slug: string): UseTweets {
            caught below like any failed read, so a thread already on screen
            stays and an opening read says `PAGE_FAULT`
            (tests/read-error-matrix.test.tsx). The writer and legacy fixtures
-           store objects. `loadTweets` (src/store/pg.ts) checks only truthiness,
+           store objects. `loadArticleThread` (src/store/pg.ts) checks only truthiness,
            so a hand-stored primitive could pass the server and fail here. */
         const thread = (found as Partial<ThreadResponse> | undefined)?.thread;
         if (typeof thread !== "object" || thread === null) {
@@ -143,10 +143,10 @@ export function useTweets(slug: string): UseTweets {
            which is the browser's words, not ours. And a caught failure reaches
            no global handler, so the log buffer is told the name — never the
            message. src/web/log-buffer.ts. */
-        console.error(`[tweets] could not read the thread for ${slug}`, err);
+        console.error(`[thread] could not read the thread for ${slug}`, err);
         recordLog({
           kind: "client-error",
-          source: "tweets",
+          source: "thread",
           name: err instanceof Error ? err.name : "Error",
         });
         /* **A failed reload must not take the thread away** — `load` runs again
@@ -184,7 +184,7 @@ export function useTweets(slug: string): UseTweets {
     await reload();
   }, [loaded, reload]);
 
-  const queue = useStepJob(slug, "tweets", refresh, "watches-queue");
+  const queue = useStepJob(slug, "thread", refresh, "watches-queue");
 
   /* Two verbs, split on `force`: the automatic run and the empty state's button
      must be the same unforced request, or their `work_key`s differ and the
@@ -195,7 +195,7 @@ export function useTweets(slug: string): UseTweets {
   /* The thread's clock is its identity: a forced run replaces it and re-stamps it. */
   const hold = useRewriteHold({
     slug,
-    step: "tweets",
+    step: "thread",
     identity: loaded?.thread?.generatedAt ?? null,
     queue,
     fresh,
@@ -208,7 +208,7 @@ export function useTweets(slug: string): UseTweets {
 
   /* Arrival spends, once per page load — see the header. `reload` is the way
      out of a failed read: useAutoRun.ts § A failed read is not an answer. */
-  useAutoRunOnArrival(slug, "tweets", status, ensure, reload);
+  useAutoRunOnArrival(slug, "thread", status, ensure, reload);
 
   return {
     status,

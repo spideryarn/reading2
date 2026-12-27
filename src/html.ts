@@ -121,7 +121,7 @@ export function normaliseText(value: string): string {
  *    an astral character in half and produce a lone surrogate, which is not
  *    valid text and which `JSON.stringify` and the network will each mangle
  *    differently. `[...value]` iterates code points. The same reasoning as
- *    `charCount` in src/tweets.ts.
+ *    `charCount` in src/article-thread.ts.
  *
  * Escaping happens **after** this and exactly once, at the point the string
  * becomes markup — not here, so that a caller who needs the clean text for

@@ -79,7 +79,7 @@ function entryFor(slug: string): LibraryEntry | undefined {
     opens: 0,
     sourceReusable: true,
     gist: `The gist of ${slug}.`,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
   };
 }
 let liveCountOf = (key: string): number =>

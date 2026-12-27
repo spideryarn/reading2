@@ -62,7 +62,7 @@ export interface Cached {
    *
    * **Eviction is by article, not by URL**, and this field is why. An article
    * is not one response: it is the prose, and then the glossary, the summaries,
-   * the ideas and the tweets that were computed from it. Dropping the
+   * the ideas and the thread that were computed from it. Dropping the
    * least-recently-used *record* would happily evict the prose of one article
    * while keeping its glossary — leaving an entry that says it is available
    * offline and opens to nothing. GPT Sol, 2026-08-27.

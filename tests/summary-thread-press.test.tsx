@@ -34,7 +34,7 @@
  *
  * Everything between the bar and the bands is real: the `Dock` the reading
  * view draws, its command bar, the real `SummaryBand` with its segmented
- * control, `useSimple` and `useTweets`, and real nuqs with its late address
+ * control, `useSimple` and `useArticleThread`, and real nuqs with its late address
  * flush. The harness stands in for `Reader` only — the query state it holds,
  * the `summary` it hands the bar, and its `onMode`. Only the network and the
  * job queue are posed: what is counted is *whether a job was asked for*.
@@ -52,7 +52,7 @@ import { useQueryStates } from "nuqs";
 import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isBandMode } from "../src/modes.js";
-import type { Article, Job, TweetThread } from "../src/types.js";
+import type { Article, Job, ArticleThread } from "../src/types.js";
 import { EXPERIMENTAL_ON } from "./helpers/experimental-fixtures.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -88,25 +88,25 @@ const threadGets: string[] = [];
 const simpleGets: string[] = [];
 /** Every job request the queue was asked for, in order. */
 const posts: { slug: string; steps: string[]; force?: string[] }[] = [];
-/** What `GET /api/tweets/:slug` answers: 404 is "nobody has written one yet". */
+/** What `GET /api/thread/:slug` answers: 404 is "nobody has written one yet". */
 let threadStatus = 404;
 /** How many thread GETs, from now, reject outright — a dead network, not a 404. */
 let threadFailsNext = 0;
 
-const THREAD: TweetThread = {
+const THREAD: ArticleThread = {
   version: "tweets/1",
   generator: "claude-opus-5",
   slug: SLUG,
   sourceHash: "1ee2ebde490b347e",
   limit: 280,
-  tweets: [{ text: "one", chars: 3 }],
+  posts: [{ text: "one", chars: 3 }],
   generatedAt: "2026-08-25T12:12:58.535Z",
   elapsedMs: 6136,
 };
 
 vi.mock("../src/web/lib/api.js", () => ({
   apiFetch: async (url: string) => {
-    if (url.startsWith("/api/tweets/")) {
+    if (url.startsWith("/api/thread/")) {
       threadGets.push(url);
       if (threadFailsNext > 0) {
         threadFailsNext -= 1;
@@ -294,7 +294,7 @@ function takeSummaryInTheCommandBar(): void {
 }
 
 const stepPosts = (step: string) => posts.filter((p) => p.steps.includes(step));
-const tweetsPosts = () => stepPosts("tweets");
+const threadPosts = () => stepPosts("thread");
 const simplePosts = () => stepPosts("simple");
 const NO_THREAD = "Nobody has written a thread for this one yet.";
 
@@ -344,9 +344,9 @@ describe("the Thread segment, pressed inside Summary", () => {
 
     expect(host.textContent).toContain(NO_THREAD);
     expect(threadGets.length).toBeGreaterThan(0);
-    expect(posts).toEqual([{ slug: SLUG, steps: ["tweets"] }]);
+    expect(posts).toEqual([{ slug: SLUG, steps: ["thread"] }]);
     expect(pendingActivation(SLUG, "simple")).toBeNull();
-    expect(pendingActivation(SLUG, "tweets")).toBeNull();
+    expect(pendingActivation(SLUG, "thread")).toBeNull();
   });
 
   it("spends nothing when there is a thread already", async () => {
@@ -374,7 +374,7 @@ describe("the Thread segment, pressed inside Summary", () => {
     expect(checked()).toEqual(["Brief"]);
 
     await pressSegment("Thread");
-    expect(host.querySelector(".mode-band.tweets")).not.toBeNull();
+    expect(host.querySelector(".mode-band.article-thread")).not.toBeNull();
     expect(firstRow()?.className).toBe("summ-controls");
     expect(firstRow()?.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(checked()).toEqual(["Thread"]);
@@ -386,7 +386,7 @@ describe("the Thread segment, pressed inside Summary", () => {
     threadStatus = 200;
     await openAt(`/read/${SLUG}?mode=summary&summary=thread`);
 
-    const list = host.querySelector(".mode-band.tweets ol");
+    const list = host.querySelector(".mode-band.article-thread ol");
     const scroll = list?.parentElement;
     expect(scroll).toBeTruthy();
     expect(scroll?.classList.contains("tw:flex-1")).toBe(true);
@@ -408,7 +408,7 @@ describe("a second press before the address has caught up (F1)", () => {
     /* The precondition this whole case is about: React has moved, the address
        has not. If nuqs ever flushes synchronously this fails loudly rather
        than passing for the wrong reason. */
-    expect(host.querySelector(".mode-band.tweets"), "React is not on the thread yet").not.toBeNull();
+    expect(host.querySelector(".mode-band.article-thread"), "React is not on the thread yet").not.toBeNull();
     expect(inAddress("summary"), "the address had already caught up").toBeNull();
     takeSummaryInTheCommandBar();
     await settle();
@@ -418,9 +418,9 @@ describe("a second press before the address has caught up (F1)", () => {
     await threadThenSummaryRowBeforeTheFlush();
 
     expect(pendingActivation(SLUG, "simple")).toBeNull();
-    expect(pendingActivation(SLUG, "tweets")).toBeNull();
+    expect(pendingActivation(SLUG, "thread")).toBeNull();
     /* The thread's own arrival run, and nothing else. */
-    expect(posts).toEqual([{ slug: SLUG, steps: ["tweets"] }]);
+    expect(posts).toEqual([{ slug: SLUG, steps: ["thread"] }]);
 
     await until(() => inAddress("summary") === "thread", "the thread never reached the address");
     const gets = simpleGets.length;
@@ -431,7 +431,7 @@ describe("a second press before the address has caught up (F1)", () => {
     await until(() => simpleGets.length > gets, "Brief's band never read");
 
     expect(simplePosts()).toHaveLength(0);
-    expect(posts).toEqual([{ slug: SLUG, steps: ["tweets"] }]);
+    expect(posts).toEqual([{ slug: SLUG, steps: ["thread"] }]);
 
     /* The positive control: a real press on Brief, on this same band, is seen. */
     await pressSegment("Brief");
@@ -458,7 +458,7 @@ describe("Summary's button in the bar", () => {
     await pressSummary();
 
     expect(host.textContent).toContain(NO_THREAD);
-    expect(posts).toEqual([{ slug: SLUG, steps: ["tweets"] }]);
+    expect(posts).toEqual([{ slug: SLUG, steps: ["thread"] }]);
     expect(pendingActivation(SLUG, "simple")).toBeNull();
     expect(simpleGets).toHaveLength(0);
   });
@@ -473,14 +473,14 @@ describe("Summary's button in the bar", () => {
   it("pressed while the thread is showing, closes the band and arms nothing (F6)", async () => {
     threadStatus = 200;
     await openAt(`/read/${SLUG}?mode=summary&summary=thread`);
-    expect(host.querySelector(".mode-band.tweets")).not.toBeNull();
+    expect(host.querySelector(".mode-band.article-thread")).not.toBeNull();
 
     await pressSummary();
     await until(() => inAddress("mode") === null, "the band never closed");
 
     expect(host.querySelector(".mode-band")).toBeNull();
     expect(pendingActivation(SLUG, "simple")).toBeNull();
-    expect(pendingActivation(SLUG, "tweets")).toBeNull();
+    expect(pendingActivation(SLUG, "thread")).toBeNull();
     expect(posts).toHaveLength(0);
   });
 
@@ -508,7 +508,7 @@ describe("the thread, arrived at without a press", () => {
     await openAt(THREAD_AT);
 
     expect(threadGets.length).toBeGreaterThan(0);
-    expect(posts).toEqual([{ slug: SLUG, steps: ["tweets"] }]);
+    expect(posts).toEqual([{ slug: SLUG, steps: ["thread"] }]);
   });
 
   it("spends nothing on a pasted link when there is a thread already", async () => {
@@ -527,7 +527,7 @@ describe("the thread, arrived at without a press", () => {
     await openAt(THREAD_AT);
 
     expect(threadGets).toHaveLength(2);
-    expect(tweetsPosts()).toHaveLength(1);
+    expect(threadPosts()).toHaveLength(1);
   });
 
   it("does not loop when the read keeps failing, and spends nothing", async () => {
@@ -540,7 +540,7 @@ describe("the thread, arrived at without a press", () => {
 
   it("does not post again when an accepted job later fails", async () => {
     await openAt(THREAD_AT);
-    expect(tweetsPosts()).toHaveLength(1);
+    expect(threadPosts()).toHaveLength(1);
 
     jobs = [
       {
@@ -549,7 +549,7 @@ describe("the thread, arrived at without a press", () => {
         slug: SLUG,
         steps: [
           {
-            name: "tweets",
+            name: "thread",
             label: "Writing the thread",
             status: "error",
             error: "The accepted job failed.",
@@ -567,13 +567,13 @@ describe("the thread, arrived at without a press", () => {
     await settle();
 
     expect(host.textContent).toContain("The accepted job failed.");
-    expect(tweetsPosts()).toHaveLength(1);
+    expect(threadPosts()).toHaveLength(1);
   });
 
   it("tries once per page load: a second arrival after a refused run leaves the button", async () => {
     postRefuses = true;
     await openAt(THREAD_AT);
-    expect(tweetsPosts()).toHaveLength(1);
+    expect(threadPosts()).toHaveLength(1);
 
     /* Away and back without a press — Back and Forward. The band unmounts and
        mounts again, and the one automatic attempt is spent, so this is a
@@ -585,7 +585,7 @@ describe("the thread, arrived at without a press", () => {
     act(() => history.back());
     await until(() => host.textContent?.includes(NO_THREAD) === true, "Back never returned to the thread");
 
-    expect(tweetsPosts()).toHaveLength(1);
+    expect(threadPosts()).toHaveLength(1);
     /* Pressing Fuller armed the lengths and posted for them; Back posted nothing. */
     expect(posts).toHaveLength(before);
 
@@ -597,7 +597,7 @@ describe("the thread, arrived at without a press", () => {
     if (!button) throw new Error("no Write the thread button");
     await act(async () => button.click());
     await settle();
-    expect(tweetsPosts()).toHaveLength(2);
+    expect(threadPosts()).toHaveLength(2);
   });
 });
 
@@ -620,6 +620,6 @@ describe("the shelf restoring the last view", () => {
     /* Without this the case above would pass on a harness that never mounted
        the band from the address at all. */
     await openAt(`/read/${SLUG}?at=spya-a&mode=summary&summary=thread`);
-    expect(tweetsPosts()).toHaveLength(1);
+    expect(threadPosts()).toHaveLength(1);
   });
 });

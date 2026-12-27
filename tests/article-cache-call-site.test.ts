@@ -12,11 +12,11 @@
  * So this file asks the only question that would have gone red on `24335207`:
  * **run a two-mode job through the real walk, and see what `StepContext.cacheArticle`
  * each step is actually handed.** When this test was written both had to be
- * `true`: `tweets` and `faq` then shared an effort, renderer, and absence of an
+ * `true`: `thread` and `faq` then shared an effort, renderer, and absence of an
  * output schema, so the entry one wrote was the entry the other read. They now
  * send different schemas, and the replacement tripwire below proves no distinct
  * article stages currently share all three cache dimensions.
- * (The original pair was `arc` and `tweets` until `tweets/5` moved tweets to `ids`.)
+ * (The original pair was `arc` and `tweets`, now `thread`, until `tweets/5` moved it to `ids`.)
  *
  * docs/postmortems/260903c-the-conditional-article-cache-breakpoint-marks-the-writer-but-never-the-reader.md
  *
@@ -58,7 +58,7 @@
  * writing, did not fire.
  *
  * The reason is the fixture. `scratchArticleInPg` clones `data/writes`, which
- * ships `arc.json`, `tweets.json` and `glossary.json` among its artefacts, and
+ * ships `arc.json`, `thread.json` and `glossary.json` among its artefacts, and
  * `openOrBeginJobDraft` carries the published revision forward into this
  * claim's draft — so `assertProduced` reads back the *fixture's* `arc` and is
  * satisfied by it. Every step here re-produces an artefact the article already
@@ -117,7 +117,7 @@ const seen: { step: StepName; cacheArticle: boolean | undefined }[] = [];
  */
 const PART: Partial<Record<StepName, unknown>> = {
   arc: { entries: [] },
-  tweets: { tweets: [] },
+  thread: { posts: [] },
   ideas: { ideas: [] },
   glossary: { entries: [] },
   /* Non-empty: `SHAPE.quotes` refuses an empty list. */
@@ -263,15 +263,15 @@ describe("the cacheArticle flag, as the job walk actually sets it", () => {
   });
 
   it("marks neither of two former group-mates now that their schemas differ", async () => {
-    /* `tweets` and `faq` were the same-group pair until 261001s gave each its
+    /* `thread` and `faq` were the same-group pair until 261001s gave each its
        own schema. docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md. */
-    await walk(["tweets", "faq"]);
+    await walk(["thread", "faq"]);
 
     /* First that both steps ran at all. Every way this file can go wrong
        silently — a step skipped on freshness, a walk that stopped after one, a
        registry key that did not take — produces a SHORT list, and a short list
        satisfies every `every()` ever written. docs/reusable/silent-success.md. */
-    expect(seen.map((s) => s.step)).toEqual(["tweets", "faq"]);
+    expect(seen.map((s) => s.step)).toEqual(["thread", "faq"]);
     expect(seen.map((s) => s.cacheArticle)).toEqual([false, false]);
   }, 30_000);
 

@@ -21,7 +21,7 @@
    before `utilities`. A later layer beats every rule in `app` whatever its
    specificity, so no component sheet can take an element out of its voice by
    accident — and a `tw:font-*` utility, being later still, wins over a voice.
-   None of the elements below carries one; where a parent does (Tweets' post),
+   None of the elements below carries one; where a parent does (the thread's post),
    the class is on a child span.
 
    Every rule is `:where(…)`, so every rule weighs nothing and SOURCE ORDER
@@ -185,8 +185,8 @@
     .rcp-key-why,
     /* the headline only when it is the model's reading of the page */
     .rcp-title-ai,
-    /* Tweets: the post, inside a <p> whose `tw:font-sans` would win */
-    .tweets-text,
+    /* The thread: the post, inside a <p> whose `tw:font-sans` would win */
+    .article-thread-text,
     /* Marginalia: the part's question, the idea and its statement, the arc */
     .marg-question,
     .marg-idea-name,

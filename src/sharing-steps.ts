@@ -82,7 +82,7 @@ export const STEP_SHARING = {
   labels: "exclusive",
   assets: "exclusive",
   arc: { column: "arc", reads: [] },
-  tweets: { column: "tweets", reads: [] },
+  thread: { column: "thread", reads: [] },
   glossary: { column: "glossary", reads: [] },
   quotes: { column: "quotes", reads: [] },
   ideas: { column: "ideas", reads: [] },

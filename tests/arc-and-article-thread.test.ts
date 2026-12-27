@@ -1,5 +1,5 @@
 /**
- * **What `arc` and `tweets` do with the article they are handed** — since the
+ * **What `arc` and `thread` do with the article they are handed** — since the
  * two stages stopped reading `blocks.json`, `tree.json` and `meta.json` for
  * themselves and started taking an `Article` (src/article-input.ts).
  *
@@ -95,7 +95,7 @@ const BLOCKS: Block[] = [
 const TREE = {
   version: "toc/1",
   generator: "test",
-  slug: "arc-tweets-article",
+  slug: "arc-and-article-thread",
   rootId: "n0",
   nodes: {
     n0: {
@@ -128,7 +128,7 @@ const TREE = {
 } as unknown as Tree;
 
 const META: Meta = {
-  slug: "arc-tweets-article",
+  slug: "arc-and-article-thread",
   title: TITLE,
   byline: "A Writer",
   siteName: "Somewhere",
@@ -221,12 +221,12 @@ describe("generateArc", () => {
   });
 });
 
-describe("generateTweets", () => {
+describe("generateArticleThread", () => {
   it("hashes the article it was given", async () => {
     answer = JSON.stringify({ tweets: ["First post.", "Second post."] });
-    const { generateTweets } = await import("../src/tweets.js");
+    const { generateArticleThread } = await import("../src/article-thread.js");
 
-    const run = await generateTweets({ power: "standard", article: withMeta });
+    const run = await generateArticleThread({ power: "standard", article: withMeta });
 
     expect(run.thread.sourceHash).toBe(articleWithIdsFingerprint(BLOCKS, TREE, META));
     expect(sent.join("\n")).toContain(TITLE);
@@ -234,20 +234,20 @@ describe("generateTweets", () => {
   });
 
   it("writes no file of its own", async () => {
-    expect(await generatorBody("tweets.ts", "generateTweets")).not.toContain("writeFile");
+    expect(await generatorBody("article-thread.ts", "generateArticleThread")).not.toContain("writeFile");
   });
 
   it("takes a null meta as its own input rather than dropping it", async () => {
     answer = JSON.stringify({ tweets: ["First post.", "Second post."] });
-    const { generateTweets } = await import("../src/tweets.js");
+    const { generateArticleThread } = await import("../src/article-thread.js");
 
-    const bare = await generateTweets({ power: "standard", article: withoutMeta });
+    const bare = await generateArticleThread({ power: "standard", article: withoutMeta });
 
     expect(bare.thread.sourceHash).toBe(articleWithIdsFingerprint(BLOCKS, TREE, null));
     expect(bare.thread.sourceHash).not.toBe(articleWithIdsFingerprint(BLOCKS, TREE, META));
     expect(sent.join("\n")).not.toContain(TITLE);
     /* The thread's prompt says so in words as well: with no byline it must tell
-       the model to write "the author" rather than invent a name. src/tweets.ts. */
+       the model to write "the author" rather than invent a name. src/article-thread.ts. */
     expect(sent.join("\n")).toContain("do not guess a name");
   });
 });

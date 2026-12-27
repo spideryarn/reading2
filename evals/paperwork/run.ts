@@ -18,7 +18,7 @@
  * **The arms are separated in time, not in code**, as in
  * evals/plain-words/run.ts: `generate` sends what production sends now — the
  * structure call (`wholeDocumentRequest`, its gists and questions, not assembled into a tree),
- * `generateSimpleSummary` (all three levels, no profile) and `generateTweets`
+ * `generateSimpleSummary` (all three levels, no profile) and `generateArticleThread`
  * (no profile) — and records a source fingerprint beside the answer
  * (evals/plain-words/source-fingerprint.ts: the files, not the request). There
  * is no copy of a prompt in here to drift.
@@ -62,7 +62,7 @@ const ABSTRACT: Record<string, [string, string]> = {
 /** Node titles that name front or back matter. A screen, printed so it can be read. */
 const FRONT_OR_BACK = /\b(abstract|title|byline|keywords?|references?|bibliograph\w*|works cited|backlinks?)\b/i;
 /** The prompt source files; source-fingerprint.ts adds the shared prompt modules they import. */
-export const SOURCES = ["structure.ts", "simple-summary.ts", "tweets.ts"];
+export const SOURCES = ["structure.ts", "simple-summary.ts", "article-thread.ts"];
 
 /** Words that mark a line as being about the paperwork rather than the piece. A screen. */
 export const PAPERWORK =
@@ -89,7 +89,7 @@ export interface ArmFile {
   slug: string;
   at: string;
   sourceSha256: Record<string, string>;
-  versions: { toc: string; tweets: string; simple: string };
+  versions: { toc: string; thread: string; simple: string };
   gists: Line[] | { error: string };
   /** `simple`, the middle level, is in results written before 2026-10-04 only (plan 261004f). */
   simple: { brief: string[]; simple?: string[]; fuller: string[] } | { error: string };
@@ -97,7 +97,24 @@ export interface ArmFile {
   simpleIds?: { brief: string[][]; simple?: string[][]; fuller: string[][] };
   /** Every block id's position in the article, for the abstract screen. */
   ordinals?: Record<string, number>;
-  tweets: string[] | { error: string };
+  thread: string[] | { error: string };
+}
+
+/** An arm file as it is on disk: until 2026-12-27 the thread was `tweets` in both places (plan 261227e). */
+type StoredArmFile = Omit<ArmFile, "thread" | "versions"> & {
+  thread?: ArmFile["thread"];
+  tweets?: ArmFile["thread"];
+  versions: { toc: string; thread?: string; tweets?: string; simple: string };
+};
+
+function readArmFile(file: string): ArmFile {
+  const { tweets, thread = tweets, versions, ...rest } = JSON.parse(fs.readFileSync(file, "utf8")) as StoredArmFile;
+  if (thread === undefined) throw new Error(`${file} holds no thread`);
+  return {
+    ...rest,
+    thread,
+    versions: { toc: versions.toc, thread: versions.thread ?? versions.tweets ?? "?", simple: versions.simple },
+  };
 }
 
 function words(text: string): number {
@@ -118,7 +135,7 @@ async function generate(arm: string, slugs: string[]): Promise<void> {
   const { splitBlocks } = await import("../../src/supplement.js");
   const { streamMessage } = await import("../../src/messages-stream.js");
   const simple = await import("../../src/simple-summary.js");
-  const tweets = await import("../../src/tweets.js");
+  const articleThread = await import("../../src/article-thread.js");
   const { collectSpend } = await import("../../src/ai-spend.js");
   const { costStore } = await import("../../src/store/ai-calls.js");
   const { closeDb } = await import("../../src/db/client.js");
@@ -186,8 +203,8 @@ async function generate(arm: string, slugs: string[]): Promise<void> {
                 };
               }),
               attempt(async () => {
-                const run = await tweets.generateTweets({ article: withSlug, profile: null, power: "standard" });
-                return run.thread.tweets.map((t) => t.text);
+                const run = await articleThread.generateArticleThread({ article: withSlug, profile: null, power: "standard" });
+                return run.thread.posts.map((t) => t.text);
               }),
             ]);
             return { gists, summary, thread };
@@ -209,14 +226,14 @@ async function generate(arm: string, slugs: string[]): Promise<void> {
           sourceSha256,
           versions: {
             toc: TOC_VERSION,
-            tweets: tweets.PROMPT_VERSION,
+            thread: articleThread.PROMPT_VERSION,
             simple: simple.SIMPLE_PROMPT_VERSION,
           },
           gists: result.gists,
           simple: failed(result.summary) ? result.summary : result.summary.texts,
           ...(failed(result.summary) ? {} : { simpleIds: result.summary.ids }),
           ordinals: Object.fromEntries(article.blocks.map((b, i) => [b.id, i])),
-          tweets: result.thread,
+          thread: result.thread,
         };
         fs.writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
         const fail = [result.gists, result.summary, result.thread].filter(failed).map((x) => x.error);
@@ -234,7 +251,7 @@ function readArm(arm: string): ArmFile[] {
     .readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
     .sort()
-    .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")) as ArmFile);
+    .map((f) => readArmFile(path.join(dir, f)));
 }
 
 function report(): void {
@@ -255,7 +272,7 @@ function report(): void {
         for (const level of ["brief", "simple", "fuller"] as const)
           for (const p of r.simple[level] ?? []) for (const s of p.split(/(?<=[.!?])\s+/)) if (PAPERWORK.test(s)) hits.push(`summary.${level}: ${s}`);
       }
-      if (!failed(r.tweets)) for (const [i, t] of r.tweets.entries()) if (PAPERWORK.test(t)) hits.push(`tweet ${i + 1}/${r.tweets.length}: ${t}`);
+      if (!failed(r.thread)) for (const [i, t] of r.thread.entries()) if (PAPERWORK.test(t)) hits.push(`post ${i + 1}/${r.thread.length}: ${t}`);
       if (!failed(r.gists)) for (const g of r.gists) if (g.gist && PAPERWORK.test(g.gist)) hits.push(`gist d${g.depth}: ${g.gist}`);
       /* Results written before the prompt/shape split recorded `SIMPLE_VERSION`
          here. Do not relabel `simple/2` as a prompt stamp after the fact: the
@@ -308,11 +325,11 @@ function report(): void {
           frontBack.push(`${tag} d${g.depth} "${g.title}" [${first}..${last}]${g.question ? " +question" : ""}: ${g.gist ?? "(no gist)"}`);
         }
       }
-      console.log(`${r.slug} (${r.versions.toc}, ${r.versions.tweets}, ${simpleVersion}): Brief ${brief}; simple ${failed(r.simple) || !r.simple.simple ? "-" : words(r.simple.simple.join(" "))}, fuller ${failed(r.simple) ? "-" : words(r.simple.fuller.join(" "))}; ${hits.length} paperwork hits`);
+      console.log(`${r.slug} (${r.versions.toc}, ${r.versions.thread}, ${simpleVersion}): Brief ${brief}; simple ${failed(r.simple) || !r.simple.simple ? "-" : words(r.simple.simple.join(" "))}, fuller ${failed(r.simple) ? "-" : words(r.simple.fuller.join(" "))}; ${hits.length} paperwork hits`);
       console.log(`    ${inAbstract}`);
       for (const f of frontBack) console.log(`    ${f}`);
       for (const h of hits) console.log(`    ${h}`);
-      for (const f of [r.gists, r.simple, r.tweets]) if (failed(f)) console.log(`    FAILED: ${f.error}`);
+      for (const f of [r.gists, r.simple, r.thread]) if (failed(f)) console.log(`    FAILED: ${f.error}`);
     }
   }
 }
@@ -354,13 +371,13 @@ export function pairUp(
     ["Brief summary", (r) => (failed(r.simple) ? null : r.simple.brief.join("\n\n"))],
     ["Simple summary", (r) => (failed(r.simple) ? null : (r.simple.simple?.join("\n\n") ?? null))],
     ["Fuller summary", (r) => (failed(r.simple) ? null : r.simple.fuller.join("\n\n"))],
-    ["Thread", (r) => (failed(r.tweets) ? null : r.tweets.map((t, i) => `${i + 1}. ${t}`).join("\n"))],
+    ["Thread", (r) => (failed(r.thread) ? null : r.thread.map((t, i) => `${i + 1}. ${t}`).join("\n"))],
   ];
   const pairs: { slug: string; label: string; a: string; b: string }[] = [];
   const exclusions: Exclusion[] = [];
   /** Why a field has no text: the error of the output it is read from. */
   const failure = (arm: string, r: ArmFile, label: string): string[] => {
-    const from = label === "Structure" ? r.gists : label === "Thread" ? r.tweets : r.simple;
+    const from = label === "Structure" ? r.gists : label === "Thread" ? r.thread : r.simple;
     return failed(from) ? [`failed in ${arm}: ${from.error}`] : [];
   };
   for (const ra of filesA) {

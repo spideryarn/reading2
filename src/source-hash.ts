@@ -1,7 +1,7 @@
 /**
  * A fingerprint of the article a generated artefact was written from.
  *
- * **Why this is its own module.** It began life inside src/tweets.ts, where it
+ * **Why this is its own module.** It began life inside src/article-thread.ts, where it
  * answered the one question the original version of that feature could never
  * answer: does this thread still describe the article on disk? The glossary
  * needs exactly the same answer, and two stages computing "the same" hash two
@@ -9,7 +9,7 @@
  * can only ever disagree, and the day they do, one artefact quietly reports
  * itself current against a different definition of current.
  *
- * So it lives here, on its own, and both stages import it. src/tweets.ts
+ * So it lives here, on its own, and both stages import it. src/article-thread.ts
  * re-exports it so nothing that already imported it from there had to change.
  *
  * See docs/project/architecture.md#storage.
@@ -49,7 +49,7 @@ import type { Block, Meta, Tree } from "./types.js";
  *
  * `role` and `treatment` joined because **assigning a role changes no text and
  * no range**. Without them, the day footnotes were classified, every summary,
- * idea, glossary entry, tweet thread, vector set and similarity artefact
+ * idea, glossary entry, thread, vector set and similarity artefact
  * computed *before* the split would have gone on reporting itself current —
  * with the article's summary silently written over its own bibliography and
  * every freshness check agreeing that nothing needed redoing. That is the
@@ -302,7 +302,7 @@ export function fallbackHeadTitle(tree: Tree): string {
  * What an article-reading stage was written from: its **prose, its shape and
  * its head**.
  *
- * **For the stages that send `articleText`** — `arc`, `tweets`, `glossary`,
+ * **For the stages that send `articleText`** — `arc`, `thread`, `glossary`,
  * `summary`, and `quotes` since it arrived. The two that send `articleWithIds`,
  * `ideas` and `sketch`, use `articleWithIdsFingerprint` below: their head has a
  * fourth line and a fallback title, so it is a different question and hashing
@@ -407,7 +407,7 @@ export function articleWithIdsFingerprint(
  * Timeline prints the publication date, *named as the reference frame*, because
  * the year is the thing the piece never writes down
  * (docs/plans/260831i-timeline-mode.md § What the model is shown). Folding the date
- * into `MetaFingerprint` would have judged `arc`, `tweets`, `glossary`,
+ * into `MetaFingerprint` would have judged `arc`, `thread`, `glossary`,
  * `summary` and `quotes` on a line none of their prompts contains — the same
  * mistake as folding in `fetchedAt`, which that type's own note exists to
  * prevent — and it would have done it loudly: the date arrives by

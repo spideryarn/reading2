@@ -2,7 +2,7 @@
  * **A late step must read the article from the store, not from `ctx.dir`.**
  *
  * The production failure of 2026-08-30, reproduced. Three single-step jobs —
- * one `tweets` and two `arc`, against articles that were already published —
+ * one `thread` and two `arc`, against articles that were already published —
  * died two seconds after they were queued with
  *
  *     ENOENT: no such file or directory, open
@@ -13,7 +13,7 @@
  * (`src/store/data-root.ts`, deleted 2026-09-05) — scoped to **one job**,
  * deliberately, so that a
  * failed job's half-built artefacts cannot be served as the next job's. A job
- * created as `{ slug, steps: ["tweets"] }` has exactly one step in it, so
+ * created as `{ slug, steps: ["thread"] }` has exactly one step in it, so
  * `fetch`, `extract`, `blocks` and `structure` never run and never write. The
  * article's blocks are in Postgres, where the ingest that made them published
  * them. The scratch directory is empty and always will be.
@@ -34,7 +34,7 @@
  * is now closed by the type rather than by the fixture; what is left, and what
  * these cases still are, is that a late step reads its inputs through the store.
  *
- * The model is stubbed, so the real `generateTweets`/`generateArc` run end to
+ * The model is stubbed, so the real `generateArticleThread`/`generateArc` run end to
  * end; nothing here reaches the network.
  *
  * ## The store here is a fake, and it always was one
@@ -55,7 +55,7 @@
  * **Mutation.** Two arms, run 2026-09-05. (1) `tryReadArticle` in
  * src/article-input.ts made to take its blocks from a `null` instead of from
  * `store.read` — the stage no longer reading the store: **2 of 4 red**, the
- * `tweets` and `arc` cases both on *promise rejected "No blocks or tree for
+ * `thread` and `arc` cases both on *promise rejected "No blocks or tree for
  * nagel-bat" instead of resolving*. The first case stays green because it asks
  * the store directly, which is the division of labour this file wants. (2)
  * `memoryArtefactsFrom` made to count what it found and plant none of it —
@@ -215,11 +215,11 @@ describe("a single-step job on an instance that never ingested the article", () 
    * change; tests/pipeline-artifact-store.test.ts is what holds all of them to
    * the artefacts they declare.
    */
-  it("tweets reads the article from the store, not from its empty directory", async () => {
+  it("thread reads the article from the store, not from its empty directory", async () => {
     answers.push(JSON.stringify({ tweets: ["A post about the article.", "And a second one."] }));
-    await expect(STEPS.tweets.run(coldContext(), store, nullCheckpointStore())).resolves.toMatchObject({
+    await expect(STEPS.thread.run(coldContext(), store, nullCheckpointStore())).resolves.toMatchObject({
       detail: expect.stringContaining("posts"),
-      parts: { tweets: expect.objectContaining({ tweets: expect.any(Array) }) },
+      parts: { thread: expect.objectContaining({ posts: expect.any(Array) }) },
     });
   });
 

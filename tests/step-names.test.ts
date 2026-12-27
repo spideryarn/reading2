@@ -19,7 +19,7 @@ describe("stepName and stepWhat", () => {
   });
 
   it("name a sub-mode's step `Mode › Sub`, as the command bar does", () => {
-    expect(stepName("tweets")).toBe(`${MODE_LABEL.summary} › ${SUMMARY_SUB_MODES.thread.label}`);
+    expect(stepName("thread")).toBe(`${MODE_LABEL.summary} › ${SUMMARY_SUB_MODES.thread.label}`);
     expect(stepName("quiz")).toBe(`${MODE_LABEL.learn} › ${LEARN_SUB_MODES.quiz.label}`);
     expect(stepName("sketch")).toBe(`${MODE_LABEL.diagram} › ${DIAGRAM_SUB_MODES.sketch.label}`);
     expect(stepName("reception")).toBe(
@@ -28,7 +28,7 @@ describe("stepName and stepWhat", () => {
     expect(stepName("bibliography")).toBe(
       `${MODE_LABEL.sources} › ${SOURCES_SUB_MODES.bibliography.label}`,
     );
-    expect(stepWhat("tweets")).toBe(SUMMARY_SUB_MODES.thread.description);
+    expect(stepWhat("thread")).toBe(SUMMARY_SUB_MODES.thread.description);
   });
 
   it("name a mode's step by the mode, with the catalogue's line", () => {

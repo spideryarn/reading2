@@ -201,7 +201,7 @@ export function pathOf(route: PublicRouteName, slug: string): string {
  *
  * GPT Sol's finding 5, 2026-08-28: the method sweep and the zero-spend sweep
  * both hardcoded the same two paths, so the day slice 1b adds `summary`,
- * `glossary`, `ideas` and `tweets` — four routes, which is what 1b is — the new
+ * `glossary`, `ideas` and `thread` — four routes, which is what 1b is — the new
  * ones would be unswept and the suite would stay green. The inventory is the
  * fix, and adding a route to it is now the only way to add a route at all:
  * `routes.ts` refuses to load if a name here has no reader attached.

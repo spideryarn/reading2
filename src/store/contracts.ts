@@ -245,7 +245,7 @@ export interface ArticleReader {
   articleMetadata(slug: string): Promise<ArticleMetadata>;
 
   /** The article as a numbered thread, plus whether it still describes the article. */
-  loadTweets(slug: string): Promise<ThreadFound>;
+  loadArticleThread(slug: string): Promise<ThreadFound>;
 
   /** The glossary, plus staleness. Computed at read time, never stored. */
   loadGlossary(slug: string): Promise<GlossaryFound>;

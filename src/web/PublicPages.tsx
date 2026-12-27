@@ -2,15 +2,15 @@
  * **The article page a visitor gets instead of the owner's** — two until the
  * thread became a mode on 2026-09-29 and got a visitor band instead.
  *
- * `Metadata` and `Tweets` are not reachable from `VisitorArticle`, and that is
+ * `Metadata` and the thread's page (until 2026-09-29) are not reachable from `VisitorArticle`, and that is
  * the seam rather than an omission. Between them they mount the profile boxes,
  * the "why you're reading this one" textarea, the Delete button, a fetch of
- * `GET /api/metadata/:slug` and — in `Tweets` — `useJobs`, which polls the
+ * `GET /api/metadata/:slug` and — in the thread — `useJobs`, which polls the
  * private job list for ever. Every one of those is an authenticated request a
  * visitor would make and be refused, which is the stream of 401s behind a
  * correct-looking page that the capability seam exists to prevent.
  *
- * So: a different, smaller metadata page, and a plain notice where the tweet
+ * So: a different, smaller metadata page, and a plain notice where the
  * thread would be. Both draw from what the visitor already has — the one
  * `GET /api/public/article/:slug` the reading view made — and neither fetches
  * anything of its own. There was a second public route until 2026-09-02; this

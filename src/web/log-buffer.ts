@@ -186,8 +186,8 @@ export type ClientErrorSource =
    * arrive. Which of them is a Sentry tag, not a variant here.
    */
   | "boundary"
-  /** `Tweets.tsx`, which catches its own failure and so reaches neither of the others. */
-  | "tweets"
+  /** `ArticleThreadPanel.tsx`, which catches its own failure and so reaches neither of the others. */
+  | "thread"
   /** `window.onerror` — a throw nothing caught. See `watchUncaughtErrors`. */
   | "window"
   /** `unhandledrejection` — a promise nobody was waiting on. */

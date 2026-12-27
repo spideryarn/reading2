@@ -124,7 +124,7 @@ const PURPOSE = "To see whether the modes are written for this.";
  * change somebody has to make twice.
  */
 const EXPECTED: StepName[][] = [
-  /* Not `tweets`, Summary's thread, since 2026-10-22: written when pressed (plan 261022b).
+  /* Not `thread`, Summary's thread, since 2026-10-22: written when pressed (plan 261022b).
      Not `ideas`, since 2026-10-29, nor inside Skim's job: opened, not imported (plan 261029c). */
   ["glossary"],
   ["quotes"],

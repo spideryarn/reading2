@@ -197,22 +197,22 @@ describe("a retry after a failed forced refresh", () => {
    * until now: `cascadeForce` refuses to sweep in a step in
    * `FORCE_ONLY_WHEN_NAMED` (src/pipeline.ts) that nobody named, so handing it
    * the first forced step alone reconstructs four of these five and silently
-   * drops `tweets` — the one the reader explicitly asked to be redone.
+   * drops `thread` — the one the reader explicitly asked to be redone.
    *
    * Both halves are here because only the pair says anything: the cascade from
    * `fetch` is what the thrifty version would have asked for, and the cascade
    * over the whole set is what the retry actually asks for.
    */
-  it("keeps a `tweets` the reader named, which the cascade cannot put back", () => {
-    const refresh = [...REFRESH_THAT_DIED_AT_STRUCTURE, forced("tweets", "pending")];
+  it("keeps a `thread` the reader named, which the cascade cannot put back", () => {
+    const refresh = [...REFRESH_THAT_DIED_AT_STRUCTURE, forced("thread", "pending")];
     const names = refresh.map((s) => s.name);
 
     expect(
       [...cascadeForce(names, new Set(["fetch"]))],
-      "the cascade sweeps in by position, and `tweets` is exempt from that",
-    ).not.toContain("tweets");
+      "the cascade sweeps in by position, and `thread` is exempt from that",
+    ).not.toContain("thread");
 
-    expect(forceForRetry(refresh)).toContain("tweets");
+    expect(forceForRetry(refresh)).toContain("thread");
     expect([...cascadeForce(names, new Set(forceForRetry(refresh)))]).toEqual(names);
   });
 });

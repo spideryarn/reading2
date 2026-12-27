@@ -25,7 +25,7 @@ Plan, reviews and evidence:
   **Brief | Fuller | Thread**, and Thread is the tweet thread as it was: the wide column, the copy
   buttons, the links to passages, writing itself when opened. Old `?mode=tweets` and
   `/read/<slug>/tweets` links open it. What is built is in [summaries.md](../project/summaries.md)
-  and [tweets.md](../project/tweets.md).
+  and [tweets.md](../project/thread.md).
 - **Not built, and pushed back on: Glossary, Ideas and Quotes inside Marginalia.** Marginalia is a
   column to the right of the text, not a band, and is hidden on a narrow window. The plan proposes
   two smaller things instead, for Greg to decide: one bar button that opens a menu of the list

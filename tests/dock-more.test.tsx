@@ -376,7 +376,7 @@ describe("the More button off the reading view", () => {
 
 const NOTHING_SHARED: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,

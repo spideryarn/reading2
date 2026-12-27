@@ -273,7 +273,7 @@ export function describeArticle(input: {
     ...(shelf.archivedAt ? { archivedAt: shelf.archivedAt } : {}),
     has: {
       arc: input.has?.arc ?? false,
-      tweets: input.has?.tweets ?? false,
+      thread: input.has?.thread ?? false,
       glossary: input.has?.glossary ?? false,
     },
     ...(meta.byline ? { byline: meta.byline } : {}),

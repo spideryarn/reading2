@@ -4,7 +4,7 @@
  * Seven steps, each one a name, a label a reader can watch tick over, the
  * artefact it produces, and the function that produces it. Everything that
  * knows the *order* of the pipeline knows it from this file — and the last two,
- * `tweets` and `glossary`, are in the order without being in the default, which
+ * `thread` and `glossary`, are in the order without being in the default, which
  * is why there are two lists below rather than one.
  *
  * Written as a list rather than as a function that calls four other functions
@@ -319,11 +319,11 @@ import type { LeaseWindow } from "./another-window.js";
 import { SLICES_FAILED_WORDS } from "./structure-slices.js";
 import { LABELS_PROMPT_VERSION, generateLabels, mergeLabels } from "./labels.js";
 import {
-  generateTweets,
-  inputFingerprint as tweetsFingerprint,
-  PROMPT_VERSION as TWEETS_PROMPT_VERSION,
-  TWEETS_OUTPUT_SCHEMA,
-} from "./tweets.js";
+  generateArticleThread,
+  inputFingerprint as articleThreadFingerprint,
+  PROMPT_VERSION as ARTICLE_THREAD_PROMPT_VERSION,
+  ARTICLE_THREAD_OUTPUT_SCHEMA,
+} from "./article-thread.js";
 import {
   awaitingStructure,
   type Block,
@@ -389,9 +389,9 @@ export { STEP_ORDER };
 /**
  * What "add this URL" runs: every step that makes the article readable.
  *
- * Not `tweets` and not `glossary`. Each costs model calls over the whole
+ * Not `thread` and not `glossary`. Each costs model calls over the whole
  * article and each is a thing you go to — a page, and a mode — so each is
- * generated when somebody asks for it, `{ steps: ["tweets"] }` or
+ * generated when somebody asks for it, `{ steps: ["thread"] }` or
  * `{ steps: ["glossary"] }`, and never as a side effect of adding an article.
  * Greg was asked about both and said no to both, directly (2026-08-25), and
  * every paid step added since has followed the rule they established.
@@ -466,7 +466,7 @@ const jsonSchemaFormat = (schema: AnthropicJsonSchema): Exclude<ArticleOutputFor
  */
 export const ARTICLE_OUTPUT_FORMAT: Readonly<Record<ArticleStage, ArticleOutputFormat>> = {
   arc: jsonSchemaFormat(ARC_OUTPUT_SCHEMA),
-  tweets: jsonSchemaFormat(TWEETS_OUTPUT_SCHEMA),
+  thread: jsonSchemaFormat(ARTICLE_THREAD_OUTPUT_SCHEMA),
   glossary: jsonSchemaFormat(GLOSSARY_OUTPUT_SCHEMA),
   quotes: jsonSchemaFormat(QUOTES_OUTPUT_SCHEMA),
   ideas: jsonSchemaFormat(IDEAS_OUTPUT_SCHEMA),
@@ -598,14 +598,14 @@ export function cacheArticleForStep(steps: readonly StepName[], index: number): 
  * **This is where the pipeline stops being one straight line, and it is worth
  * being exact about why.** `cascadeForce` encodes "invalidating a step
  * invalidates everything after it", which is sound for a chain where each step
- * eats what the one before it wrote. `tweets` does not sit in that chain: it
+ * eats what the one before it wrote. `thread` does not sit in that chain: it
  * reads `blocks.json` and `tree.json`, the same inputs the arc reads, and
- * nothing reads what it writes. Forcing `arc` in a job that also holds `tweets`
+ * nothing reads what it writes. Forcing `arc` in a job that also holds `thread`
  * would therefore spend a second model call to regenerate a thread whose inputs
  * did not move.
  *
  * The reason it is *safe* to take it out of the cascade is the other half of
- * this change, and the two must be read together: `tweets` has a freshness
+ * this change, and the two must be read together: `thread` has a freshness
  * check of its own that compares the thread's `sourceHash` against what the
  * store holds.
  * So when the article really has changed it re-runs **without** being forced,
@@ -619,7 +619,7 @@ export function cacheArticleForStep(steps: readonly StepName[], index: number): 
  * `glossary` is here for both halves of the same argument: it reads the blocks
  * and the tree, nothing reads what it writes, and its `stamp` below compares the
  * stored `sourceHash` against what the store holds. **And one thing more that
- * `tweets` does not have to worry about** — forcing this step *appends* a batch
+ * `thread` does not have to worry about** — forcing this step *appends* a batch
  * of terms rather than replacing the list (src/glossary.ts § `generateGlossary`),
  * so being swept into the cascade would not merely waste a model call, it would
  * lengthen the reader's glossary as a side effect of re-fetching the article.
@@ -658,7 +658,7 @@ export const FORCE_ONLY_WHEN_NAMED: ReadonlySet<StepName> = new Set<StepName>([
      has, so being swept in by the cascade would only spend a model call
      rewriting an arc whose inputs had not moved. */
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   /* It reads `blocks.json` and `tree.json` and nothing reads what it writes, so
      the positional cascade would buy a model call for nothing. **And since
@@ -1054,7 +1054,7 @@ export interface PipelineStep<N extends StepName = StepName> {
    * three near-identical `…IsCurrent` functions. The store reads the recorded
    * stamp (`stampFor`); this says what it ought to be; `sameStamp` compares
    * them once, in one place, instead of the same three lines living in
-   * src/tweets.ts and src/glossary.ts.
+   * src/article-thread.ts and src/glossary.ts.
    *
    * `null` means *we cannot tell* — the blocks it would be hashed against are
    * not readable — and that answers not-current. The safe way to be wrong here
@@ -1071,11 +1071,11 @@ export interface PipelineStep<N extends StepName = StepName> {
    * Existence is the default because it is all most steps can afford to check.
    * It is also not what "cached" means, and the difference is a
    * [silent success](docs/reusable/silent-success.md) waiting to happen: a
-   * `tweets.json` describing last week's text is *present*, so the step skips,
+   * `thread.json` describing last week's text is *present*, so the step skips,
    * reports "already done", and the reader gets a thread about an article that
    * has since changed — with a green tick over it.
    *
-   * A step that can answer the real question answers it here. `tweets` does,
+   * A step that can answer the real question answers it here. `thread` does,
    * by comparing the `sourceHash` it stored against the blocks as they are now, plus
    * its prompt version and model id — which is exactly what
    * architecture.md#storage has always specified for a cached artefact and what
@@ -1088,7 +1088,7 @@ export interface PipelineStep<N extends StepName = StepName> {
    * stays a separate question from "was it worth writing".
    *
    * **`stamp` above is what replaces this, and one step is still here** —
-   * `tweets`.
+   * `thread`.
    *
    * The reason used to be that it kept `PROMPT_VERSION` module-private, so a
    * `stamp` for it would have written the version out a second time in this
@@ -1338,7 +1338,7 @@ export async function stepIsDone(
  *
  * The three inputs every prompt in this half of the pipeline actually consumes —
  * `articleFingerprint` in src/source-hash.ts says which fields and why. Used by
- * `tweets` and `glossary`; `arc`, `ideas` and `sketch` call their own
+ * `thread` and `glossary`; `arc`, `ideas` and `sketch` call their own
  * stage's `inputFingerprint`, which is the same function under a name that
  * belongs to the stage.
  *
@@ -4594,15 +4594,15 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
 
      It knows whether its artefact is *current* rather than merely present: the
      stamp compares the stored `sourceHash` against the blocks the store holds,
-     and the prompt version and model id with it. Which is why `tweets` is also
+     and the prompt version and model id with it. Which is why `thread` is also
      in FORCE_ONLY_WHEN_NAMED: it does not need the positional force-cascade to
      notice that the article moved, and being swept into one would only cost a
      model call for nothing. Read those two notes together; neither is safe on
      its own. */
-  tweets: {
-    name: "tweets",
+  thread: {
+    name: "thread",
     label: "Writing the thread",
-    produces: ["tweets"],
+    produces: ["thread"],
     /* Was `threadIsCurrent(ctx.dir)`, which did these same three comparisons by
        hand and read the article's directory rather than the store — deleted in
        D0 (docs/plans/260827aa-delete-the-importer.md). The comparison belongs in one
@@ -4610,18 +4610,18 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
     stamp: async (ctx, store) => {
       /* The blocks, the tree and the metadata head **with its URL** since
          `tweets/5`, which sends `articleWithIds` — the FAQ's stamp exactly, and
-         the same fingerprint `generateTweets` stores as `sourceHash`, handed
-         the same real, nullable metadata. src/tweets.ts § `inputFingerprint`. */
+         the same fingerprint `generateArticleThread` stores as `sourceHash`, handed
+         the same real, nullable metadata. src/article-thread.ts § `inputFingerprint`. */
       const article = await tryReadArticle(ctx.slug, store);
       if (!article) return null;
       return {
-        inputHash: tweetsFingerprint(article.blocks, article.tree, article.meta),
-        promptVersion: TWEETS_PROMPT_VERSION,
+        inputHash: articleThreadFingerprint(article.blocks, article.tree, article.meta),
+        promptVersion: ARTICLE_THREAD_PROMPT_VERSION,
         model: CAPABLE_MODEL,
       };
     },
     async run(ctx, store) {
-      const run = await generateTweets({
+      const run = await generateArticleThread({
         article: await readArticle(ctx.slug, store),
         profile: ctx.profile ?? null,
         onProgress: ctx.report,
@@ -4633,18 +4633,18 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       /* `run.thread.generator` is this stage's model id — it is already stored
          on the thread, because the stamp compares it to decide whether a thread
          needs rewriting. So unlike structure and arc, nothing had to be added to
-         src/tweets.ts to log it. */
+         src/article-thread.ts to log it. */
       plog.info(
         {
           slug: ctx.slug,
-          step: "tweets",
+          step: "thread",
           model: run.thread.generator,
           inputTokens: run.inputTokens,
           outputTokens: run.outputTokens,
           cacheReadTokens: run.cacheReadTokens,
           cacheWriteTokens: run.cacheWriteTokens,
           ms: run.elapsedMs,
-          posts: run.thread.tweets.length,
+          posts: run.thread.posts.length,
           over: run.over,
           /* Counts only. A post that lost every passage still ships; this is
              how anyone finds out the model stopped naming them. */
@@ -4652,17 +4652,17 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
           droppedOverCap: run.dropped.overCap,
           unlinkedPosts: run.dropped.unlinkedPosts,
         },
-        `tweets ${ctx.slug}: ${run.thread.tweets.length} posts${over}`,
+        `thread ${ctx.slug}: ${run.thread.posts.length} posts${over}`,
       );
       return {
-        parts: { tweets: run.thread },
-        detail: `${run.thread.tweets.length} posts${over}`,
+        parts: { thread: run.thread },
+        detail: `${run.thread.posts.length} posts${over}`,
       };
     },
   },
 
   /* Stage 5d — the glossary. In this list but not in DEFAULT_INGEST_STEPS, for
-     the same reason `tweets` is not: it costs a model call and it is a thing
+     the same reason `thread` is not: it costs a model call and it is a thing
      somebody asks for.
 
      The second step with a real `isDone`, and the first whose `run` is not
@@ -4769,7 +4769,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
    * **Stage 5h — the quotes**: the lines worth keeping, in the author's own
    * words. docs/project/quotes.md, docs/plans/260831j-quotes-mode.md.
    *
-   * In `STEP_ORDER` but not in `DEFAULT_INGEST_STEPS`, for the reason `tweets`
+   * In `STEP_ORDER` but not in `DEFAULT_INGEST_STEPS`, for the reason `thread`
    * established and `glossary`, `ideas` and `sketch` have followed:
    * everything up to `arc` makes the article readable, and everything after it
    * is a thing somebody asks for.
@@ -4888,7 +4888,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
     },
   },
   /* Stage 5f — the ideas. In STEP_ORDER but not in DEFAULT_INGEST_STEPS, for
-     the reason `tweets` and `glossary` established: everything up to
+     the reason `thread` and `glossary` established: everything up to
      `arc` makes the article readable, everything after it is a thing somebody
      asks for.
 
@@ -5005,7 +5005,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
     },
   },
   /* Stage 5i — the timeline. In STEP_ORDER but not in DEFAULT_INGEST_STEPS, for
-     the reason `tweets`, `glossary`, `quotes` and `ideas` established:
+     the reason `thread`, `glossary`, `quotes` and `ideas` established:
      everything up to `arc` makes the article readable, everything after it is a
      thing somebody asks for.
 
@@ -5149,7 +5149,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
     },
   },
   /* Stage 5j — the quiz. In STEP_ORDER but not in DEFAULT_INGEST_STEPS, for
-     the reason `tweets`, `glossary`, `quotes`, `ideas` and `timeline`
+     the reason `thread`, `glossary`, `quotes`, `ideas` and `timeline`
      established: everything up to `arc` makes the article readable, everything
      after it is a thing somebody asks for.
 

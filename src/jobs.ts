@@ -825,11 +825,11 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      **Measured the same day**, production `revision_step_runs`, rows this step
      ran: 28 runs, median 24.9 s, p90 78.8 s, max **114.7 s** (local max
      128.5 s, 57 runs) — over the old 90 s in both. This row decides only a
-     job that names `tweets` after another step, which nothing in the app does
+     job that names `thread` after another step, which nothing in the app does
      today (the client, a reset and a publication each queue it alone); a hand-written
      `POST /api/jobs` can. tests/jobs-lease-budget.test.ts derives the floor.
      docs/plans/261007h-five-more-step-budgets-to-what-they-measure.md. */
-  tweets: 600_000,
+  thread: 600_000,
   /* **The full-token time, not a measurement**, since 2026-10-22. One call over
      the whole article, and the job's window is its only clock, so the call
      must not start with less left than one that used every token it was
@@ -865,7 +865,7 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
   skim: 120_000,
   /* **Admission estimate from the call's token allowance, since 2026-10-07;
      it said 120 s and "GUESS" until then.** One streamed Messages call, timed by nothing in the step
-     (see `tweets` above for why `streamMessage` is not a clock). `max_tokens`
+     (see `thread` above for why `streamMessage` is not a clock). `max_tokens`
      is `budgetFor` over `ideasAnswerTokens(MAX_IDEAS)`, 44,600 tokens, which
      `deadlineFor` turns into **587 s**; transport waits add up to ~2.5 s,
      excluding failed-request time. **600 s**, 13 s over that, 140 s under the claim's 740 s.
@@ -962,7 +962,7 @@ export const STEP_BUDGET_MS: Record<StepName, number> = {
      header warns about from the other direction.
 
      **Raised 240 s → 700 s on 2026-10-07, to the call's estimated full-token time.** Nothing
-     in the step times the call (see `tweets` above). `max_tokens` is
+     in the step times the call (see `thread` above). `max_tokens` is
      `budgetFor` over `SKETCH_ANSWER_TOKENS` (src/sketch.ts), 52,000 tokens,
      which `deadlineFor` turns into **685 s**; transport waits add up to ~2.5 s, excluding
      failed-request time. 700 s is 15 s over that and is also the most this table reserves
@@ -1168,13 +1168,13 @@ export function orderSteps(names: StepName[]): StepName[] {
  * downstream of it by definition. Anything else is asking each caller to
  * remember a rule the pipeline already knows.
  *
- * **Except that it is not entirely a chain any more.** `tweets` hangs off the
+ * **Except that it is not entirely a chain any more.** `thread` hangs off the
  * blocks and the tree rather than continuing from the arc, and nothing consumes
  * what it writes, so its position in `STEP_ORDER` says nothing about whether
  * forcing the arc should cost another model call. `FORCE_ONLY_WHEN_NAMED` in
  * src/pipeline.ts holds the steps position cannot speak for, and that note is
  * the one to read: taking a step out of the cascade is only safe when the step
- * can tell for itself whether it is current, which is why `tweets` is in there
+ * can tell for itself whether it is current, which is why `thread` is in there
  * and `arc` joined it when the arc gained its own freshness stamp.
  */
 export function cascadeForce(steps: StepName[], forced: Set<StepName>): Set<StepName> {
@@ -3761,7 +3761,7 @@ export interface EnqueueRequest {
    * Which steps to run. Sorted into pipeline order here.
    *
    * Defaults to `DEFAULT_INGEST_STEPS` — everything that makes the article readable,
-   * which is no longer everything there is. `tweets` has to be named.
+   * which is no longer everything there is. `thread` has to be named.
    */
   steps?: StepName[];
   /**
@@ -3771,10 +3771,10 @@ export interface EnqueueRequest {
    * forced. Nothing else in the machinery has to know that a refresh is a
    * different kind of thing, because it isn't.
    *
-   * A refresh therefore leaves an existing `tweets.json` alone — it isn't in
+   * A refresh therefore leaves an existing `thread.json` alone — it isn't in
    * the job, so `cascadeForce` cannot reach it. The thread is then describing
    * an older article, which is exactly what its `sourceHash` exists to make
-   * visible. Rewriting it is `{ steps: ["tweets"], force: ["tweets"] }`.
+   * visible. Rewriting it is `{ steps: ["thread"], force: ["thread"] }`.
    *
    * **Forcing one step forces every step after it** — see `cascadeForce`, and
    * read its note before changing this. Forcing only the front of the pipeline
@@ -4036,7 +4036,7 @@ export async function enqueue(request: EnqueueRequest): Promise<Job> {
      marker had gone. Plan 261019n § Part 3, GPT Sol's F4. */
   refuseWhileViewingAs("starting a job");
   // `DEFAULT_INGEST_STEPS`, not `STEP_ORDER`. They were the same list until
-  // `tweets` arrived — a step you can ask for by name that must not run on
+  // `thread` arrived — a step you can ask for by name that must not run on
   // every add, because it costs a model call nobody asked for.
   const names = orderSteps(request.steps ?? DEFAULT_INGEST_STEPS);
   if (names.length === 0) {
@@ -5407,7 +5407,7 @@ export async function retryJob(
  *
  * The whole forced set rather than only its first member, because `cascadeForce`
  * cannot always reconstruct the rest: it refuses to sweep in a step in
- * `FORCE_ONLY_WHEN_NAMED` (src/pipeline.ts) that nobody named, so a `tweets` the
+ * `FORCE_ONLY_WHEN_NAMED` (src/pipeline.ts) that nobody named, so a `thread` the
  * reader explicitly asked to redo would be dropped. Handing back exactly what
  * was forced makes the retry ask for exactly what the original asked for; the
  * cascade is idempotent over that set, so `enqueue` recomputes the same flags.

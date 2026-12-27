@@ -75,7 +75,7 @@ const ENTRY: LibraryEntry = {
   comments: 0,
   opens: 0,
   sourceReusable: true,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
 };
 
 const SHELF = { renaming: null } as unknown as Shelf;

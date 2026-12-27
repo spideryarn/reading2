@@ -90,7 +90,7 @@ enough to show a stranger by default.
   ([granularity-zoom.md](docs/project/granularity-zoom.md)).
 - **Summary** — the piece in plain words, brief or fuller, each paragraph linked to the passages
   it came from, or the same as a numbered thread ([summaries.md](docs/project/summaries.md),
-  [tweets.md](docs/project/tweets.md)).
+  [thread.md](docs/project/thread.md)).
 - **Skim** — a route through the paper's key passages, walked with a handful of stops, then a dozen,
   then more ([skim.md](docs/project/skim.md)).
 - **Marginalia** — notes in a column to the right of the prose, each level with the paragraph it is

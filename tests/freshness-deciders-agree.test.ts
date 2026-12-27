@@ -11,7 +11,7 @@
  *
  * Nothing joins them. Each arm of `isCurrent` re-derives its step's expected
  * stamp by hand, from the revision row rather than through the store, and they
- * have drifted before — the Tweets arm compared only the article until
+ * have drifted before — the thread's arm compared only the article until
  * 2026-10-01, so a thread from an older prompt was "current" on the page for
  * ever while the queue rewrote it. tests/store-revision-columns.test.ts proves
  * each stamped step HAS an arm; it reads the source and cannot say whether the
@@ -149,7 +149,7 @@ const CASES: Partial<Record<StepName, readonly Field[]>> = {
   labels: ["inputHash", "promptVersion", "model"],
   assets: ["inputHash", "promptVersion"],
   arc: ["inputHash", "promptVersion", "model"],
-  tweets: ["inputHash", "promptVersion", "model"],
+  thread: ["inputHash", "promptVersion", "model"],
   glossary: ["inputHash", "promptVersion", "model"],
   quotes: ["inputHash", "promptVersion", "model"],
   ideas: ["inputHash", "promptVersion", "model"],
@@ -485,9 +485,9 @@ async function askAll(): Promise<Record<string, Pair>> {
 /**
  * A prompt version this step really did have: the one before today's.
  *
- * Not an arbitrary string, because one arm reads the number — `tweets` picks
+ * Not an arbitrary string, because one arm reads the number — `thread` picks
  * which fingerprint a thread was written against by its parsed version
- * (src/tweets.ts § `fingerprintFor`), and a made-up `"stale"` would send that
+ * (src/article-thread.ts § `fingerprintFor`), and a made-up `"stale"` would send that
  * arm down its pre-`tweets/5` path and make the article comparison answer no
  * before the version comparison was ever reached.
  */
@@ -873,7 +873,7 @@ describe("when the article itself moves, every step gets the same answer from bo
   /** The steps whose prompt carries the article's head — `TITLE:` and what follows it. */
   const READS_THE_HEAD: readonly StepName[] = [
     "arc",
-    "tweets",
+    "thread",
     "glossary",
     "quotes",
     "ideas",

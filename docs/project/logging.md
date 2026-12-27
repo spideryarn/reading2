@@ -536,7 +536,7 @@ The count went three → six → seven above. **It was thirteen, and then fiftee
 the same day, each found sites the previous one could not have found because it was looking at a
 list rather than at a kind of moment.
 
-*Sweep two* — six pipeline stages (`arc`, `labels`, `summarise`, `hierarchy`, `glossary`, `tweets`) each
+*Sweep two* — six pipeline stages (`arc`, `labels`, `summarise`, `hierarchy`, `glossary`, `thread`) each
 threw `` `Model refused: ${JSON.stringify(message.stop_details)}` `` on Anthropic's
 `stop_reason: "refusal"`. That object is the provider's own words about a request carrying the whole
 article, and `jobs.ts` copies a failed step's error onto the job, which the ingest card renders. One
@@ -762,7 +762,7 @@ Three things about it are load-bearing:
   goes stale in a Node upgrade with nothing going red. Breaking at or past the last character is
   arithmetic, and it means the same thing whatever it was called.
 - **The stage files are the half that is easy to miss.** `src/structure.ts`, `src/arc.ts`,
-  `src/glossary.ts` and `src/tweets.ts` never call the logger — but a step that
+  `src/glossary.ts` and `src/article-thread.ts` never call the logger — but a step that
   throws is logged by [`src/jobs.ts`](../../src/jobs.ts) with `errorFields`. Same lesson as the
   `mn.title` throw above: an error is a value that travels, and where it is thrown is not where it is
   written down. Both their model-response parses *and* their `blocks.json`/`tree.json` reads go

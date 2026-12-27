@@ -585,7 +585,7 @@ const SHARED_WITH_READER = [
   "src/urls.ts",
   /* Both arrived 2026-09-29 as extractions, not as new code for the reader
      (docs/plans/260929c-…). `BackLink` is the arrow-and-tooltip every page's
-     way back now uses: the eager pages (Masthead, Tweets, Profile, Contact,
+     way back now uses: the eager pages (Masthead, Profile, Contact,
      Privacy, OpenSource, the visitor pages) each typed that link inline before,
      and `/admin` now shares it. (The masthead's went on 2026-10-07, plan
      261007b; `App.tsx` and the visitor pages still import the module.) `LogoGlyphs` is the wordmark's letters and

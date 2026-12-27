@@ -95,7 +95,7 @@ import { plainWords } from "./plain-words.js";
  * write if it ran right now, and `stampOf` reads the same string back off the
  * manifest's `version`. Two spellings of one version are free to drift, and the
  * drift shows up as an artefact that never regenerates — the reason `glossary`
- * and `tweets` export theirs rather than letting the pipeline restate it.
+ * and `thread` export theirs rather than letting the pipeline restate it.
  *
  * `labels/3`, 2026-09-28: the prompt's own plain-words wording gave way to the shared `plainWords` section, one rule for every prompt (Greg, 2026-09-28; docs/plans/260926a-plainer-summaries-and-glossary.md, stage 3).
  */
@@ -529,7 +529,7 @@ interface LabelsManifest {
    * the whole-document call has been re-run with different boundaries, or the model
    * has changed — and src/pipeline.ts decides a step is done by whether its
    * files exist, so nothing would ever look again. Raised by GPT-5.6-sol,
-   * 2026-08-26; the same shape as `sourceHash` on the glossary and the tweet
+   * 2026-08-26; the same shape as `sourceHash` on the glossary and the
    * thread (src/source-hash.ts), which is why it uses that hash rather than a
    * second definition of what an article is.
    *
@@ -1242,7 +1242,7 @@ export function batchFingerprint(
  *
  * **Moved to src/source-hash.ts on 2026-08-26** and re-exported here, so
  * nothing that already imported it from this module had to change. That is the
- * same move `hashBlocks` made out of src/tweets.ts, for the same reason:
+ * same move `hashBlocks` made out of src/article-thread.ts, for the same reason:
  * `ideas` (stage 5f) needs this exact answer, and two modules computing "the
  * same" structure hash two ways can only ever disagree — the day they do, one
  * artefact reports itself current against a different definition of current.

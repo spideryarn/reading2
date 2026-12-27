@@ -1,5 +1,5 @@
 /**
- * The deterministic half of stage 5c — src/tweets.ts.
+ * The deterministic half of stage 5c — src/article-thread.ts.
  *
  * Nothing here calls a model. What is pinned is everything that happens either
  * side of the call: how a post's characters are counted, what the artefact
@@ -25,15 +25,15 @@ import {
   overLimit,
   suggestedLength,
   TARGET,
-  TWEETS_OUTPUT_SCHEMA,
-  TWEETS_SYSTEM,
-} from "../src/tweets.js";
+  ARTICLE_THREAD_OUTPUT_SCHEMA,
+  ARTICLE_THREAD_SYSTEM,
+} from "../src/article-thread.js";
 import { articleFingerprint } from "../src/source-hash.js";
 import { STEPS, stepIsDone } from "../src/pipeline.js";
 import type { StepContext } from "../src/pipeline.js";
 import { memoryArtefacts } from "./helpers/memory-artefacts.js";
 import type { MemoryArtifactStore } from "./helpers/memory-artefacts.js";
-import type { Block, Tree, TweetThread } from "../src/types.js";
+import type { ArticleThread, Block, Tree } from "../src/types.js";
 
 function block(id: string, text: string): Block {
   return { id, tag: "p", kind: "text", text, words: text.split(/\s+/).length, html: "", gistable: true };
@@ -80,8 +80,8 @@ describe("buildThread", () => {
     // A stored `number` beside the index is a second copy of one fact, and the
     // two can only ever disagree — which is how a page renders "3/12" twice.
     const thread = buildThread({ tweets: ["one", "two", "three"] }, opts);
-    expect(thread.tweets.map((t) => t.text)).toEqual(["one", "two", "three"]);
-    for (const t of thread.tweets) expect(t).not.toHaveProperty("number");
+    expect(thread.posts.map((t) => t.text)).toEqual(["one", "two", "three"]);
+    for (const t of thread.posts) expect(t).not.toHaveProperty("number");
   });
 
   it("keeps an overlong post exactly as written", () => {
@@ -90,14 +90,14 @@ describe("buildThread", () => {
     // rejected all twelve posts because one was long. We do neither.
     const long = "x".repeat(LIMIT + 12);
     const thread = buildThread({ tweets: ["short", long] }, opts);
-    expect(thread.tweets[1]?.text).toBe(long);
-    expect(thread.tweets[1]?.chars).toBe(LIMIT + 12);
+    expect(thread.posts[1]?.text).toBe(long);
+    expect(thread.posts[1]?.chars).toBe(LIMIT + 12);
     expect(overLimit(thread)).toBe(1);
   });
 
   it("does not throw away the good posts because of the long one", () => {
     const thread = buildThread({ tweets: ["a", "x".repeat(400), "c"] }, opts);
-    expect(thread.tweets).toHaveLength(3);
+    expect(thread.posts).toHaveLength(3);
   });
 
   it("records the limit it counted against, so the page needn't hardcode one", () => {
@@ -113,7 +113,7 @@ describe("buildThread", () => {
 
   it("trims each post and drops empty ones", () => {
     const thread = buildThread({ tweets: ["  a  ", "", "   ", "b"] }, opts);
-    expect(thread.tweets.map((t) => t.text)).toEqual(["a", "b"]);
+    expect(thread.posts.map((t) => t.text)).toEqual(["a", "b"]);
   });
 
   it("refuses to write an empty thread", () => {
@@ -129,7 +129,7 @@ describe("buildThread", () => {
       { tweets: [{ text: "a", blocks: ["spya-bbbbbb", "spya-aaaaaa", "spya-bbbbbb"] }] },
       opts,
     );
-    expect(thread.tweets[0]?.blocks).toEqual(["spya-aaaaaa", "spya-bbbbbb"]);
+    expect(thread.posts[0]?.blocks).toEqual(["spya-aaaaaa", "spya-bbbbbb"]);
   });
 
   it("drops an id the model was not shown, and counts it", () => {
@@ -138,7 +138,7 @@ describe("buildThread", () => {
       { tweets: [{ text: "a", blocks: ["spya-aaaaaa", "spya-zzzzzz", 7] }] },
       { ...opts, dropped },
     );
-    expect(thread.tweets[0]?.blocks).toEqual(["spya-aaaaaa"]);
+    expect(thread.posts[0]?.blocks).toEqual(["spya-aaaaaa"]);
     expect(dropped.unknownIds).toBe(1);
   });
 
@@ -150,8 +150,8 @@ describe("buildThread", () => {
       { tweets: [{ text: "kept", blocks: ["spya-nothere"] }, { text: "b", blocks: ["spya-aaaaaa"] }] },
       { ...opts, dropped },
     );
-    expect(thread.tweets.map((t) => t.text)).toEqual(["kept", "b"]);
-    expect(thread.tweets[0]?.blocks).toEqual([]);
+    expect(thread.posts.map((t) => t.text)).toEqual(["kept", "b"]);
+    expect(thread.posts[0]?.blocks).toEqual([]);
     expect(dropped.unlinkedPosts).toBe(1);
   });
 
@@ -162,14 +162,14 @@ describe("buildThread", () => {
       { tweets: [{ text: "a", blocks: many.map((b) => b.id) }] },
       { ...opts, shown: many, dropped },
     );
-    expect(thread.tweets[0]?.blocks).toHaveLength(MAX_POST_BLOCKS);
+    expect(thread.posts[0]?.blocks).toHaveLength(MAX_POST_BLOCKS);
     expect(dropped.overCap).toBe(5 - MAX_POST_BLOCKS);
   });
 
   it("accepts the old bare-string shape as posts with no passages", () => {
     // A model slipping back to `tweets/4`'s shape costs the links, not the thread.
     const thread = buildThread({ tweets: ["one", { text: "two", blocks: ["spya-aaaaaa"] }] }, opts);
-    expect(thread.tweets.map((t) => [t.text, t.blocks])).toEqual([
+    expect(thread.posts.map((t) => [t.text, t.blocks])).toEqual([
       ["one", []],
       ["two", ["spya-aaaaaa"]],
     ]);
@@ -177,7 +177,7 @@ describe("buildThread", () => {
 
   it("skips an element that is not a post rather than throwing", () => {
     const thread = buildThread({ tweets: [42, { blocks: [] }, null, "real"] }, opts);
-    expect(thread.tweets.map((t) => t.text)).toEqual(["real"]);
+    expect(thread.posts.map((t) => t.text)).toEqual(["real"]);
   });
 
   it("has no thread summary at all", () => {
@@ -190,13 +190,13 @@ describe("buildThread", () => {
 
 /**
  * **No mutation involving the store: this block has no store in it.** It pins
- * the JSON schema a new Tweets answer is decoded against (plan 261001s): every
+ * the JSON schema a new answer is decoded against (plan 261001s): every
  * post carries its source blocks, while the parser above stays tolerant of the
  * legacy string rows already stored.
  */
 describe("the live answer contract", () => {
   it("requires every generated post to carry its source blocks", () => {
-    expect(TWEETS_OUTPUT_SCHEMA.properties.tweets.items).toEqual({
+    expect(ARTICLE_THREAD_OUTPUT_SCHEMA.properties.tweets.items).toEqual({
       type: "object",
       properties: {
         text: { type: "string" },
@@ -264,7 +264,7 @@ describe("hashBlocks and isStale", () => {
     url: "https://example.test/a",
   };
   /* Since `tweets/5` the fingerprint is `articleWithIdsFingerprint`, which
-     covers the URL line too — src/tweets.ts § `inputFingerprint`. */
+     covers the URL line too — src/article-thread.ts § `inputFingerprint`. */
   const freshThread = () =>
     buildThread(
       { tweets: [{ text: "a", blocks: ["spya-aaaaaa"] }] },
@@ -283,13 +283,13 @@ describe("hashBlocks and isStale", () => {
    * question it would announce that the article had moved when it had not, on
    * every thread stored before 2026-09-29.
    */
-  const oldThread = (): TweetThread => ({
+  const oldThread = (): ArticleThread => ({
     version: "tweets/4",
     generator: "m",
     slug: "s",
     sourceHash: articleFingerprint(BLOCKS, STALE_TREE, STALE_META),
     limit: LIMIT,
-    tweets: [{ text: "a", chars: 1 }],
+    posts: [{ text: "a", chars: 1 }],
     generatedAt: "2026-09-01T00:00:00Z",
     elapsedMs: 0,
   });
@@ -355,18 +355,18 @@ describe("hashBlocks and isStale", () => {
  * `tweets/6` wording (plan 261001p) beside the later request-schema stamp, so the text
  * cannot change without the stamp being looked at.
  */
-describe("the tweets prompt", () => {
+describe("the thread's prompt", () => {
   it("pins the paperwork and safe-takeaway rules behind the new stamp", () => {
     expect(PROMPT_VERSION).toBe("tweets/8");
-    expect(TWEETS_SYSTEM).toContain("PAPERWORK IS NOT THE PIECE");
-    expect(TWEETS_SYSTEM).toContain("any implication it states\nitself");
-    expect(TWEETS_SYSTEM).toContain("If it deliberately reaches no conclusion");
+    expect(ARTICLE_THREAD_SYSTEM).toContain("PAPERWORK IS NOT THE PIECE");
+    expect(ARTICLE_THREAD_SYSTEM).toContain("any implication it states\nitself");
+    expect(ARTICLE_THREAD_SYSTEM).toContain("If it deliberately reaches no conclusion");
     /* The shared omission rule must not erase a substantive disclosure. */
-    expect(TWEETS_SYSTEM).toContain("a funder's role that\nit says may bias the result");
+    expect(ARTICLE_THREAD_SYSTEM).toContain("a funder's role that\nit says may bias the result");
     /* `tweets/8` (plan 261003c): the list names the references, and the
        abstract paragraph is Structure's alone. */
-    expect(TWEETS_SYSTEM).toContain("the reference list or\nbibliography");
-    expect(TWEETS_SYSTEM).not.toContain("The abstract at the START");
+    expect(ARTICLE_THREAD_SYSTEM).toContain("the reference list or\nbibliography");
+    expect(ARTICLE_THREAD_SYSTEM).not.toContain("The abstract at the START");
   });
 });
 
@@ -416,7 +416,7 @@ describe("suggestedLength", () => {
    or spends a model call on every run (too strict). Both are quiet.
 --------------------------------------------------------------------------- */
 
-const SLUG = "test-tweets-stamp";
+const SLUG = "test-article-thread-stamp";
 
 
 /*
@@ -453,7 +453,7 @@ const STAMP_TREE: Tree = {
 const STAMP_META = { slug: SLUG, title: "A title" };
 
 /** A thread as the stage would have written it against `blocks`. */
-function threadFor(blocks: Block[], over: Partial<TweetThread>): TweetThread {
+function threadFor(blocks: Block[], over: Partial<ArticleThread>): ArticleThread {
   const full = buildThread(
     { tweets: [{ text: "a post", blocks: [blocks[0]!.id] }] },
     {
@@ -518,7 +518,7 @@ function ctxFor(): StepContext {
  * of the review established that two cases here — *thread carries no stamp at
  * all* and *reads the store, not the directory* — reached their `false` without
  * testing anything: both omitted the tree and the metadata that
- * `STEPS.tweets.stamp` fingerprints alongside the blocks, so the *expected*
+ * `STEPS.thread.stamp` fingerprints alongside the blocks, so the *expected*
  * stamp was null and `stepIsDone` returned early. **Older than the conversion**:
  * the pre-conversion versions had the same hole, the first leaning on `ask()`
  * having filled a shared directory earlier in the file and the second building
@@ -535,7 +535,7 @@ function ctxFor(): StepContext {
  * `extractedHtml`/`stampedHtml`, which this fake deliberately does not
  * reproduce and no case here reads.
  */
-describe("tweets freshness, through the step's stamp", () => {
+describe("the thread's freshness, through the step's stamp", () => {
   let store: MemoryArtifactStore;
 
   beforeAll(() => {
@@ -544,16 +544,16 @@ describe("tweets freshness, through the step's stamp", () => {
 
   /** Put a thread and some blocks in the store, then ask the pipeline. */
   async function ask(
-    thread: Partial<TweetThread> | "unreadable" | null,
+    thread: Partial<ArticleThread> | "unreadable" | null,
     blocks: Block[] | null,
     over: { tree?: Tree; meta?: unknown } = {},
   ): Promise<boolean> {
     /* `"{ not json"` is a string where the store expects an object, so
        `whyUnusable` answers *not an object* and the read comes back `null` —
        the same three-state answer a half-written file produced. */
-    if (thread === "unreadable") store.plant(SLUG, "tweets", "tweets", "{ not json");
-    else if (thread) store.plant(SLUG, "tweets", "tweets", threadFor(BLOCKS, thread));
-    else store.forget(SLUG, "tweets", "tweets");
+    if (thread === "unreadable") store.plant(SLUG, "thread", "thread", "{ not json");
+    else if (thread) store.plant(SLUG, "thread", "thread", threadFor(BLOCKS, thread));
+    else store.forget(SLUG, "thread", "thread");
 
     if (blocks) store.plant(SLUG, "structure", "blocks", { blocks });
     else store.forget(SLUG, "structure", "blocks");
@@ -563,7 +563,7 @@ describe("tweets freshness, through the step's stamp", () => {
     store.plant(SLUG, "structure", "tree", over.tree ?? STAMP_TREE);
     store.plant(SLUG, "extract", "meta", over.meta ?? STAMP_META);
 
-    return stepIsDone(STEPS.tweets, ctxFor(), store);
+    return stepIsDone(STEPS.thread, ctxFor(), store);
   }
 
   it("says done for a thread written against these very blocks", async () => {
@@ -617,10 +617,10 @@ describe("tweets freshness, through the step's stamp", () => {
   });
 
   it("says not-done when the thread carries no stamp at all", async () => {
-    store.plant(SLUG, "tweets", "tweets", { tweets: [], limit: 280 });
+    store.plant(SLUG, "thread", "thread", { posts: [], limit: 280 });
     store.plant(SLUG, "structure", "blocks", { blocks: BLOCKS });
     /* **The other two thirds of the stamp, planted rather than inherited from
-       whichever case ran last.** `STEPS.tweets.stamp` fingerprints blocks, tree
+       whichever case ran last.** `STEPS.thread.stamp` fingerprints blocks, tree
        and metadata together, so without a tree and a `meta` the *expected*
        stamp is null and `stepIsDone` answers `false` before it has looked at
        the thread at all — which is the answer this case wants, arrived at
@@ -630,11 +630,11 @@ describe("tweets freshness, through the step's stamp", () => {
     store.plant(SLUG, "structure", "tree", STAMP_TREE);
     store.plant(SLUG, "extract", "meta", STAMP_META);
     expect(
-      await STEPS.tweets.stamp?.(ctxFor(), store),
+      await STEPS.thread.stamp?.(ctxFor(), store),
       "the expected stamp is null, so `false` below is about a missing tree rather than a missing stamp",
     ).not.toBeNull();
 
-    expect(await stepIsDone(STEPS.tweets, ctxFor(), store)).toBe(false);
+    expect(await stepIsDone(STEPS.thread, ctxFor(), store)).toBe(false);
   });
 
   /*
@@ -642,7 +642,7 @@ describe("tweets freshness, through the step's stamp", () => {
    * here until 2026-09-05, and it is gone because its subject is.**
    *
    * It planted a stale thread in the store, wrote a perfectly current
-   * `tweets.json` and `blocks.json` into a real directory on disk, pointed
+   * `thread.json` and `blocks.json` into a real directory on disk, pointed
    * `ctx.dir` at that directory, and asserted `stepIsDone` still said *not
    * done*. The files were the control: without them the case would have passed
    * against a system with no directory to prefer, which is the vacuous shape

@@ -80,6 +80,8 @@ const RETIRED_STEPS: Readonly<Record<string, (typeof STEPS)[number]>> = {
   citations: "bibliography",
   debate: "reception",
   "debate-claims": "sources-claims",
+  /* Plan 261227e. */
+  tweets: "thread",
 };
 
 /** Which shape `FeedbackDiagnostics.payload` has. Stored in its own column. */
@@ -216,7 +218,7 @@ const STEPS = [
   "labels",
   "assets",
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   "quotes",
   "skim",

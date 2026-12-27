@@ -1431,6 +1431,10 @@ export function liftedTweetsHref(href: string): string | null {
  * `liftedTweetsHref` above after it.
  * docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md,
  * docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md.
+ *
+ * The old word is matched on purpose, and names this function: links real
+ * readers have (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md).
  */
 function liftLegacyTweets(at: Address): Address {
   const selects = (pair: string) => hasKey(pair, "mode") || hasKey(pair, "summary");
@@ -1461,7 +1465,7 @@ function liftLegacyTweets(at: Address): Address {
   return { pathname: at.pathname, search: `?${toThread(at.search)}`, hash: at.hash };
 }
 
-/** Where both old Tweets addresses land: Summary, on its Thread view. */
+/** Where both of the thread's old addresses land: Summary, on its Thread view. */
 const SUMMARY_THREAD = "mode=summary&summary=thread";
 
 /**

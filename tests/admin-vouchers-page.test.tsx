@@ -161,7 +161,7 @@ const shelfRow = (over: { readonly slug: string; readonly [field: string]: unkno
   comments: 0,
   sourceReusable: true,
   opens: 0,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
   processing: "full",
   ...over,
 });

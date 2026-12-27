@@ -365,10 +365,10 @@ and the tooltip says 280. Ours should say one number in one place.)
 
 ## As built: where this plan met the code <a id="as-built-where-this-plan-met-the-code"></a>
 
-Landed 2026-08-25 as [`src/tweets.ts`](../../src/tweets.ts) (write), `loadTweets` in
+Landed 2026-08-25 as [`src/tweets.ts`](../../src/article-thread.ts) (write), `loadTweets` in
 `src/api.ts` and `GET /api/tweets/:slug` in
 [`src/routes.ts`](../../src/routes.ts) (read), with tests in
-[`tests/tweets.test.ts`](../../tests/tweets.test.ts), [`tests/jobs.test.ts`](../../tests/jobs.test.ts)
+[`tests/tweets.test.ts`](../../tests/article-thread.test.ts), [`tests/jobs.test.ts`](../../tests/jobs.test.ts)
 and [`tests/routes.test.ts`](../../tests/routes.test.ts).
 
 Six things came out differently from the plan above. The first two are the plan being **wrong**
@@ -472,7 +472,7 @@ without a name; with no byline it is told to write "the author" rather than gues
 
 ### The prompt, and the three changes this plan asked for
 
-It is `SYSTEM` in [`src/tweets.ts`](../../src/tweets.ts) — read it there rather than in a copy here,
+It is `SYSTEM` in [`src/tweets.ts`](../../src/article-thread.ts) — read it there rather than in a copy here,
 which would rot. All three were made:
 
 - **The hook is gone.** In its place, a section saying the first post states what the piece
@@ -503,11 +503,11 @@ only way to see that the cache predicate is stable rather than merely strict.
 
 ## As built: the page
 
-Landed 2026-08-25 as [`src/web/Tweets.tsx`](../../src/web/Tweets.tsx), wired into
+Landed 2026-08-25 as [`src/web/Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx), wired into
 [`src/web/App.tsx`](../../src/web/App.tsx) in place of the placeholder that was holding the route,
 with a `Thread` button in [`src/web/Dock.tsx`](../../src/web/Dock.tsx) — relabelled `Tweets` on
 2026-08-26, after this page's own name and route ([260825c-bottom-bar.md](260825c-bottom-bar.md#what-is-in-it)) — and tests in
-[`tests/tweets-page.test.ts`](../../tests/tweets-page.test.ts). No CSS: it is chrome, so it is
+[`tests/tweets-page.test.ts`](../../tests/article-thread-page.test.ts). No CSS: it is chrome, so it is
 Tailwind utilities, exactly as [`Metadata.tsx`](../../src/web/Metadata.tsx) is
 ([web-client.md § Tailwind and shadcn](../project/web-client.md#tailwind-and-shadcn-components)).
 

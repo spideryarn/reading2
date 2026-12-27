@@ -74,7 +74,7 @@ const ENTRY: LibraryEntry = {
   sourceReusable: true,
   gist: "Slow reading is argued to be a skill that compounds rather than a luxury.",
   titleOverridden: true,
-  has: { arc: true, tweets: true, glossary: false },
+  has: { arc: true, thread: true, glossary: false },
 };
 
 /** The same shape, with nothing optional — never opened, no gist, nothing built. */
@@ -90,7 +90,7 @@ const BARE: LibraryEntry = {
   comments: 0,
   opens: 0,
   sourceReusable: true,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
 };
 
 const shelf = {
@@ -460,7 +460,7 @@ describe("rowCardFacts", () => {
     expect(value(BARE, "Size")).toBe("1 part · 1 section · 20 blocks");
   });
 
-  it("lists only what has been built, calling the tweets a thread", () => {
+  it("lists only what has been built", () => {
     expect(value(ENTRY, "Built")).toBe("arc · thread");
     expect(labels(BARE)).not.toContain("Built");
   });

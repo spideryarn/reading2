@@ -176,11 +176,11 @@ describe("the automatic stages never see the note", () => {
     expect(prompt).not.toContain(NOTE_WORD);
   });
 
-  it("tweets", async () => {
-    const { generateTweets } = await import("../src/tweets.js");
+  it("thread", async () => {
+    const { generateArticleThread } = await import("../src/article-thread.js");
     const { readArticleFromDir } = await import("./helpers/article-from-dir.js");
     const article = await readArticleFromDir(DIR);
-    const prompt = await promptOf(() => generateTweets({ power: "standard", article }));
+    const prompt = await promptOf(() => generateArticleThread({ power: "standard", article }));
     expect(prompt).toContain(BODY_WORD);
     expect(prompt).not.toContain(NOTE_WORD);
   });
@@ -205,7 +205,7 @@ describe("the automatic stages never see the note", () => {
   it("ideas — the one the obvious refactor gets wrong", async () => {
     /* `ideas` sends `articleWithIds`, the same builder explain, search and
        converse send, and it is automatic. Filtering inside the builder would be
-       green on arc, glossary and tweets and would leave this one reading the
+       green on arc, glossary and thread and would leave this one reading the
        bibliography. */
     const { generateIdeas } = await import("../src/ideas.js");
     const { readArticleFromDir } = await import("./helpers/article-from-dir.js");
@@ -221,7 +221,7 @@ describe("the automatic stages never see the note", () => {
        a prose footnote *is* gistable, so a note was not even marked, let alone
        withheld. The model could then invent sections and gists over the
        apparatus, and `buildTree` copies those gists straight through into the
-       arc, the tweets, the glossary and the ideas, all of whose own evidence is
+       arc, the thread, the glossary and the ideas, all of whose own evidence is
        filtered. GPT Sol's review of stage 3, 2026-08-28.
        The fix is stage 4's own ordering: the tree is built over the body alone
        and the supplement node is appended afterwards (src/supplement.ts), so

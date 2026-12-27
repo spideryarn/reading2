@@ -683,7 +683,7 @@
 }
 
 /* The run button and whatever the job says beside it, on one line — the
-   glossary's empty state and its two stale banners, and the ideas' and tweets'
+   glossary's empty state and its two stale banners, and the ideas' and the thread's
    run rows. `wrap` because the band is 400px. It held the *Use your profile*
    checkbox too until 2026-09-13. */
 .gloss-run {
