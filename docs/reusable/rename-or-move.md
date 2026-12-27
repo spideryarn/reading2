@@ -55,6 +55,17 @@ the comments that use the name, file and folder names, URL words, CSS classes, t
 event names, and the database, both the stored values and the column and table names (an ordinary
 migration). A grep should find one name, not two.
 
+It is finished when nothing still uses the old name, so run that grep last. Search for the word as
+prose writes it, capitalised, as well as the identifier stems, across code, tests, scripts and live
+docs, and read every hit. Three kinds may stay:
+
+- **Dated records**, such as plans and postmortems. Leave them as they were written; the rename's own
+  plan is the record that it happened.
+- **The ordinary English word.**
+- **A name kept on purpose**: an alias for old links, a name a column still holds. It says so where it
+  lives, in a comment naming the plan. Unmarked, it cannot be told from a missed one, and the next
+  agent copies it.
+
 > when we rename something in the UI, we should always do a deeper rename … Don't worry about
 > breaking links (e.g. to ?mode=remember) - or add an alias if it's minimal hassle.
 >
@@ -65,6 +76,10 @@ migration). A grep should find one name, not two.
 >
 > — Greg, 2026-10-09 (`spya-u62q09`); the list above was widened to match on his answer to
 > `q-fneq6t`, 2026-10-10
+
+> the grep should be clean in terms of actual usage of the old name
+>
+> — Greg, 2026-12-27 (`spya-curfxg`, answering `q-gfxrj3`), who left the wording to us
 
 ## A deletion is a rename to nothing, and needs the same sweep
 

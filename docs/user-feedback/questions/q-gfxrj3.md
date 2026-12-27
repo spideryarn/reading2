@@ -1,7 +1,8 @@
 ---
 id: q-gfxrj3
 report: none
-status: open
+status: answered
+acted: spya-curfxg
 asked: 2026-12-24
 title: May the rename rule say a rename is finished only when a grep for the old word comes back clean?
 refs: session tidy-renames-sweep · docs/plans/261027g-partial-renames-swept-and-the-rename-policy.md · docs/reusable/rename-or-move.md
@@ -33,3 +34,9 @@ What the one-off sweep found: every rename since August carried the code and the
 Why the current rule let it through: it already says "a grep should find one name, not two", but nothing says when a rename is finished. Renames ended when the code compiled and the tests passed, and prose can never fail a test. Separately, names kept on purpose (Tweets.tsx keeps its name because the database column is still tweets) were recorded in the plan, not beside the name, so a reader could not tell a kept name from a missed one, and copied the old word into new comments.
 
 The rule doc is one you approve wording for, so nothing has been applied.
+
+Greg, 2026-12-27 (`spya-curfxg`):
+
+> Yes, it broadly makes sense that a rename should come back clean from a grep. That said, there may be reasons why it's not completely clean. So you may choose to leave the planning docs alone as historical records. You may have a document that captures the rename somewhere so that we have a record of the fact that the rename happened, etc., etc. But I mean, you know, the grep should be clean in terms of actual usage of the old name, if that makes sense. Update the sort of wording or process accordingly as you see fit.
+
+The paragraph is in rename-or-move.md, reworded to his answer: clean means no actual use of the old name, and dated records keep it.
