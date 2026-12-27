@@ -3,15 +3,14 @@
  * production's request** — plan 261001s § The arms, § Holding the search step
  * fixed.
  *
- * Every arm answers from **production's own messages** (`buildExplainMessages`,
- * `investigateRequest`), and the declared changes are exactly these:
+ * Every arm answers from **production's own messages** (`buildExplainMessages`), and the declared changes are exactly these:
  *
  * - `model` — the arm's;
  * - `tools` — removed: the search step is frozen, so no arm may read different
  *   pages from another (Sol F2);
  * - the one sentence that tells the model to search again, replaced by
- *   `NO_MORE_SEARCH` — in explain's `DIG`, in Citations' `DIG_INVESTIGATE` and
- *   in `INVESTIGATE_SYSTEM`'s *What to search* section. `replaceOnce` throws
+ *   `NO_MORE_SEARCH` in explain's `DIG`, and explain's web-research section by
+ *   `EXPLAIN_FROZEN_RESEARCH`. `replaceOnce` throws
  *   when the sentence is not there exactly once, so a prompt change cannot
  *   quietly turn the edit into a no-op; tests/dig-deeper-eval.test.ts builds
  *   the real messages and checks it.
@@ -226,17 +225,6 @@ outside fact in those results, and say plainly when they do not establish it.`;
 export const EXPLAIN_SEARCH_AGAIN =
   "If they do not settle it,\nsearch again, and use the article to aim the search: the author, the date, the\npublication, the other names in the same sentence.";
 
-/** Citations' `DIG_INVESTIGATE` (src/citation-investigate.ts), verbatim. */
-export const INVESTIGATE_SEARCH_AGAIN = "Search again only if they do\nnot settle it.";
-
-/** `INVESTIGATE_SYSTEM`'s *What to search* section body, verbatim. */
-export const INVESTIGATE_WHAT_TO_SEARCH =
-  "Search for the work itself: its title, with the first author and year when you\nhave them. Use the article's own link to aim the search when one is given. One\nor two searches is usually enough; do not keep searching once you have found\npages about the work.";
-
-/** The opening claim in `INVESTIGATE_SYSTEM` that a tool is present. */
-export const INVESTIGATE_HAS_WEB_TOOL = "and a web\nsearch tool.";
-export const INVESTIGATE_HAS_FROZEN_RESULTS = "and the frozen results of a web\nsearch.";
-
 /** Replace `find` in `text` exactly once, or throw — the edit must never be a silent no-op. */
 export function replaceOnce(text: string, find: string, by: string, where: string): string {
   const first = text.indexOf(find);
@@ -258,29 +246,18 @@ function lastPartEdited(messages: OpenRouterMessage[], edit: (t: string) => stri
   return out;
 }
 
-export type EntryKind = "glossary" | "comment" | "citation";
-
 /**
  * **An isolated arm's request**, from production's: the model, no tools, and
  * the search-again sentence(s) replaced. Nothing else moves; the test compares
  * the result with production's own request field by field.
  */
-export function isolatedRequest(production: AiRequestBody, entry: EntryKind, model: string): AiRequestBody {
+export function isolatedRequest(production: AiRequestBody, model: string): AiRequestBody {
   const { tools: _tools, ...rest } = production as AiRequestBody & { tools?: unknown };
   const messages = production.messages as OpenRouterMessage[];
-  let edited: OpenRouterMessage[];
-  if (entry === "citation") {
-    edited = lastPartEdited(messages, (t) => replaceOnce(t, INVESTIGATE_SEARCH_AGAIN, NO_MORE_SEARCH, "DIG_INVESTIGATE"));
-    const system = edited[0];
-    if (system?.role !== "system" || typeof system.content !== "string") throw new Error("no system prompt");
-    system.content = replaceOnce(system.content, INVESTIGATE_WHAT_TO_SEARCH, NO_MORE_SEARCH, "INVESTIGATE_SYSTEM");
-    system.content = replaceOnce(system.content, INVESTIGATE_HAS_WEB_TOOL, INVESTIGATE_HAS_FROZEN_RESULTS, "INVESTIGATE_SYSTEM opening");
-  } else {
-    edited = lastPartEdited(messages, (t) => replaceOnce(t, EXPLAIN_SEARCH_AGAIN, NO_MORE_SEARCH, "explain DIG"));
-    const system = edited[0];
-    if (system?.role !== "system" || typeof system.content !== "string") throw new Error("no system prompt");
-    system.content = replaceOnce(system.content, EXPLAIN_WEB_RESEARCH, EXPLAIN_FROZEN_RESEARCH, "explain SYSTEM");
-  }
+  const edited = lastPartEdited(messages, (t) => replaceOnce(t, EXPLAIN_SEARCH_AGAIN, NO_MORE_SEARCH, "explain DIG"));
+  const system = edited[0];
+  if (system?.role !== "system" || typeof system.content !== "string") throw new Error("no system prompt");
+  system.content = replaceOnce(system.content, EXPLAIN_WEB_RESEARCH, EXPLAIN_FROZEN_RESEARCH, "explain SYSTEM");
   return { ...rest, model, messages: edited } as AiRequestBody;
 }
 

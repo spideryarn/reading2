@@ -249,7 +249,9 @@ export const ARTICLE_TABLE_COVERAGE = {
     bundle: { exported: true, into: "augmentations/citation-finds.json" },
   },
   /* Bibliography's *Dig deeper* — one kept answer per cited work, reader state
-     beside the `bibliography` artefact exactly as `citation_finds` is.
+     beside the `bibliography` artefact exactly as `citation_finds` is. The
+     action went on 2026-12-27 and nothing shows a row now, so these exports are
+     how a reader's answers still reach them (plan 261227e).
      docs/plans/260930a-citations-investigate-one-work-on-demand.md. */
   citation_investigations: {
     rollback: { exported: true, into: "citation-investigations.json" },

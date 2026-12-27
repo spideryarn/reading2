@@ -611,10 +611,10 @@ function OwnedReader({
    * rather than only being listed in the band
    * (docs/plans/260916b-…, SPIDERYARN-READING2-3M).
    *
-   * `useBibliographyRead` is the opening GET plus `applyFound` and
-   * `applyInvestigation`, and nothing else.
-   * `SourcesBand` (`BibliographyBand` until 2026-10-09) layers `useStepJob`, `useAutoRun` and the POST that is
-   * *Find it on the web* on top of it — and those stay down there for the two
+   * `useBibliographyRead` is the opening GET and the web-note press
+   * (`findWebNote`), and nothing else.
+   * `SourcesBand` (`BibliographyBand` until 2026-10-09) layers `useStepJob` and `useAutoRun`
+   * on top of it — and those stay down there for the two
    * reasons the Quotes comment above gives, which apply here unchanged.
    *
    * **Unconditional.** Citations was behind the experimental switch until it

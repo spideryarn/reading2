@@ -237,8 +237,8 @@ function parseFrame(frame: string): ServerEvent | null {
 /**
  * **A streamed, kept answer's terminal contract, in one function** — written
  * for the glossary's two streams (the box and *Check the web*, src/web/useGlossary.ts)
- * and moved here unchanged when Bibliography's *Dig deeper* needed the same one
- * (src/web/useBibliography.ts, plan 260930a stage 2). The quiz's mark
+ * and moved here unchanged when Bibliography needed the same one
+ * (src/web/useBibliography.ts, plan 260930a stage 2; its web notes use it now). The quiz's mark
  * (src/web/useQuiz.ts § `mark`) had a hand-written copy, `readMark`, until
  * 2026-10-04; `readRun` in src/web/useMirror.ts still is one.
  *
@@ -267,8 +267,8 @@ export async function readAnswerStream<T>(
     delta(text: string): void;
     done(data: unknown): T | undefined;
     /**
-     * Any other named frame before the end — Bibliography's *Dig deeper* sends
-     * `stage` and `lookup` (plan 260930d). Ignored when absent, as before.
+     * Any other named frame before the end — a web note's press sends `stage`
+     * (src/web/useBibliography.ts § `findWebNote`). Ignored when absent, as before.
      */
     other?(name: string, data: unknown): void;
   },
@@ -304,7 +304,7 @@ export async function readAnswerStream<T>(
            `PAGE_FAULT` and it is reported, as for every other one
            (reader-facing.ts § `MalformedReply`). The sentence this used to
            throw told them to try again, which starts a second paid answer;
-           Dig deeper and Investigate send `done` after saving, so reloading
+           *Dig deeper* and a web note send `done` after saving, so reloading
            (what `PAGE_FAULT` says) can recover those answers. The glossary's
            ask box can finish without storing a new answer when the term
            already exists or there is no glossary; the malformed reply is

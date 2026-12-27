@@ -31,8 +31,9 @@ The press is the Send: *"When I click "ask in Chat" anywhere, automatically subm
 (Greg, 2026-10-06, [261006j](../plans/261006j-ask-in-chat-sends-the-question.md)). And then Dig
 deeper went, and the chat stands in its place: *"I'm tempted to get rid of the dig deeper button and
 just replace it with the ask in chat button"* (Greg, 2026-10-09, [261009k](../plans/261009k-ask-in-chat-replaces-dig-deeper-and-a-chat-goes-back-to-its-item.md)). Until 2026-10-09
-(plan 261009k) Dig deeper was beside it; kept Dig deeper answers still show, and its server half
-remains.
+(plan 261009k) Dig deeper was beside it; Bibliography's server half and
+its kept answers went on 2026-12-27 (plan [261227e](../plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md)); the
+glossary's and comments' server half remains.
 
 ## Which modes have it
 

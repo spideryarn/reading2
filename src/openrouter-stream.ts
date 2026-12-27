@@ -501,7 +501,7 @@ export function collectCitations(
  *
  * So such a caller may ask for **every distinct extract, in the order they
  * came**, joined by `EXTRACT_SEPARATOR` and capped as one. Opt-in, so chat,
- * explain, Bibliography and Dig deeper are untouched. The vetting is unchanged:
+ * explain and Bibliography are untouched. The vetting is unchanged:
  * the URL was already accepted the first time it was seen, and the title stays
  * the first sighting's.
  */

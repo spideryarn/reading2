@@ -193,7 +193,7 @@ describe("the category list itself", () => {
  * Trivial money, which is exactly why nobody looked. The check existed, agreed,
  * and was not read: docs/reusable/silent-success.md.
  *
- * So the table below is `Record<AiJob, …>`, and the guard is the **compiler** —
+ * So the table below is `Record<AiJob | RetiredAiJob, …>`, and the guard is the **compiler** —
  * adding a job without placing it is a build error, delivered to the person who
  * added it. GPT Sol's F4, 2026-09-07, made it four-valued rather than a
  * yes/no: `AI_JOB_WIRE` is transport inventory, not scope inventory, and a
@@ -219,7 +219,13 @@ describe("placing every job the app can bill for", () => {
        same set and must agree. */
     const wired = Object.keys(AI_JOB_WIRE).sort();
     const placed = Object.keys(JOB_DISPOSITION).sort();
-    expect(placed).toEqual(wired);
+    /* Named here, not read from the source: a job that merely lost its wire is
+       a mistake, and these are the ones that went (src/cost-categories.ts
+       § `RetiredAiJob`). */
+    const retired = ["citation-influence", "citation-investigate", "citation-paper-passages"];
+    expect(retired.filter((job) => wired.includes(job)), "retired, and still wired").toEqual([]);
+    expect(placed.filter((job) => !retired.includes(job))).toEqual(wired);
+    expect(placed).toEqual(expect.arrayContaining(retired));
   });
 
   it("agrees with the classifier about which jobs are interactive", () => {

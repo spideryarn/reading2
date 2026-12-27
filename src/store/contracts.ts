@@ -80,7 +80,6 @@ import type {
   FeedbackKind,
   GlossaryLookup,
   CitationFind,
-  CitationInvestigation,
   CitationWebNote,
   CitedWork,
   SourceGuess,
@@ -1868,21 +1867,11 @@ export interface RefereeHiddenCheckStore {
 export interface CitationFindStore {
   save(slug: string, entryId: string, find: CitationFind): Promise<void>;
   /**
-   * One stored find, or `null` — for *Dig deeper*, which needs the URL of the
-   * page a current *Look it up* read (the row carries its host, not its URL).
+   * One stored find, or `null` — for chat's `read_cited_work`, which needs the URL
+   * of the page a current *Look it up* read (the row carries its host, not its URL).
    * Owner-scoped: a slug the caller does not own is a 404.
    */
   load(slug: string, entryId: string): Promise<CitationFind | null>;
-}
-
-/**
- * **Where Bibliography's *Dig deeper* keeps an answer** — one row per `(article,
- * entry)`, overwritten by a second press. The read half is `loadBibliography`,
- * which attaches a row only while its fingerprint matches. Owner-scoped.
- * src/store/pg-citation-investigations.ts.
- */
-export interface CitationInvestigationStore {
-  save(slug: string, entryId: string, investigation: CitationInvestigation): Promise<void>;
 }
 
 /**
@@ -3509,16 +3498,14 @@ export type PreviewClaim =
 
 /**
  * The allowances a caller can spend. A closed set, and every member is in the
- * table's CHECK; the CHECK also still allows the retired `citation-find`, for
- * rows already written (src/db/schema.ts § `rate_limit_events_bucket`).
+ * table's CHECK; the CHECK also still allows the retired `citation-find` and
+ * `citation-investigate`, for rows already written (src/db/schema.ts § `rate_limit_events_bucket`).
  *
  * They are separate buckets rather than one, because they bound different
  * things: `link-preview-fetch` bounds how much of somebody else's server a
  * reader's pointer may ask for, and `link-summary-fill` bounds how much money it
  * may spend. A reader who has hovered a hundred cold links has done nothing
- * wrong by the second measure. Bibliography's `citation-investigate` bounds its
- * whole press, including the lookup (src/citation-investigate.ts), separately
- * from a reader summarising links.
+ * wrong by the second measure.
  * `shelf-topics` is the model scoring a reader's candidate topics
  * (src/shelf-topics.ts): money, spent when the shelf changes rather than when
  * anybody presses anything, and bounded so a shelf that changes on every load
@@ -3531,10 +3518,6 @@ export type RateBucket =
   | "link-summary-fill"
   | "shelf-topics"
   | "upload-source-guess"
-  /* Bibliography's *Dig deeper* — a streamed, web-searching answer over the whole
-     article, several times *Find it*'s cost a press, so its own allowance
-     (src/citation-investigate.ts § `INVESTIGATE_RATE_POLICY`). */
-  | "citation-investigate"
   /* *Dig deeper* on a glossary entry or a comment — a forced web search and
      an answer on the high-power model over the whole article, per press
      (src/dig-deeper.ts § `DIG_DEEPER_RATE_POLICY`). One bucket for both

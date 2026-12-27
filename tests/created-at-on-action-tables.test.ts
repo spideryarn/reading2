@@ -27,13 +27,12 @@ import { loadEnvLocal } from "../src/env.js";
 import { mintId } from "../src/ids.js";
 import { type OwnerId, runInRequest, setRequestOwner } from "../src/owner.js";
 import { pgCitationFindStore } from "../src/store/pg-citation-finds.js";
-import { pgCitationInvestigationStore } from "../src/store/pg-citation-investigations.js";
 import { pgCitationWebNoteStore } from "../src/store/pg-citation-web-notes.js";
 import { pgGlossaryHiddenStore } from "../src/store/pg-glossary-hidden.js";
 import { pgGlossaryLookupStore } from "../src/store/pg-lookups.js";
 import { pgReaderStore } from "../src/store/pg-reader.js";
 import { pgSourceGuessStore } from "../src/store/pg-source-guesses.js";
-import type { CitationFind, CitationInvestigation, CitationWebNote, GlossaryLookup } from "../src/types.js";
+import type { CitationFind, CitationWebNote, GlossaryLookup } from "../src/types.js";
 import { pgReady } from "./helpers/pg-ready.js";
 import { seedAuthUser } from "./helpers/seed-auth-user.js";
 
@@ -46,7 +45,6 @@ await pgReady({
     { table: "spideryarn.reader_profiles", column: "created_at" },
     { table: "spideryarn.glossary_lookups", column: "created_at" },
     { table: "spideryarn.citation_finds", column: "created_at" },
-    { table: "spideryarn.citation_investigations", column: "created_at" },
     { table: "spideryarn.citation_web_notes", column: "created_at" },
     { table: "spideryarn.upload_source_guesses", column: "created_at" },
   ],
@@ -100,22 +98,6 @@ function lookup(at: string, answer: string): GlossaryLookup {
 
 function find(at: string, url: string): CitationFind {
   return { url, host: "example.org", searches: 1, model: "a-model", at };
-}
-
-function investigation(at: string, answer: string): CitationInvestigation {
-  return {
-    answer,
-    sources: [{ url: "https://example.org/a" }],
-    extractsRead: 1,
-    longestExtractWords: 9,
-    matchedHost: null,
-    searches: 1,
-    searchesFrom: "x",
-    model: "a-model",
-    at,
-    contextHash: "h",
-    promptVersion: "citation-investigate/5",
-  };
 }
 
 const startedAt = Date.now();
@@ -266,36 +248,6 @@ describe("citation_finds.created_at", () => {
     `);
     await asOwner(() => pgCitationFindStore.save(SLUG, entry, find(LATER, "https://example.org/new")));
     const after = await timesOf("citation_finds", "found_at", byEntry(entry));
-    expect(after.moving).toBe(LATER);
-    expect(after.createdAt).toBeNull();
-  });
-});
-
-describe("citation_investigations.created_at", () => {
-  it("is stamped on the first press and kept by a second, while `at` moves", async () => {
-    const entry = mintId();
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(EARLIER, "First.")));
-    const first = await timesOf("citation_investigations", "at", byEntry(entry));
-    expectRecent(first.createdAt, startedAt);
-    expect(first.moving).toBe(EARLIER);
-
-    await pause(20);
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(LATER, "Second.")));
-    const second = await timesOf("citation_investigations", "at", byEntry(entry));
-    expect(second.moving).toBe(LATER);
-    expect(second.createdAt).toBe(first.createdAt);
-  });
-
-  it("stays null on an investigation from before the column, when it is pressed again", async () => {
-    const entry = mintId();
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(EARLIER, "Old.")));
-    /* The row has a dozen required columns, so let the store write it and then
-       put it in the state a row that predates the column is in. */
-    await getDb().execute(
-      sql`update spideryarn.citation_investigations set created_at = null where ${byEntry(entry)}`,
-    );
-    await asOwner(() => pgCitationInvestigationStore.save(SLUG, entry, investigation(LATER, "New.")));
-    const after = await timesOf("citation_investigations", "at", byEntry(entry));
     expect(after.moving).toBe(LATER);
     expect(after.createdAt).toBeNull();
   });

@@ -159,7 +159,6 @@ describe("every Postgres store, asked for the seam it was guarded under", () => 
     ["../src/store/pg-referee-hidden-checks.js", "pgRefereeHiddenCheckStore", "referee-hidden-checks"],
     ["../src/store/pg-lookups.js", "pgGlossaryLookupStore", "glossary-lookup"],
     ["../src/store/pg-citation-finds.js", "pgCitationFindStore", "citation-finds"],
-    ["../src/store/pg-citation-investigations.js", "pgCitationInvestigationStore", "citation-investigations"],
     ["../src/store/pg-citation-web-notes.js", "pgCitationWebNoteStore", "citation-web-notes"],
     ["../src/store/pg-cited-in-spideryarn.js", "pgCitedInSpideryarnStore", "cited-in-spideryarn"],
     ["../src/store/pg-source-guesses.js", "pgSourceGuessStore", "source-guesses"],
@@ -373,9 +372,6 @@ describe("no Postgres store is selected without a guard", () => {
       /* Reception's *Cited by* cache, 2026-10-04 (261004h): public bibliographic
          rows, guarded because every adapter is. */
       "pgCitationIndexStore",
-      /* Bibliography's *Dig deeper*, 2026-09-30: its parameters are an answer
-         about what somebody's article cites. */
-      "pgCitationInvestigationStore",
       /* A web note on one cited work, 2026-10-19 (261018o stage 2): its
          parameters are a page and sentences about what somebody's article cites. */
       "pgCitationWebNoteStore",

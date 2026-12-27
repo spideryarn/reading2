@@ -24,8 +24,7 @@
  *
  * The citation routes, the upload source guess and the glossary term lookups
  * are dependency-injected and are held in their own suites
- * (citation-find, citation-investigate, source-guess-run, term-lookup,
- * glossary-asked-term).
+ * (citation-find, source-guess-run, term-lookup, glossary-asked-term).
  */
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";

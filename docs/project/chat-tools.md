@@ -355,7 +355,7 @@ answered that question from abstracts and snippets.
 
 It takes a work's **title** (as `article_bibliography` lists it, matched by title only, never the
 *used for* line) and the **claim** the article makes with it, and reads the paper through
-[`paper-evidence.ts`](../../src/paper-evidence.ts), the half of Dig deeper that outlived its button:
+[`paper-evidence.ts`](../../src/paper-evidence.ts), built for Bibliography's Dig deeper, which has gone:
 the row's DOI or arXiv link, or a page a current quick check matched, never a row's other links; a
 PDF only; and code confirms it is the work before a word is sent
 ([bibliography.md § Dig deeper](bibliography.md#dig-deeper-a-closer-look-at-one-work-on-demand)).
@@ -376,7 +376,7 @@ one; a publisher refused the reader). Both reads separated what the shown passag
 whole paper. The numbers are in the plan.
 
 **What it does not do:** chat's quotes of the paper are the model's, told to quote only from the
-fenced text, not checked by code (Dig deeper's passages were); a paywalled or HTML-only work stays
+fenced text, not checked by code; a paywalled or HTML-only work stays
 unread; a cited work already on the reader's shelf is not read from the store. And the paper is a
 stranger's text in a prompt whose model has tools, so it carries `read_web_page`'s residual risk
 ([§ Security](#security-a-tool-result-is-data-and-one-of-them-is-a-strangers)).

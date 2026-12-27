@@ -825,12 +825,11 @@ Two shared shells have since been built on those pieces:
 
 - **Server: [`src/stream-run.ts`](../../src/stream-run.ts) § `runStream`** — one streamed call from
   the clocks to the verdict: the deadline, the stall clock, the `openRouterStream` loop, citations,
-  usage and `classifyEnd`. What an ending *means* stays with the caller. `explainStream` and
-  Bibliography's *Dig deeper* ([`src/citation-investigate.ts`](../../src/citation-investigate.ts)) run on
-  it.
+  usage and `classifyEnd`. What an ending *means* stays with the caller. `explainStream` runs
+  on it.
 - **Client: [`src/web/lib/sse.ts`](../../src/web/lib/sse.ts) § `readAnswerStream`** — `begin`,
   `delta`s, then exactly one `done` or `error`, with a body that simply stops treated as a failure.
-  The glossary and Bibliography read their answers through it.
+  The glossary and Bibliography's web note read their answers through it.
 
 The hand-rolled loops in [`src/search.ts`](../../src/search.ts) and the referee runners
 (`src/referee-promises-run.ts`, `src/referee-criteria-run.ts`, `src/referee-mirror.ts`, and

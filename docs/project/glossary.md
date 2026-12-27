@@ -849,14 +849,12 @@ searching to the model, which on anything it thought it knew chose not to. Asked
 >
 > — Greg, 2026-10-01
 
-There were three such places, and they are now one action, **Dig deeper**: this button, a comment's
+There were three such places, and they became one action, **Dig deeper**: this button, a comment's
 re-ask (*Search the web* until then — [comments.md § pushing back](comments.md#pushing-back)) and
-Bibliography's *Dig deeper* ([bibliography.md § Dig deeper](bibliography.md#dig-deeper-a-closer-look-at-one-work-on-demand)).
-Glossary and Bibliography say *Digging deeper…* while it runs and *Dig deeper again* over a kept
-answer; a comment hides the button while it runs and keeps calling the re-ask *Dig deeper*. The
-shared half is [`src/dig-deeper.ts`](../../src/dig-deeper.ts) — steps 1 and 2 below and the model;
-step 3 is the glossary's and a comment's, and Bibliography's is
-[its own](bibliography.md#dig-deeper-a-closer-look-at-one-work-on-demand). A press:
+Bibliography's, which went whole on 2026-12-27
+([bibliography.md § Dig deeper](bibliography.md#dig-deeper-a-closer-look-at-one-work-on-demand)).
+The glossary said *Digging deeper…* while it ran and *Dig deeper again* over a kept answer; a comment hides the button while it runs and keeps calling the re-ask *Dig deeper*. The
+shared half is [`src/dig-deeper.ts`](../../src/dig-deeper.ts) — steps 1 and 2 below and the model. A press:
 
 1. **Runs a web search, forced by code rather than left to the model.** `searchFirst` makes one
    quick-tier call (the `dig-deeper-search` job) with `tool_choice: "required"` and the Exa engine,
@@ -868,8 +866,7 @@ step 3 is the glossary's and a comment's, and Bibliography's is
    `librarySearch.searchLibrary` — owner-scoped, free, and literal. Best-effort: nothing found is an
    answer, and a failure there does not fail the press. The answer names such an article by its
    title; it cannot link to the passage yet.
-3. **Answers on the high-power model** (glossary and comments; Bibliography hands the findings to
-   `investigatePart` and streams `citation-investigate`), `DIG_DEEPER_MODEL`, whatever the article's
+3. **Answers on the high-power model**, `DIG_DEEPER_MODEL`, whatever the article's
    [High-powered AI](high-powered-ai.md) switch says and whatever `SPIDERYARN_EXPLAIN_MODEL` is set
    to (the `dig-deeper` job). The findings go in the last user part, after the cache breakpoint,
    fenced as untrusted text; the cached prefix is byte-identical to a plain explain's, and the model
@@ -1285,8 +1282,7 @@ this panel's and a comment's, which share one — takes the `dig-deeper` allowan
 (`DIG_DEEPER_RATE_POLICY` in [`src/dig-deeper.ts`](../../src/dig-deeper.ts): so many an hour and a
 day per reader, two at once, and a global fuse across every reader a day). It is taken after every
 refusal that costs nothing and before anything that does, so a refused press is an ordinary JSON 429,
-or a 503 carrying `[dig-resting]`, and changes nothing. Bibliography's Dig deeper keeps its own allowance
-([bibliography.md](bibliography.md#dig-deeper-a-closer-look-at-one-work-on-demand)); a comment's first
+or a 503 carrying `[dig-resting]`, and changes nothing. A comment's first
 answer, the tick-box, spends none.
 
 **This box has no rate limit, no quota and no single-flight guard.** So **an owner with one article

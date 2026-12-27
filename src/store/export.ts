@@ -978,8 +978,8 @@ export async function exportArticle(
   }
 
   /* Bibliography's *Dig deeper*, keyed by entry id for the finds' reason. Column
-     for column, fingerprint included, so the rollback keeps an answer the read
-     path would no longer attach. */
+     for column, fingerprint included, so the rollback keeps every answer. Nothing in the app shows one
+     since 2026-12-27 (plan 261227e). */
   if (rows.citationInvestigations.length) {
     const investigations: Record<string, unknown> = {};
     for (const row of rows.citationInvestigations) {

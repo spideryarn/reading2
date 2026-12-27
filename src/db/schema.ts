@@ -5620,18 +5620,17 @@ export const citationFinds = spideryarn.table(
 );
 
 /**
- * **One cited work, looked into on demand** — Bibliography's *Investigate*,
- * docs/plans/260930a-citations-investigate-one-work-on-demand.md,
- * src/citation-investigate.ts. `citation_finds`' shape: reader state, one row
- * per `(article, entry)`, overwritten by a second press, attached to the entry
- * at read time only while `context_hash` matches a recomputation over what the
- * call was sent (src/citation-investigate-context.ts).
+ * **What Bibliography's *Dig deeper* wrote about one cited work** — one row per
+ * `(article, entry)`. **Nothing writes or shows a row since 2026-12-27** (plan
+ * 261227e, which removed the action; docs/plans/260930a-citations-investigate-one-work-on-demand.md
+ * built it, under the name `investigate`). The table stays because the answers
+ * belong to readers: the article export and bundle carry them, a transfer moves
+ * them, and /admin counts them. Dropping it is a separate decision that plan
+ * 261227e hands on, and takes the `citation-investigate` rate bucket with it.
  *
- * **Only an answer that passed every check is a row**: a clean `finished`
- * ending, the in-stream quote guard, and at least one search result with a
- * non-empty extract, unless the paper itself was read. `sources` are exactly
- * those results, safeUrl-filtered —
- * a variable list, as `glossary_lookups.citations` — and `extracts_read`,
+ * So the names below that no longer exist in the code are the ones the rows
+ * were written under. Only an answer that passed every check was stored:
+ * `sources` are search results with a non-empty extract, and `extracts_read`,
  * `longest_extract_words` and `matched_host` are code's account of what was
  * read, never the model's.
  */
@@ -5664,15 +5663,14 @@ export const citationInvestigations = spideryarn.table(
     /** Which usage field `searches` came from (`SearchUsagePath`). */
     searchesFrom: text("searches_from").notNull(),
     model: text("model").notNull(),
-    /** Recomputed at read time; the row attaches only while it matches. */
+    /** Of what the call was sent; the row was shown only while it matched. */
     contextHash: text("context_hash").notNull(),
-    /** `CITATION_INVESTIGATE_VERSION` when it was written. Inside the hash too. */
+    /** The prompt's version when it was written. Inside the hash too. */
     promptVersion: text("prompt_version").notNull(),
     at: timestamp("at", { withTimezone: true }).notNull(),
     /*
      * **The paper itself, as this press found it** — plan 261001a stage 3,
-     * `InvestigatedPaper` in src/types.ts, src/paper-evidence.ts. **All null
-     * is an answer from before that stage**, drawn as it was then. The CHECKs
+     * src/paper-evidence.ts. **All null is an answer from before that stage**. The CHECKs
      * below tie each field to the states that have it, so no writer can store
      * a `read` without what was sent or a refusal with a word count.
      */
@@ -5689,7 +5687,7 @@ export const citationInvestigations = spideryarn.table(
     paperSentWords: integer("paper_sent_words"),
     /** The chunk ids the AI was shown, in document order. `read` only. */
     paperChunks: text("paper_chunks").array(),
-    /** `PaperMatchedBy`. `read` only. */
+    /** `doi`, `arxiv` or `title-author`. `read` only. */
     paperMatchedBy: text("paper_matched_by"),
     /** `PaperUnreadableReason`. `unreadable` only. */
     paperUnreadableWhy: text("paper_unreadable_why"),
@@ -5701,7 +5699,7 @@ export const citationInvestigations = spideryarn.table(
     paperReadAt: timestamp("paper_read_at", { withTimezone: true }),
     /**
      * At most three `{ chunk, page, text, bears }`, each the chunk's own
-     * characters as `verifyPassage` found them. One display value, read and
+     * characters as code found them. One display value, read and
      * written whole (sql.md's allowance for an opaque value). `read` only;
      * null on a `read` means the call for passages failed, `[]` that none
      * survived the check.
@@ -5709,8 +5707,7 @@ export const citationInvestigations = spideryarn.table(
     paperPassages: jsonb("paper_passages").$type<PaperPassage[]>(),
     /*
      * **How influential the work is, as one page of this press's web search
-     * says** — plan 261003m stage 2, `CitationWebInfluence` in src/types.ts,
-     * src/citation-influence.ts. **All null** is a press that found nothing
+     * says** — plan 261003m stage 2. **All null** is a press that found nothing
      * code could keep, or an answer from before that stage. Columns, not JSON
      * (sql.md): the number is ordered and thresholded on. When it happened is
      * this row's own `at`.
@@ -5723,10 +5720,10 @@ export const citationInvestigations = spideryarn.table(
     influenceSourceUrl: text("influence_source_url"),
     /** The search result's own title. Copied by code; outside the presence CHECK (Sol F5). */
     influenceSourceTitle: text("influence_source_title"),
-    /** `INFLUENCE_VERSION` when it was written; a stale one is not read (Sol F7). */
+    /** The influence prompt's version when it was written. */
     influenceVersion: text("influence_version"),
     /**
-     * **When this row was first written** — the first press of *Investigate* on this work. `at` is re-stamped by
+     * **When this row was first written** — the first press of *Dig deeper* on this work. `at` is re-stamped by
      * a later re-run, which overwrites the row; this keeps the first, because
      * the upsert in the store never names it. Filled by the database default,
      * so every writer is covered. **Null means before 2026-10-03, when we
@@ -8851,7 +8848,9 @@ export const rateLimitEvents = spideryarn.table(
   (t) => [
     /* `citation-find` is not in `RateBucket` (src/store/contracts.ts): its only
        spender went with POST …/find on 2026-10-04. It stays here for the rows
-       already written. Removing it needs a migration that first proves no such
+       already written. `citation-investigate` is the same: its spender went on
+       2026-12-27 (plan 261227e), and the name can go with
+       `citation_investigations`. Removing either needs a migration that first proves no such
        rows remain; the per-bucket sweep no longer reaches them (plan 261004h). */
     check(
       "rate_limit_events_bucket",

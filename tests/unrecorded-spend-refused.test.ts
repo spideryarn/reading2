@@ -45,7 +45,7 @@ describe("which processes refuse", () => {
     ["evals/guide/run.ts", true],
     ["evals/pdf/minimal-metadata/score.mts", true],
     ["scripts/eval/skim-coverage-eval.ts", true],
-    ["scripts/probes/261001a-paper-read-probe.ts", true],
+    ["scripts/probes/261001p-dig-deeper-search-live.ts", true],
     ["src/server.ts", false],
     ["node_modules/vite/bin/vite.js", false],
     ["node_modules/vitest/vitest.mjs", false],

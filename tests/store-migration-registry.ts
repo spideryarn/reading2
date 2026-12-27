@@ -734,13 +734,9 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
   /* Seeds two articles, writes lookups and deletes one article mid-stream;
      the provider is a stubbed `fetch`. */
   "tests/glossary-lookup-stream-route.test.ts": "private-postgres",
-  /* Seeds one article, writes a citations artefact and one find row, runs the
-     citation lookup against the real find store with the model call injected,
-     and reads the finds back through the citations GET. */
+  /* Seeds one article, writes a bibliography artefact and find rows through the
+     real find store, and reads the finds back through the bibliography GET. */
   "tests/citation-finds-read-back-pg.test.ts": "private-postgres",
-  /* Seeds one article, writes a citations artefact, and drives *Investigate*
-     through the route; the provider is a stubbed, streamed `fetch`. */
-  "tests/citation-investigate-route.test.ts": "private-postgres",
   /* Reception's *Cited by* (261004h): seeds four articles for two owners, clears
      the ownerless `citation_index_lookups` and resets the limiter's rows between
      cases — which no shared database may have done to it mid-run — and drives

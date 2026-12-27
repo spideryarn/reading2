@@ -7,8 +7,8 @@ until then, and this page was `citations.md`. The mode, its address and its chip
 
 **The stored names took the sub-mode's word the same day** (plan
 [261009w](../plans/261009w-peer-review-becomes-sources-all-the-way-down.md), Stage 2): the step and
-job `bibliography`, the column `article_revisions.bibliography`, the route `/api/bibliography/:slug`
-(and `/:id/investigate`), `src/bibliography.ts`, `BibliographyPanel`, `useBibliography`, the root CSS
+job `bibliography`, the column `article_revisions.bibliography`, the route `/api/bibliography/:slug`,
+`src/bibliography.ts`, `BibliographyPanel`, `useBibliography`, the root CSS
 class `.bibliography`, the export file `bibliography.json`, the chat origin `bibliography`, and the
 find-it job `citation-find` (`SPIDERYARN_CITATION_FIND_MODEL`). **What kept `citations`**, on
 purpose: the list inside the artefact (`Bibliography.citations`, one entry per cited work), the
@@ -95,9 +95,9 @@ What it takes:
 - [§ Rows from the text](#rows-from-the-text) — a work the body cites author–year that the model left out gets a row from code
 - [§ The orders, and the bar](#the-orders-and-the-bar) — the five orders, the threshold, `?citeby=` / `?citebar=`
 - [§ Marked in the prose](#marked-in-the-prose-in-every-mode) — the marks on the article's own text, and the hover card on one
-- [§ Look it up on the web](#look-it-up-on-the-web) — finding a work that has no link (now a step of Dig deeper)
-- [§ Dig deeper](#dig-deeper-a-closer-look-at-one-work-on-demand) — the one press that read a work and judged its influence:
-  its button went on 2026-10-09; kept answers still show, the server half remains
+- [§ Look it up on the web](#look-it-up-on-the-web) — what earlier presses found for a work with no link; nothing makes a new one
+- [§ Dig deeper](#dig-deeper-a-closer-look-at-one-work-on-demand) — gone; what it was, what stayed, and how code confirms a
+  PDF is the cited work
 - [§ Ask in chat](#ask-in-chat-a-conversation-about-one-work) — opening Chat anchored on one work; the row's button, and the hover card's
 - [§ Already an article here](#already-an-article-here) — a cited work that is already on the shelf
 - [§ Chat can read it](#chat-can-read-it) — the `article_bibliography` tool
@@ -145,22 +145,11 @@ hover card in the prose draws no scores at all.
 until it is made again from the Metadata page (§ [Making it again](#making-it-again)). Nothing re-runs
 by itself.
 
-**A bar marked *from the web* is the second half of Greg's answer**: *Dig deeper* looked for the
-work's standing on the pages its web search returned, and kept a number (§ [Dig
-deeper](#dig-deeper-a-closer-look-at-one-work-on-demand), *It looks for the work's influence*). The words open a
-card, on hover, focus or tap, saying it is *an AI estimate from web evidence*, the site, the day,
-and the page's own words. Since 2026-10-09 nothing on the client asks for a new one (plan
-[261009k](../plans/261009k-ask-in-chat-replaces-dig-deeper-and-a-chat-goes-back-to-its-item.md)): a kept number still shows, and the card on *influence unknown* no longer says Dig
-deeper looks for it, for the owner or a visitor.
-
-**Every reader of a row's influence goes through one function**, `effectiveInfluence` in
-[`citation-effective-influence.ts`](../../src/citation-effective-influence.ts): the web number when
-the row has a kept, current *Dig deeper* answer whose influence carries the current
-`INFLUENCE_VERSION`, else the list's own, else unknown. The bar, the threshold, the influence order,
-whether that order is offered, and chat's `article_bibliography` tool all read it. The web number
-replaces the model's memory on that row, higher or lower, because it has a source and the memory
-has none. **The list's own `influence` is never overwritten**, so a visitor's row, which is built
-from the list alone, keeps the list's value.
+**Until 2026-12-27 a bar could be marked *from the web***, the second half of Greg's answer: a
+number *Dig deeper* had read from a page of its web search. It went with *Dig deeper* (plan
+[261227e](../plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md)).
+Every reader of a row's influence now goes through `influenceOf` in
+[`cited-work-influence.ts`](../../src/cited-work-influence.ts): the list's own number, else unknown.
 
 **No by-line that only repeats the title.** When the article gives a work only as an author–year
 label, the label is the title, and `Bartlett (1932)` over `Bartlett · 1932` said it twice
@@ -221,7 +210,7 @@ The plan is
 - **An existing list gets counts when it is made again**, as every other registry fact does. The
   first such run asks Crossref once more about each DOI it had cached before 2026-10-05, because
   those answers were stored without a count. A failed ask leaves the record due again, so a
-  Crossref outage can make a cached record unavailable to import, Reception, Claims and *Dig deeper* too until
+  Crossref outage can make a cached record unavailable to import, Reception, Claims and chat's `read_cited_work` too until
   one ask succeeds (`freshSql` in [`pg-bibliographic.ts`](../../src/store/pg-bibliographic.ts) has
   the rule, and the `cited_by_count_read_at` column's comment in
   [`schema.ts`](../../src/db/schema.ts) says why it needs a second timestamp).
@@ -490,10 +479,9 @@ cites it.*), and Greg asked for it to go:
 It had been there to qualify `why`, which since 261003j is not drawn on a row nothing checked, so on
 a plain row it qualified nothing. A row, and a hover card, still carry a line when there is
 something different to say: a page *Find it* matched (*We found a web page matching its title,
-but have not read the work itself.*). After *Look it up* it names what was read, which is only ever
-a search engine's extract of a matching page, and never the work itself. Once *Dig deeper* has read the paper itself
-(§ [Dig deeper](#dig-deeper-a-closer-look-at-one-work-on-demand)), the line says that instead,
-with the host, the length and the day. `readNoteOf` in
+but have not read the work itself.*). With a kept quick check
+(§ [Look it up on the web](#look-it-up-on-the-web)) it names what was read, which is only ever
+a search engine's extract of a matching page, and never the work itself. `readNoteOf` in
 [`BibliographyPanel.tsx`](../../src/web/BibliographyPanel.tsx) is the one source of that line for both
 surfaces, total over `linkFrom` and the lookup's state, and `null` when there is nothing to add to
 the line in the band's (i) (`CITE_LIST_NOT_READ`); a hover card then says nothing about reading. The design and its two plan reviews are
@@ -524,12 +512,11 @@ drew it; measured on 194 stored rows that was 2,143 words of paraphrase, about 1
 ([the investigation](../investigations/261003d-what-a-citations-row-says-and-where-it-came-from.md)).
 
 **Now `why` is drawn only beside something that was checked against it** (`showsWhy` in
-[`BibliographyPanel.tsx`](../../src/web/BibliographyPanel.tsx)): in the band, once the row has a
-quick-check verdict or a *Dig deeper* answer; on the hover card, once it has the verdict, since the
-card draws no *Dig deeper* answer. There it is the claim under test, still labelled *what the article
+[`BibliographyPanel.tsx`](../../src/web/BibliographyPanel.tsx)): in the band, and on the hover card,
+once the row has a quick-check verdict. There it is the claim under test, still labelled *what the article
 uses it for* — the verdict reads *supports what the article uses it for*, which says nothing without
 it. Marginalia's opened note never draws it, and shows the article's own reference entry instead. A
-visitor has neither a verdict nor an answer, so never sees it.
+visitor has no verdict, so never sees it.
 
 **Authors and a year the article never gives are dropped**, by code, when the list is made
 (`locateInArticle` in [`src/bibliography.ts`](../../src/bibliography.ts)). The prompt asks for both *as the
@@ -543,8 +530,7 @@ of this work, which code cannot know. A name the model corrected (the article's 
 too. A row with a DOI can still get its authors from the registry, marked *from Crossref*. A list
 made before 2026-10-03 keeps what it has until it is made again.
 
-`why` is still written and stored: the quick check, the paper's passages and the *Dig deeper* answer
-are all aimed by it, and chat's `article_bibliography` tool returns it as *used for*. The plan, with
+`why` is still written and stored: a kept quick check was aimed by it and is matched on it, and chat's `article_bibliography` tool returns it as *used for*. The plan, with
 what was passed over, is
 [261003j](../plans/261003j-citations-say-only-what-the-bibliography-supports.md).
 
@@ -751,11 +737,6 @@ Five, under the glossary's order buttons ([glossary.md](glossary.md)):
   relevance, descending, with no relevance last. First-cited order breaks ties. Offered only when
   some work has an influence; a saved `?citeby=influence` falls back to first cited otherwise.
 
-**The influence in every one of these is the effective one** (§ [A row](#a-row)): a number *Dig
-deeper* read from the web counts in the threshold's `(2 × relevance + influence) / 3` and in the
-influence order exactly as the list's own would, and one press can make the influence order
-available on a list that had none.
-
 - **date** — publication year, oldest first, as Reception's date order is; same year in first-cited
   order, undated last. The year is the one the row draws (`workByLine`: the article's, the
   registry's only where the article gives none), read as its first four-digit year, so `2017a` is
@@ -831,7 +812,7 @@ jump to each (below) — or *only in the references* for a bibliography-only wor
 is the panel's own `sourceOf`, so a `search` row is drawn here as a search exactly as it is there:
 two surfaces disagreeing about whether an address is the work's own would teach a reader something
 false. Not in the card, each deliberately: the score bars (the card says meaning, the band says
-numbers), a kept *Dig deeper* answer (the row has the room), and a selected row in the mode (it
+numbers), and a selected row in the mode (it
 needs `?cite=`). What it has instead, since 2026-10-10, is ***Open in Sources***, which opens
 Bibliography with the work's row centred in the list and flashed (Reader's `openBibliographyWork`,
 a one-shot focus rather than a selection; centred and flashed since 2026-10-17,
@@ -884,7 +865,7 @@ rather than asking again, and it is never the work's own *Ask in chat* chat (bel
 fenced (`askDoesItSayThat` in [`chat-question.ts`](../../src/chat-question.ts)), and chat answers
 it by reading the paper with `read_cited_work`
 ([chat-tools.md § Reading a cited paper](chat-tools.md#reading-a-cited-paper-read_cited_work)),
-which is Dig deeper's paper read, offered to chat. A text button, one tap for a finger, owner only
+which reads the paper itself (§ [Dig deeper](#dig-deeper-a-closer-look-at-one-work-on-demand) has the rule). A text button, one tap for a finger, owner only
 (`onCheckCitedWork`). Plan
 [261011w](../plans/261011w-does-the-cited-work-say-that-at-the-citing-sentence.md). The glossary card's is the same shape. The one-shot that opened Citations on a row
 (`citeFocus`, `BibliographyPanel` § `Props.focus`, which lowers the bar if it hides the row) stays in
@@ -930,330 +911,112 @@ no card section.
 
 ## Look it up on the web
 
-**Since 2026-09-30 there is no *Look it up* button: it is a step of *Dig deeper*'s one press**
-(*Investigate* until 2026-10-01; § [Dig deeper](#dig-deeper-a-closer-look-at-one-work-on-demand)),
-asked for through the
-Feedback button (SPIDERYARN-READING2-75):
+**Nothing in the app looks a cited work up any more; what earlier presses found is still drawn.**
+*Find it* (2026-09-11), then *Look it up* (2026-09-29), was a button on a row. From 2026-09-30 it
+was the first step of *Dig deeper*'s one press
+([260930d](../plans/260930d-citations-one-button-look-it-up-and-investigate-merged.md)), and it went
+with that press on 2026-12-27 (plan [261227e](../plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md)).
 
-> In Citations mode, can we amalgamate "Look it up" and "Investigate" buttons to get the best of
-> both worlds?
+**A kept page** is a row in `citation_finds`, keyed `(article, entry id)`, attached at read time by
+`loadBibliography` (`attachFinds`), so it survives the list being found again. It is drawn as
+`linkFrom: "web"`, *found on the web*, with the host — and only a `search` row is ever upgraded, so a
+link the article gave always wins.
 
-Everything below still describes that step — the call, its identity rule, its checked quotes, its
-store. Its own route, `POST /api/bibliography/:slug/:id/find`, stayed for a tab opened before the
-change and was deleted on 2026-10-04; the step is `runCitationLookup` in
-[`src/citation-find.ts`](../../src/citation-find.ts), called by the press. Where this section says
-*Look it up*, read *the quick check*.
+**A kept reading, the quick check,** is in the `lookup_*` columns of the same row: what the AI made
+of the search result's extract, against what the article uses the work for. `attachLookups` puts it
+on the row as a private `lookup` field, never a visitor's, and only while its fingerprint matches
+the list as it is now (`lookupContextHash` in
+[`src/citation-lookup.ts`](../../src/citation-lookup.ts)). **Do not bump `CITATION_LOOKUP_VERSION` or
+change what is hashed**: every kept reading would be hidden, and nothing can make another.
 
-Every owner row offered **Look it up** — owner-only, one row at a time, a few seconds. It was *Find
-it*, offered only on a row with no link, until 2026-09-29, when it also began reading what it
-finds (§ [It reads the search extract](#it-reads-the-search-extract-never-the-work)). **It explains itself in a `ControlTip` rather than a `title`** since
-2026-09-16, asked for through the Feedback button (SPIDERYARN-READING2-3K): *"make it clearer what
-that does (e.g. rich tooltip) and the effect of running it"*. The card is bounded by what the code
-checks rather than by what the sentence wants to say — no call count, no fixed price, and not *its
-own page*, since `namesTitle` / `pageNamesTitle` accept a result whose title **or excerpt** carries
-the work's title. What it adds over the `title` it replaced is the effect: it costs money, a press
-that finds nothing stores nothing and leaves the Scholar search where it was.
-[tooltips.md](tooltips.md) is why a `title` was not a small version of this — it does not exist at
-all on a touch device, which is the device the report came from. The step makes one chat-wire call with
-`openrouter:web_search` (Exa, `max_total_results: 5`) and a short prompt asking for one search for
-this one work and a JSON answer naming which result, if any, is its own page
-([`src/citation-find.ts`](../../src/citation-find.ts)). The model returns JSON; Investigate sends
-the checked link and reading to the browser in its `lookup` SSE frame.
-
-**What is kept is decided by code, and the model is only a pointer into the result set** — the
+**The search itself lives on, for uploads.** `findWorkPage` in
+[`src/citation-find.ts`](../../src/citation-find.ts) guesses an uploaded paper's web address
+([ingest-queue.md § A guessed web address](ingest-queue.md#a-guessed-web-address-looked-for-once)),
+and that caller brings its own job id and allowance and judges the page more strictly than
+`pageNamesTitle`. **What is kept is decided by code, and the model is only a pointer into the result set** — the
 plan's [§ Stage 3](../plans/260911g-citations-mode.md#stage-3-find-it-on-the-web) and review
 finding F4:
 
 - the URL must be an exact key among the call's own `url_citation` annotations — a URL the model
   typed is refused however right it looks;
-- what is stored is the **annotation's** URL and title, never the model's;
+- what is kept is the **annotation's** URL and title, never the model's;
 - the result must name the work: its title matches (`namesTitle`), or its excerpt carries the
   title's words as a run (`pageNamesTitle` in [`src/bibliography.ts`](../../src/bibliography.ts)).
-
-Anything else stores nothing, the row says no page was clearly the work's own, and the Scholar
-search stays. A kept page is a row in `citation_finds`, keyed `(article, entry id)` like the
-glossary's lookups and attached at read time by `loadBibliography` (`attachFinds`), so it survives the
-list being found again. It is drawn as `linkFrom: "web"`, *found on the web*, with the host — and
-only a `search` row is ever upgraded, so a link the article gave always wins.
 
 **It is one call, not one search.** Nothing in the request bounds how many searches the provider
 runs, and searches are what is billed ([ai-gateway.md § The four things that fail
 silently](ai-gateway.md#the-four-things-that-fail-silently)). The bounds are the prompt, the small
-result cap and a 60-second deadline; the count is the alarm — `webSearches` on the ledger row, and
-`searches` / `searchesFrom` on the `citation find` log line.
-
-**And the presses are bounded**, since each one is billed and a no-match stores nothing to stop the
-same row being pressed again. Since 2026-09-30 the bound is the press's own: the
-`citation-investigate` bucket of the shared per-owner allowance (`INVESTIGATE_RATE_POLICY` in
-[`src/citation-investigate.ts`](../../src/citation-investigate.ts)), one fill for the whole press,
-taken after the checks that refuse for free. `runCitationLookup` takes none itself, so any new
-caller must bring one. The step's first allowance policy (`FIND_RATE_POLICY`, added by the owed
-code review, GPT Sol F11) went with the `/find` route on 2026-10-04. Its `citation-find` bucket
-remains in the database's allowed values for historical rows; it is out of the `RateBucket` type,
-so no caller can spend it. The condition for removing it is in
-[`schema.ts`](../../src/db/schema.ts) beside `rate_limit_events_bucket`.
+result cap and a 60-second deadline; the count is the alarm.
 
 ### It reads the search extract, never the work
 
-Since 2026-09-29 (SPIDERYARN-READING2-5G) the same single call also judges the kept result's
-**search extract** — the text Exa returns with each result, up to `MAX_EVIDENCE_EXCERPT`, typically
-the abstract — against what the article uses the work for (`why` and the first citing paragraph):
-*supports*, *partly*, or *the extract doesn't show it, though the full work might*. There is no
-*does not support*: an extract is not the work. Greg's clarification set the scope — *"I was
-basically thinking of ways to tweak that prompt/UI"* — so this rides on the retrieval Citations
-already had rather than fetching the paper. Reading the paper itself came later, in what is now
-*Dig deeper* (plan 261001a).
+A quick check judged the **search extract** — the text Exa returns with each result, typically the
+abstract — and never the work, so the row's verdict is *supports*, *partly*, or *the extract doesn't
+show it, though the full work might*; there is no *does not support*. What it says to the reader:
+the provenance line (§ [What we have read of the work](#what-we-have-read-of-the-work)) names the
+extract, its size and host; the verdict is labelled *the AI's reading of that extract*, the quotes
+*from the search extract*, each of them a slice code found there.
 
-What code decides ([`src/citation-lookup.ts`](../../src/citation-lookup.ts)):
+**The residual risk**, shared with Reception, Claims and the note from one web search: a hostile page
+can steer the AI's reading while every quote shown is genuinely in its extract. That is why the
+verdict is labelled as a reading and never as a fact.
 
-- **the result matches this work** before anything is judged (a match, not proof it is the work) — a row the article linked by DOI or arXiv
-  keeps a judgement only if the result's URL carries that id, or its extract carries the DOI and its
-  title names the work; any other row needs its title to name the work plus the first author's
-  surname or the year. *Names the work* is anchored at the start: the result's title begins with the
-  work's (a leading `[arXiv id]` dropped), followed by nothing or by short site parts such as
-  "| Proceedings B | The Royal Society", never a notice ("- Retraction", "- Review") — so
-  "Correction to: …" and "Comment on …" are refused. Stricter than `pageNamesTitle`, which still
-  only chooses a link;
-- **every quote shown is the extract's own slice**, found by `findQuote`'s strict `"spaced"` pass,
-  at least six words; *supports* or *partly* without one becomes *doesn't show*, and *what the work
-  does* without its own quote is dropped;
-- **a known limit**: a search title the engine cut short (ending "…") is matched on its opening
-  words, the first author and the year, so a different paper by the same author, in the same year,
-  with the same opening words, could be taken for the work. The reader is only ever told it is *a
-  page matching it*. Accepted, with the reasoning, in the plan's review log;
-- **a stale reading is never shown**: it is stored with a fingerprint of everything sent, recomputed
-  when the list is read, and attached only on a match.
-
-What it says to the reader: the provenance line (§ [What we have read of the
-work](#what-we-have-read-of-the-work)) names the extract, its size and host; the
-verdict is labelled *the AI's reading of that extract*, the quotes *from the search extract*. **The
-residual risk** is Reception's and Claims': a hostile page can steer the AI's reading while every quote shown is
-genuinely in its extract. That is why the verdict is labelled as a reading and never as a fact.
-
-On a row the article linked, the page found is used only for its extract: the row's `url` and
-`linkFrom` never change. The reading lives in `lookup_*` columns on `citation_finds`, is attached as a
-separate private `lookup` field by `attachLookups`, and never reaches a visitor.
-
-**The search itself is shared.** `findWorkPage`, the call and its verdict without the route, the
-allowance or the store, has a second caller: an uploaded paper's guessed web address
-([ingest-queue.md § A guessed web address](ingest-queue.md#a-guessed-web-address-looked-for-once)),
-which brings its own job id and allowance and judges the page more strictly than `pageNamesTitle`.
+**Which page counted as this work** was `resultIsTheWork` in
+[`src/citation-lookup.ts`](../../src/citation-lookup.ts): a row the
+article linked by DOI or arXiv needed the result's URL to carry that id, or its extract to carry the
+DOI and its title to name the work; any other row needed its title to name the work plus the first
+author's surname or the year. *Names the work* (`titleNamesWork`, which the web note and the paper
+reader still use) is anchored at the start, so "Correction to: …" and
+"Comment on …" are refused. **A known limit** of a kept reading: a search title the engine cut short (ending "…") is
+matched on its opening words, the first author and the year, so a different paper by the same
+author, in the same year, with the same opening words, could have been taken for the work.
 
 <a id="investigate-a-closer-look-at-one-work-on-demand"></a>
 
 ## Dig deeper: a closer look at one work, on demand
 
-> **The button is gone, since 2026-10-09** (plan [261009k](../plans/261009k-ask-in-chat-replaces-dig-deeper-and-a-chat-goes-back-to-its-item.md)):
-> Greg, *"we don't need the dig deeper button"*. *Ask in chat* stands where it was
-> (§ [Ask in chat](#ask-in-chat-a-conversation-about-one-work)), and *Dig deeper again* went from a
-> kept answer's foot. **A kept answer is still drawn on its row**, folded, read-only
-> (`KeptInvestigation` in [`CitationInvestigation.tsx`](../../src/web/CitationInvestigation.tsx)),
-> and so are a kept link and a kept *from the web* influence. Nothing new fills those fields: what
-> is lost, said plainly, is in that plan's D1. The route, `src/citation-investigate.ts`,
-> `useBibliography`' `investigate` and the allowance are untouched until Greg decides (the plan's
-> D5). The rest of this section is how it worked and how kept answers were made.
+**Gone since 2026-12-27** (plan [261227e](../plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md)).
+It was a button on an owner's row from 2026-09-30, called **Investigate** until 2026-10-01 and
+`investigate` in the code throughout. A press searched the web, looked in the reader's other
+articles, ran the quick check, read the cited paper where it could, and streamed an Opus answer to
+*does it back the claim?*, kept on the row; from 2026-10-03 it also looked for the work's influence.
+The button went on 2026-10-09 (Greg, *"we don't need the dig deeper button"*, plan
+[261009k](../plans/261009k-ask-in-chat-replaces-dig-deeper-and-a-chat-goes-back-to-its-item.md)), with
+[Ask in chat](#ask-in-chat-a-conversation-about-one-work) in its place. Its server half, and the kept
+answers drawn on their rows, went later. How it worked is in its plans:
+[260930a](../plans/260930a-citations-investigate-one-work-on-demand.md),
+[261001a](../plans/261001a-citations-read-the-cited-paper-and-a-shared-bibliographic-lookup.md),
+[261001p](../plans/261001p-dig-deeper-one-action-always-searches-bigger-model.md) and
+[261003m](../plans/261003m-citations-influence-unknown-unless-confident-and-dig-deeper-fills-it-in.md).
 
-Asked for through the Feedback button on 2026-09-30 (SPIDERYARN-READING2-5Q), following 5G:
+**What stayed, and why:**
 
-> That would still be ideal, but it's probably too expensive to do for every single paper. Perhaps
-> instead, in a citation-item in Citations mode, provide an "Investigate" button that triggers this
-> deeper dive, i.e. don't do it automatically for every single paper every time we run Citations
-> mode.
+- **The table, `citation_investigations`**, because the answers in it are readers'. No page shows
+  them and nothing writes a new one, but every export and an article's transfer carry them. Dropping
+  it is a separate decision, and takes the `citation-investigate` rate bucket with it
+  ([`schema.ts`](../../src/db/schema.ts)).
+- **The ledger's names**: `ai_calls` rows say `citation-investigate`, `citation-paper-passages` and
+  `citation-influence` for ever, so [`cost-categories.ts`](../../src/cost-categories.ts) still
+  classifies them (`RetiredAiJob`).
+- **The paper reader**, now chat's `read_cited_work`
+  ([chat-tools.md § Reading a cited paper](chat-tools.md#reading-a-cited-paper-read_cited_work)).
 
-Every owner row has **Dig deeper** — *Dig deeper again* once it has an answer, and the kept answer's
-footer reads *Researched <date> · Dig deeper again*. It was **Investigate** until 2026-10-01, when
-it became the same action as the glossary's and a comment's: always a web search, and always the
-bigger model ([glossary.md § Digging deeper into a term](glossary.md#digging-deeper-into-a-term) has
-Greg's words and the shared half). The code and the route keep the old name
-(`makeInvestigateCitation`, `POST /api/bibliography/:slug/:id/investigate`).
-
-**A dig outlives the band** (2026-10-04, plan 261004b). The press's state
-lives on the article's Bibliography read, not in the band, so the prose card can start one from any
-mode; leaving Bibliography mid-answer no longer stops the reading. Its draft or result remains
-available when the reader comes back; a replacement list clears the old press's failure and
-no-match note once the press has finished. Leaving the article still stops the reading; the
-server finishes and stores the answer either way.
-
-A dig can change its own row's priority (it detaches the last answer's web influence while it
-looks again). While the panel is mounted, a change in the last dug work's priority lowers the bar
-if the prioritised order would hide it. Other orders leave their dormant bar alone, and moving
-the slider alone does not trigger this reveal. This does not guarantee visibility when a dig
-finishes with the band closed: the panel's last-work ref is gone, and the saved bar still applies
-on return. See `BibliographyPanel`'s two reveal effects in
-[`src/web/BibliographyPanel.tsx`](../../src/web/BibliographyPanel.tsx).
-
-One press, in order:
-
-1. **The forced web search** — `searchFirst` from [`src/dig-deeper.ts`](../../src/dig-deeper.ts),
-   aimed with the work's title, authors, year and its own link when the article gave one, and the
-   first citing passage that has any text, clipped (`CONTEXT_CHARS` in `src/dig-deeper.ts`)
-   (*Searching the web…*). Its pages, and any matching passages from
-   the reader's other articles, go after the cache breakpoint in `investigatePart`. A search that
-   fails stops the press before anything else is spent, and the row keeps what it had.
-2. ***Look it up*'s quick check** — unless the row already has a current reading that checked out —
-   so code, not the model, decides which search result is the work, and the row's link and checked
-   quote land first ([260930d](../plans/260930d-citations-one-button-look-it-up-and-investigate-merged.md)).
-   A provider failure there stops the press before the larger call is paid for; finding nothing
-   does not, and the reading goes on unconfirmed.
-3. **The paper itself**, when it can be read (below).
-4. **One streamed answer**, from the row and the article read again, kept on the row: *does it back
-   the claim*, *how else it bears on this article*, and *for you* when the reader has written a
-   profile or *why you're reading this one*. The quick check can land while this fails, and the row
-   says so.
-
-**Every call whose output the reader reads is on `DIG_DEEPER_MODEL`** — the quick check's verdict,
-the paper's passages and the answer — whatever the article's
-[High-powered AI](high-powered-ai.md) switch says, and whatever `SPIDERYARN_CITATION_FIND_MODEL` or
-`SPIDERYARN_CITATION_INVESTIGATE_MODEL` is set to. Only the search step is on the quick tier, and it
-writes nothing the reader reads. Nothing runs for every row. The design, its two plan reviews, the
-probe and the code reviews are
-[260930a](../plans/260930a-citations-investigate-one-work-on-demand.md); the move to Dig deeper is
-[261001p](../plans/261001p-dig-deeper-one-action-always-searches-bigger-model.md) stage 2; this says
-what is built.
-
-**It never quotes a source, and code makes sure of that before a word is sent.** Verbatim evidence
-belongs to *Look it up*, the one path whose quotes code has found in an extract. Dig deeper
-paraphrases and names the host. The server holds back anything in quotation marks (`"`, `“`, `‘`, and the marks other languages quote with, such as `«…»` and `„…“`)
-or on a `>` line until code finds it in the article, the work's title or reference, or *Look it up*'s
-verified quotes. Anything else stops the answer, nothing is kept, and the reader's screen is
-cleared ([`investigate-quote-guard.ts`](../../src/investigate-quote-guard.ts)).
-
-**What was read is said by code, from what the search returned**: how many results came back with
-an extract, their hosts, and the longest extract in words. It does not say "we did not read the
-paper": the probe found an extract that was most of a PDF. It says *we did not fetch any page
-ourselves; an extract may be an abstract or part of a paper's text*. Then one identity line, in
-one of three forms: a result is *the page an earlier quick check matched to the work*; an earlier
-quick check *matched a page this search did not return an extract from*; or *we could not confirm
-that any result is this work itself* — and the prompt forbids describing a look-alike as the work.
-"Earlier" is deliberate: the match may come from this press's quick check or a previous one
-(260930d, the C-2 ruling).
-
-**It reads the paper itself, when it can, and says what it did.** Greg, on 5G and 5Q:
+**How code decides a PDF is the cited work**, in [`paper-evidence.ts`](../../src/paper-evidence.ts).
+Greg asked for the paper itself to be read:
 
 > Oh, Citations definitely needs to read the paper! Especially the References/Bibliography section.
 > Otherwise it's useless!
 >
 > — Greg, 2026-10-01
 
-Between the quick check and the answer, a press reads the cited paper through
-[`paper-evidence.ts`](../../src/paper-evidence.ts) (plan
-[261001a](../plans/261001a-citations-read-the-cited-paper-and-a-shared-bibliographic-lookup.md),
-stages 2 and 3): the row's own DOI or arXiv link, else the page the quick check matched. Only a PDF's
-text layer counts as the paper, and code must confirm it is this work — the title at the top of page
-one, then an identifier or the first author. A title restored only from repeated page furniture also
-needs its author's by-line immediately after it, so an issue header cannot confirm the wrong PDF; an
+It tries the row's own DOI or arXiv link, else the page a kept quick check matched
+([`cited-work-context.ts`](../../src/cited-work-context.ts) § `matchedPageUrlOf`). Only a PDF's text
+layer counts as the paper, and code must confirm it is this work: the title at the top of page one,
+then an identifier or the first author. A title restored only from repeated page furniture also needs
+its author's by-line immediately after it, so an issue header cannot confirm the wrong PDF; an
 author–year label needs the article's own reference entry to corroborate the registry title. A
 registry title that disagrees with the article's is an identity conflict, so a registry-known
-mistyped DOI is refused before its paper is fetched. The row then says,
-from stored columns, one of six things — *we read the paper itself: a PDF from arxiv.org, 11,200
-words; the AI was shown 4,900 of them…*, or why it could not — and the day it did so. It is a dated
-snapshot: nothing re-fetches the paper on read, so the row never claims the remote paper is
-unchanged. An answer from before this has no paper columns and is drawn exactly as before.
-
-**The paper's words reach the reader only as passages code found.** When the paper was read, one
-small JSON call (`citation-paper-passages`, *Dig deeper*'s model, no tools, the chunks and the
-article's own fields — the title, `why`, the citing passages — each fenced as data with a reminder
-after) offers up to three `{ chunk, quote, bears }`. Code keeps one only if
-`verifyPassage` finds it in the one chunk it names, and stores that chunk's characters and page,
-never the model's spelling ([`citation-paper-passages.ts`](../../src/citation-paper-passages.ts)).
-They are shown under *the paper's own words, found by code in the text we read*, each with its page
-and its bearing labelled as the AI's reading. None surviving says *the AI found no passage it could
-point to in what it was shown*, never *the paper does not support*; a failed call does not fail the
-press and says the pick failed. The streamed answer is sent the chunks and these passages to
-paraphrase, told which state the paper is in, and still may not quote: the guard's allowed texts are
-unchanged, because a quote presented as the paper's could otherwise be the article's words (GPT
-Sol's plan review, P-1).
-
-**It looks for the work's influence, on the pages its own search returned.** Since 2026-10-03 (plan
-[261003m](../plans/261003m-citations-influence-unknown-unless-confident-and-dig-deeper-fills-it-in.md),
-stage 2). After the press's last re-read of the row, and beside the paper read, one small JSON call
-(`citation-influence`, on `DIG_DEEPER_MODEL`, no tools, a strict schema whose three fields are each
-a value or null) is shown the work's title, authors and year and the forced search's pages,
-numbered and fenced as data. It answers a number on the list's own 0–1 rubric, the number of the
-one page it rests on, and the words on that page; or three nulls when no page says, or when the
-only evidence is a bare citation count with nothing to read it by. It is told never to answer from
-memory. Code keeps the number only when all of this holds
-([`citation-influence.ts`](../../src/citation-influence.ts) § `keepInfluence`):
-
-- the page is one of those shown, and its address and title are copied from the search result,
-  never from the model;
-- **the page's title names this work**, by
-  the quick check's title rule (`resultIsTheWork` with no identifier anchor: the title begins with
-  the work's; "Comment on …", "… - Review" and an untitled result are refused);
-- the words are found in that page's own extract by the strict pass (`verifyQuote`: at least six
-  words, at most 400 characters), and what is kept is the extract's slice;
-- the number is finite and within 0–1.
-
-No call is made when no page shown has a title naming the work, since nothing it answered could be
-kept. The wait has its own 20-second deadline and ends before the streamed answer starts. The
-deadline aborts the request, but cannot force a transport ignoring abort to stop; a late result
-is ignored. It is best-effort: a refusal, the deadline, an unreadable answer or
-a failed check stores no influence and never fails the press. The press's log line says
-`influenceKept`, and `influenceWhy` when not.
-
-**What that does not prove.** A page about the work can still carry a figure that belongs to
-something else on it. Code checks the page and the words, not what the words are about. So the row
-calls it *an AI estimate from web evidence* and shows the quoted words, for the reader to judge.
-
-It is stored on the press's own row, in five nullable columns: `influence`, `influence_quote`,
-`influence_source_url`, `influence_source_title` and `influence_version`. Two CHECKs: the number,
-quote, address and version are all null or all present (the title may be null beside them), and the
-number is within 0–1. When it happened is the row's own `at`. `influence_version` is
-`INFLUENCE_VERSION`, the stamp of this call's prompt and checks: bumping it stops every older
-number being read without hiding the answers beside them. **`CITATION_INVESTIGATE_VERSION` is not
-bumped**, because the streamed answer's prompt did not change; an answer kept before this has no
-influence, and *Dig deeper again* looks for one. The streamed answer is not told the number.
-
-**It rarely finds one, measured.** The probe (`evals/bibliography-influence-dig.ts`, 2026-10-03) ran
-the press's own search and this call on 13 works, most of them well known: **none was filled in**.
-For 10 no page's title named the work, so no call was made; for 3 the work's own page came back
-and said nothing about its standing, because a search for a work returns the work, and an abstract
-does not say how famous it is. So today *Dig deeper* leaves influence as it was nearly every time.
-A source that does say is a registry's citation count, and since 2026-10-05 a row with a DOI shows
-Crossref's beside the bars (§ [Crossref's citation count](#crossrefs-citation-count)); it does not
-fill in influence, which stays the model's. The probe's numbers are in
-[261003f](../investigations/261003f-citations-influence-unknown-unless-confident-before-and-after.md).
-
-**The prompt forbids quotation marks outright** since 2026-09-30. Allowing them round the article's
-words and the work's title led the model to quote its own phrases, the paper's terms and result
-titles too, and four of five real calls were stopped by the guard; with none allowed, seven of
-seven finished (260930d). The guard still lets through a span it finds in the article or a checked
-quote, so a harmless lapse does not stop an answer.
-
-**Kept, private, and hidden when out of date.** One row per work in `citation_investigations`,
-replaced by a second press. It is attached to an owner row only while its fingerprint matches.
-The fingerprint covers what can be rebuilt on read: the article, the work's fields and link, `why`
-and the citing passages, the reader's profile, *Look it up*'s current match, the prompt and
-paper-selection versions, and the model's generation. The search's findings and the paper's fetched
-content are not in it — they are a dated snapshot of what was read (`investigateContextHash` in
-[`src/citation-investigate-context.ts`](../../src/citation-investigate-context.ts)). The model is `DIG_DEEPER_MODEL` on both the write and the read, so an environment override cannot
-make the two disagree and hide a kept answer. Dig deeper bumped `CITATION_INVESTIGATE_VERSION`, so an
-answer kept by *Investigate* no longer attaches and its row offers *Dig deeper* afresh. So did
-fencing the passages call's article fields on 2026-10-04 (`/8`): that call has no version of its
-own, and its passages go on into the answer's prompt. The answer's own prompt fences the same
-fields, the matched search result and the paper's source host under the same `/8`, which had not been deployed
-([261004i](../plans/261004i-fence-the-dig-deeper-and-quick-check-prompts-article-fields.md)); the
-quick check's prompt was fenced with it and went to `citation-lookup/7`, so a kept *Look it up*
-detaches too. It never
-reaches a visitor, and it is in all three exports. A failed *Dig deeper again* leaves the earlier
-answer in place, and the row says so.
-
-**Bounded** by its own allowance bucket, `citation-investigate` — not the `dig-deeper` one the
-glossary and comments share, so a press here is never charged twice and a dig running there does
-not refuse this one. The figures are `INVESTIGATE_RATE_POLICY` in
-[`citation-investigate.ts`](../../src/citation-investigate.ts): one at a time, a per-reader hourly
-and daily count, and a global daily fuse sized so that fuse × `INVESTIGATE_PRESS_BUDGET_USD` (a
-press's worst case, now on Opus with the search) stays under a $50-a-day ceiling — $20 until Greg
-raised it on 2026-10-02, when it bought only about 25 presses a day for everyone. The comment on
-that constant carries the arithmetic and says which figures are estimated and which measured. The
-lease covers every deadline in a press — the forced search, the quick check, the registry and the
-paper's 25 seconds, the passages call, the influence call, the answer — plus a margin. The answer's own optional Exa tool is pinned and bounded by
-`INVESTIGATE_MAX_TOTAL_RESULTS` and `INVESTIGATE_MAX_CHARACTERS`
-([`citation-investigate.ts`](../../src/citation-investigate.ts)) — separate from the forced
-search's `DIG_MAX_RESULTS`. On the gateway a press can record up to five jobs: `dig-deeper-search`,
-`citation-find` when the quick check runs, `citation-paper-passages` when the paper's passages are
-picked, `citation-influence` when a page of the search is about the work, and
-`citation-investigate` for the streamed answer.
+mistyped DOI is refused before its paper is fetched.
 
 ## Ask in chat: a conversation about one work
 
@@ -1343,7 +1106,7 @@ three things 260930b deferred:
 
 It does not change *what we have read*: a copy here is not a reading of the work, so the row still
 says we have not read it. It is attached in the owner's `GET /api/bibliography` only — not in
-`loadBibliography`, which chat, *Look it up* and *Dig deeper* also call — and never stored.
+`loadBibliography`, which chat also calls — and never stored.
 
 ## Chat can read it
 
@@ -1352,11 +1115,8 @@ Chat — typed, a passage question, and Live — can read the stored list throug
 at the right paper. It reads the list and never makes one: no list is an ordinary answer, a stale one
 shows no rows, and a capped one is counted as *the stored list*, never the article's total. The
 experimental switch never governed the reader's own derived data (and since 2026-10-09 it no longer
-governs this mode's screen either), so the tool is not behind it. [chat-tools.md](chat-tools.md) has the tool. Each row's influence is the effective one
-(§ [A row](#a-row)): where *Dig deeper* found one on the web, the row gives that number and says it
-is *an AI estimate from the web, from a page on* that host, and our words outside the fence say
-what that means. The page's words and its address are not in the row. `loadBibliography` attaches the
-owner's kept answers, so the tool needed no wider read. Crossref counts appear outside the article's
+governs this mode's screen either), so the tool is not behind it. [chat-tools.md](chat-tools.md) has the tool. Each row's influence is the
+list's own (§ [A row](#a-row)). Crossref counts appear outside the article's
 fence as *Row 2: cited 357 times (Crossref’s count, read 2026-10-04)*, built by code from the number
 and the day `readCitationRegistry` let through. The displayed row number ties each count to its
 work inside the fence, after filtering and caps; our words also say what the count leaves out.
@@ -1377,8 +1137,8 @@ from the press until the new list has been read
 After a refused start, the panel's foot also offers *Find them again* on a current list, held in
 the same way.
 A press is one
-model call (Haiku, a few cents) and no web search (that is *Look it up*, per row); the list is replaced only if the run
-succeeds, and a work found again keeps its id, so a link *Look it up* stored stays with it. The
+model call (Haiku, a few cents) and no web search; the list is replaced only if the run
+succeeds, and a work found again keeps its id, so a link *Look it up* once stored stays with it. The
 Metadata row is drawn independently of the experimental switch; Sources itself is outside it.
 Why it is safe to offer is in [`src/rerun-steps.ts`](../../src/rerun-steps.ts).
 
@@ -1389,12 +1149,12 @@ rather than making one. `POST /api/jobs { slug, steps: ["citation-blurbs"] }` ru
 
 ## Who sees it
 
-Making the list, and *Look it up*, are owner-only. It was behind the
+Making the list is owner-only. It was behind the
 [experimental switch](experimental-features.md) until 2026-10-09, when it came out as Sources'
 Bibliography; the list is now made on every import (plan 261009l § On import). **Since 2026-09-29 a visitor to a public article
 sees a stored list** in the band, from the page's own payload: each work's address re-judged by
 `publicCitationUrl` (a refused one takes the link off the row, not the row), its dedupe `key` left
-behind, and the owner's *Look it up* results kept private (SPIDERYARN-READING2-56,
+behind, and the owner's kept *Look it up* results kept private (SPIDERYARN-READING2-56,
 [260929c](../plans/260929c-a-visitor-sees-every-stored-mode-on-a-public-article.md)).
 
 **A visitor sees the notes from abstracts too** (since 2026-10-18): they are written from public
@@ -1428,7 +1188,7 @@ Selecting a work to mark every passage that cites it (`?cite=`), and with it an 
 button on the hover card that starts nothing; marking every occurrence of a
 mention in its block rather than only an unambiguous one; joining the citation section to the *link*
 and *note* cards, so a work cited by a hyperlink or a footnote marker gets it too; *Find more* past
-the cap; a citation count for a row Crossref does not hold (DataCite's `citationCount`, which would cover arXiv preprints and is thinly populated, and OpenAlex's `cited_by_count`, which is up to 80 more requests a list), a *most cited* order, feeding the count to *Dig deeper*'s influence call, and refreshing a count on read ([261005i](../plans/261005i-citations-show-crossref-citation-count-with-source-and-date-read.md) § Passed over); searching every unlinked row at once; marks in the prose for a visitor; *Dig deeper* on every row at once; placing a cited work in the debate's threads (option C2 of [261004b § Part 2](../plans/261004b-citation-hover-card-offers-dig-deeper.md); folding Citations into Debate as a sub-mode was built on 2026-10-09 as [Sources](sources.md)); an HTML page as the paper's full text; quoting the paper inside the streamed answer; *In your library* for a visitor, or used as the text *Look it up* reads; a stranger's public upload matched by our guess at its DOI; an author–year PDF bibliography's entries; a PDF list's entry for a visitor; OpenAlex (needs an account). Each is in one of the plans' lists of what is deliberately not built, with the reason.
+the cap; a citation count for a row Crossref does not hold (DataCite's `citationCount`, which would cover arXiv preprints and is thinly populated, and OpenAlex's `cited_by_count`, which is up to 80 more requests a list), a *most cited* order, and refreshing a count on read ([261005i](../plans/261005i-citations-show-crossref-citation-count-with-source-and-date-read.md) § Passed over); searching every unlinked row at once; marks in the prose for a visitor; placing a cited work in the debate's threads (option C2 of [261004b § Part 2](../plans/261004b-citation-hover-card-offers-dig-deeper.md); folding Citations into Debate as a sub-mode was built on 2026-10-09 as [Sources](sources.md)); an HTML page as the paper's full text; *In your library* for a visitor; a stranger's public upload matched by our guess at its DOI; an author–year PDF bibliography's entries; a PDF list's entry for a visitor; OpenAlex (needs an account). Each is in one of the plans' lists of what is deliberately not built, with the reason.
 
 ## The code
 
@@ -1438,10 +1198,10 @@ the cap; a citation count for a row Crossref does not hold (DataCite's `citation
 [`useBibliography.ts`](../../src/web/useBibliography.ts) (`useBibliographyRead` is the half `OwnedReader`
 mounts) ·
 [`BibliographyPanel.tsx`](../../src/web/BibliographyPanel.tsx) ·
-[`CitationInvestigation.tsx`](../../src/web/CitationInvestigation.tsx) (a kept Dig deeper answer on its row) ·
-[`citation-influence.ts`](../../src/citation-influence.ts) (Dig deeper's influence call and what
-code keeps of it) ·
-[`citation-effective-influence.ts`](../../src/citation-effective-influence.ts) (the one read path) ·
+[`cited-work-influence.ts`](../../src/cited-work-influence.ts) (the one read of a row's influence) ·
+[`citation-lookup.ts`](../../src/citation-lookup.ts) (whether a page is the work, and whether a kept
+quick check is current) ·
+[`cited-work-context.ts`](../../src/cited-work-context.ts) (the work as the article gives it, for `read_cited_work`) ·
 the notes from abstracts: [`citation-evidence.ts`](../../src/citation-evidence.ts) (which abstract,
 and whether it is the work's), [`citation-blurbs.ts`](../../src/citation-blurbs.ts) (the step),
 [`citation-blurbs-identity.ts`](../../src/citation-blurbs-identity.ts) (the fingerprint and the
@@ -1460,8 +1220,7 @@ the note from one web search: [`citation-web-note.ts`](../../src/citation-web-no
 The tests are the `tests/citation*.test.ts(x)` and `tests/bibliography*.test.ts(x)` files, one per
 piece above (for instance [`bibliography.test.ts`](../../tests/bibliography.test.ts),
 [`citation-marks.test.ts`](../../tests/citation-marks.test.ts),
-[`bibliography-panel.test.tsx`](../../tests/bibliography-panel.test.tsx)). The probe behind the
-influence numbers is [`evals/bibliography-influence-dig.ts`](../../evals/bibliography-influence-dig.ts).
+[`bibliography-panel.test.tsx`](../../tests/bibliography-panel.test.tsx)).
 
 ---
 

@@ -28,7 +28,6 @@ import {
   registryIdentifiesCitation,
   SENT_WORDS_BUDGET,
   selectChunks,
-  verifyPassage,
 } from "../src/paper-evidence.js";
 import { PAPER_MAX_CHARS, readPaperText } from "../src/paper-text.js";
 import { pass0, TooManyCharacters } from "../src/pdf.js";
@@ -661,59 +660,17 @@ describe("chunks and their selection", () => {
   });
 });
 
-// ----------------------------------------------------------------- passages
+// ------------------------------------------------------------- what is sent
 
-describe("verifyPassage — a quote is the paper's only in the chunk it names", () => {
-  async function evidence(): Promise<PaperRead> {
+describe("what the reader's question is answered from", () => {
+  it("carries an injection attempt as the paper's text, and nothing more", async () => {
     const { impl } = scripted({ "https://pub.example/slow.pdf": pdfReply(await thePaper()) });
-    return mustRead(
+    const ev = mustRead(
       await readPaperEvidence(
         { work: { ...WORK, url: "https://example.org/x" }, matchedPageUrl: "https://pub.example/slow.pdf" },
         { lookup: null, fetch: seams(impl) },
       ),
     );
-  }
-
-  it("returns the chunk's own characters and page from the right chunk", async () => {
-    const ev = await evidence();
-    const holder = ev.chunks.find((c) => c.text.includes("the reader’s notes"))!;
-    expect(ev.selected).toContain(holder.id);
-    /* Straight apostrophe typed; the paper's curly one returned. */
-    const got = verifyPassage(ev, { chunk: holder.id, quote: "recall of information, and the reader's notes are part of it" });
-    expect(got).toMatchObject({ chunk: holder.id, page: holder.page });
-    expect(got?.text).toBe("recall of information, and the reader’s notes are part of it");
-    expect(ev.text.slice(got!.start, got!.end)).toBe(got!.text);
-  });
-
-  it("refuses the right words named against the wrong chunk", async () => {
-    /* SEEN RED 2026-10-01: with verifyPassage searching ev.text instead of
-       the named chunk, this returned the passage. */
-    const ev = await evidence();
-    const holder = ev.chunks.find((c) => c.text.includes("recalled forty percent"))!;
-    const other = ev.selected.find((id) => id !== holder.id)!;
-    expect(verifyPassage(ev, { chunk: other, quote: TARGET })).toBeNull();
-    expect(verifyPassage(ev, { chunk: holder.id, quote: TARGET })?.text).toBe(TARGET);
-  });
-
-  it("refuses a quote from a chunk that was not sent", async () => {
-    /* SEEN RED 2026-10-01: with the `selected.includes` check removed, this
-       returned the passage from an unsent chunk. */
-    const ev = await evidence();
-    const unsent: PaperRead = { ...ev, selected: ev.selected.filter((id) => !ev.chunks.find((c) => c.id === id)?.text.includes(TARGET)) };
-    const holder = ev.chunks.find((c) => c.text.includes(TARGET))!;
-    expect(verifyPassage(unsent, { chunk: holder.id, quote: TARGET })).toBeNull();
-    expect(verifyPassage(ev, { chunk: "c99", quote: TARGET })).toBeNull();
-  });
-
-  it("refuses a fragment under six words and a paraphrase", async () => {
-    const ev = await evidence();
-    const holder = ev.chunks.find((c) => c.text.includes(TARGET))!;
-    expect(verifyPassage(ev, { chunk: holder.id, quote: "forty percent more" })).toBeNull();
-    expect(verifyPassage(ev, { chunk: holder.id, quote: "Readers of the full paper remembered 40% more ideas." })).toBeNull();
-  });
-
-  it("carries an injection attempt as the paper's text, and nothing more", async () => {
-    const ev = await evidence();
     const holder = ev.chunks.find((c) => c.text.includes(INJECTION))!;
     expect(holder.text).toContain(INJECTION);
     if (ev.selected.includes(holder.id)) expect(ev.sentText).toContain(`${INJECTION}`);

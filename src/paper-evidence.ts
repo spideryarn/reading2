@@ -38,9 +38,8 @@
  *    words: the first two, then the rest by plain term overlap with `why` and
  *    the citing passages.
  *
- * `verifyPassage` is the other half (Sol P-1): a quote is the paper's only if
- * it is found, by the strict pass, in the one sent chunk it names — and what
- * comes back is the chunk's own characters, never the model's spelling.
+ * Built for Bibliography's *Dig deeper*, which has gone (plan 261227e); chat's
+ * `read_cited_work` (src/read-cited-work.ts) is the caller now.
  *
  * ## What is logged
  *
@@ -50,9 +49,9 @@
 import { createHash } from "node:crypto";
 
 import { parseWorkId, type WorkId, type WorkRecord } from "./bibliographic.js";
-import { MIN_QUOTE_WORDS, surnameOf, titleNamesWork, tokens } from "./citation-lookup.js";
-import type { InvestigateContext } from "./citation-investigate-context.js";
+import { surnameOf, titleNamesWork, tokens } from "./citation-lookup.js";
 import { identityOf } from "./cited-in-spideryarn.js";
+import type { CitedWorkContext } from "./cited-work-context.js";
 import { doiUrl } from "./doi-url.js";
 import { log, since } from "./log.js";
 import {
@@ -64,7 +63,6 @@ import {
   readPaperText,
 } from "./paper-text.js";
 import { joinHyphenated } from "./pdf.js";
-import { findQuote } from "./quote-match.js";
 import { hostOf } from "./urls.js";
 
 /** **Bump when any rule below changes which chunks are sent** — the chunk size, the budget, the scoring, the cut. */
@@ -372,8 +370,7 @@ export function selectChunks(
 
 /**
  * **What is sent, character for character**: each selected chunk under a line
- * naming it and its page, blank-line separated. The model is to name a chunk
- * with each passage it offers, and `verifyPassage` holds it to that one chunk.
+ * naming it and its page, blank-line separated.
  */
 export function paperSentText(chunks: readonly PaperChunk[], selected: readonly string[]): string {
   const ids = new Set(selected);
@@ -644,8 +641,8 @@ export function confirmIdentity(input: IdentityInput): { ok: true; matchedBy: Ma
 /* ---------------------------------------------------------- the reading -- */
 
 export interface PaperEvidenceInput {
-  /** The work as *Dig deeper* describes it — its title, authors, link, `why` and citing passages. */
-  work: Pick<InvestigateContext, "title" | "authors" | "url" | "why" | "passages"> & {
+  /** The work as `citedWorkContext` describes it — its title, authors, link, `why` and citing passages. */
+  work: Pick<CitedWorkContext, "title" | "authors" | "url" | "why" | "passages"> & {
     year?: string | null;
     reference?: string | null;
   };
@@ -654,8 +651,8 @@ export interface PaperEvidenceInput {
   /**
    * **Chat's aim** (`read_cited_work`, plan 261011w): the sentence the reader
    * asked about, as extra selection terms, and a smaller budget, since a chat
-   * tool's output is re-sent every later round. Absent for Dig deeper, which
-   * keeps `SENT_WORDS_BUDGET` and selects exactly as before.
+   * tool's output is re-sent every later round. Without them the row's own
+   * context is the aim and `SENT_WORDS_BUDGET` the budget.
    */
   claim?: string;
   budgetWords?: number;
@@ -789,37 +786,4 @@ export async function readPaperEvidence(
     },
     started,
   );
-}
-
-/* ------------------------------------------------------------ passages -- */
-
-export interface VerifiedPassage {
-  chunk: string;
-  page: number;
-  /** The chunk's own characters — never the model's spelling. */
-  text: string;
-  /** Offsets into the canonical text. */
-  start: number;
-  end: number;
-}
-
-/**
- * **A quote the model says came from chunk `chunk`, checked there and only
- * there** (Sol P-1). The strict `"spaced"` pass of `findQuote` — the one for a
- * match read as a claim that the text was copied — inside that one chunk, and
- * only a chunk that was sent. At least `MIN_QUOTE_WORDS` words. `null` for
- * anything else: an unsent chunk, the wrong chunk, a paraphrase, a fragment.
- */
-export function verifyPassage(evidence: PaperRead, claim: { chunk: string; quote: string }): VerifiedPassage | null {
-  if (!evidence.selected.includes(claim.chunk)) return null;
-  const chunk = evidence.chunks.find((c) => c.id === claim.chunk);
-  if (!chunk) return null;
-  const span = findQuote(chunk.text, claim.quote.normalize("NFKC"), undefined, "spaced");
-  if (!span) return null;
-  const raw = chunk.text.slice(span.start, span.end);
-  const text = raw.trim();
-  if (text.split(/\s+/).filter(Boolean).length < MIN_QUOTE_WORDS) return null;
-  const lead = raw.length - raw.trimStart().length;
-  const start = chunk.start + span.start + lead;
-  return { chunk: chunk.id, page: chunk.page, text, start, end: start + text.length };
 }

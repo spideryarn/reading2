@@ -360,7 +360,7 @@ at once.
 the list itself, through the `setCitations` that is about to move into the read hook. And that patch
 is not incidental: it carries the F14 guard, *only a row that is still a search*, so that a re-run
 landing inside a find cannot have a stale row merged back over a link the article gave
-([`tests/citations-find-late-reply.test.tsx`](../../tests/bibliography-find-late-reply.test.tsx) pins
+(`tests/citations-find-late-reply.test.tsx` pins
 it).
 
 **So `CitationsRead` exposes a narrow `applyFound(id, { url, linkFrom, found })`**, and `find` calls

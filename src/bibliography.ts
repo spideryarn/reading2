@@ -1261,8 +1261,8 @@ export function attachFinds(bibliography: Bibliography, finds: ReadonlyMap<strin
  * the list now has it** (R-4): `contextHashOf` recomputes it from the current
  * list and the article's blocks (src/citation-lookup.ts §
  * `lookupContextHash`). A caller may supply more than one current hash where
- * two routes deliberately use different model policies (standalone Find and
- * Dig deeper); matching either attaches the same stored reading. A list made
+ * two routes, both gone now, used different model policies (standalone Find and
+ * *Dig deeper*); matching either attaches the same stored reading. A list made
  * again with a different `why`, passage or reference drops it under every
  * model hash; the found link, if any, stays.
  */
@@ -1639,7 +1639,7 @@ export function idsByKey(
        row keeps its id even if the model also changes its metadata on this
        re-run. The collision pass below still removes the alias when two old
        rows claim it (including one already stored under the arXiv key), rather
-       than moving either row's Find/Dig deeper state onto the other. */
+       than moving either row's stored find or web note onto the other. */
     if (c.key.startsWith("url:") && idKey?.startsWith("arxiv:") && idKey !== key) {
       claim(idKey, c.id);
     }
@@ -2011,8 +2011,8 @@ export function buildBibliography(
   /* **A work whose link improved keeps its id** (plan 261001a stage 4). A row
      that was a Scholar search last run was keyed by its `workKey`; if this run
      reads a DOI for it — a PDF entry's, now that those are read — its key is
-     `doi:…` and the lookup by key misses, which would orphan its stage-3 find,
-     lookup and investigation. So an identifier-keyed row with no id by its own
+     `doi:…` and the lookup by key misses, which would orphan its stored find
+     and lookup. So an identifier-keyed row with no id by its own
      key takes the id its `workKey` had, when that `workKey` is unique in both
      lists (`idsByKey` removes a previous-list collision even when the other
      old row was identifier-keyed). `idsByKey` also records the unique old

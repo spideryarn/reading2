@@ -1,12 +1,11 @@
 /**
  * **A stored find, read back through `GET /api/bibliography/:slug` — in Postgres.**
- * src/citation-find.ts § `runCitationLookup`, src/store/pg-citation-finds.ts,
- * and the read half in `loadBibliography` (`attachFinds`, `attachLookups`).
+ * src/store/pg-citation-finds.ts and the read half in `loadBibliography` (`attachFinds`, `attachLookups`).
  *
  * The rules about *what* is kept are tests/citation-find.test.ts, with the
  * model and the store injected. What only the real composition can show is
- * here: the lookup writes through the real `citationFindStore`, and the GET a
- * page refresh makes reads the row back onto its entry.
+ * here: a row in the real `citation_finds`, and the GET a page refresh makes
+ * reading it back onto its entry.
  *
  * 1. **A kept page is stored and read back onto its entry** — a searched row
  *    reads as `web`, with the search result's own URL and title, not the
@@ -17,27 +16,20 @@
  *    reading**, and a list made again with a different `why` drops the reading
  *    and keeps the link.
  *
- * Until 2026-10-04 this file was tests/citation-find-route.test.ts and wrote its
- * finds through `POST /api/bibliography/:slug/:id/find`. That route is deleted
- * (no caller since plan 260930d); the lookup is now driven the way its one
- * caller drives it — `runCitationLookup` with `DIG_DEEPER_MODEL`, as
- * *Investigate* does (src/citation-investigate.ts) — so the fingerprints on the
- * stored lookup are the real ones the read half checks. Investigate's own route
- * is tests/citation-investigate-route.test.ts.
- *
- * The model call is injected — nothing here spends.
+ * The finds here are written straight through the store. The press that made
+ * them, *Look it up* and then Bibliography's *Dig deeper*, is gone (plan
+ * 261227e); readers' rows are not.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { JsonCall } from "../src/ai-call.js";
-import { runCitationLookup } from "../src/citation-find.js";
+import { lookupContext, lookupContextHash } from "../src/citation-lookup.js";
 import { closeDb, getDb } from "../src/db/client.js";
 import { articleRevisions, articles, citationFinds } from "../src/db/schema.js";
 import { DIG_DEEPER_MODEL } from "../src/dig-deeper.js";
 import { loadEnvLocal } from "../src/env.js";
-import type { BlockId, Bibliography, BibliographyResponse, CitedWork, FindCitationResponse } from "../src/types.js";
+import type { BlockId, Bibliography, BibliographyResponse, CitationLookup, CitedWork } from "../src/types.js";
 import { acceptAny, asTestOwner, AUTHED_HEADERS, TEST_OWNER } from "./helpers/authed.js";
 import { pgReady } from "./helpers/pg-ready.js";
 import { scratchArticleInPg, type ScratchArticle } from "./helpers/scratch-article.js";
@@ -63,51 +55,11 @@ const { citationFindStore, loadArticle } = await import("../src/store/index.js")
 
 let article: ScratchArticle | undefined;
 
-/** One non-streamed chat completion, as the provider answers it. */
-function completion(content: unknown, result: { url: string; title: string; content: string }): unknown {
-  return {
-    model: "anthropic/claude-sonnet-5",
-    choices: [
-      {
-        finish_reason: "stop",
-        message: {
-          content: JSON.stringify(content),
-          annotations: [{ type: "url_citation", url_citation: result }],
-        },
-      },
-    ],
-    usage: { prompt_tokens: 10, completion_tokens: 5, server_tool_use: { web_search_requests: 1 } },
-  };
-}
-
-/** The model names the paper — and offers its own title too, which must never be the one stored. */
-const NAMES_THE_PAPER = completion(
-  { url: PAPER, title: "What The Model Called It" },
-  { url: PAPER, title: PAPER_TITLE, content: `Abstract. ${TITLE}.` },
-);
+const FOUND_AT = "2026-09-30T00:00:00.000Z";
 
 const SUPPORT_QUOTE = "The loss scales as a power-law with model size";
 const DOES_QUOTE = "We study empirical scaling laws for language model performance";
 const PUBLISHER_PAGE = "https://publisher.example/doi/10.1000/given";
-
-/**
- * The model names the DOI row's publisher page and reads its extract — an
- * extract that names the first author and the year, and holds both quotes.
- */
-const JUDGES_THE_DOI_PAGE = completion(
-  {
-    url: PUBLISHER_PAGE,
-    paperDoes: "It measures how a language model's loss falls as the model grows.",
-    paperDoesQuote: DOES_QUOTE,
-    support: "supports",
-    supportQuote: SUPPORT_QUOTE,
-  },
-  {
-    url: PUBLISHER_PAGE,
-    title: TITLE,
-    content: `Kaplan (2020). ${DOES_QUOTE}. ${SUPPORT_QUOTE}, dataset size and compute.`,
-  },
-);
 
 const WHY = "The curve the piece extrapolates from.";
 
@@ -229,38 +181,44 @@ async function listed(id: string): Promise<CitedWork | undefined> {
 }
 
 /**
- * ***Look it up* for one row, as Investigate's first step runs it**: the row
- * as the list has it now, the article, the real find store, and the model
- * Investigate sends. Only the model call is a stub.
+ * What a quick check of this row left behind: its reading, under the
+ * fingerprint of the row and the article as they are now, and the model that
+ * press used. The hash is the read half's own function, because that function
+ * is the only thing that can say whether a kept check is current.
  */
-async function lookUp(id: string, reply: unknown): Promise<FindCitationResponse> {
+async function assessed(id: string): Promise<CitationLookup> {
   const row = await listed(id);
   if (!row) throw new Error(`the list has no ${id}`);
-  return asTestOwner(async () =>
-    runCitationLookup(
-      {
-        finds: citationFindStore,
-        call: async (): Promise<JsonCall> => ({
-          json: reply,
-          answeredBy: "anthropic/claude-sonnet-5",
-          generationId: null,
-        }),
-      },
-      SLUG,
-      id,
-      row,
-      await loadArticle(SLUG),
-      DIG_DEEPER_MODEL,
-    ),
-  );
+  const loaded = await asTestOwner(() => loadArticle(SLUG));
+  const text = new Map(loaded.blocks.map((b) => [b.id, b.text] as const));
+  return {
+    state: "assessed",
+    host: "publisher.example",
+    searches: 1,
+    model: "anthropic/claude-sonnet-5",
+    at: FOUND_AT,
+    contextHash: lookupContextHash(lookupContext(row, (at) => text.get(at)), DIG_DEEPER_MODEL),
+    evidenceHash: "0123456789abcdef",
+    excerptWords: 20,
+    verdict: { support: "supports", quote: SUPPORT_QUOTE },
+    paperDoes: { says: "It measures how a language model's loss falls as the model grows.", quote: DOES_QUOTE },
+  };
 }
 
 describe("a stored find, read back through GET /api/bibliography/:slug", () => {
-  it("keeps the search result's page, and a fresh read shows it on the entry", async () => {
+  it("shows a kept find on its entry", async () => {
     expect(await listed(SEARCHED)).toMatchObject({ linkFrom: "search" });
 
-    const answer = await lookUp(SEARCHED, NAMES_THE_PAPER);
-    expect(answer.outcome).toBe("found");
+    await asTestOwner(() =>
+      citationFindStore.save(SLUG, SEARCHED, {
+        url: PAPER,
+        title: PAPER_TITLE,
+        host: "arxiv.org",
+        searches: 1,
+        model: "test",
+        at: FOUND_AT,
+      }),
+    );
 
     const [row] = await getDb()
       .select()
@@ -281,16 +239,21 @@ describe("a stored find, read back through GET /api/bibliography/:slug", () => {
     expect((await listed(GIVEN))?.found).toBeUndefined();
   });
 
-  /* Until plan 260929g a linked row could not be looked up at all. Look it up
-     is offered on every row (R-3), so these pin what replaced the refusal — and
-     that the article's link still always wins. */
-  it("looks up a row the article linked: the reading is read back, and its DOI link stays", async () => {
-    const answer = await lookUp(GIVEN, JUDGES_THE_DOI_PAGE);
-    expect(answer).toMatchObject({
-      outcome: "found",
-      work: { id: GIVEN, url: "https://doi.org/10.1000/given", linkFrom: "doi" },
-      lookup: { state: "assessed", host: "publisher.example", verdict: { support: "supports", quote: SUPPORT_QUOTE } },
-    });
+  /* From plan 260929g a linked row could be looked up too (R-3), so a kept
+     check can sit on one — and the article's link still always wins. */
+  it("reads a kept check back onto a row the article linked, and its DOI link stays", async () => {
+    const lookup = await assessed(GIVEN);
+    await asTestOwner(() =>
+      citationFindStore.save(SLUG, GIVEN, {
+        url: PUBLISHER_PAGE,
+        title: TITLE,
+        host: "publisher.example",
+        searches: 1,
+        model: "test",
+        at: FOUND_AT,
+        lookup,
+      }),
+    );
 
     const entry = await listed(GIVEN);
     expect(entry).toMatchObject({ url: "https://doi.org/10.1000/given", linkFrom: "doi" });

@@ -10,11 +10,10 @@ import { helpModeReadingWords, helpWords } from "./helpers/help-words.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MODE_CATALOG } from "../src/mode-catalog.js";
 import type { PublicBibliography } from "../src/public-types.js";
-import type { BlockId, Bibliography, CitedWork, InvestigatedPaper, Job } from "../src/types.js";
+import type { BlockId, Bibliography, CitedWork, Job } from "../src/types.js";
 import type { UseBibliography } from "../src/web/useBibliography.js";
 import type { CiteOrder } from "../src/web/params.js";
 import { citePassageKey } from "../src/web/rows.js";
-import { INFLUENCE_VERSION } from "../src/citation-effective-influence.js";
 import { citedByWords } from "../src/registry-work.js";
 import { DELAY } from "../src/web/Tooltip.js";
 import {
@@ -43,7 +42,6 @@ const {
   citedByLine,
   citedByNote,
   INFLUENCE_NOTE,
-  INFLUENCE_WEB_NOTE,
   INFLUENCE_UNKNOWN_NOTE,
   barTop,
   barMax,
@@ -57,7 +55,6 @@ const {
   citeReadAssessed,
   citeReadNoExtract,
   citeReadNotIdentified,
-  citeReadPaper,
   citeReadUnreadable,
   effectiveOrder,
   influenceIsUnknown,
@@ -425,12 +422,6 @@ function owner(over: Partial<UseBibliography> = {}): UseBibliography {
     cancel: () => {},
     rewriting: false,
     refresh: async () => {},
-    findNote: null,
-    investigating: null,
-    investigateStage: null,
-    investigateDraft: null,
-    investigateFailed: null,
-    investigate: async () => {},
     webNoting: null,
     webNoteStage: null,
     webNoteNone: null,
@@ -609,7 +600,7 @@ describe("BibliographyPanel", () => {
       url: "https://scholar.google.com/scholar?q=Searched",
       linkFrom: "search",
     });
-    await draw(owner({ bibliography: artefact([searched, PASSING, { ...CENTRAL, investigation: INVESTIGATION }]) }));
+    await draw(owner({ bibliography: artefact([searched, PASSING, CENTRAL]) }));
     expect(host.querySelector(".cite-investigate, .cite-inv-again")).toBeNull();
     expect(host.querySelector(".mode-band, .cite-list")?.textContent ?? "").not.toMatch(/Dig deeper|Digging deeper/);
     expect(MODE_CATALOG.sources.how).not.toMatch(/Dig deeper/);
@@ -634,6 +625,7 @@ describe("BibliographyPanel", () => {
     await draw(owner({ bibliography: artefact([...WORKS, BARE]) }));
     const unknown = row(UNKNOWN.id).querySelector(".cite-influence-unknown");
     expect(unknown?.textContent).toBe("influence unknown");
+    expect(WORKS.filter(influenceIsUnknown)).toEqual([UNKNOWN]);
     /* After the relevance bar, on the quiet line; never a bar at zero. */
     const meta = row(UNKNOWN.id).querySelector(".cite-meta")!;
     const bars = meta.querySelector(".score-bars")!;
@@ -785,11 +777,6 @@ describe("BibliographyPanel", () => {
     let text = await card();
     expect(text).not.toContain(CAPPED_NOTE_OPENING);
     expect(text).toContain(INFLUENCE_NOTE);
-    /* The owner's (i) says what a kept web estimate is (plan 261003m stage 2),
-       and since 261009k offers no Dig deeper to make one. */
-    expect(text).toContain(INFLUENCE_WEB_NOTE);
-    expect(INFLUENCE_WEB_NOTE).toMatch(/an AI estimate/);
-    expect(INFLUENCE_WEB_NOTE).not.toMatch(/dig deeper/i);
     expect(INFLUENCE_NOTE).not.toMatch(/dig deeper/i);
     await draw(owner({ bibliography: artefact(WORKS, true) }));
     text = await card();
@@ -1257,35 +1244,13 @@ describe("what a row says we have read", () => {
   });
 
   it("shows why, labelled as the article's, once something was checked against it", async () => {
-    /* The verdict says "supports what the article uses it for", and a kept
-       Dig deeper answer opens "Does it back the claim?": each needs the claim
-       beside it. */
-    const dug = work({ id: "spya-d2g3h4", title: "Dug", why: "The distinct claim checked by Dig deeper.", relevance: 0.9, influence: 0.9, investigation: INVESTIGATION });
-    await draw(owner({ bibliography: artefact([LOOKED, dug, CENTRAL]) }));
-    for (const w of [LOOKED, dug]) {
-      const why = row(w.id).querySelector(".cite-why");
-      expect(why?.querySelector(".cite-why-label")?.textContent).toContain(CITE_WHY_LABEL);
-      expect(why?.textContent).toContain(w.why);
-    }
+    /* The verdict says "supports what the article uses it for", so it needs
+       that use beside it. */
+    await draw(owner({ bibliography: artefact([LOOKED, CENTRAL]) }));
+    const why = row(LOOKED.id).querySelector(".cite-why");
+    expect(why?.querySelector(".cite-why-label")?.textContent).toContain(CITE_WHY_LABEL);
+    expect(why?.textContent).toContain(LOOKED.why);
     expect(row(CENTRAL.id).querySelector(".cite-why")).toBeNull();
-  });
-
-  it("does not reveal why, or draw anything live, for a run the hook still reports (261009k)", async () => {
-    /* Nothing on a row starts a dig since 2026-10-09; the hook's state is the
-       server half's, left in place (plan 261009k, D5). A row draws only what
-       is kept. */
-    await draw(owner({
-      bibliography: artefact([CENTRAL, FAMOUS]),
-      investigating: FAMOUS.id,
-      investigateStage: "searching",
-      investigateDraft: { id: CENTRAL.id, text: "discarded answer" },
-      investigateFailed: { id: CENTRAL.id, message: "It stopped.", previousAt: null, previousLookupAt: null, lookupKept: false },
-      findNote: { id: CENTRAL.id, kind: "no-match", message: "No page the search found was clearly this work's own." },
-    }));
-    for (const id of [CENTRAL.id, FAMOUS.id]) {
-      expect(row(id).querySelector(".cite-inv, .cite-inv-wait, .cite-inv-error, .cite-inv-draft, .cite-find-note")).toBeNull();
-      expect(row(id).querySelector(".cite-why")).toBeNull();
-    }
   });
 
   it("says only that a page matching the title was found, never that it is the paper", async () => {
@@ -1407,28 +1372,6 @@ describe("what a row says after Look it up", () => {
     expect(readNoteOf({ linkFrom: "web" })).toBe(CITE_PAGE_FOUND);
   });
 
-  it("says the paper itself was read once Dig deeper read it, and only then (plan 261001a)", () => {
-    const readAt = "2026-10-01T01:00:00.000Z";
-    const investigated = (paper: unknown) => ({ paper }) as unknown as CitedWork["investigation"];
-    const read = investigated({ state: "read", host: "arxiv.org", words: 11200, readAt });
-    const said = readNoteOf({ linkFrom: "doi", lookup: ASSESSED, investigation: read });
-    expect(said).toBe(citeReadPaper(11200, "arxiv.org", readAt));
-    expect(said).toMatch(/read the paper itself on 1 October 2026/);
-    expect(said).toContain("11,200 words");
-    /* Every other paper state, and an answer from before stage 3, leave the line as it was. */
-    for (const paper of [
-      { state: "unreadable", host: "nature.com", readAt },
-      { state: "not-confirmed", host: "x.org", readAt },
-      { state: "identity-conflict", host: "doi.org", readAt },
-      { state: "no-address", readAt },
-      undefined,
-    ]) {
-      expect(readNoteOf({ linkFrom: "doi", lookup: ASSESSED, investigation: investigated(paper) })).toBe(
-        citeReadAssessed(310, "arxiv.org"),
-      );
-    }
-  });
-
   it("draws an assessed row's verdict and quotes, each labelled as the extract's and the AI's", async () => {
     await draw(owner({ bibliography: artefact([LOOKED, CENTRAL]) }));
     const r = row(LOOKED.id);
@@ -1489,243 +1432,13 @@ describe("what a row says after Look it up", () => {
      Look it up button of its own; since plan 261009k no row has Dig deeper
      either. Without the owner's chats bundle a row has no button at all. */
   it("offers no Look it up and no Dig deeper on any row", async () => {
-    let pressed = 0;
-    await draw(
-      owner({
-        bibliography: artefact([CENTRAL, LOOKED]),
-        investigate: async () => {
-          pressed++;
-        },
-      }),
-    );
+    await draw(owner({ bibliography: artefact([CENTRAL, LOOKED]) }));
     for (const id of [CENTRAL.id, LOOKED.id]) {
       expect(row(id).querySelector(".cite-find"), "a Look it up button came back").toBeNull();
       expect(row(id).querySelector(".cite-investigate"), "Dig deeper came back").toBeNull();
       expect(row(id).querySelectorAll(".cite-meta .gloss-btn")).toHaveLength(0);
     }
     expect(row(CENTRAL.id).textContent).not.toMatch(/Look it up|Dig deeper/);
-    expect(pressed).toBe(0);
-  });
-
-});
-
-/* ------------------------------------------------- a kept Dig deeper answer --
-   Plan 260930a stage 2 built the button, the answer streaming into its row,
-   and the failure; those went on 2026-10-09 (plan 261009k: Greg, *"we don't
-   need the dig deeper button"*). What is left is the kept answer, folded to
-   its first part, and what was read said by code. */
-
-const {
-  INVESTIGATION_LABEL,
-  INVESTIGATION_LABEL_WITH_PAPER,
-  investigationProvenance,
-  noPassagesSentence,
-  PAPER_PASSAGES_LABEL,
-  paperReadSentence,
-} = await import("../src/web/CitationInvestigation.js");
-
-const INVESTIGATION: NonNullable<CitedWork["investigation"]> = {
-  answer:
-    "Does it back the claim?\nThe abstract on arxiv.org says the model does this.\n\nHow else it bears on this article\nIt also extends the method in a second direction.",
-  sources: [
-    { url: "https://arxiv.org/abs/1234", title: "The paper's page" },
-    { url: "https://www.nature.com/articles/x" },
-  ],
-  extractsRead: 2,
-  longestExtractWords: 310,
-  matchedHost: null,
-  searches: 1,
-  searchesFrom: "usage.server_tool_use.web_search_requests",
-  model: "test",
-  at: "2026-09-30T09:00:00.000Z",
-  contextHash: "ctx",
-  promptVersion: "1",
-};
-
-describe("a kept Dig deeper answer", () => {
-  it("is drawn on the owner's row, with no Dig deeper and no Dig deeper again", async () => {
-    await draw(owner({ bibliography: artefact([{ ...CENTRAL, investigation: INVESTIGATION }, FAMOUS]) }));
-    const r = row(CENTRAL.id);
-    expect(r.querySelector(".cite-inv .cite-inv-text")?.textContent).toBe(
-      "The abstract on arxiv.org says the model does this.",
-    );
-    expect(r.querySelector(".cite-investigate, .cite-inv-again")).toBeNull();
-    expect(r.textContent).not.toMatch(/Dig deeper|Digging deeper/);
-    expect(row(FAMOUS.id).querySelector(".cite-inv"), "nothing kept, nothing drawn").toBeNull();
-  });
-
-  it("is on no visitor row", async () => {
-    await act(async () =>
-      root.render(
-        createElement(BibliographyPanel, {
-          head: null,
-          access: {
-            kind: "visitor",
-            bibliography: {
-              capped: false,
-              citations: [
-                {
-                  id: "spya-v2w3x4",
-                  title: "Public",
-                  why: "What the piece uses it for.",
-                  mentions: [],
-                  citedAt: [FIRST],
-                  firstCited: FIRST,
-                  citedInBody: true,
-                  url: "https://doi.org/10.1000/xyz",
-                  linkFrom: "doi",
-                },
-              ],
-            },
-          },
-          order: "document",
-          onOrder: () => {},
-          bar: null,
-          onBar: () => {},
-          onJump: () => {},
-        }),
-      ),
-    );
-    expect(row("spya-v2w3x4").querySelector(".cite-investigate")).toBeNull();
-    expect(row("spya-v2w3x4").querySelector(".cite-inv")).toBeNull();
-  });
-
-  it("folds a kept answer to its first part, and opens to every part, what was read, the sources and the date", async () => {
-    await draw(owner({ bibliography: artefact([{ ...CENTRAL, investigation: INVESTIGATION }]) }));
-    const r = row(CENTRAL.id);
-    expect([...r.querySelectorAll(".cite-inv-lead")].map((n) => n.textContent)).toEqual(["Does it back the claim?"]);
-    expect(r.querySelector(".cite-inv-prov")).toBeNull();
-    const toggle = r.querySelector<HTMLButtonElement>(".cite-inv-toggle");
-    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-
-    await act(async () => toggle?.click());
-    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
-    expect([...r.querySelectorAll(".cite-inv-lead")].map((n) => n.textContent)).toEqual([
-      "Does it back the claim?",
-      "How else it bears on this article",
-    ]);
-    expect(r.querySelector(".cite-inv-prov")?.textContent).toBe(investigationProvenance(INVESTIGATION));
-    const links = [...r.querySelectorAll<HTMLAnchorElement>(".cite-inv-sources a")];
-    expect(links.map((a) => a.textContent)).toEqual(["arxiv.org", "nature.com"]);
-    for (const a of links) {
-      expect(a.getAttribute("target")).toBe("_blank");
-      expect(a.getAttribute("rel")).toContain("noopener");
-    }
-    expect(r.querySelector(".cite-inv-sources")?.textContent).toContain("The paper's page");
-    /* *· Dig deeper again* followed the date until 2026-10-09 (plan 261009k). */
-    expect(r.querySelector(".cite-inv-foot")?.textContent).toMatch(/^Researched \S+$/);
-    expect(r.querySelector(".cite-inv-again")).toBeNull();
-    /* Plan 260930d: the offer of Look it up went with its button. */
-    expect(r.querySelector(".cite-inv-offer")).toBeNull();
-    expect(r.querySelectorAll(".cite-find")).toHaveLength(0);
-    expect(r.querySelector(".cite-inv-prov")?.textContent).toMatch(/We could not confirm that any result is this work itself\.$/);
-  });
-
-  it("on a looked-up row with no matching extract, says so rather than 'could not confirm'", async () => {
-    await draw(owner({ bibliography: artefact([{ ...LOOKED, investigation: INVESTIGATION }]) }));
-    const r = row(LOOKED.id);
-    await act(async () => r.querySelector<HTMLButtonElement>(".cite-inv-toggle")?.click());
-    const prov = r.querySelector(".cite-inv-prov")?.textContent ?? "";
-    expect(prov).toBe(investigationProvenance(INVESTIGATION, ASSESSED));
-    expect(prov).toMatch(
-      /An earlier quick check matched a page on arxiv\.org; this search did not return an extract from it\.$/,
-    );
-    expect(prov).not.toMatch(/could not confirm/);
-    /* The lookup's own reading is still drawn once, by the row. */
-    expect(r.querySelectorAll(".cite-verdict")).toHaveLength(1);
-  });
-
-  it("draws a read paper: the label names it, its passages are the paper's words with page and the AI's reading, then what was read (plan 261001a stage 3)", async () => {
-    const paper: InvestigatedPaper = {
-      state: "read",
-      requestedUrl: "https://arxiv.org/pdf/2001.08361",
-      finalUrl: "https://arxiv.org/pdf/2001.08361",
-      host: "arxiv.org",
-      words: 11200,
-      sentWords: 4900,
-      chunks: ["c1", "c2", "c7"],
-      matchedBy: "arxiv",
-      evidenceSha: "b".repeat(64),
-      selectionVersion: "paper-selection/1",
-      readAt: "2026-10-01T12:00:00.000Z",
-      passages: [{ chunk: "c7", page: 4, text: "The loss scales as a power-law with model size.", bears: "supports" }],
-    };
-    await draw(owner({ bibliography: artefact([{ ...CENTRAL, investigation: { ...INVESTIGATION, paper } }]) }));
-    const r = row(CENTRAL.id);
-    expect(r.querySelector(".cite-inv .cite-lookup-label")?.textContent).toBe(`${INVESTIGATION_LABEL_WITH_PAPER}:`);
-    expect(r.querySelector(".cite-inv .cite-quote"), "passages show only when opened").toBeNull();
-    await act(async () => r.querySelector<HTMLButtonElement>(".cite-inv-toggle")?.click());
-    const said = [...r.querySelectorAll(".cite-inv-prov")].map((n) => n.textContent);
-    expect(said).toEqual([
-      `${PAPER_PASSAGES_LABEL}:`,
-      paperReadSentence(paper),
-      investigationProvenance({ ...INVESTIGATION, paper }),
-    ]);
-    const quote = r.querySelector(".cite-inv .cite-quote");
-    expect(quote?.querySelector("blockquote")?.textContent).toBe("“The loss scales as a power-law with model size.”");
-    expect(quote?.querySelector("figcaption")?.textContent).toBe("page 4 · the AI's reading: supports the claim");
-  });
-
-  it("draws each paper state's sentence, and a read paper with no passage says so rather than 'does not support'", async () => {
-    const AT = "2026-10-01T12:00:00.000Z";
-    for (const paper of [
-      { state: "no-address", readAt: AT },
-      { state: "unreadable", requestedUrl: "https://doi.org/10.1/x", host: "nature.com", unreadableWhy: "refused", readAt: AT },
-      { state: "not-the-full-text", requestedUrl: "https://doi.org/10.1/x", finalUrl: "https://p.example/x", host: "p.example", readAt: AT },
-      { state: "not-confirmed", requestedUrl: "https://arxiv.org/pdf/1", finalUrl: "https://arxiv.org/pdf/1", host: "arxiv.org", readAt: AT },
-      { state: "identity-conflict", requestedUrl: "https://doi.org/10.1/z", host: "doi.org", readAt: AT },
-    ] as InvestigatedPaper[]) {
-      await draw(owner({ bibliography: artefact([{ ...CENTRAL, investigation: { ...INVESTIGATION, paper } }]) }));
-      const r = row(CENTRAL.id);
-      expect(r.querySelector(".cite-inv .cite-lookup-label")?.textContent).toBe(`${INVESTIGATION_LABEL}:`);
-      /* The same row re-rendered keeps its open state from the last turn. */
-      const toggle = r.querySelector<HTMLButtonElement>(".cite-inv-toggle");
-      if (toggle?.getAttribute("aria-expanded") !== "true") await act(async () => toggle?.click());
-      const said = [...r.querySelectorAll(".cite-inv-prov")].map((n) => n.textContent);
-      expect(said, paper.state).toEqual([paperReadSentence(paper), investigationProvenance({ ...INVESTIGATION, paper })]);
-    }
-    const none: InvestigatedPaper = {
-      state: "read",
-      requestedUrl: "https://arxiv.org/pdf/1",
-      finalUrl: "https://arxiv.org/pdf/1",
-      host: "arxiv.org",
-      words: 900,
-      sentWords: 900,
-      chunks: ["c1"],
-      matchedBy: "title-author",
-      evidenceSha: "c".repeat(64),
-      selectionVersion: "paper-selection/1",
-      readAt: AT,
-      passages: [],
-    };
-    await draw(owner({ bibliography: artefact([{ ...CENTRAL, investigation: { ...INVESTIGATION, paper: none } }]) }));
-    const r = row(CENTRAL.id);
-    const toggle = r.querySelector<HTMLButtonElement>(".cite-inv-toggle");
-    if (toggle?.getAttribute("aria-expanded") !== "true") await act(async () => toggle?.click());
-    expect(r.querySelector(".cite-inv-prov")?.textContent).toBe(noPassagesSentence([]));
-    expect(r.textContent).not.toMatch(/does not support/);
-  });
-
-  it("renders answer and source titles as text, and links only to http(s) sources", async () => {
-    const unsafe = {
-      ...INVESTIGATION,
-      answer: "Does it back the claim?\n<img src=x onerror=alert(1)> is model text.",
-      sources: [
-        { url: "javascript:alert(1)", title: "<img src=x onerror=alert(2)>" },
-        { url: "https://safe.example/paper", title: "<b>Source title</b>" },
-      ],
-    };
-    await draw(owner({ bibliography: artefact([{ ...CENTRAL, investigation: unsafe }]) }));
-    const r = row(CENTRAL.id);
-    expect(r.querySelector("img, b")).toBeNull();
-    expect(r.querySelector(".cite-inv-text")?.textContent).toContain("<img src=x onerror=alert(1)>");
-
-    await act(async () => r.querySelector<HTMLButtonElement>(".cite-inv-toggle")?.click());
-    const links = [...r.querySelectorAll<HTMLAnchorElement>(".cite-inv-sources a")];
-    expect(links.map((link) => link.href)).toEqual(["https://safe.example/paper"]);
-    expect(links[0]?.getAttribute("target")).toBe("_blank");
-    expect(links[0]?.getAttribute("rel")).toContain("noopener");
-    expect(r.querySelector(".cite-inv-source-title")?.textContent).toContain("<b>Source title</b>");
   });
 });
 
@@ -1826,132 +1539,6 @@ describe("a row whose work is already an article here", () => {
     await drawVisitor(citations);
     expect(row(leaked.id).querySelector(".cite-here")).toBeNull();
     expect(host.textContent).not.toContain("Private copy");
-  });
-});
-
-/* Plan 261003m stage 2: *Dig deeper* may keep an influence read from one page
-   of its web search. Everything that reads a work's influence — the bar, the
-   threshold, the influence order, whether that order is offered — reads the
-   effective one (src/citation-effective-influence.ts), and the row says where
-   it came from. */
-describe("an influence Dig deeper found on the web", () => {
-  const WEB = {
-    value: 0.9,
-    quote: "widely cited as a seminal work on scaling in deep learning",
-    sourceUrl: "https://en.wikipedia.org/wiki/Scaling_laws",
-    sourceTitle: "Scaling Laws - Wikipedia",
-    version: INFLUENCE_VERSION,
-  };
-  /** Unknown on the list; found on the web. Priority (2 × 0.2 + 0.9) / 3 = 0.43, not the 0.2 its relevance alone gives. */
-  const DUG = work({ id: "spya-w2e3b4", title: "Dug on the web", relevance: 0.2, investigation: { ...INVESTIGATION, influence: WEB } });
-  /** Known on the list as minor; the web says otherwise, and wins. */
-  const DUG_KNOWN = work({
-    id: "spya-w2e3b5",
-    title: "Dug and known",
-    relevance: 0.3,
-    influence: 0.1,
-    investigation: { ...INVESTIGATION, influence: WEB },
-  });
-  /** A number from an older prompt or older checks: not read. */
-  const DUG_STALE = work({
-    id: "spya-w2e3b6",
-    title: "Dug, stale",
-    relevance: 0.2,
-    investigation: { ...INVESTIGATION, influence: { ...WEB, version: "citation-influence/0" } },
-  });
-
-  it("feeds the threshold: the web number is the influence in (2r + i) / 3", () => {
-    expect(priorityOf(DUG)).toBeCloseTo((2 * 0.2 + 0.9) / 3);
-    expect(priorityOf(DUG_KNOWN), "the web one replaces the list's 0.1").toBeCloseTo((2 * 0.3 + 0.9) / 3);
-    expect(priorityOf(DUG_STALE), "a stale version is not read").toBe(0.2);
-    /* At the default bar, relevance 0.2 alone is hidden; with the web influence it shows. */
-    expect(titles(orderWorks([DUG, DUG_STALE], "prioritised"))).toEqual(["Dug on the web"]);
-  });
-
-  it("feeds the influence order, and makes it available on a list with no other influence", () => {
-    expect(effectiveOrder([UNKNOWN, DUG], "influence")).toBe("influence");
-    expect(effectiveOrder([UNKNOWN, DUG_STALE], "influence")).toBe("document");
-    expect(titles(orderWorks([UNKNOWN, PASSING, DUG], "influence"))).toEqual(["Dug on the web", "Passing", "Unknown"]);
-    expect(titles(orderWorks([FAMOUS, DUG_KNOWN, CENTRAL], "influence")), "0.9 from the web ties Famous's 0.9; first cited breaks it").toEqual([
-      "Famous",
-      "Dug and known",
-      "Central",
-    ]);
-  });
-
-  it("draws the web number as the influence bar, labelled as an estimate from web evidence", () => {
-    expect(scoresOf(DUG_KNOWN)).toEqual([
-      { key: "relevance", label: "relevance to this piece", value: 0.3 },
-      { key: "influence", label: "influence in its field (an AI estimate from web evidence)", value: 0.9 },
-    ]);
-    expect(scoresOf(FAMOUS)[1]?.label).toBe("influence in its field (the model's memory)");
-    expect(influenceIsUnknown(DUG)).toBe(false);
-    expect(influenceIsUnknown(DUG_STALE)).toBe(true);
-  });
-
-  it("says *from the web* beside the bar, and nothing of the kind on a row with the list's own or none", async () => {
-    await draw(owner({ bibliography: artefact([DUG, FAMOUS, UNKNOWN, DUG_STALE]) }), 0);
-    const meta = row(DUG.id).querySelector(".cite-meta")!;
-    const bars = meta.querySelector(".score-bars")!;
-    expect(bars.querySelectorAll(".score-bar")).toHaveLength(2);
-    expect(bars.getAttribute("aria-label")).toContain("influence in its field (an AI estimate from web evidence) 90 out of 100");
-    const from = meta.querySelector(".cite-influence-web");
-    expect(from?.textContent).toBe("from the web");
-    expect(bars.compareDocumentPosition(from!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(row(DUG.id).querySelector(".cite-influence-unknown")).toBeNull();
-    expect(row(FAMOUS.id).querySelector(".cite-influence-web")).toBeNull();
-    expect(row(UNKNOWN.id).querySelector(".cite-influence-web")).toBeNull();
-    /* A stale one is drawn as unknown, with the answer still kept beside it. */
-    expect(row(DUG_STALE.id).querySelector(".cite-influence-web")).toBeNull();
-    expect(row(DUG_STALE.id).querySelector(".cite-influence-unknown")?.textContent).toBe("influence unknown");
-    expect(row(DUG_STALE.id).querySelector(".cite-inv")).not.toBeNull();
-  });
-
-  it("its card says an AI estimate from web evidence, the host, the page's words and the day", async () => {
-    await draw(owner({ bibliography: artefact([DUG]) }), 0);
-    const card = await cardFor(row(DUG.id).querySelector(".cite-influence-web")!);
-    const said = `${card.head} ${card.body}`;
-    expect(said).toContain("an AI estimate from web evidence");
-    expect(said).toContain("en.wikipedia.org");
-    expect(said).toContain(WEB.quote);
-    expect(said).toContain("30 September 2026");
-    expect(said).not.toContain("https://");
-  });
-
-  it("marks the quoted words as the page's, inside our sentence", async () => {
-    await draw(owner({ bibliography: artefact([DUG]) }), 0);
-    const label = row(DUG.id).querySelector(".cite-influence-web")!;
-    await press(label, "mouse");
-    const quote = document.querySelector('[role="tooltip"] q.cite-influence-quote');
-    expect(quote?.textContent).toBe(WEB.quote);
-    await act(async () => document.dispatchEvent(new Event("scroll")));
-    for (const _ of [0, 1]) await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
-  });
-
-  it("opens by touch and by keyboard focus's click, and closes on scroll", async () => {
-    await draw(owner({ bibliography: artefact([DUG]) }), 0);
-    const label = row(DUG.id).querySelector(".cite-influence-web")!;
-    expect(label.tagName).toBe("BUTTON");
-    await press(label, "touch", "mouse");
-    expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("an AI estimate from web evidence");
-    await act(async () => document.dispatchEvent(new Event("scroll")));
-    for (const _ of [0, 1]) await act(async () => { await new Promise((r) => setTimeout(r, 100)); });
-    expect(document.querySelector('[role="tooltip"]')).toBeNull();
-  });
-
-  it("offers the influence order when the only influence on the list came from the web", async () => {
-    await draw(owner({ bibliography: artefact([UNKNOWN, DUG]) }), 0, undefined, "influence");
-    const labels = [...host.querySelectorAll(".gloss-sort-btn")].map((b) => b.textContent);
-    expect(labels).toContain("influence");
-    expect(host.querySelector('.gloss-sort-btn[aria-pressed="true"]')?.textContent).toBe("influence");
-    expect([...host.querySelectorAll(".cite-item")].map((r) => r.getAttribute("data-citation-id"))).toEqual([DUG.id, UNKNOWN.id]);
-  });
-
-  it("a visitor's row, which never has a Dig deeper answer, draws the list's own", async () => {
-    const { key: _key, investigation: _inv, ...shared } = DUG_KNOWN;
-    await drawVisitor({ capped: false, citations: [shared] } as PublicBibliography);
-    expect(row(DUG_KNOWN.id).querySelector(".cite-influence-web")).toBeNull();
-    expect(row(DUG_KNOWN.id).querySelector(".score-bars")?.getAttribute("aria-label")).toContain("(the model's memory) 10 out of 100");
   });
 });
 

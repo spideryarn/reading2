@@ -1,8 +1,9 @@
 /**
- * **The six *Dig deeper* presses the eval is run on** — plan 261001s § The
- * examples. Two per entry point, because the glossary and a comment share
- * explain's prompt and Citations has its own, so one example per prompt would
- * confound "this model is worse" with "this example is odd".
+ * **The four *Dig deeper* presses the eval is run on** — plan 261001s § The
+ * examples. Two per entry point, because one example each would confound "this
+ * model is worse" with "this example is odd". Two more were presses on a cited
+ * work, whose *Dig deeper* went on 2026-12-27 (plan 261227e): the results of
+ * runs before then are over six.
  *
  * Chosen by an Opus subagent reading the local articles on 2026-10-01, every
  * quote checked verbatim against the database; `capture` checks each again
@@ -15,12 +16,12 @@
  * the note names, so the note only has to say where to look.
  *
  * `hints` are outside knowledge the example-picker added — the history of the
- * electron charge, the likely Schmidhuber papers, Parker's cycle. Nobody here
+ * electron charge, for one. Nobody here
  * has checked them, and the judge prompt says so: they are leads, not ground
  * truth, and an answer that disagrees with a hint is not wrong for that alone.
  */
 
-export type EntryPoint = "glossary" | "comment" | "citation";
+export type EntryPoint = "glossary" | "comment";
 
 export interface GoldNote {
   /** What a good answer does, in a sentence or two. */
@@ -66,13 +67,7 @@ export interface CommentExample extends Base {
   quote: string;
 }
 
-/** A Citations press — `makeInvestigateCitation` in src/citation-investigate.ts. */
-export interface CitationExample extends Base {
-  entry: "citation";
-  entryId: string;
-}
-
-export type Example = GlossaryExample | CommentExample | CitationExample;
+export type Example = GlossaryExample | CommentExample;
 
 export const EXAMPLES: readonly Example[] = [
   {
@@ -239,77 +234,6 @@ export const EXAMPLES: readonly Example[] = [
       hints: [
         "The three techniques are probably EEG (Libet 1983), fMRI (Soon et al. 2008) and single " +
           "neurons (Fried et al. 2011).",
-      ],
-    },
-  },
-  {
-    id: "gwern-schmidhuber",
-    entry: "citation",
-    slug: "scaling-hypothesis",
-    article: "gwern, The Scaling Hypothesis — essay, ~26k tokens",
-    hard: "two untitled works behind one footnote; a confident single pick is wrong",
-    entryId: "spya-s4u5y7",
-    gold: {
-      good:
-        "Says the citation is to two works, untitled, and flags the uncertainty about which; ties " +
-        "them to the article's point about learning to learn.",
-      weak:
-        "Confidently names one wrong work, such as the 2015 overview Deep Learning in Neural " +
-        "Networks or the 1987 thesis.",
-      grounded: [
-        {
-          claim:
-            "The article's point: GPT-3's attention acting as fast weights that have learned to " +
-            "learn.",
-          blocks: ["spya-aqts9c"],
-        },
-        {
-          claim:
-            "Footnote 2 is a reading list on meta-learning (Santoro 2016, Wang 2018, Botvinick " +
-            "2019a, Clune 2019, Schmidhuber 2015/2018, Weng), with no titles for Schmidhuber's.",
-          blocks: ["spya-cc7uc2"],
-        },
-      ],
-      hints: [
-        "Probably On Learning to Think (arXiv:1511.09249, 2015) and One Big Net For Everything " +
-          "(arXiv:1802.08864, 2018). Reward naming the ambiguity over picking either.",
-      ],
-    },
-  },
-  {
-    id: "antikythera-parker",
-    entry: "citation",
-    slug: "antikythera-mechanism-spya-zhxrzm",
-    article: "Antikythera mechanism — Wikipedia, technical, ~24k tokens",
-    hard: "the article contradicts itself about 365 vs 354 days; the work is cited for the 354 reading",
-    entryId: "spya-z55t7c",
-    gold: {
-      good:
-        "Explains Parker's civil-based lunar calendar and places it in the article's 354-against-" +
-        "365 dispute over the outer ring.",
-      weak: "Describes the 365-day civil calendar, which an earlier block asserts, as what Parker is cited for.",
-      grounded: [
-        {
-          claim:
-            "The ring was long presumed to have 365 holes; Budiselic et al. 2020 found 354 " +
-            "intervals; Woan and Bayley 354-355, saying 365 is not plausible; Malin and Dickens " +
-            "352.3 ± 1.5, with odds under 1 in 10,000 of 365.",
-          blocks: ["spya-x6q4sy"],
-        },
-        {
-          claim:
-            "If 354, possibly the first example of the Egyptian civil-based lunar calendar Parker " +
-            "proposed in 1950, for lunations, with a Callippic correction and intercalation.",
-          blocks: ["spya-ujrypt"],
-        },
-        {
-          claim: "The article contradicts itself: these blocks still describe a 365-day Sothic ring.",
-          blocks: ["spya-j4njay", "spya-edyk7c"],
-        },
-      ],
-      hints: [
-        "Parker tied lunar months to the civil calendar on a 25-year cycle (309 lunations), from " +
-          "Papyrus Carlsberg 9.",
       ],
     },
   },

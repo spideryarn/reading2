@@ -171,7 +171,7 @@ function better(
 
 /**
  * The owner's bibliography response with `inSpideryarn` on each matched row.
- * Read-time only, like `lookup` and `investigation`: never stored.
+ * Read-time only, like `lookup`: never stored.
  */
 export function withCitedInSpideryarn<R extends { bibliography: Bibliography }>(
   found: R,

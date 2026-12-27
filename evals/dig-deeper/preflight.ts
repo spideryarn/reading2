@@ -33,8 +33,8 @@ export const ASSUMED = {
   /** Capped answer-specific result extracts in a production-shaped finalist judgement. */
   finalistEvidenceAsRead: 6_000,
   goldTokens: 450,
-  /** Search step plus, on Citations, *Look it up* and the passages call — when no capture says. */
-  captureUsd: { glossary: 0.008, comment: 0.008, citation: 0.12 },
+  /** The search step — when no capture says. */
+  captureUsd: { glossary: 0.008, comment: 0.008 },
   probeUsd: 0.012,
   finalistSearchFeesUsd: 0.02,
 } as const;
@@ -106,7 +106,7 @@ export function estimateBill(args: {
       const arms = [...sel.arms].sort((a, b) => (a === "opus" ? -1 : b === "opus" ? 1 : 0));
       for (const id of arms) {
         const arm: Arm = armById(id);
-        const reqs = cellRequests({ capture: cap, arm, ceiling: 4_000, mode: "isolated", article: { meta: {} as never, blocks: [] } });
+        const reqs = cellRequests({ capture: cap, arm, ceiling: 4_000, mode: "isolated" });
         let usd = 0;
         reqs.forEach((r, i) => {
           const z = sizes(r.request);
@@ -121,7 +121,7 @@ export function estimateBill(args: {
   const judgeCalls = (pass: string, runs: number, batchSize: number[], judges: readonly string[], extraPerAnswer = 0) => {
     for (const e of ordered) {
       const cap = capOf(e);
-      const req = cellRequests({ capture: cap, arm: armById("opus"), ceiling: 4_000, mode: "isolated", article: { meta: {} as never, blocks: [] } })[0]?.request;
+      const req = cellRequests({ capture: cap, arm: armById("opus"), ceiling: 4_000, mode: "isolated" })[0]?.request;
       if (!req) continue;
       const article = estimateTokens(judgeArticlePart(e, req));
       const last = estimateTokens(lastPartText(req));
@@ -158,7 +158,7 @@ export function estimateBill(args: {
       const cap = capOf(e);
       for (const id of ["opus", ...args.finalists.filter((a) => a !== "opus")]) {
         const arm = armById(id);
-        const r = cellRequests({ capture: cap, arm, ceiling: 4_000, mode: "production", article: { meta: {} as never, blocks: [] } })[0];
+        const r = cellRequests({ capture: cap, arm, ceiling: 4_000, mode: "production" })[0];
         if (!r) continue;
         const z = sizes(r.request);
         add("finalists: answers", priced(warm, r.request.model, `prod|${z.prefixKey}`, z.prefix, z.suffix, ASSUMED.answerOut) + ASSUMED.finalistSearchFeesUsd);
