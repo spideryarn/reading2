@@ -142,10 +142,6 @@ for that.
   relevance was scored but influence has no usable score, the row says *influence unknown*. Older
   lists keep their numbers, including low scores that could mean the model did not know the work,
   until regenerated from Metadata.
-- A row’s influence bar marked *from the web* was read from a web page about the work by an
-  earlier web search on that row; point at those words, or tap them, to see the site, the day and
-  the page’s own words. It is an AI estimate from web evidence, not a citation count, and the page’s
-  words may be about something else on that page.
 - Some rows also say something like *cited 357 times · Crossref*. That one is a real count, not the
   model’s view: Crossref is the registry that issues most DOIs, and where the article gives a DOI
   that Crossref holds, this is its own number for the work. Point at the words, or tap them, for the
