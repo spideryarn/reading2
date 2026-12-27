@@ -496,6 +496,7 @@ let server: ChatThread[] = [];
 let nextAnswer = "";
 let minted = 0;
 let refuseNextSend = false;
+let disconnectNextSend = false;
 let conflictCiteCheckId: string | null = null;
 /** The server's own id for the next new chat, in place of the tab's guess. */
 let correctNextId: string | null = null;
@@ -583,6 +584,10 @@ function reply(url: string, method: string, body: unknown): Response {
   if (url === "/api/admin/view-as/current")
     return json({ subjectId: "owner-1", subjectEmail: "a@example.com", expiresAt: new Date(Date.now() + 600_000).toISOString() });
   if (url === `/api/chat/${SLUG}` && method === "POST") {
+    if (disconnectNextSend) {
+      disconnectNextSend = false;
+      return new Response("", { headers: { "content-type": "text/event-stream" } });
+    }
     if (refuseNextSend) {
       refuseNextSend = false;
       return json({ error: "Send refused for this test" }, 400);
@@ -637,6 +642,7 @@ beforeEach(() => {
   nextAnswer = "";
   minted = 0;
   refuseNextSend = false;
+  disconnectNextSend = false;
   conflictCiteCheckId = null;
   correctNextId = null;
   frozenSummaries = null;
@@ -1241,6 +1247,25 @@ describe("a prose hover card's Ask in chat, on an item that already has a chat",
     await settle();
     await until(() => host.querySelector('[aria-label*="total)"]') !== null, "the paragraph's count");
     expect(host.querySelector('[aria-label*="total)"]')?.getAttribute("aria-label")).toContain("(1 total)");
+  });
+
+  /* A lost connection is not a refusal: the server may have the question and be
+     answering it, so a second press goes back to that chat and buys nothing.
+     Holds against retiring the item on a disconnect (261227f's code review). */
+  it("goes back to a check whose connection was lost, and does not ask it twice", async () => {
+    who.set(OWNER);
+    await open(`?mode=chat&thread=${STORED.id}`);
+    disconnectNextSend = true;
+    const button = await card(".prose mark.cite", ".prose-card-cite-check");
+    await act(async () => button.click());
+    await until(() => (host.textContent ?? "").includes("[ai-cut-off]"), "the interrupted send");
+    const first = param("thread");
+    const again = await card(".prose mark.cite", ".prose-card-cite-check, .prose-card .origin-chat, .prose-card-cite-ask");
+    expect(again.className).toContain("prose-card-cite-check");
+    await act(async () => again.click());
+    await settle();
+    expect(param("thread")).toBe(first);
+    expect(chatPosts(), "asked once").toHaveLength(1);
   });
 
   /* GPT Sol's F1 on plan 261010s: still in Chat, the summaries have not been

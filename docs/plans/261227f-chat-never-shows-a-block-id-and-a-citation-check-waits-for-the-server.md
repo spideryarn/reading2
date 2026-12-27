@@ -52,3 +52,16 @@ refused. So only the press sends it; what is typed afterwards keeps the paragrap
 
 A test red first for each, typecheck, the affected suites, GPT Sol's code review, a browser check of
 a new and an old conversation.
+
+## After the code review
+
+[GPT Sol](261227f-code-review-sol.md) made one change, **not taken**. It retired an item's chat when
+the connection was lost before the server answered, so that a later question stored under a
+corrected id would not be counted twice. But a lost connection is not a refusal: the server may have
+the question and be answering it, and with the change a second press on the citation asked, and paid,
+again. A test showed that, and now holds the rule. What is left is a double count needing a lost
+connection and a corrected id (about one in a million) together, until a reload.
+
+The browser check passed at 1440 and 390, on a new conversation and on ones stored before. It noticed
+that a conversation's one-line gist, which a model writes from the stored words, can itself say
+"Paragraph e68t9h". That is the gist prompt's, and not changed here.
