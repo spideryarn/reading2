@@ -13,8 +13,8 @@ import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Article } from "../src/types.js";
 
-const ME = "1a1a1a1a-1111-4111-8111-000000000001";
-const OTHER = "2b2b2b2b-2222-4222-8222-000000000001";
+const ME = "1a1a1a1a-1111-4111-8111-000000000227";
+const OTHER = "2b2b2b2b-2222-4222-8222-000000000227";
 const session: { user: { id: string; email: string } | null } = { user: null };
 let nonce: string | null = null;
 
