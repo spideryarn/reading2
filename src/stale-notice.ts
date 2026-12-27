@@ -49,24 +49,16 @@ export function isStaleNoticeMode(x: unknown): x is StaleNoticeMode {
 
 /**
  * **The words a mode's notice was stored under before it was renamed**, and
- * what each is now. Bibliography's was `citations`, Reception's `debate` and
- * Claims' `debate-claims` until 2026-10-09 (plan
- * docs/plans/261009w-peer-review-becomes-sources-all-the-way-down.md), and
- * Referee's Promises' `claims` until 2026-10-11 (plan
+ * what each is now. Referee's Promises' was `claims` until 2026-10-11 (plan
  * docs/plans/261011g-referee-claims-become-promises-and-starter-criteria-wait-for-the-referee-own.md),
- * when that sub-mode was called Claims; each renamed
- * by expand and contract: the `mode` column's check admits both until the
- * contract narrows it, rows the old code wrote keep the old word until then,
- * and they — and a request from a tab open across the deploy — are read
- * through here. Nothing writes an old word. `RETIRED_ORIGIN_MODES`
- * (src/types.ts) and `RETIRED_STEPS` (src/step-order.ts) are the siblings.
+ * renamed by expand and contract: the `mode` column's check admits both until
+ * that plan's contract narrows it, rows the old code wrote keep the old word
+ * until then, and they, and a request from a tab open across the deploy, are
+ * read through here. Nothing writes an old word. (Plan 261009w's three words
+ * went with its contract, plan 261227b.) `RETIRED_STEPS` (src/step-order.ts)
+ * is the sibling.
  */
 export const RETIRED_STALE_NOTICE_MODES: Readonly<Record<string, StaleNoticeMode>> = {
-  citations: "bibliography",
-  /* Reception's and Claims' until the same plan's Stage 3. */
-  debate: "reception",
-  "debate-claims": "sources-claims",
-  /* Referee's Promises, called Claims until plan 261011g. */
   claims: "promises",
 };
 
@@ -117,8 +109,7 @@ export function parseStaleNoticeDismissal(body: unknown): StaleNoticeDismissalRe
     if (key !== "mode" && key !== "identities") return "That request has a field this endpoint does not take";
   }
   const { mode: asked, identities } = body as { mode?: unknown; identities?: unknown };
-  /* A tab open across plan 261009w's deploy still says `citations`, `debate`
-     or `debate-claims`; one across 261011g's says `claims`. */
+  /* A tab open across plan 261011g's deploy still says `claims`. */
   const mode = currentStaleNoticeMode(asked);
   if (!isStaleNoticeMode(mode)) return "That is not a mode whose notice can be dismissed";
   if (!Array.isArray(identities) || identities.length === 0 || identities.length > MAX_DISMISSED_IDENTITIES) {

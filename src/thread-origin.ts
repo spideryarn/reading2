@@ -11,7 +11,7 @@
  * Plan docs/plans/261005i-chats-started-from-a-mode-a-thread-remembers-where-it-began.md, D1;
  * the lens is docs/plans/261005k-why-you-are-reading-feeds-the-command-bar-and-debate-takes-a-lens.md, A.
  */
-import { currentOriginMode, type ThreadOrigin } from "./types.js";
+import type { ThreadOrigin } from "./types.js";
 
 /** The seven columns, as a row holds them. The last two are a quiz mark's (plan 261024i, stage 2). */
 export interface OriginColumns {
@@ -85,7 +85,7 @@ export function originColumns(origin: ThreadOrigin | undefined): OriginColumns {
  * ordinary chat. So does a
  * row that is not one shape exactly, which the CHECKs refuse
  * (`chat_threads_origin_reception`, `chat_threads_origin_sources_claims`,
- * `chat_threads_origin_debate`, `chat_threads_origin_item`,
+ * `chat_threads_origin_item`,
  * `chat_threads_origin_cite_check`, `chat_threads_origin_quiz`,
  * `chat_threads_origin_sources_digest`, `chat_threads_origin_summary`); half of one is
  * never read as the whole.
@@ -95,6 +95,7 @@ export function originColumns(origin: ThreadOrigin | undefined): OriginColumns {
  */
 export function originFromColumns(row: OriginColumns): { origin?: ThreadOrigin } {
   const {
+    originMode: mode,
     originItemId: itemId,
     originBlockId: blockId,
     originQuote: quote,
@@ -102,10 +103,6 @@ export function originFromColumns(row: OriginColumns): { origin?: ThreadOrigin }
     originBatchId: batchId,
     originAttemptId: attemptId,
   } = row;
-  /* A row written before 2026-10-09 may say `citations`, read as
-     `bibliography`, or `debate`, read by its shape as `reception` (a lens) or
-     `sources-claims` (a claim) — `currentOriginMode`, plan 261009w. */
-  const mode = currentOriginMode(row.originMode, lens);
   if (mode === "quiz") {
     if (itemId === null || quote === null || batchId === null || attemptId === null || blockId !== null || lens !== null) {
       return {};

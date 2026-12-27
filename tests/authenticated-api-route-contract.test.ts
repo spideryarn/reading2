@@ -753,21 +753,9 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     witnesses: ["/api/sources-digest/w1"],
   },
   {
-    /* The claims list's old path, for one deploy (plan 261009w F1; removed by its contract). */
-    match: { kind: "regex", source: "^\\/api\\/debate-claims\\/([\\w.%-]+)$", flags: "" },
-    methods: ["GET"],
-    witnesses: ["/api/debate-claims/w1"],
-  },
-  {
     match: { kind: "regex", source: "^\\/api\\/sources-claims\\/([\\w.%-]+)\\/checks$", flags: "" },
     methods: ["GET", "POST"],
     witnesses: ["/api/sources-claims/w1/checks"],
-  },
-  {
-    /* The checks' old path, for one deploy (plan 261009w F1; removed by its contract). */
-    match: { kind: "regex", source: "^\\/api\\/debate-claims\\/([\\w.%-]+)\\/checks$", flags: "" },
-    methods: ["GET", "POST"],
-    witnesses: ["/api/debate-claims/w1/checks"],
   },
   {
     match: { kind: "regex", source: "^\\/api\\/relations\\/([\\w.%-]+)$", flags: "" },
@@ -834,12 +822,6 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     witnesses: ["/api/reception/w1"],
   },
   {
-    /* Reception's old path, for one deploy (plan 261009w F1; removed by its contract). */
-    match: { kind: "regex", source: "^\\/api\\/debate\\/([\\w.%-]+)$", flags: "" },
-    methods: ["GET"],
-    witnesses: ["/api/debate/w1"],
-  },
-  {
     /* Who cites the article, from OpenAlex — plan 261004h. Owner only, no model. */
     match: { kind: "regex", source: "^\\/api\\/citers\\/([\\w.%-]+)$", flags: "" },
     methods: ["GET"],
@@ -856,12 +838,6 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     match: { kind: "regex", source: "^\\/api\\/bibliography\\/([\\w.%-]+)$", flags: "" },
     methods: ["GET"],
     witnesses: ["/api/bibliography/w1"],
-  },
-  {
-    /* Bibliography's old path, for one deploy (plan 261009w F1; removed by its contract). */
-    match: { kind: "regex", source: "^\\/api\\/citations\\/([\\w.%-]+)$", flags: "" },
-    methods: ["GET"],
-    witnesses: ["/api/citations/w1"],
   },
   {
     match: {
@@ -881,16 +857,6 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     },
     methods: ["POST"],
     witnesses: ["/api/bibliography/w1/w2/web-note"],
-  },
-  {
-    /* Its old path, for one deploy, as above. */
-    match: {
-      kind: "regex",
-      source: "^\\/api\\/citations\\/([\\w.%-]+)\\/([\\w.%-]+)\\/investigate$",
-      flags: "",
-    },
-    methods: ["POST"],
-    witnesses: ["/api/citations/w1/w2/investigate"],
   },
   {
     match: { kind: "regex", source: "^\\/api\\/source-guess\\/([\\w.%-]+)$", flags: "" },
@@ -1265,8 +1231,9 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
    owner-scoped already-on-the-shelf lookup (plan 261024y); 137 with the
    added Skim briefs (plan 261027d); 140 with the mockups' list, one and
    image (plan 261028b); 141 with Explanations' owner read (plan 261028c);
-   142 with the sources digest's owner read (plan 261030b). */
-const EXPECTED_MATCHER_COUNT = 142;
+   142 with the sources digest's owner read (plan 261030b);
+   137 with plan 261009w's five old paths gone with its contract (plan 261227b). */
+const EXPECTED_MATCHER_COUNT = 137;
 /* 115 since its three verbs, each a guard; 116 with the suggestions' one; 117
    with the admin's earlier feedback; 118 with their replies to questions; 119
    with the Help pages' chatbot; 120 with Hidden text's Opus check; 121 with the
@@ -1294,8 +1261,9 @@ const EXPECTED_MATCHER_COUNT = 142;
    already-on-the-shelf lookup (plan 261024y); 171 with the added Skim
    briefs' six (plan 261027d); 174 with the mockups' three GETs (plan
    261028b); 175 with Explanations' owner read (plan 261028c); 176 with the
-   sources digest's owner read (plan 261030b). */
-const EXPECTED_GUARD_COUNT = 176;
+   sources digest's owner read (plan 261030b); 170 with plan 261009w's six
+   old-path rows gone with its contract (plan 261227b). */
+const EXPECTED_GUARD_COUNT = 170;
 
 /* ------------------------------------------------------------- the source read */
 
@@ -2570,14 +2538,9 @@ describe("the authenticated API's route contract", () => {
         "GET regex /^\\/api\\/situate\\/([\\w.%-]+)$/",
         // the sources digest, owner only (plan 261030b)
         "GET regex /^\\/api\\/sources-digest\\/([\\w.%-]+)$/",
-        // and its old path, for one deploy (plan 261009w)
-        "GET regex /^\\/api\\/debate-claims\\/([\\w.%-]+)$/",
         // the claim checks, 261008i stage 3 — beside the list they check
         "GET regex /^\\/api\\/sources-claims\\/([\\w.%-]+)\\/checks$/",
         "POST regex /^\\/api\\/sources-claims\\/([\\w.%-]+)\\/checks$/",
-        // and their old path, for one deploy (plan 261009w)
-        "GET regex /^\\/api\\/debate-claims\\/([\\w.%-]+)\\/checks$/",
-        "POST regex /^\\/api\\/debate-claims\\/([\\w.%-]+)\\/checks$/",
         "GET regex /^\\/api\\/relations\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/explanations\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/crossrefs\\/([\\w.%-]+)$/",
@@ -2595,21 +2558,15 @@ describe("the authenticated API's route contract", () => {
         // the guide's prepare step, 261019p stage 2b
         "POST regex /^\\/api\\/guide-prepare\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/reception\\/([\\w.%-]+)$/",
-        // Reception's old path, for one deploy (plan 261009w)
-        "GET regex /^\\/api\\/debate\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/citers\\/([\\w.%-]+)$/",
         // Sources › Not cited, 261011ac
         "GET regex /^\\/api\\/related-work\\/([\\w.%-]+)$/",
         "POST regex /^\\/api\\/related-work\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/bibliography\\/([\\w.%-]+)$/",
-        // Bibliography's old path, for one deploy (plan 261009w)
-        "GET regex /^\\/api\\/citations\\/([\\w.%-]+)$/",
         // Bibliography's Investigate, 260930a (Find it, its sibling POST, went 2026-10-04)
         "POST regex /^\\/api\\/bibliography\\/([\\w.%-]+)\\/([\\w.%-]+)\\/investigate$/",
         // a cited work's web note, 261018o
         "POST regex /^\\/api\\/bibliography\\/([\\w.%-]+)\\/([\\w.%-]+)\\/web-note$/",
-        // and its old path, for one deploy (plan 261009w)
-        "POST regex /^\\/api\\/citations\\/([\\w.%-]+)\\/([\\w.%-]+)\\/investigate$/",
         "POST regex /^\\/api\\/source-guess\\/([\\w.%-]+)$/",
         // reading time, 260916c
         "GET regex /^\\/api\\/reading-time\\/([\\w.%-]+)$/",

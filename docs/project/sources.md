@@ -859,7 +859,8 @@ A chat started from a cited work, a claim, an angle, a literature-search finding
 origin as data: `bibliography` for a cited work, `sources-claims` for a claim, `reception` for an
 angle, `situate` for a finding (since 2026-10-25), and `sources-digest` for the digest or one of its
 paragraphs (since 2026-10-30, [§ Digest](#digest)). The old spellings were `citations` for a work
-and `debate` for a claim or an angle; old rows are read under the current names.
+and `debate` for a claim or an angle; the contract migration rewrote those rows
+([plan 261227b](../plans/261227b-finish-the-sources-rename-drop-the-old-columns.md)).
 Chat's list shows all five under Sources' icon and one `sources` filter; the row names the
 sub-mode in words (*Bibliography*, *Investigate*, *Claims*, *Where it sits* or *Digest*), the tooltip gives
 the fuller origin, and the way back

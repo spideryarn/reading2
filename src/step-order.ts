@@ -244,12 +244,10 @@ export const STEP_ORDER = [
  * 261009w). The ledger also renames jobs, so
  * `currentLedgerName` below reads this table together with `RETIRED_JOBS`.
  *
- * **Plan 261009w renamed without rewriting `jobs`** (expand and contract): a
- * job the old code queued keeps `citations` (or `debate`, `debate-claims`) in
- * `jobs.steps` and `jobs.reset`
- * until the contract migration rewrites them, so this row is what runs it. Job
- * ingress (`POST /api/jobs`, src/routes.ts) reads a stale tab's old names
- * through here too. The row may stay after the contract, as `trajectory`'s has.
+ * **Plan 261009w's three stay after its contract** (plan 261227b): the ledger's
+ * rows keep the old words for ever, and job ingress (`POST /api/jobs`,
+ * src/routes.ts) and `toJob` read them through here. The contract rewrote no
+ * `jobs` row, because production held none in an old word.
  */
 export const RETIRED_STEPS: Readonly<Record<string, StepName>> = {
   trajectory: "skim",
@@ -262,26 +260,6 @@ export const RETIRED_STEPS: Readonly<Record<string, StepName>> = {
 /** A retired step name's successor, or the name as it came. */
 export function currentStepName(name: string): string {
   return Object.hasOwn(RETIRED_STEPS, name) ? (RETIRED_STEPS[name] ?? name) : name;
-}
-
-/**
- * **The spelling a tab loaded before plan 261009w understands.** For one
- * deploy, `GET /api/jobs` uses these three old names so that the old
- * `useStepJob` can match the running job it just started. The current client
- * reads them back through `currentStepName` at its network boundary.
- *
- * Deliberately not every entry in `RETIRED_STEPS`: Structure and Skim's old
- * clients are long gone. This is a one-deploy response alias, removed with the
- * old Sources routes by the contract queue item.
- */
-const PREVIOUS_CLIENT_STEPS: Readonly<Record<string, string>> = {
-  bibliography: "citations",
-  reception: "debate",
-  "sources-claims": "debate-claims",
-};
-
-export function previousClientStepName(name: string): string {
-  return Object.hasOwn(PREVIOUS_CLIENT_STEPS, name) ? (PREVIOUS_CLIENT_STEPS[name] ?? name) : name;
 }
 
 /**
@@ -318,10 +296,12 @@ export function currentLedgerName(name: string): string {
 
 /**
  * **The steps named, and every retired spelling of each** — for SQL that
- * selects run rows by step name, during an expand and contract rename (plan
- * 261009w) when `revision_step_runs` holds a renamed step's rows under both
- * names. A comparison that excluded only the new name would read the old
- * name's twin as some other step's row.
+ * selects run rows by step name, during an expand and contract rename, when
+ * `revision_step_runs` holds a renamed step's rows under both names (plan
+ * 261009w's did, until its contract, plan 261227b, deleted the old ones). A
+ * comparison that excluded only the new name would read the old name's twin as
+ * some other step's row. Harmless when no twin exists, so it stays for the next
+ * rename.
  */
 export function withRetiredSpellings(steps: readonly StepName[]): string[] {
   const named = new Set<string>(steps);

@@ -338,69 +338,6 @@ describe("the Sources claim check's bucket", () => {
     await runAsOwner(ALICE, () => pgFetchAllowanceStore.finish(first.id));
     expect((await ask()).kind).toBe("allowed");
   });
-
-  /**
-   * **The bucket's old word still counts against it** (plan 261009w, GPT Sol's
-   * F2). It was `debate-check` until 2026-10-09; the code deployed before the
-   * rename writes that word for the minutes of the deploy, and the last day's
-   * rows carry it after. A limiter that counted only the new word would hand
-   * every reader a fresh hour, a fresh day and a fresh fuse at the deploy.
-   */
-  describe("rows written under the old word, `debate-check`", () => {
-    const ask = (who: OwnerId = ALICE) =>
-      runAsOwner(who, () => pgFetchAllowanceStore.take("sources-claim-check", SOURCES_CLAIM_CHECK_RATE_POLICY));
-    /** One row as the pre-rename code writes it: finished unless `inFlight`. */
-    const oldRow = (who: OwnerId, opts: { inFlight?: boolean; hoursAgo?: number } = {}) =>
-      getDb()
-        .insert(rateLimitEvents)
-        .values({
-          ownerId: who,
-          bucket: "debate-check",
-          startedAt: new Date(Date.now() - (opts.hoursAgo ?? 0) * 60 * 60 * 1000 - 1_000),
-          leaseUntil: opts.inFlight ? new Date(Date.now() + 60_000) : null,
-        });
-
-    it("counts them against the hour", async () => {
-      for (let i = 0; i < SOURCES_CLAIM_CHECK_RATE_POLICY.fills; i++) await oldRow(ALICE);
-      expect((await ask()).kind).toBe("rate");
-    });
-
-    it("counts their leases against the concurrency", async () => {
-      await oldRow(ALICE, { inFlight: true });
-      await oldRow(ALICE, { inFlight: true });
-      expect((await ask()).kind).toBe("concurrency");
-    });
-
-    it("counts them against the day", async () => {
-      const daily = SOURCES_CLAIM_CHECK_RATE_POLICY.daily;
-      if (!daily) throw new Error("the claim check's policy has a day");
-      for (let i = 0; i < daily.fills; i++) await oldRow(ALICE, { hoursAgo: 2 });
-      expect((await ask()).kind).toBe("rate");
-    });
-
-    it("counts them against the fuse, across readers", async () => {
-      const daily = SOURCES_CLAIM_CHECK_RATE_POLICY.daily;
-      if (!daily) throw new Error("the claim check's policy has a day");
-      for (let i = 0; i < daily.globalFills; i++) await oldRow(BOB, { hoursAgo: 2 });
-      expect((await ask(ALICE)).kind).toBe("global");
-    });
-
-    it("sweeps them with the new word's rows once they leave the longest window", async () => {
-      await oldRow(ALICE, { hoursAgo: 48 });
-      expect((await ask()).kind).toBe("allowed");
-      const left = await getDb()
-        .select({ bucket: rateLimitEvents.bucket })
-        .from(rateLimitEvents)
-        .where(eq(rateLimitEvents.ownerId, ALICE));
-      expect(left.map((r) => r.bucket)).toEqual(["sources-claim-check"]);
-    });
-
-    it("writes the new word", async () => {
-      expect((await ask()).kind).toBe("allowed");
-      const rows = await getDb().select({ bucket: rateLimitEvents.bucket }).from(rateLimitEvents);
-      expect(rows.map((r) => r.bucket)).toEqual(["sources-claim-check"]);
-    });
-  });
 });
 
 describe("the starting policy", () => {

@@ -860,15 +860,6 @@ const COLUMNS_LEFT_OUT: Record<BundledTable, Readonly<Record<string, string>>> =
   },
   article_revisions: {
     id: "An internal uuid. `basedOnRevisionId` is kept because lineage is a fact about the piece.",
-    legacyCitations:
-      "Bibliography's column before plan 261009w, kept equal to `bibliography` by a trigger only " +
-      "until the contract migration drops it; the same list is augmentations/bibliography.json (F6).",
-    legacyDebate:
-      "Reception's column before plan 261009w, kept equal to `reception` by a trigger only " +
-      "until the contract migration drops it; the same search is `reception` in content/revision.json (F6).",
-    legacyDebateClaims:
-      "The claims list's column before plan 261009w, kept equal to `sources_claims` by a trigger only " +
-      "until the contract migration drops it; the same list is augmentations/sources-claims.json (F6).",
     stampedHtml: "Written whole as content/stamped.html — the one file a reader opens.",
     extractedHtml: "Written whole as content/extracted.html.",
     assets: "Written whole as content/assets.json, the image manifest.",

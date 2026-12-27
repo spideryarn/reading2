@@ -37,7 +37,6 @@ loadEnvLocal();
 const SLUG = "test-stale-notices-route";
 const STRANGERS = "test-stale-notices-route-strangers";
 const DOOMED = "test-stale-notices-route-doomed";
-const LEGACY = "test-stale-notices-route-legacy";
 const LEGACY_TAB = "test-stale-notices-route-legacy-tab";
 
 const FIRST = "2026-10-10T08:00:00.000Z";
@@ -53,7 +52,6 @@ const { handleApi } = await import("../src/routes.js");
 let article: ScratchArticle | undefined;
 let strangers: ScratchArticle | undefined;
 let doomed: ScratchArticle | undefined;
-let legacy: ScratchArticle | undefined;
 let legacyTab: ScratchArticle | undefined;
 
 beforeAll(async () => {
@@ -61,7 +59,6 @@ beforeAll(async () => {
   /* Owned by somebody else: the requests below authenticate as `TEST_OWNER`. */
   strangers = await scratchArticleInPg(STRANGERS, { ownerId: EVAL_OWNER_ID });
   doomed = await scratchArticleInPg(DOOMED, { ownerId: TEST_OWNER });
-  legacy = await scratchArticleInPg(LEGACY, { ownerId: TEST_OWNER });
   legacyTab = await scratchArticleInPg(LEGACY_TAB, { ownerId: TEST_OWNER });
 }, 120_000);
 
@@ -69,7 +66,6 @@ afterAll(async () => {
   await article?.remove();
   await strangers?.remove();
   await doomed?.remove();
-  await legacy?.remove();
   await legacyTab?.remove();
   await closeDb();
 });
@@ -152,9 +148,10 @@ describe("GET and POST /api/stale-notices/:slug", () => {
     expect((await rowsOf(article)).filter((r) => r.mode === "search")).toHaveLength(1);
   });
 
-  /* Plan 261009w renamed the Bibliography's notice `citations` → `bibliography`
-     by expand and contract: the table admits both, the code writes the new
-     word, and a row (or an open tab's request) in the old one reads as the new. */
+  /* Plan 261009w renamed the Bibliography's notice `citations` → `bibliography`,
+     and Reception's (`debate`) and Claims' (`debate-claims`) the same way, by
+     expand and contract. The contract was plan 261227b: neither the route nor
+     the table (tests/sources-contract-migration.test.ts) takes an old word. */
   it("dismisses Bibliography's notice under its own name", async () => {
     expect((await dismiss(SLUG, { mode: "bibliography", identities: [FIRST] })).status).toBe(204);
     const body = (await read(SLUG)).body as { dismissed: Record<string, string[]> };
@@ -163,51 +160,15 @@ describe("GET and POST /api/stale-notices/:slug", () => {
     expect((await rowsOf(article)).filter((r) => r.mode === "bibliography")).toHaveLength(1);
   });
 
-  it("reads a row the old code stored as `citations` as Bibliography's, and the later of the two wins", async () => {
-    await getDb().execute(sql`
-      insert into spideryarn.stale_notice_dismissals (article_id, mode, dismissed_for)
-      values (${legacy?.articleId ?? ""}, 'citations', array[${FIRST}])
-    `);
-    expect((await read(LEGACY)).body).toEqual({ dismissed: { bibliography: [FIRST] } });
-
-    /* The new code's dismissal is later, so it is the one read. */
-    await pause(20);
-    expect((await dismiss(LEGACY, { mode: "bibliography", identities: [SECOND] })).status).toBe(204);
-    expect((await read(LEGACY)).body).toEqual({ dismissed: { bibliography: [SECOND] } });
-
-    /* And an old row written after it (the old code, mid-deploy) wins in turn. */
-    await pause(20);
-    await getDb().execute(sql`
-      update spideryarn.stale_notice_dismissals set dismissed_for = array[${FIRST}], dismissed_at = now()
-      where article_id = ${legacy?.articleId ?? ""} and mode = 'citations'
-    `);
-    expect((await read(LEGACY)).body).toEqual({ dismissed: { bibliography: [FIRST] } });
+  it.each(["citations", "debate", "debate-claims"])("refuses the retired word `%s`", async (old) => {
+    const before = await rowsOf(article);
+    expect((await dismiss(SLUG, { mode: old, identities: [FIRST] })).status).toBe(400);
+    expect(await rowsOf(article)).toEqual(before);
   });
 
-  it("stores a request in the old word, from a tab open across the deploy, under the new one", async () => {
-    expect((await dismiss(LEGACY_TAB, { mode: "citations", identities: [FIRST] })).status).toBe(204);
-    expect((await rowsOf(legacyTab)).map((r) => r.mode)).toEqual(["bibliography"]);
-    expect((await read(LEGACY_TAB)).body).toEqual({ dismissed: { bibliography: [FIRST] } });
-  });
-
-  /* Plan 261009w's Stage 3 did the same for Reception (`debate`) and Claims
-     (`debate-claims`), through the same table of retired words. */
-  it.each([
-    ["debate", "reception"],
-    ["debate-claims", "sources-claims"],
-  ])("reads a row the old code stored as `%s` as %s's, and stores an old-word request under the new one", async (old, current) => {
-    await getDb().execute(sql`
-      insert into spideryarn.stale_notice_dismissals (article_id, mode, dismissed_for)
-      values (${legacy?.articleId ?? ""}, ${old}, array[${FIRST}])
-    `);
-    const read1 = (await read(LEGACY)).body as { dismissed: Record<string, string[]> };
-    expect(read1.dismissed[current]).toEqual([FIRST]);
-    expect(read1.dismissed).not.toHaveProperty(old);
-
-    expect((await dismiss(LEGACY_TAB, { mode: old, identities: [SECOND] })).status).toBe(204);
-    const modes = (await rowsOf(legacyTab)).map((r) => r.mode);
-    expect(modes).toContain(current);
-    expect(modes).not.toContain(old);
+  it("stores `claims`, Promises' word until 2026-10-11, under the new one", async () => {
+    expect((await dismiss(LEGACY_TAB, { mode: "claims", identities: [FIRST] })).status).toBe(204);
+    expect((await rowsOf(legacyTab)).map((r) => r.mode)).toEqual(["promises"]);
   });
 
   it("is a 404 on both verbs for an article somebody else owns, and writes nothing", async () => {
@@ -254,7 +215,7 @@ describe("GET and POST /api/stale-notices/:slug", () => {
     ).rejects.toThrow();
   });
 
-  it("the table's copy of the list and the bounds is the route's, plus the retired words it still admits", () => {
+  it("the table's copy of the list, the retired words and the bounds is the route's", () => {
     expect(STALE_NOTICE_TABLE.modes).toEqual(STALE_NOTICE_MODES);
     expect(STALE_NOTICE_TABLE.retiredModes).toEqual(Object.keys(RETIRED_STALE_NOTICE_MODES));
     expect(STALE_NOTICE_TABLE.maxIdentities).toBe(MAX_DISMISSED_IDENTITIES);

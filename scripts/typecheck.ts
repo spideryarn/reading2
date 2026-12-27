@@ -18,14 +18,19 @@
  *      which is how `tests/` came to be typechecked by nothing at all, since
  *      vitest strips types without looking at them.
  *
+ * And beside the compiler it runs `npm run cycles`, so an import loop fails the
+ * command every session runs and not only `npm run check`, a day later (Greg,
+ * 2026-12-27; docs/postmortems/261024m-import-cycles-closed-by-a-new-caller.md).
+ *
  * Projects are discovered rather than listed, so adding one is enough to get it
  * run. See docs/project/typechecking.md, and docs/reusable/silent-success.md
  * for the family of bug this belongs to.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -125,6 +130,23 @@ if (!existsSync(TSC)) {
   process.exit(1);
 }
 
+/**
+ * Started here and read at the end, so it runs while the compiler does and
+ * costs almost no extra time. Through npm, so `npm run cycles` stays the one
+ * definition of the rule.
+ */
+function startLoopCheck(): Promise<{ code: number | null; out: string }> {
+  return new Promise((resolve) => {
+    const child = spawn("npm", ["run", "--silent", "cycles"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    child.stdout.setEncoding("utf8").on("data", (text: string) => (out += text));
+    child.stderr.setEncoding("utf8").on("data", (text: string) => (out += text));
+    child.on("error", (err) => resolve({ code: null, out: `${out}${err.message}\n` }));
+    child.on("close", (code) => resolve({ code, out }));
+  });
+}
+const loopCheck = startLoopCheck();
+
 const covered = new Set<string>();
 let failed = false;
 
@@ -188,6 +210,30 @@ for (const project of projects) {
   }
 }
 
+const loops = await loopCheck;
+const report = stripVTControlCharacters(loops.out);
+const inLoops = new Set([...report.matchAll(/^(\S.*?):\d+:\d+ lint\/suspicious\/noImportCycles\b/gm)].map((m) => m[1]));
+const scanned = /^Checked (\d+) files? in /m.exec(report)?.[1];
+if (loops.code === 0 && inLoops.size === 0 && scanned !== undefined && scanned !== "0") {
+  console.log(`✓ no import loops (${scanned} files)`);
+} else {
+  failed = true;
+  /* Biome's long report goes to stdout and the verdict to stderr, beside the
+     compiler's errors: the deploy gate shows the last 20 lines of stdout then
+     stderr, so neither failure pushes the other out. */
+  console.log(report.trimEnd());
+  console.error(
+    inLoops.size > 0
+      ? `✗ import loop: ${[...inLoops].sort().join(", ")}\n` +
+          `  Each of these imports its way back to itself. A lazy import() counts too.\n` +
+          `  \`npm run cycles\` asks only this question, in a few seconds.`
+      : `✗ the import loop check did not finish (exit ${loops.code}), so nothing is known about loops.\n` +
+          `  Its output is above. Try npm run cycles.`,
+  );
+}
+
+/* Last, and only once both checks have answered: readiness-parse.ts takes the
+   coverage line as proof that the run finished. */
 const unchecked = sources.filter((file) => !covered.has(file));
 if (unchecked.length > 0) {
   console.error(

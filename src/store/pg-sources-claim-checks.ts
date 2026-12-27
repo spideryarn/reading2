@@ -1,7 +1,6 @@
 /**
  * **Sources › Claims' reader-picked claim checks** — the `sources_claim_checks`
- * table (`debate_claim_checks` until 2026-10-09, plan 261009w, whose old name is
- * a view over it until the contract migration).
+ * table (`debate_claim_checks` until 2026-10-09, plan 261009w).
  * docs/plans/261008i-debate-claims-picked-by-the-reader.md § 3 is the design;
  * src/db/schema.ts § `sourcesClaimChecks` says why the table is shaped as it
  * is. src/store/pg-referee-promises.ts is this file's model for the attempt, the
@@ -10,8 +9,7 @@
  * ## The reservation is the insert
  *
  * `begin` inserts a `pending` row and nothing else. The partial unique index
- * `debate_claim_checks_one_pending` (its name kept through the table's rename;
- * see `ONE_PENDING`) refuses a second pending row on the same
+ * `sources_claim_checks_one_pending` refuses a second pending row on the same
  * article, and that refusal comes back as `CheckInFlight`, a 409 the route
  * answers before any allowance is taken or any model is called. There is no
  * read-then-insert here to race.
@@ -58,15 +56,7 @@ const logger = log("store");
 export const CHECK_ORPHAN_GRACE_MS = SOURCES_CLAIM_CHECK_TIMEOUT_MS + 120_000;
 
 /** The partial unique index the reservation leans on. src/db/schema.ts. */
-/**
- * The partial unique index the reservation leans on, by **either** name.
- * src/db/schema.ts § `sourcesClaimChecks`: the expand migration of plan
- * 261009w renamed the table and kept the index's old name (GPT Sol's F3),
- * because the code deployed before it recognises the violation by that
- * literal; the contract migration renames it. Accepting both means neither
- * migration can turn a 409 into a 500.
- */
-const ONE_PENDING = ["debate_claim_checks_one_pending", "sources_claim_checks_one_pending"] as const;
+const ONE_PENDING = "sources_claim_checks_one_pending";
 
 /**
  * **A check is already out on this article.** Carries its own status so it
@@ -137,7 +127,7 @@ const rawStore: SourcesClaimChecksStore = {
         })
         .returning();
     } catch (err) {
-      if (ONE_PENDING.some((name) => violatesConstraint(err, name))) throw new CheckInFlight();
+      if (violatesConstraint(err, ONE_PENDING)) throw new CheckInFlight();
       throw err;
     }
     logger.info({ slug, targets: check.targets.length, dig: check.digFurther }, "claim check started");

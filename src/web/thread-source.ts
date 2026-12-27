@@ -70,10 +70,7 @@ export type SourcedThread = Pick<ChatThread, "kind"> & Partial<Pick<ChatThread, 
  * **Sources' origins** (a claim, a lens, a cited work, a citation's check and
  * a finding), each under the mode's icon and its
  * `sources` filter, and each row and tooltip naming the sub-mode it came from
- * (GPT Sol's F5 on plan 261009l). A stored origin keeps its old mode word as
- * data — `debate` for a claim or an angle (a cited work's `citations` is read
- * as `bibliography` by the server since plan 261009w) — until Stage 3 of plan
- * 261009w; this file is where it is read as the new mode.
+ * (GPT Sol's F5 on plan 261009l).
  */
 const SOURCES_IN = `${MODE_LABEL.sources} ›`;
 /** What the tooltip says for a chat started from one of Claims' claims. */

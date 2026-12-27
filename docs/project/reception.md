@@ -19,10 +19,13 @@ reader's claim check's job `sources-claim-check` (was `debate-check`) and its ta
 chat origins `reception` (a lens) and `sources-claims` (a claim), which were both `debate`, and
 `SPIDERYARN_RECEPTION_MODEL`. **What kept `debate`**, on purpose: the prompt version tags
 (`debate/7`, `debate-claims/1`, `debate-check/1`), the fence word the model answers in, a hash
-namespace, the fields inside the stored artefacts, the prompts' English and Greg's words. Until the
-contract migration the old columns, step names, table name (a view), routes, origin word and rate
-bucket are still accepted beside the new ones, so a tab or a worker from before the deploy keeps
-working; the plan's § The database says what each alias is and what removes it.
+namespace, the fields inside the stored artefacts, the prompts' English and Greg's words. For one
+deploy the old columns, step names, table name (a view), routes, origin word and rate bucket were
+accepted beside the new ones; the contract
+([261227b](../plans/261227b-finish-the-sources-rename-drop-the-old-columns.md)) removed them, and rewrote the stored chat origins
+and rate rows.
+An old step name a client sends, and the ledger's old rows, are still read as the new
+(`RETIRED_STEPS`, `currentLedgerName`).
 
 Reception is what the rest of the web says about this piece. Claims starts with claims extracted
 from the article, then shows sources from checks the reader asks for and claim sources preserved
@@ -320,13 +323,12 @@ How it works, and what to know before changing it:
 changed here:
 
 - **`ThreadOrigin` has two more shapes**, `{ mode: "glossary" | "bibliography", itemId, quote }`.
-  A row stored with the former `citations` word is read as `bibliography` during the rename window.
   Those have a durable id, so they are matched by the mode and the id alone and the name is only a
   snapshot. A claim is still matched by its block and its exact words.
 - **The database says what each is made of**: `chat_threads_origin_item` requires the id and the
-  name and forbids a block and a lens on those two modes (`citations` is also admitted during the
-  rename window), as `chat_threads_origin_debate` does for
-  a claim and an angle. `summary` is still reserved, with no shape.
+  name and forbids a block and a lens on those two modes. `chat_threads_origin_sources_claims`
+  and `chat_threads_origin_reception` hold a claim and an angle to their respective shapes.
+  A summary's shape is in [summaries.md](summaries.md).
 - **Only a claim's block is checked against the article.** The route never looks an item's id up.
 - **The mark is one component**, `OriginChatMark` in
   [`OriginChat.tsx`](../../src/web/OriginChat.tsx), with its own stylesheet
@@ -402,8 +404,8 @@ What to know before changing it:
   (`{ mode: "sources-claims", blockId, quote }`) or a lens (`{ mode: "reception", lens }`). The
   old spelling was `debate` for both shapes; ask `isLensOrigin` in
   [`src/types.ts`](../../src/types.ts). A claim never equals a lens, whatever their words
-  (`sameOrigin`). In the database a debate origin is one shape or the other, never a mix
-  (`chat_threads_origin_debate`, the constraint name retained through the rename).
+  (`sameOrigin`). In the database each origin is held to its own shape, never a mix
+  (`chat_threads_origin_sources_claims`, `chat_threads_origin_reception`).
 - **The lens is the reader's own words**: trimmed, not empty, at most 600 characters
   (`MAX_LENS_CHARS`, the cap on *why you're reading this*). The route refuses a longer one and does
   not cut it, and refuses a body that carries a lens and any part of a claim. It never reaches an

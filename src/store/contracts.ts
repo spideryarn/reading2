@@ -1779,7 +1779,7 @@ export interface RefereePromisesStore {
 /**
  * **How a reader's claim check ends**: the answer, or the reader's sentence for
  * why there is none. Two arms, so an `error` cannot carry results — the
- * database refuses that row too (`debate_claim_checks_results_only_done`).
+ * database refuses that row too (`sources_claim_checks_results_only_done`).
  */
 export type ClaimCheckFinish =
   | {
@@ -3560,7 +3560,7 @@ export type RateBucket =
      the claims a reader ticked or typed (src/reception.ts §
      `SOURCES_CLAIM_CHECK_RATE_POLICY`, plan 261008i § 3). Not Dig deeper's
      bucket, because Dig deeper's lease is shorter than a check (GPT Sol's E1).
-     It was `debate-check` until 2026-10-09: `RETIRED_RATE_BUCKETS` below. */
+     It was `debate-check` until 2026-10-09 (plan 261009w). */
   | "sources-claim-check"
   /* Sources › Not cited's search — no money, but OpenAlex's anonymous daily
      allowance, which Cited by shares: one semantic search costs ten credits,
@@ -3590,27 +3590,6 @@ export type RateBucket =
      starting it passes it (src/sources-digest.ts §
      `SOURCES_DIGEST_RATE_POLICY`, plan 261030b). */
   | "sources-digest";
-
-/**
- * **A bucket's old spellings, still counted against it.** Plan
- * docs/plans/261009w-peer-review-becomes-sources-all-the-way-down.md renamed
- * the claim check's bucket `debate-check` → `sources-claim-check` by expand and
- * contract (GPT Sol's F2): the code deployed before the rename writes the old
- * word for the minutes of the deploy, and the last hour's and day's rows carry
- * it after, so a limit that counted only the new word would hand every reader
- * a fresh allowance at the deploy. `rate_limit_events_bucket` admits both; the
- * limiter (src/store/pg-rate-limit.ts) counts and sweeps every spelling
- * `bucketSpellings` gives. The contract migration rewrites or deletes the old
- * rows before it narrows that CHECK, and this table may then go.
- */
-export const RETIRED_RATE_BUCKETS: Readonly<Record<string, RateBucket>> = {
-  "debate-check": "sources-claim-check",
-};
-
-/** The bucket and every word it was stored under before. */
-export function bucketSpellings(bucket: RateBucket): string[] {
-  return [bucket, ...Object.keys(RETIRED_RATE_BUCKETS).filter((old) => RETIRED_RATE_BUCKETS[old] === bucket)];
-}
 
 /**
  * **How many outbound fetches one reader's pointer may cause.**
