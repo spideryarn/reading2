@@ -1425,10 +1425,6 @@ export type OwnerVerdict =
 export const OWNER_AUDIT: Readonly<Record<string, Readonly<Record<string, OwnerVerdict>>>> = {
   /* ---- seeded, and the scan can see it -------------------------------- */
 
-  "tests/thread-expand-migration.test.ts": {
-    "a4000000-0000-4000-8000-0000007b4ead": { kind: "seeded" },
-  },
-
   /* Laned on 2026-09-04, and this guard asked for its verdict the moment it
      was — which is the two maps composing rather than overlapping: giving a
      file a lane puts it in this one's universe too, so a file cannot arrive
