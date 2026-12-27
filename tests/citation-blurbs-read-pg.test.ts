@@ -26,7 +26,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CITATION_BLURBS_VALIDATION_VERSION, rowIdentity } from "../src/citation-blurbs-identity.js";
 import { closeDb, getDb } from "../src/db/client.js";
-import { articleRevisions, articles } from "../src/db/schema.js";
+import { articleRevisions, articles, citationFinds } from "../src/db/schema.js";
 import { loadEnvLocal } from "../src/env.js";
 import { PUBLIC_ONLY } from "../src/store/public-access.js";
 import type { Bibliography, BlockId, CitationBlurbEntry, CitationBlurbs, CitedWork } from "../src/types.js";
@@ -47,7 +47,7 @@ await pgReady({
   columns: [{ table: "spideryarn.article_revisions", column: "citation_blurbs" }],
 });
 
-const { citationFindStore, loadBibliography } = await import("../src/store/index.js");
+const { loadBibliography } = await import("../src/store/index.js");
 const { pgPublicReader } = await import("../src/store/public-reader.js");
 
 let article: ScratchArticle | undefined;
@@ -233,16 +233,18 @@ describe("a cited work's note, read back by the owner and by a visitor", () => {
       list([DOI_WORK, SEARCH_WORK]),
       blurbs({ [SEARCH_ROW]: note(SEARCH_WORK, "It proposes a model built on attention alone.") }),
     );
-    await asTestOwner(() =>
-      citationFindStore.save(SLUG, SEARCH_ROW, {
-        url: "https://example.org/attention",
-        title: "Attention Is All You Need",
-        host: "example.org",
-        searches: 1,
-        model: "test",
-        at: new Date().toISOString(),
-      }),
-    );
+    if (!article) throw new Error("the scratch article has not been seeded");
+    await getDb().insert(citationFinds).values({
+      articleId: article.articleId,
+      ownerId: TEST_OWNER,
+      entryId: SEARCH_ROW,
+      url: "https://example.org/attention",
+      title: "Attention Is All You Need",
+      host: "example.org",
+      searches: 1,
+      model: "test",
+      foundAt: new Date(),
+    });
     const owned = await asTestOwner(() => loadBibliography(SLUG));
     const row = owned.bibliography.citations.find((w) => w.id === SEARCH_ROW);
     expect(row?.linkFrom, "the find was attached").toBe("web");

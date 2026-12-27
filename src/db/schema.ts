@@ -5503,15 +5503,15 @@ export const glossaryLookups = spideryarn.table(
 );
 
 /**
- * **A cited work's own page, found on the web** — Bibliography's *Find it*,
+ * **A cited work's own page, found on the web** — Bibliography's retired *Find it*,
  * docs/plans/260911g-citations-mode.md § Stage 3. `glossary_lookups`' shape
  * exactly: reader state, one row per `(article, entry)`, apart from the
  * artefact and attached to the entry at read time (src/store/pg.ts §
  * `loadBibliography`), keyed on the entry id that stage 1 inherits across re-runs
  * by dedupe key — so a page found once survives the list being found again.
  *
- * **Only a kept find is a row.** A search that matched nothing stores nothing;
- * the row's Scholar search stays. And every column but `searches` and `model`
+ * **Nothing writes new finds since plan 261227e.** A search that matched nothing
+ * stored nothing; the row's Scholar search stayed. Every column but `searches` and `model`
  * is the *search result's*, never the model's: `url` is one of the call's own
  * `url_citation` annotations and `title` is what that result called itself
  * (src/citation-find.ts § `readFind`).
@@ -5565,9 +5565,9 @@ export const citationFinds = spideryarn.table(
     /** R-4: the result's URL, title and extract. Provenance only. */
     lookupEvidenceHash: text("lookup_evidence_hash"),
     /**
-     * **When this row was first written** — the first find of this work. `found_at` is re-stamped by
-     * a later re-run, which overwrites the row; this keeps the first, because
-     * the upsert in the store never names it. Filled by the database default,
+     * **When this row was first written** — the first find of this work. A later
+     * press re-stamped `found_at` but preserved this time: the retired upsert
+     * never named it. Filled by the database default,
      * so every writer is covered. **Null means before 2026-10-03, when we
      * started keeping it** — nullable on purpose, since no row is given an
      * invented time. AGENTS.md § Writing code, "Store when it happened".
@@ -5610,7 +5610,7 @@ export const citationFinds = spideryarn.table(
       "citation_finds_lookup_paper_does",
       sql`(${t.lookupPaperDoes} is null) = (${t.lookupPaperDoesQuote} is null) and (${t.lookupPaperDoes} is null or ${t.lookupSupport} is not null)`,
     ),
-    /* src/citation-lookup.ts holds the model's answer to 240 and 400; these
+    /* The retired lookup writer capped prose at 240 and quotes at 400; these
        only catch a runaway (docs/project/sql.md § "Except a size limit"). */
     check(
       "citation_finds_lookup_lengths",
@@ -5624,8 +5624,9 @@ export const citationFinds = spideryarn.table(
  * `(article, entry)`. **Nothing writes or shows a row since 2026-12-27** (plan
  * 261227e, which removed the action; docs/plans/260930a-citations-investigate-one-work-on-demand.md
  * built it, under the name `investigate`). The table stays because the answers
- * belong to readers: the article export and bundle carry them, a transfer moves
- * them, and /admin counts them. Dropping it is a separate decision that plan
+ * belong to readers: the article export and bundle carry them, /admin counts
+ * them, and a transfer still clears them as the old owner's reader state.
+ * Dropping it is a separate decision that plan
  * 261227e hands on, and takes the `citation-investigate` rate bucket with it.
  *
  * So the names below that no longer exist in the code are the ones the rows
@@ -5709,7 +5710,7 @@ export const citationInvestigations = spideryarn.table(
      * **How influential the work is, as one page of this press's web search
      * says** — plan 261003m stage 2. **All null** is a press that found nothing
      * code could keep, or an answer from before that stage. Columns, not JSON
-     * (sql.md): the number is ordered and thresholded on. When it happened is
+     * (sql.md): the number was ordered and thresholded on. When it happened is
      * this row's own `at`.
      */
     /** 0–1 on the list's rubric: the model's number, kept only with a checked quote. */
@@ -5723,9 +5724,9 @@ export const citationInvestigations = spideryarn.table(
     /** The influence prompt's version when it was written. */
     influenceVersion: text("influence_version"),
     /**
-     * **When this row was first written** — the first press of *Dig deeper* on this work. `at` is re-stamped by
-     * a later re-run, which overwrites the row; this keeps the first, because
-     * the upsert in the store never names it. Filled by the database default,
+     * **When this row was first written** — the first press of *Dig deeper* on
+     * this work. A later press re-stamped `at` but preserved this time: the
+     * retired upsert never named it. Filled by the database default,
      * so every writer is covered. **Null means before 2026-10-03, when we
      * started keeping it** — nullable on purpose, since no row is given an
      * invented time. AGENTS.md § Writing code, "Store when it happened".

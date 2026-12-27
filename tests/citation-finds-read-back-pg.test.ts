@@ -2,8 +2,8 @@
  * **A stored find, read back through `GET /api/bibliography/:slug` — in Postgres.**
  * src/store/pg-citation-finds.ts and the read half in `loadBibliography` (`attachFinds`, `attachLookups`).
  *
- * The rules about *what* is kept are tests/citation-find.test.ts, with the
- * model and the store injected. What only the real composition can show is
+ * The rules about choosing a page for an upload are tests/citation-find.test.ts,
+ * with the model injected. What only the real composition can show is
  * here: a row in the real `citation_finds`, and the GET a page refresh makes
  * reading it back onto its entry.
  *
@@ -16,7 +16,7 @@
  *    reading**, and a list made again with a different `why` drops the reading
  *    and keeps the link.
  *
- * The finds here are written straight through the store. The press that made
+ * The finds here are seeded directly into the table. The press that made
  * them, *Look it up* and then Bibliography's *Dig deeper*, is gone (plan
  * 261227e); readers' rows are not.
  */
@@ -121,18 +121,15 @@ beforeAll(async () => {
   if (!row?.revision) throw new Error("the scratch article has no current revision");
   await db.update(articleRevisions).set({ bibliography }).where(eq(articleRevisions.id, row.revision));
   /* A find stored against the row whose article gave a DOI — what a re-run
-     that turned a searched row into a DOI row and inherited its id leaves.
-     Through the real store, as every find is written. */
-  await asTestOwner(() =>
-    citationFindStore.save(SLUG, GIVEN, {
-      url: "https://example.org/not-the-doi",
-      title: "A page found earlier",
-      host: "example.org",
-      searches: 1,
-      model: "test",
-      at: new Date().toISOString(),
-    }),
-  );
+     that turned a searched row into a DOI row and inherited its id leaves. */
+  await seedFind(GIVEN, {
+    url: "https://example.org/not-the-doi",
+    title: "A page found earlier",
+    host: "example.org",
+    searches: 1,
+    model: "test",
+    foundAt: new Date(),
+  });
 }, 120_000);
 
 afterAll(async () => {
@@ -180,6 +177,13 @@ async function listed(id: string): Promise<CitedWork | undefined> {
   return (got.body as BibliographyResponse).bibliography.citations.find((w) => w.id === id);
 }
 
+/** Raw historical columns: no retired application writer or codec in the fixture. */
+async function seedFind(entryId: string, values: Omit<typeof citationFinds.$inferInsert, "articleId" | "entryId" | "ownerId">): Promise<void> {
+  if (!article) throw new Error("the scratch article has not been seeded");
+  await getDb().insert(citationFinds).values({ articleId: article.articleId, entryId, ownerId: TEST_OWNER, ...values })
+    .onConflictDoUpdate({ target: [citationFinds.articleId, citationFinds.entryId], set: values });
+}
+
 /**
  * What a quick check of this row left behind: its reading, under the
  * fingerprint of the row and the article as they are now, and the model that
@@ -209,16 +213,14 @@ describe("a stored find, read back through GET /api/bibliography/:slug", () => {
   it("shows a kept find on its entry", async () => {
     expect(await listed(SEARCHED)).toMatchObject({ linkFrom: "search" });
 
-    await asTestOwner(() =>
-      citationFindStore.save(SLUG, SEARCHED, {
-        url: PAPER,
-        title: PAPER_TITLE,
-        host: "arxiv.org",
-        searches: 1,
-        model: "test",
-        at: FOUND_AT,
-      }),
-    );
+    await seedFind(SEARCHED, {
+      url: PAPER,
+      title: PAPER_TITLE,
+      host: "arxiv.org",
+      searches: 1,
+      model: "test",
+      foundAt: new Date(FOUND_AT),
+    });
 
     const [row] = await getDb()
       .select()
@@ -243,17 +245,23 @@ describe("a stored find, read back through GET /api/bibliography/:slug", () => {
      check can sit on one — and the article's link still always wins. */
   it("reads a kept check back onto a row the article linked, and its DOI link stays", async () => {
     const lookup = await assessed(GIVEN);
-    await asTestOwner(() =>
-      citationFindStore.save(SLUG, GIVEN, {
-        url: PUBLISHER_PAGE,
-        title: TITLE,
-        host: "publisher.example",
-        searches: 1,
-        model: "test",
-        at: FOUND_AT,
-        lookup,
-      }),
-    );
+    if (lookup.state !== "assessed") throw new Error("the fixture must be assessed");
+    await seedFind(GIVEN, {
+      url: PUBLISHER_PAGE,
+      title: TITLE,
+      host: "publisher.example",
+      searches: 1,
+      model: "test",
+      foundAt: new Date(FOUND_AT),
+      lookupState: "assessed",
+      lookupContextHash: lookup.contextHash,
+      lookupEvidenceHash: lookup.evidenceHash,
+      lookupExcerptWords: lookup.excerptWords,
+      lookupSupport: "supports",
+      lookupSupportQuote: SUPPORT_QUOTE,
+      lookupPaperDoes: "It measures how a language model's loss falls as the model grows.",
+      lookupPaperDoesQuote: DOES_QUOTE,
+    });
 
     const entry = await listed(GIVEN);
     expect(entry).toMatchObject({ url: "https://doi.org/10.1000/given", linkFrom: "doi" });

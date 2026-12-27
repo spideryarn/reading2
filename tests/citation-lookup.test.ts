@@ -18,7 +18,7 @@ import {
 } from "../src/citation-lookup.js";
 import { attachLookups } from "../src/bibliography.js";
 import { DIG_DEEPER_MODEL } from "../src/dig-deeper.js";
-import { lookupColumns, lookupFromRow } from "../src/store/citation-lookup-row.js";
+import { lookupFromRow } from "../src/store/citation-lookup-row.js";
 import type { BlockId, CitationFind, CitationLookup, Bibliography, CitedWork, SearchEvidence } from "../src/types.js";
 
 const TITLE = "Scaling Laws for Neural Language Models";
@@ -284,6 +284,15 @@ describe("resultIsTheWork — R-1, stricter than Find it's title rule", () => {
 /* ---------------------------------------------------------- the context -- */
 
 describe("lookupContext and the fingerprints — R-4", () => {
+  it("keeps the exact fingerprints written before Dig deeper was removed", () => {
+    /* Computed with 3ae2f451f^, independently of today's hash function. A
+       self-consistent writer/read test cannot detect every kept check vanishing. */
+    for (const model of ["anthropic/claude-sonnet-5", "anthropic/claude-opus-5.5"]) {
+      expect(lookupContextHash(context(), model)).toBe("b03bec7d87b898ef");
+    }
+    expect(lookupContextHash(context(), "test/find-override")).toBe("3cf6f84796b8b527");
+  });
+
   it("sends the first mention's block, else the first cited block, capped", () => {
     expect(context().passage).toBe(TEXT.get(BODY_BLOCK));
     expect(context({ mentions: [{ blockId: MENTION_BLOCK, quote: "Kaplan", start: 3 }] }).passage).toBe(
@@ -397,23 +406,50 @@ describe("attachLookups — on every row, and only to the list it was made again
 
 /* ------------------------------------------------------------ the columns -- */
 
-describe("lookupColumns and lookupFromRow — the columns round-trip", () => {
+describe("lookupFromRow — historical columns, without the retired writer", () => {
   const stamp = { host: "arxiv.org", searches: 1, model: "anthropic/claude-sonnet-5", foundAt: new Date("2026-09-29T10:00:00.000Z") };
+  const empty = {
+    lookupState: null, lookupSupport: null, lookupSupportQuote: null,
+    lookupPaperDoes: null, lookupPaperDoesQuote: null, lookupExcerptWords: null,
+    lookupContextHash: null, lookupEvidenceHash: null,
+  };
+  const assessed = {
+    ...stamp, ...empty, lookupState: "assessed", lookupSupport: "supports",
+    lookupSupportQuote: SUPPORT_QUOTE, lookupExcerptWords: 40,
+    lookupContextHash: "ctx", lookupEvidenceHash: "evi",
+  };
 
-  const cases: CitationLookup[] = [
-    lookupFor(work()),
-    { ...lookupFor(work()), verdict: { support: "not-in-extract" }, paperDoes: { says: "It measures loss.", quote: "We study empirical scaling laws" } },
-    { state: "no-extract", host: "arxiv.org", searches: 1, model: "anthropic/claude-sonnet-5", at: "2026-09-29T10:00:00.000Z", contextHash: "c", evidenceHash: "e" },
-    { state: "not-identified", host: "arxiv.org", searches: null, model: "anthropic/claude-sonnet-5", at: "2026-09-29T10:00:00.000Z", contextHash: "c", evidenceHash: "e" },
-  ];
-  it.each(cases.map((l) => [l.state, l] as const))("round-trips a %s lookup", (_state, lookup) => {
-    const row = { ...stamp, searches: lookup.searches, ...lookupColumns(lookup) };
-    expect(lookupFromRow(row)).toEqual(lookup);
+  it("reads a kept verdict and its provenance", () => {
+    expect(lookupFromRow(assessed)).toEqual({
+      state: "assessed", excerptWords: 40, verdict: { support: "supports", quote: SUPPORT_QUOTE },
+      host: stamp.host, searches: 1, model: stamp.model, at: stamp.foundAt.toISOString(),
+      contextHash: "ctx", evidenceHash: "evi",
+    });
   });
 
-  it("reads a find made before lookups as none, and clears every column when a find has none", () => {
-    const empty = lookupColumns(undefined);
-    expect(Object.values(empty).every((v) => v === null)).toBe(true);
+  it("reads not-in-extract with an independently kept paperDoes", () => {
+    expect(lookupFromRow({
+      ...assessed, lookupSupport: "not-in-extract", lookupSupportQuote: null,
+      lookupPaperDoes: "It measures loss.", lookupPaperDoesQuote: "We study empirical scaling laws",
+    })).toMatchObject({
+      verdict: { support: "not-in-extract" },
+      paperDoes: { says: "It measures loss.", quote: "We study empirical scaling laws" },
+    });
+  });
+
+  it.each(["no-extract", "not-identified", "unreadable"] as const)("reads a %s lookup", (state) => {
+    expect(lookupFromRow({ ...stamp, ...empty, lookupState: state, lookupContextHash: "c", lookupEvidenceHash: "e", searches: null }))
+      .toEqual({ state, host: stamp.host, searches: null, model: stamp.model, at: stamp.foundAt.toISOString(), contextHash: "c", evidenceHash: "e" });
+  });
+
+  it("reads a find made before lookups as none", () => {
     expect(lookupFromRow({ ...stamp, ...empty })).toBeUndefined();
+  });
+
+  it.each([
+    { lookupContextHash: null }, { lookupEvidenceHash: null }, { lookupState: "broken" },
+    { lookupSupport: null }, { lookupSupportQuote: null }, { lookupExcerptWords: null },
+  ])("drops an incomplete reading: %j", (missing) => {
+    expect(lookupFromRow({ ...assessed, ...missing })).toBeUndefined();
   });
 });

@@ -1867,13 +1867,11 @@ export interface RefereeHiddenCheckStore {
  * reporting success. A row per term cannot do that.
  */
 /**
- * Where Bibliography's *Find it* keeps a page it found — one row per
- * `(article, entry id)`, the glossary lookups' shape and for their reason.
- * Only a kept find is saved; the read half is `loadBibliography`, which attaches
- * each row to its entry. src/citation-find.ts, src/store/pg-citation-finds.ts.
+ * Pages Bibliography's retired *Look it up* kept, read by chat and attached to
+ * the list by `loadBibliography`. Nothing writes new finds (plan 261227e).
+ * src/store/pg-citation-finds.ts.
  */
 export interface CitationFindStore {
-  save(slug: string, entryId: string, find: CitationFind): Promise<void>;
   /**
    * One stored find, or `null` — for chat's `read_cited_work`, which needs the URL
    * of the page a current *Look it up* read (the row carries its host, not its URL).

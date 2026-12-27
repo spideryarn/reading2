@@ -468,6 +468,24 @@ async function drawVisitor(citations: PublicBibliography, order: CiteOrder = "pr
   );
 }
 
+it("tolerates an old tab's investigation attachment and uses the list's own scores", async () => {
+  const oldRow = {
+    ...PASSING,
+    investigation: {
+      answer: "A LEGACY KEPT ANSWER",
+      influence: { value: 1 },
+      paper: { state: "read", words: 100, host: "old.example", readAt: "2026-10-01" },
+    },
+  };
+  await draw(owner({ bibliography: artefact([oldRow]) }), 0);
+  expect(host.querySelector(".cite-item")).not.toBeNull();
+  expect(host.textContent).not.toContain("LEGACY KEPT ANSWER");
+  expect(host.textContent).not.toContain("old.example");
+  expect(host.querySelector(".cite-inv")).toBeNull();
+  expect(priorityOf(oldRow)).toBeCloseTo(0.2);
+  expect(scoresOf(oldRow).find((s) => s.key === "influence")?.value).toBe(0.2);
+});
+
 /**
  * What the band's (i) says, opened and closed again — `""` when the band has
  * no (i), which is a list still loading or one with nothing in it.

@@ -911,7 +911,7 @@ no card section.
 
 ## Look it up on the web
 
-**Nothing in the app looks a cited work up any more; what earlier presses found is still drawn.**
+**Nothing makes a new quick check; what earlier presses found is still drawn.**
 *Find it* (2026-09-11), then *Look it up* (2026-09-29), was a button on a row. From 2026-09-30 it
 was the first step of *Dig deeper*'s one press
 ([260930d](../plans/260930d-citations-one-button-look-it-up-and-investigate-merged.md)), and it went
@@ -992,7 +992,8 @@ answers drawn on their rows, went later. How it worked is in its plans:
 **What stayed, and why:**
 
 - **The table, `citation_investigations`**, because the answers in it are readers'. No page shows
-  them and nothing writes a new one, but every export and an article's transfer carry them. Dropping
+  them and nothing writes a new one, but the article export and bundle carry them. A transfer still
+  clears them as the old owner's reader state ([admin.md](admin.md#adminarticles-moving-an-article-to-another-account)). Dropping
   it is a separate decision, and takes the `citation-investigate` rate bucket with it
   ([`schema.ts`](../../src/db/schema.ts)).
 - **The ledger's names**: `ai_calls` rows say `citation-investigate`, `citation-paper-passages` and

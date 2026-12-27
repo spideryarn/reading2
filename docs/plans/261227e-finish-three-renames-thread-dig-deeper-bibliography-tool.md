@@ -192,3 +192,6 @@ and Structure's list, owner and visitor.
   went, and the exports read the table directly, so the row codec went whole. The survivors are
   `cited-work-context.ts` and `cited-work-influence.ts`. `citation_finds` now has no writer in the app; its kept
   quick checks are still shown.
+- **Part 2 reviewed** ([answer](261227e-part-2-code-review-sol.md), [audit](261227e-part-2-independent-review.md)):
+  *land after fixes*. The `citation_finds` writer, which only tests called, went too. A transfer clears
+  `citation_investigations` rather than moving it, as it does all reader state; the docs had said the opposite.

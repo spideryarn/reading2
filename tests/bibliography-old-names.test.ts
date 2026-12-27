@@ -101,12 +101,14 @@ describe("Bibliography's paths", () => {
     expect(stores.loadBibliography).not.toHaveBeenCalled();
   });
 
-  /* Dig deeper's route, gone with its whole server half (plan 261227e). The
-     path is well formed and the work is on the list, so this 404 is the
-     route's absence and not a refusal from inside it. */
+  /* Dig deeper's route, gone with its whole server half (plan 261227e). It
+     returns a JSON failure that an old tab's `readJson` can still consume. */
   it("no longer answers Dig deeper's POST", async () => {
     const res = await call("POST", `/api/bibliography/${SLUG}/${WORK}/investigate`, false);
     expect(res.status).toBe(404);
+    expect(JSON.parse(res.body)).toEqual({
+      error: `No API route for POST /api/bibliography/${SLUG}/${WORK}/investigate`,
+    });
     expect(stores.loadBibliography).not.toHaveBeenCalled();
   });
 });
