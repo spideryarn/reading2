@@ -841,6 +841,14 @@ export interface ShelfStore {
   articlesOpenedBefore(slug: string): Promise<number>;
 
   /**
+   * **Whether this reader has opened any article of theirs but this one** —
+   * the "New here?" line's question (plan 261227d). Archived ones count, which
+   * is why it is not the measure above: a reader who archives each article
+   * when they finish it is not new every time.
+   */
+  hasOpenedAnother(slug: string): Promise<boolean>;
+
+  /**
    * **Destroy this article, for good.** The one irreversible act a reader can
    * perform on their own data.
    *

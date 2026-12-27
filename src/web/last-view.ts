@@ -57,25 +57,21 @@
  * Getting that backwards would break sharing, which is half of what the URL
  * state is for (docs/project/public-shelf.md, docs/project/links.md).
  *
- * ## And an article never opened here arrives at a default
+ * ## An article never opened before is the article, alone
  *
- * Since 2026-10-05, for a signed-in reader: a bare address with **no key at
- * all** for the slug opens in a band where one fits beside the prose — the
- * guide since 2026-10-07, Summary before that. (Marginalia's notes came too
- * where those fit, from 2026-10-05 to 2026-10-11.) It is the same decision with one more case, and the same rule: the
- * link always wins. So that "no key" means *never opened by this reader in this browser*, an
- * empty view is now stored as `""` rather than removed, and a storage that
- * cannot be read or written means no default rather than one on every visit.
- * A visit on a window too narrow for a band writes the key like any other and
- * so uses the first open up; a visit signed out writes nobody's key, and uses
- * up nobody's but its own. § The first-open default, below. A bare metadata visit does not claim that first article open.
+ * Since 2026-12-27 (spya-z0yatm). From 2026-10-05 a first open arrived at a
+ * default put on the address, last of all the guide; now a new reader gets one
+ * line that offers it instead (NewHereLine.tsx, plan 261227d), and this file
+ * puts nothing on an address that was not already the reader's. An empty view
+ * is still stored as `""` rather than removed: no key means *never opened by
+ * this reader in this browser*, which is when the server is asked, below.
  *
  * ## And a browser with no memory asks the server
  *
  * Since 2026-10-29 the owner's paragraph is also kept on the server, beside
  * reading time, and a browser with **no key** for the article waits for the
- * owner's article read to say where they were on any other device, before
- * calling it a first open. § The server's place, below. A browser with a key
+ * owner's article read to say where they were on any other device.
+ * § The server's place, below. A browser with a key
  * trusts its own copy, as before.
  *
  * The reasoning, the deferred pieces and the questions nobody was there to
@@ -87,12 +83,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { type ArticleView, liftedLegacySearch, onAddressChange, parseRoute } from "./router.js";
 import type { BlockId, SavedPlace } from "../types.js";
 import { type BandMode, isMarginaliaModeWord, modeFromParam } from "../modes.js";
-import { bandCoversProse } from "./layout.js";
 import { storageReader } from "./lib/storage-reader.js";
-import { usableWidth } from "./reader/measure.js";
-import { peekAskPurpose } from "./ask-purpose.js";
 import { viewAsNonce } from "./lib/view-as.js";
-import { firstOpenHeld, GUIDE_FIRST_OPEN, holdFirstOpen, releaseWhenDecided } from "./first-open-purpose.js";
 
 /**
  * The parameters worth putting back. Most only draw a view on arrival;
@@ -210,7 +202,7 @@ export const NEVER_REMEMBERED = [
      Nothing reads it now: an old `/read/x?remember=quiz` opens Learn at Recall,
      and a browser still holding the pair has it dropped on the way out. Listed
      for `deep`'s reason: left out of both lists, that old link reads as a bare
-     address, and the stored view (or the first-open default) is put over a
+     address, and the stored view is put over a
      link somebody had just opened. GPT Sol's plan review of 261006a, PR-2. */
   "remember",
   /* **Debate's sub-mode key until 2026-10-09**, when Debate became Peer
@@ -558,11 +550,11 @@ const browserStorage: StorageSource = () => window.localStorage;
  * **What the storage said about one article — three answers, not two.**
  *
  * `none` and `failed` were both `null` until 2026-10-05, and nothing cared: a
- * restore does nothing for either. The first-open default does care. With
- * storage blocked every open would look like a first one, and the default
- * would be put back over a reader's choice of Plain on every visit (GPT Sol,
- * plan 261005a, F1). A discriminated union so the compiler makes each caller
- * say which it means.
+ * restore does nothing for either. Asking the server does care: with storage
+ * blocked every open would look like a first one here, and the reader would be
+ * taken back to the server's place on every visit (after GPT Sol, plan
+ * 261005a, F1). A discriminated union so the compiler makes each caller say
+ * which it means.
  */
 export type StoredView =
   /** A key is there. `search` may be `""`: opened before, and left in Plain at the top. */
@@ -583,9 +575,7 @@ export type StoredView =
  * **A legacy key is adopted once, by the first signed-in reader with no entry
  * of their own, and then removed.** Dropping the old keys instead would be less
  * code and would cost every reader their place in every article on the day of
- * the deploy, and more than that: no key is how `claimFirstOpen` knows a first
- * open, so each article they had ever opened would reopen at the first-open
- * default. Adoption keeps both for the ordinary browser one reader uses. Where
+ * the deploy. Adoption keeps it for the ordinary browser one reader uses. Where
  * two share one, the first to open a slug afterwards inherits whatever was
  * last written there, once: the old behaviour one last time.
  *
@@ -631,8 +621,8 @@ export function readLastView(
  * *is* their last view: a stale `?at=` left behind would send them back down
  * the page next time in spite of what they just did. Until 2026-10-05 the key
  * was removed instead, which said the same thing to a restore and the wrong
- * thing to the first-open default below — no key has to mean *never opened
- * here*, or going back to Plain would earn the default again on the next open.
+ * thing to `askServer` below — no key has to mean *never opened here*, or a
+ * reader who went back to the top would be put where another device left off.
  * `restoredHref` treats `""` as nothing to restore, so restores are unchanged.
  *
  * One key per reader and slug, and no index and no pruning — deliberately. An entry is a
@@ -657,89 +647,6 @@ export function writeLastView(
 }
 
 /**
- * ## The first-open default
- *
- * Greg, 2026-10-04 (spya-ax5tmm):
- *
- * > When I open an article for the first time, default to Summary/Briefer in left-hand (if there's
- * > room) and (if there's even more room) Marginalia mode in right-hand
- *
- * And Greg, 2026-10-07, on whether the guide should replace Summary as that
- * band (q-kgrhm4): *"yes. but perhaps with a fixed starting message?"* — so
- * the band is the guide, whose greeting is ours and free (GuideGreeting.tsx),
- * plan docs/plans/261007p-the-guide-acts-without-a-press-and-opens-every-new-article.md.
- *
- * One more case in the same decision: a bare address **and no key for this
- * slug** arrives at a default instead of at the article alone. Three pure
- * functions, one per question, and the effect in `useLastView` that asks them.
- * docs/plans/261005a-no-home-icon-beside-the-logo-and-a-first-open-default-of-summary-and-marginalia.md.
- *
- * **"First open" means this reader's first open anywhere**, since 2026-10-29:
- * no key here, and the server has no place either (§ The server's place). Until
- * then it meant this browser, and an article half read on another device was
- * greeted here as new (postmortem 261029a). Since the
- * save in `useLastView` writes the key on every open, a visit on a window too
- * narrow for a band counts as having opened it — the default is not held over
- * for a wider window. **A signed-out visit no longer counts against the reader
- * who then signs in** (2026-10-06): it is recorded for nobody, and the reader's
- * own first open is still to come.
- *
- * **The add page's mark holds it** (since 2026-10-07, plan 261007j F4): while
- * the mark names this slug, the arrival is applied without waiting for the
- * settings store, and the owner's purpose read decides only whether the
- * "Why are you reading this?" modal shows — never where a band already shows
- * the guide's box. first-open-purpose.ts is that one decision.
- */
-
-/**
- * **What the default is, for a window this wide** — `""` for the article alone.
- *
- * Asked of the function the reading view itself uses, so the default can
- * never name a band the layout would then decline to draw: `bandCoversProse`
- * (a band would lie over the prose — below 700px with the rail). The width is
- * its; the tests sit either side of it.
- *
- * **No Marginalia since 2026-10-11.** It added `&margin=1` from 900px from
- * 2026-10-05, until Greg took it back (spya-mw08mv):
- *
- * > Actually I think the UI complexity is overwhelming for new users so let's
- * > not open Marginalia mode by default.
- *
- * So a first open no longer spends on the column's relation words either.
- * docs/plans/261011o-marginalia-off-the-first-open-and-notes-of-its-own.md.
- *
- * `?mode=chat&guide=1` starts nothing on arrival: Chat turns `guide=1` into
- * the stored guide or an empty one, and the guide's greeting is drawn, not
- * asked for (GuideGreeting.tsx), so the reader's first message is its first
- * model call.
- */
-export function firstOpenSearch(windowWidth: number): string {
-  return bandCoversProse(windowWidth) ? "" : GUIDE_FIRST_OPEN;
-}
-
-/**
- * **Is this a first open — and is that now on record?** True only when the
- * address says nothing, the storage was read cleanly and held no key, *and*
- * the marker (an empty view) was then written. The write comes before the
- * default rather than after it because a default that cannot be recorded
- * cannot be once-only: where the storage refuses, the address is left alone.
- *
- * Not pure — it writes — but the storage is handed in, so each of its four
- * ways of saying no can be watched.
- */
-export function claimFirstOpen(
-  slug: string,
-  readerId: string | null,
-  search: string,
-  stored: StoredView,
-  storage: StorageSource = browserStorage,
-): boolean {
-  if (stored.kind !== "none") return false;
-  if (hasArticleState(search)) return false;
-  return writeLastView(slug, readerId, "", storage);
-}
-
-/**
  * **The query string with every article parameter taken off it**: what is
  * left is whatever was not ours (`?key=`, a `?utm_source=`), as text, in order.
  *
@@ -749,35 +656,6 @@ export function claimFirstOpen(
 export function withoutArticleState(search: string): string {
   const kept = pairs(search).filter((p) => !ARTICLE_PARAMS.includes(pairKey(p)));
   return kept.length > 0 ? `?${kept.join("&")}` : "";
-}
-
-/**
- * **The address a claimed first open arrives at, or `null` to leave it.**
- * Asked after the claim — so everything that could have changed in that
- * moment is asked again here:
- *
- * - a signed-out reader gets none. A stranger's first sight of a shared
- *   article is the article; whether it should be a summary is not decided;
- * - `firstOpen` is `""` where the window has no room;
- * - the address must still say nothing. A reader who has scrolled or pressed
- *   a mode in the meantime has state on it, and the link always wins;
- * - and it must still name this article's reading view — not the metadata
- *   page, and not wherever a navigation has just gone.
- *
- * Appended to the incoming query string, as `restoredHref` does.
- */
-export function firstOpenHref(
-  slug: string,
-  pathname: string,
-  search: string,
-  reader: { signedIn: boolean },
-  firstOpen: string,
-): string | null {
-  if (!reader.signedIn || firstOpen === "") return null;
-  if (hasArticleState(search)) return null;
-  const route = parseRoute(pathname);
-  if (route.kind !== "read" || route.slug !== slug || route.view !== "article") return null;
-  return `${pathname}?${[...pairs(search), ...pairs(firstOpen)].join("&")}`;
 }
 
 /**
@@ -798,16 +676,11 @@ export function firstOpenHref(
  * `SavedPlace`). `useArticleAccess` hands it over with `settleSavedPlace`
  * before it draws the answer, so a paragraph is on the address before the
  * reading view first measures it, as a restore is. Every other answer — a
- * visitor's read, a failure, an unread paper — settles as `null`, which is
- * today's first open. Until it settles, the save effect writes nothing, so a
+ * visitor's read, a failure, an unread paper — settles as `null`, and the
+ * address is left alone. Until it settles, the save effect writes nothing, so a
  * reload in that moment asks again rather than finding a `""` marker.
  *
- * **The add page's marked first open does not wait**: an article that page has
- * just made has no place anywhere, and first-open-purpose.ts is that arrival's
- * one coordinator.
- *
- * **Module state, one article per tab**, for first-open-purpose.ts's reason:
- * the two halves are either side of the auth branches. The answer is kept,
+ * **Module state, one article per tab**, because the two halves are either side of the auth branches. The answer is kept,
  * by slug and reader, because it can come first: an arrival on Metadata that
  * steps into the reading view has had its read already (GPT Sol's build
  * review, F1). A new slug drops it.
@@ -869,7 +742,7 @@ export function savedPlaceHref(slug: string, pathname: string, search: string, p
  * `?note=` or `?thread=` A had open. B did not open that link. So **the change
  * is an arrival for B at a bare address**: the article's parameters are taken
  * off (`withoutArticleState`), and then the ordinary decision runs as B, which
- * puts B's own stored view back or claims B's first open. The alternative,
+ * puts B's own stored view back, or leaves the article alone. The alternative,
  * leaving the address alone, shows B where A was and then saves it under B's
  * key as if B had chosen it. Everything below the gate is being fetched again
  * for B at the same moment, so nothing B was looking at is lost.
@@ -881,18 +754,13 @@ export function savedPlaceHref(slug: string, pathname: string, search: string, p
  */
 export function useLastView(slug: string | null, view: ArticleView, readerId: string | null): void {
   /* **Nothing remembered or put back in a tab viewing as another reader**
-     (plan 261019n § Part 3, Client 3): no saved place to restore, and no first
-     open to claim, which would offer the subject's purpose prompt to the
-     administrator. As if no article were open. Constant for the page's life,
+     (plan 261019n § Part 3, Client 3). As if no article were open. Constant for the page's life,
      so the hooks below run the same every render. */
   if (viewAsNonce() !== null) slug = null;
   /* One decision per slug/view/reader arrival, including StrictMode replay. A
-     view change can claim a first article open after metadata, but only a new
-     slug or a new reader restores a saved view. */
+     view change can ask the server on stepping in from metadata, but only a
+     new slug or a new reader restores a saved view. */
   const arrivedFor = useRef<{ slug: string | null; view: ArticleView; readerId: string | null } | null>(null);
-  /* The slug and reader whose first open has been claimed and whose default
-     is still to be applied — see the second effect. */
-  const firstOpenFor = useRef<{ slug: string; readerId: string | null } | null>(null);
   /* The arrival still waiting for the server's place (§ The server's place):
      the save effect writes nothing for it until it is decided. */
   const waitingFor = useRef<{ slug: string; readerId: string | null } | null>(null);
@@ -905,39 +773,16 @@ export function useLastView(slug: string | null, view: ArticleView, readerId: st
     awaiting = null;
     waitingFor.current = null;
     if (serverAnswer !== null && serverAnswer.slug !== slug) serverAnswer = null;
-    if (slug === null) {
-      firstOpenFor.current = null;
-      holdFirstOpen(null);
-      return;
-    }
+    if (slug === null) return;
     /* § A change of reader, above. Only while the address still names this
        article: one that has moved on is somewhere somebody chose to go. */
     const route = parseRoute(location.pathname);
     const leftBehind = newReader && before.slug === slug && route.kind === "read" && route.slug === slug;
     const search = leftBehind ? withoutArticleState(location.search) : location.search;
     const stored = readLastView(slug, readerId);
-    /* **No key here: ask the server first** (§ The server's place), unless
-       the add page has just made the article. */
-    const askServer =
-      view === "article" && readerId !== null && stored.kind === "none" && !hasArticleState(search) && !peekAskPurpose(slug);
-    /* The same one read answers both questions: something to put back, or a
-       first open. They cannot both be yes — one needs a key and the other
-       needs there to be none. */
-    firstOpenFor.current =
-      view === "article" && !askServer && claimFirstOpen(slug, readerId, search, stored) ? { slug, readerId } : null;
-    /* **The add page's mark holds this arrival's decision**, so it can apply
-       the guide immediately and let the purpose read decide only the modal
-       (first-open-purpose.ts, plan 261007p). Measured here, at the claim, so
-       `PurposePrompt` can know whether a band fits before the settings store
-       has answered. Every arrival holds afresh or drops the hold. */
-    holdFirstOpen(
-      firstOpenFor.current !== null && peekAskPurpose(slug)
-        ? { slug, readerId, ordinary: firstOpenSearch(usableWidth()) }
-        : null,
-    );
-    /* A view change keeps the old restoration rule: only a new slug (or a new
-       reader) restores. But metadata must not claim the reading view's first
-       arrival. */
+    /* **No key here: ask the server first** (§ The server's place). */
+    const askServer = view === "article" && readerId !== null && stored.kind === "none" && !hasArticleState(search);
+    /* Only a new slug (or a new reader) restores; a view change does not. */
     const restored = restore
       ? restoredHref(location.pathname, search, stored.kind === "stored" ? stored.search : null)
       : null;
@@ -967,52 +812,11 @@ export function useLastView(slug: string | null, view: ArticleView, readerId: st
       if (here.kind !== "none") return;
       const placed = savedPlaceHref(slug, location.pathname, location.search, place);
       if (placed !== null) history.replaceState(history.state, "", placed);
-      /* Opened before, somewhere — or the address has said something since:
-         not a first open. What is on the address now is this reader's view. */
-      if (place !== null || hasArticleState(location.search)) {
-        writeLastView(slug, readerId, rememberableSearch(location.search));
-        return;
-      }
-      /* Never opened anywhere: today's first open, measured now. */
-      if (!claimFirstOpen(slug, readerId, location.search, here)) return;
-      const first = firstOpenHref(slug, location.pathname, location.search, { signedIn: true }, firstOpenSearch(usableWidth()));
-      if (first !== null) history.replaceState(history.state, "", first);
+      /* What is on the address now is this reader's view, and it is opened. */
+      writeLastView(slug, readerId, rememberableSearch(location.search));
     };
     if (serverAnswer?.slug === slug && serverAnswer.readerId === readerId) decide(serverAnswer.place);
     else awaiting = { slug, readerId, decide };
-  }, [slug, view, readerId]);
-
-  /* **The first-open default.** Applied as soon as it is claimed, on both
-     paths; neither waits on the settings store. Until 2026-10-08 the ordinary
-     (unmarked) path waited for that store's `loaded`, because it took
-     `signedIn` from there — so a settings read that failed, or served an
-     offline copy, left the arrival in Plain for good (CR3 of
-     docs/plans/261007p-code-review-sol.md). Nothing about the default depends
-     on the switch since 2026-10-05 (plan 261005d), and `App` hands this hook a
-     null slug until the session is known, so `readerId` already answers
-     signed-in status.
-
-     **A marked first open** registers its release with the add page's
-     coordinator instead (first-open-purpose.ts, plan 261007p), which applies
-     it without waiting for the purpose outcome.
-
-     **Measured here, once**, with the reader's own two measurements
-     (reader/measure.ts): a resize afterwards moves the layout and never
-     reapplies this. The reader id is also what keeps a default claimed for
-     one reader from being applied for the next. Declared after the claim so
-     it sees this render's claim. */
-  useLayoutEffect(() => {
-    const claimed = firstOpenFor.current;
-    if (slug === null || view !== "article" || claimed?.slug !== slug || claimed.readerId !== readerId) return;
-    firstOpenFor.current = null;
-    const apply = (firstOpen: string) => {
-      const href = firstOpenHref(slug, location.pathname, location.search, { signedIn: readerId !== null }, firstOpen);
-      if (href !== null) history.replaceState(history.state, "", href);
-    };
-    /* `firstOpenHref` still checks that the address names this arrival and
-       carries no explicit article state. */
-    if (firstOpenHeld(slug, readerId)) releaseWhenDecided(slug, readerId, apply);
-    else apply(firstOpenSearch(usableWidth()));
   }, [slug, view, readerId]);
 
   useEffect(() => {

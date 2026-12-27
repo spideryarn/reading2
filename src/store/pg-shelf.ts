@@ -497,6 +497,16 @@ const rawPgShelfStore: ShelfStore = {
     return n;
   },
 
+  async hasOpenedAnother(slug: string): Promise<boolean> {
+    requireSlug(slug);
+    const found = await db()
+      .select({ id: articles.id })
+      .from(articles)
+      .where(and(ownedByReader(), gt(articles.opens, 0), ne(articles.slug, slug)))
+      .limit(1);
+    return found.length > 0;
+  },
+
   /**
    * **One statement, and the cascade does the rest.** See `ShelfStore.destroy`
    * for what the three answers mean; this is why it is shaped the way it is.

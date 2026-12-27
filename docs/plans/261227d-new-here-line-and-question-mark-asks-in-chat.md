@@ -16,8 +16,8 @@ reading view. They follow
 
 ## Stage 1. The line
 
-Every first open shows the article alone, at every width. A new reader also gets one line above the
-title: **"New here? See what you can do with this article"**, and a cross. The words are the button:
+Every first open shows the article alone, at every width. A new reader also gets one line under the
+title, where the reading view's other notices go: **"New here? See what you can do with this article"**, and a cross. The words are the button:
 they open the guide through the door the command bar uses (`openTheGuide`).
 
 **Who is new.** The owner of the article, who has opened none of their *other* articles.

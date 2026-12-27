@@ -21,7 +21,7 @@ filed from `?at=spya-baq5n8&mode=explanations` (23:26), `?at=spya-fu9t2e&margin=
 a3d0f98e, so no deploy in between. **This one was filed from exactly `?mode=chat&guide=1`.**
 
 That string is the first-open default (`GUIDE_FIRST_OPEN`,
-[`first-open-purpose.ts`](../../src/web/first-open-purpose.ts)), which
+`first-open-purpose.ts` (deleted by [261227d](261227d-new-here-line-and-question-mark-asks-in-chat.md))), which
 [`last-view.ts`](../../src/web/last-view.ts) § `claimFirstOpen` appends to a bare address only when
 the browser holds **no key** for this reader and article. A key holding `""` would have opened plain
 at the top; a key holding a place would have restored it.

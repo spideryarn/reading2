@@ -76,21 +76,21 @@ function NoArticle() {
 const render = (node: React.ReactNode) => act(() => root.render(node));
 
 describe("a browser with no key for the article", () => {
-  it("arrives at the paragraph the server has from another device, not at the guide", () => {
+  it("arrives at the paragraph the server has from another device", () => {
     render(<Page answer={{ block: MIDWAY }} />);
     expect(location.search).toBe(`?at=${MIDWAY}`);
     expect(held.get(KEY)).toBe(`?at=${MIDWAY}`);
   });
 
-  it("opens plain at the top for an article opened before at the top, and is not a first open", () => {
+  it("opens plain at the top for an article opened before at the top", () => {
     render(<Page answer={{ block: null }} />);
     expect(location.search).toBe("");
     expect(held.get(KEY)).toBe("");
   });
 
-  it("gets the first open when the server has never seen it opened either", () => {
+  it("opens the article alone when the server has never seen it opened either", () => {
     render(<Page answer={null} />);
-    expect(location.search).toBe("?mode=chat&guide=1");
+    expect(location.search).toBe("");
     expect(held.get(KEY)).toBe("");
   });
 

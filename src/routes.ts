@@ -12283,8 +12283,14 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
       /* **And where the owner last was in it, on any device** (plan 261029f):
          here rather than on reading time's GET, which runs only once the
          reading view has mounted, too late to choose where it opens. */
-      const [article, readingPlace] = await Promise.all([loadArticle(slug), readingTimeStore.readPlace(slug)]);
-      send(res, 200, { ...article, readingPlace });
+      /* `firstArticle` is whether to draw the "New here?" line
+         (src/web/NewHereLine.tsx; plan 261227d). */
+      const [article, readingPlace, openedAnother] = await Promise.all([
+        loadArticle(slug),
+        readingTimeStore.readPlace(slug),
+        shelfStore.hasOpenedAnother(slug),
+      ]);
+      send(res, 200, { ...article, readingPlace, firstArticle: !openedAnother });
     },
   },
 

@@ -1518,9 +1518,9 @@ from the pinned row above the list. What makes it a guide rather than a chat:
 - **Three doors**: the pinned row; the command bar's *Ask the guide: "…"* when the fast pick
   answers that no row fits
   ([reading-view-overview.md § The command bar](reading-view-overview.md#the-command-bar)); and
-  **every first open of an article, where a band fits** (since 2026-10-07, in Summary's place —
-  [url-state.md](url-state.md#an-article-never-opened-here-arrives-at-a-default)), which also
-  stands in for the add page's "Why are you reading this?" modal (`src/web/first-open-purpose.ts`).
+  **the *New here?* line** on a new reader's first article (since 2026-12-27 —
+  [url-state.md](url-state.md#an-article-never-opened-before-opens-alone-with-one-line-for-a-new-reader)).
+  From 2026-10-07 until then the guide opened by itself on every first open where a band fits.
 
 Its cost is reported as `chat` (`jobFor`), on purpose for now. The evals are
 [261007a](../investigations/261007a-the-guide-prompt-first-measurement.md) and

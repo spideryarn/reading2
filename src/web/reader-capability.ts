@@ -39,6 +39,7 @@ import type { QuotesRead } from "./useQuotes.js";
 import type { BibliographyRead } from "./useBibliography.js";
 import type { QuizRead } from "./useQuiz.js";
 import type { ChatAnchorsApi } from "./useChatAnchors.js";
+import type { NewHere } from "./NewHereLine.js";
 import type { ClientComment, CommentsApi } from "./useComments.js";
 import type { UseArc } from "./useArc.js";
 import type { ReadingTime } from "./useReadingTime.js";
@@ -51,6 +52,8 @@ export type ReaderCapability =
       comments: CommentsApi;
       /** Which conversations are anchored where. `useChatAnchors`. */
       chatAnchors: ChatAnchorsApi;
+      /** The "New here?" line, on a reader's first article. `useNewHere`. */
+      newHere: NewHere;
       /** The opening glossary read, shared with the band. `useGlossaryRead`. */
       glossary: GlossaryRead;
       /**

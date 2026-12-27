@@ -288,9 +288,9 @@ the interface model.
   reason for reading, roughly how many other articles they have opened, and our words for every
   mode, and it proposes **buttons** — open a mode, quick search, and chat's others — that the
   reader presses. The bar reaches it as a second door: when the fast pick answers that no row fits,
-  a row *Ask the guide: "…"* sends the sentence there. It is where every first open of an article
-  lands where a band fits (since 2026-10-07), and stands in there for the "Why are you reading
-  this?" modal. [chat-tools.md § The guide](chat-tools.md#the-guide).
+  a row *Ask the guide: "…"* sends the sentence there. A new reader is offered it in one line
+  on their first article (since 2026-12-27; before that every first open landed there where a band
+  fits). [chat-tools.md § The guide](chat-tools.md#the-guide).
   Unlike the pick, **the guide sees the article**, so it holds the line at the reader's press: nothing
   it proposes runs without the reader. From 2026-10-07 it could *move* the reader itself, one jump
   or one mode that makes and writes nothing per answer

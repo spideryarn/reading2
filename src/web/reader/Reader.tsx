@@ -262,6 +262,7 @@ import { markedModes, visitorGap } from "../visitor.js";
 import { SharedNotice, ViewOnlyChip, VisitorBand } from "../PublicChrome.js";
 import { originalOf, webSource } from "../SourceLink.js";
 import { SmallScreenHint } from "../SmallScreenHint.js";
+import { NewHereLine } from "../NewHereLine.js";
 import { useRenderCount } from "../perf.js";
 import { makeBlockBookmarker } from "../block-bookmark.js";
 import { FEEDBACK_BLOCK_IDS, setFeedbackArticleContext } from "../feedback-context.js";
@@ -1245,9 +1246,10 @@ export function Reader({
     [slug, showBand],
   );
   /* The bar's *Guide* row (plan 261009i): `?guide=1` with Chat's band, the
-     same door the first open uses (params.ts § `guideParam`), which Chat turns
+     same door the "New here?" line uses (params.ts § `guideParam`), which Chat turns
      into the stored guide or a new one once its list has answered. Sends
      nothing, so it spends nothing. */
+  const [beganNewHere] = useState(() => owner?.newHere != null);
   const [, setGuideParam] = useQueryState("guide", guideParam);
   const openTheGuide = useCallback(() => {
     void setGuideParam(true);
@@ -5212,7 +5214,14 @@ export function Reader({
           Asking layout.ts is also what keeps it live without a listener of its
           own: `useWindowWidth` above re-measures on `resize` and
           `orientationchange`, and this recomputes with it. SmallScreenHint.tsx. */}
-      <SmallScreenHint bandCovers={bandCoversProse(windowWidth, showSpine)} />
+      {/* **The "New here?" line has this place instead**, for the whole of a
+          visit that began with it: a new reader on a phone gets one notice,
+          not a second the moment they put the first away (plan 261227d). */}
+      {owner?.newHere ? (
+        <NewHereLine onOpen={openTheGuide} onDone={owner.newHere.done} />
+      ) : beganNewHere ? null : (
+        <SmallScreenHint bandCovers={bandCoversProse(windowWidth, showSpine)} />
+      )}
       {/* **What is left of this bar after 2026-09-05**, and the list of what
           went is the point — Greg: *"The top bars are really crowded and
           confusing … They're all unnecessary and confusing."* Gone: the `Spine`

@@ -477,6 +477,23 @@
   color: var(--ink-faint);
   cursor: pointer;
 }
+/* The "New here?" line (NewHereLine.tsx): the same strip, one line, its words
+   the button. Pulled out to the strip's own edges, so a finger has the whole
+   height of it. */
+.new-here { align-items: center; padding: 0.25rem 0.375rem 0.25rem 0; }
+.new-here-open {
+  flex: 1;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.new-here-open span { color: var(--highlight-text); text-decoration: underline; text-underline-offset: 0.2em; }
+.new-here-open:hover { color: var(--ink); }
 .small-screen-hint-close:hover { color: var(--highlight-text); border-color: var(--highlight); }
 
 .dock-btn {

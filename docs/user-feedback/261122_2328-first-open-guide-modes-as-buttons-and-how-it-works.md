@@ -27,9 +27,15 @@ What he asked for, and what there is:
   [261224a](../investigations/261224a-naive-readers-shown-the-opening-guide.md). *Just read it* came
   out of the last round and has not itself been shown to one.
 
-**Not covered.** Below 700px a first open still shows the article alone, so a new reader on a phone
-does not meet the guide. That is a choice for Greg: [q-twxy86](questions/q-twxy86.md). A reload before anything is sent
-still gives a blank chat, as before.
+**Not covered then, and settled on 2026-12-27.** Below 700px a first open showed the article alone,
+so a new reader on a phone did not meet the guide. Greg's answer to
+[q-twxy86](questions/q-twxy86.md) (`spya-z0yatm`): *"B And actually that idea of just the small line
+at the top for people who are new might even be better (and less confusing/intrusive) on the
+desktop/larger screens as well."* So the guide no longer opens by itself at any width. A reader on
+their first article gets one line under the title, *New here? See what you can do with this
+article*, which opens it
+([261227d](../plans/261227d-new-here-line-and-question-mark-asks-in-chat.md)). A reload before
+anything is sent still gives a blank chat, as before.
 
 Tests: `tests/guide-modes.test.tsx`, and additions to `guide-in-chat-band`, `chat-draft` and
 `eager-client-graph`. Two GPT Sol reviews (plan, code), beside the plan. Checked in Chromium at 1440,

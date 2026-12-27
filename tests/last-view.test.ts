@@ -23,9 +23,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   ARTICLE_PARAMS,
-  claimFirstOpen,
-  firstOpenHref,
-  firstOpenSearch,
   hasArticleState,
   lastViewKey,
   legacyLastViewKey,
@@ -418,17 +415,12 @@ describe("restoredHref", () => {
 });
 
 /**
- * **The first-open default** — Greg, 2026-10-04 (spya-ax5tmm):
- *
- * > When I open an article for the first time, default to Summary/Briefer in left-hand (if there's
- * > room) and (if there's even more room) Marginalia mode in right-hand
- *
- * docs/plans/261005a-no-home-icon-beside-the-logo-and-a-first-open-default-of-summary-and-marginalia.md.
- * The storage is a hand-made one handed in, because this file runs in node and
- * the two failures that matter — a read that throws, a write that throws — are
- * not ones a real `localStorage` can be asked to produce.
+ * **What the storage keeps, and for whom.** The storage is a hand-made one
+ * handed in, because this file runs in node and the two failures that matter,
+ * a read that throws and a write that throws, are not ones a real
+ * `localStorage` can be asked to produce.
  */
-describe("the first-open default", () => {
+describe("the stored view", () => {
   const KEY = lastViewKey("x", A);
 
   /** A `localStorage` over a map, with either verb made to throw. */
@@ -451,19 +443,6 @@ describe("the first-open default", () => {
       }) as unknown as Storage;
     return { held, source };
   }
-
-  describe("firstOpenSearch: what the window has room for", () => {
-    it("is the article alone just below 700 usable px, and the guide from 700", () => {
-      expect(firstOpenSearch(699)).toBe("");
-      expect(firstOpenSearch(700)).toBe("?mode=chat&guide=1");
-    });
-
-    it("never opens Marginalia, however wide the window (spya-mw08mv, 2026-10-11)", () => {
-      /* From 2026-10-05 it added `&margin=1` from 900px; Greg took that back
-         because the column is too much for a new reader. */
-      for (const width of [900, 1440, 2400]) expect(firstOpenSearch(width)).toBe("?mode=chat&guide=1");
-    });
-  });
 
   describe("readLastView: a failed read is not a missing key", () => {
     it("tells the three answers apart", () => {
@@ -507,13 +486,6 @@ describe("the first-open default", () => {
       expect([...s.held.keys()].some((key) => key.startsWith("spya.lastView."))).toBe(false);
     });
 
-    it("one reader's first open is not used up by another's", () => {
-      const s = storage();
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(true);
-      expect(claimFirstOpen("x", B, "", readLastView("x", B, s.source), s.source)).toBe(true);
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(false);
-    });
-
     describe("a key from before 2026-10-06", () => {
       it("is adopted by the first reader, and gone afterwards", () => {
         const s = storage({ [LEGACY]: "?mode=glossary" });
@@ -528,14 +500,10 @@ describe("the first-open default", () => {
         expect(s.held.has(lastViewKey("x", B))).toBe(false);
       });
 
-      it("keeps an opened article from looking like a first open, even one left in Plain", () => {
-        /* Why the old keys are adopted rather than dropped: no key is how a
-           first open is recognised, so dropping them would reopen every
-           article at the first-open default on the day of the deploy. */
+      it("keeps an opened article from looking unopened, even one left in Plain", () => {
         const s = storage({ [LEGACY]: "" });
         const stored = readLastView("x", A, s.source);
         expect(stored).toEqual({ kind: "stored", search: "" });
-        expect(claimFirstOpen("x", A, "", stored, s.source)).toBe(false);
       });
 
       it("does not replace a view the reader already has", () => {
@@ -579,94 +547,10 @@ describe("the first-open default", () => {
     });
   });
 
-  describe("claimFirstOpen: is this the first open, and is it on record", () => {
-    it("claims a bare address with nothing stored, and leaves the marker behind", () => {
-      const s = storage();
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(true);
-      expect(s.held.get(KEY)).toBe("");
-      /* The marker is what makes it once: the same question again is a no. */
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(false);
-    });
-
-    it("keeps a foreign parameter from counting as state", () => {
-      const s = storage();
-      expect(claimFirstOpen("x", A, "?utm_source=nl", readLastView("x", A, s.source), s.source)).toBe(true);
-    });
-
-    it("lets a link that says anything win, and writes no marker for it", () => {
-      const s = storage();
-      expect(claimFirstOpen("x", A, "?at=spya-sent", readLastView("x", A, s.source), s.source)).toBe(false);
-      expect(claimFirstOpen("x", A, "?note=spya-a", readLastView("x", A, s.source), s.source)).toBe(false);
-      expect(s.held.has(KEY)).toBe(false);
-    });
-
-    it("does not take a stored empty view for a first open", () => {
-      const s = storage({ [KEY]: "" });
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(false);
-    });
-
-    it("stays Plain for a reader who went back to Plain and reopens", () => {
-      const s = storage();
-      /* First open, the default lands, the reader presses Plain at the top. */
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(true);
-      writeLastView("x", A, rememberableSearch("?mode=summary&margin=1"), s.source);
-      writeLastView("x", A, rememberableSearch(""), s.source);
-      const again = readLastView("x", A, s.source);
-      expect(again).toEqual({ kind: "stored", search: "" });
-      expect(claimFirstOpen("x", A, "", again, s.source)).toBe(false);
-      expect(restoredHref("/read/x", "", again.kind === "stored" ? again.search : null)).toBe(null);
-    });
-
-    it("claims nothing when the storage cannot be read", () => {
-      const s = storage({}, { read: true });
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(false);
-    });
-
-    it("claims nothing when the marker cannot be written", () => {
-      /* Otherwise every open would be a first one, and the default would
-         override a later choice of Plain on every visit. GPT Sol, F1. */
-      const s = storage({}, { write: true });
-      expect(claimFirstOpen("x", A, "", readLastView("x", A, s.source), s.source)).toBe(false);
-    });
-
-    it("claims nothing where there is no storage at all", () => {
-      /* The default source reads `window.localStorage`, and node has no window. */
-      expect(readLastView("x", A)).toEqual({ kind: "failed" });
-      expect(writeLastView("x", A, "")).toBe(false);
-    });
-  });
-
-  describe("firstOpenHref: the address to arrive at, once the switch has answered", () => {
-    const signedIn = { signedIn: true };
-
-    it("puts the default on a bare address", () => {
-      expect(firstOpenHref("x", "/read/x", "", signedIn, "?mode=summary&margin=1")).toBe(
-        "/read/x?mode=summary&margin=1",
-      );
-      expect(firstOpenHref("x", "/read/x", "?utm_source=nl", signedIn, "?mode=summary")).toBe(
-        "/read/x?utm_source=nl&mode=summary",
-      );
-    });
-
-    it("gives a signed-out reader no default", () => {
-      expect(firstOpenHref("x", "/read/x", "", { signedIn: false }, "?mode=summary")).toBe(null);
-    });
-
-    it("leaves the address alone where there is no room", () => {
-      expect(firstOpenHref("x", "/read/x", "", signedIn, "")).toBe(null);
-    });
-
-    it("leaves a reader who has moved since the page opened alone", () => {
-      /* On a cold load the switch answers a moment after the article draws. */
-      expect(firstOpenHref("x", "/read/x", "?at=spya-a", signedIn, "?mode=summary")).toBe(null);
-      expect(firstOpenHref("x", "/read/x", "?mode=quotes", signedIn, "?mode=summary")).toBe(null);
-    });
-
-    it("applies only to the reading view of the article it was claimed for", () => {
-      expect(firstOpenHref("x", "/read/y", "", signedIn, "?mode=summary")).toBe(null);
-      expect(firstOpenHref("x", "/read/x/metadata", "", signedIn, "?mode=summary")).toBe(null);
-      expect(firstOpenHref("x", "/", "", signedIn, "?mode=summary")).toBe(null);
-    });
+  it("is unknown, and not kept, where there is no storage at all", () => {
+    /* The default source reads `window.localStorage`, and node has no window. */
+    expect(readLastView("x", A)).toEqual({ kind: "failed" });
+    expect(writeLastView("x", A, "")).toBe(false);
   });
 });
 
