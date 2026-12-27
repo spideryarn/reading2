@@ -101,3 +101,12 @@ routes a comment's question and a citation's check the other way in those modes;
 Tests red first for each stage, typecheck, the suites, Sol on the plan and the code, a browser check
 at 390, 820 and 1440 in light and dark, and the docs and Help pages that said a new article opens on
 the guide.
+
+## After the browser check
+
+- The line was built as the small-screen banner's box, and lined up with nothing: 48rem wide over a
+  narrower column on a desktop, against the screen's edge on a phone. It is now a plain line inside
+  the masthead's own column (`Masthead`'s `children`), so it starts where the title does.
+- The postmortem ([261227b](../postmortems/261227b-a-press-in-chat-was-kept-and-sent-later.md)) found
+  one more way a press waited and was sent: "?" while Chat's panel shows its crash message, then *Try
+  Chat again*. The retry now drops it.

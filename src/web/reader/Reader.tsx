@@ -4854,6 +4854,9 @@ export function Reader({
         mode={mode}
         slug={slug}
         owner={owner !== null}
+        /* A question pressed while Chat's band was broken had nobody to take
+           it, and drawing the band again must not send it. */
+        onRetry={handoffTaken}
         onPlain={() => {
           leaveTheChat("plain");
           void setMode("plain");
@@ -5168,7 +5171,11 @@ export function Reader({
       {/* Everything constant about the article — see Masthead.tsx for why
           constant is the word that decides it belongs here and not in a
           column. */}
-      <Masthead article={article} slug={slug} onRenamed={onRenamed} archive={archive} readBand={readSoFarBand} />
+      <Masthead article={article} slug={slug} onRenamed={onRenamed} archive={archive} readBand={readSoFarBand}>
+        {/* In the title's own box, so it starts where the title does in every
+            layout (plan 261227d). */}
+        {owner?.newHere && <NewHereLine onOpen={openTheGuide} onDone={owner.newHere.done} />}
+      </Masthead>
       {/* The masthead again, in brief, while the reader scrolls back on a small
           device — ReminderBar.tsx says when. Not while a band is open: it
           would lie over the band's own head (plan 261029d). */}
@@ -5214,14 +5221,10 @@ export function Reader({
           Asking layout.ts is also what keeps it live without a listener of its
           own: `useWindowWidth` above re-measures on `resize` and
           `orientationchange`, and this recomputes with it. SmallScreenHint.tsx. */}
-      {/* **The "New here?" line has this place instead**, for the whole of a
-          visit that began with it: a new reader on a phone gets one notice,
-          not a second the moment they put the first away (plan 261227d). */}
-      {owner?.newHere ? (
-        <NewHereLine onOpen={openTheGuide} onDone={owner.newHere.done} />
-      ) : beganNewHere ? null : (
-        <SmallScreenHint bandCovers={bandCoversProse(windowWidth, showSpine)} />
-      )}
+      {/* **Not on a visit that began with the "New here?" line**, even once
+          that is put away: a new reader on a phone gets one notice, not a
+          second in the first one's place (plan 261227d). */}
+      {!beganNewHere && <SmallScreenHint bandCovers={bandCoversProse(windowWidth, showSpine)} />}
       {/* **What is left of this bar after 2026-09-05**, and the list of what
           went is the point — Greg: *"The top bars are really crowded and
           confusing … They're all unnecessary and confusing."* Gone: the `Spine`

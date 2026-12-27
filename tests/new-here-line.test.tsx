@@ -297,10 +297,10 @@ describe("the New here? line", () => {
     try {
       await open();
       expect(line()).not.toBeNull();
-      expect(host.querySelector(".small-screen-hint:not(.new-here)")).toBeNull();
+      expect(host.querySelector(".small-screen-hint")).toBeNull();
       firstArticle = false;
       await reload();
-      expect(host.querySelector(".small-screen-hint:not(.new-here)"), "the control: it would have shown").not.toBeNull();
+      expect(host.querySelector(".small-screen-hint"), "the control: it would have shown").not.toBeNull();
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
       Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 0 });

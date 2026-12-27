@@ -22,6 +22,19 @@ import type { Article } from "../src/types.js";
 
 const session: { user: { id: string; email: string } | null } = { user: null };
 
+/** Chat's band, made to throw while it draws: ConversationBand calls this first. */
+const crash = vi.hoisted(() => ({ on: false }));
+vi.mock("../src/web/modes/conversation/ConversationModes.js", async (original) => {
+  const real = await original<typeof import("../src/web/modes/conversation/ConversationModes.js")>();
+  return {
+    ...real,
+    ConversationBand: (props: Parameters<typeof real.ConversationBand>[0]) => {
+      if (crash.on) throw new Error("the band broke");
+      return createElement(real.ConversationBand, props);
+    },
+  };
+});
+
 vi.mock("../src/web/useSession.js", () => ({
   useSession: () => ({ session: null, user: session.user, loading: false, known: true }),
 }));
@@ -694,6 +707,26 @@ describe("pressed while a conversation mode is open", () => {
     await press("spya-bbbbbb");
     expect(posts).toHaveLength(1);
     expect(params().get("thread")).toBe(storeAs);
+  });
+
+  /* The fallback stands in for the band, and the mode is still Chat, so the
+     handoff has nobody to take it. Postmortem 261227b. */
+  it("a '?' pressed while Chat's panel has crashed is not sent by trying the panel again", async () => {
+    crash.on = true;
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open("?mode=chat");
+    expect(band()?.textContent, "the control: it did crash").toContain("[mode-render]");
+    await press("spya-bbbbbb");
+    crash.on = false;
+    const again = [...host.querySelectorAll("button")].find((b) => b.textContent === "Try Chat again");
+    await act(async () => again?.click());
+    await settle();
+    said.mockRestore();
+    expect(band()?.textContent, "the control: it is back").not.toContain("[mode-render]");
+    expect(posts).toHaveLength(0);
+
+    await press("spya-bbbbbb");
+    await waitFor(() => posts.length === 1);
   });
 
   it("a refused '?' can be asked again", async () => {

@@ -477,14 +477,22 @@
   color: var(--ink-faint);
   cursor: pointer;
 }
-/* The "New here?" line (NewHereLine.tsx): the same strip, one line, its words
-   the button. Pulled out to the strip's own edges, so a finger has the whole
-   height of it. */
-.new-here { align-items: center; padding: 0.25rem 0.375rem 0.25rem 0; }
+/* The "New here?" line (NewHereLine.tsx): no box, because it is one small line
+   under the title and starts where the title does. Its words are the button,
+   32px tall for a finger. */
+.new-here {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  font-family: var(--font-ui);
+  font-size: max(var(--text-min), 0.8125rem);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
 .new-here-open {
-  flex: 1;
   min-height: 2rem;
-  padding: 0.25rem 0.75rem;
+  padding: 0.25rem 0;
   border: none;
   background: transparent;
   color: inherit;
@@ -494,6 +502,7 @@
 }
 .new-here-open span { color: var(--highlight-text); text-decoration: underline; text-underline-offset: 0.2em; }
 .new-here-open:hover { color: var(--ink); }
+.new-here .small-screen-hint-close { border-color: transparent; }
 .small-screen-hint-close:hover { color: var(--highlight-text); border-color: var(--highlight); }
 
 .dock-btn {

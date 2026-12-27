@@ -46,9 +46,9 @@ export function useNewHere(firstArticle: boolean | null): NewHere {
 
 export function NewHereLine({ onOpen, onDone }: { onOpen: () => void; onDone: () => void }) {
   return (
-    /* `note`, not a live region: SmallScreenHint.tsx says why, and it is the
-       same strip with the same close. */
-    <div className="small-screen-hint new-here" role="note">
+    /* `note`, not a live region: SmallScreenHint.tsx says why. The close is
+       that strip's own. */
+    <div className="new-here" role="note">
       <button
         type="button"
         className="new-here-open"
