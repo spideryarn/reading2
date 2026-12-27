@@ -18,6 +18,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { loadEnvLocal } from "../src/env.js";
 import { currentOwnerId } from "../src/owner.js";
+import { beforeThreadExpand, THREAD_EXPAND_FILE } from "./helpers/before-thread-expand.js";
 import { pgReady } from "./helpers/pg-ready.js";
 
 loadEnvLocal();
@@ -94,6 +95,8 @@ const CLAIM_CHECK_NAMES = [
 
 /** Put the schema back to the expand state, inside `c`'s transaction. */
 async function expandState(c: PoolClient): Promise<void> {
+  /* First undo the later rename that reuses these trigger names (plan 261227e). */
+  await beforeThreadExpand(c);
   /* The three old columns, equal to their new twins as the expand left every
      row — the suites before this one wrote only the new columns. */
   await c.query(`alter table "spideryarn"."article_revisions"
@@ -266,6 +269,26 @@ async function keptHistory(c: PoolClient): Promise<unknown[]> {
 }
 
 describe("the Sources contract, replayed against history", () => {
+  /* Production had neither on 2026-12-27, so one deploy runs both, and drizzle
+     puts every pending migration in one transaction. */
+  it("lets the Thread expand (plan 261227e) run after it in the same transaction", async () => {
+    await inRolledBack(async (c) => {
+      await seed(c);
+      await c.query("update spideryarn.article_revisions set tweets = $2 where id = $1", [RA, { tweets: [] }]);
+      await c.query(
+        `insert into spideryarn.revision_step_runs (revision_id, step_name, input_hash, implementation_version, status, started_at)
+         values ($1, 'tweets', 'h', 'v1', 'done', $2)`,
+        [RA, T0],
+      );
+      await contract(c);
+      for (const statement of statementsOf(THREAD_EXPAND_FILE)) await c.query(statement);
+      const { rows } = await c.query("select thread from spideryarn.article_revisions where id = $1", [RA]);
+      expect(rows).toEqual([{ thread: { posts: [] } }]);
+      const runs = await c.query("select step_name from spideryarn.revision_step_runs where revision_id = $1 order by 1", [RA]);
+      expect(runs.rows.map((r) => r.step_name)).toEqual(["bibliography", "reception", "sources-claims", "thread", "tweets"]);
+    });
+  });
+
   it("drops the columns, the mirrors and the view, and rewrites every old spelling", async () => {
     await inRolledBack(async (c) => {
       await seed(c);

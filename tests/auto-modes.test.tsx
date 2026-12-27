@@ -152,10 +152,10 @@ describe("which steps are queued", () => {
        delegated mode, so the derivation alone lost it (GPT Sol, F2 of the
        261003l review; watched red at five steps). auto-modes.ts §
        `DELEGATED_MODE_STEPS`. */
-    /* **No `tweets`.** Summary's thread was queued here until 2026-10-22.
+    /* **No `thread`.** Summary's thread was queued here until 2026-10-22.
        Greg: "I don't think we need to generate the thread submode by default.
        I think we should generate that if someone presses on it, not until
-       then." Opening the Thread view writes it (src/web/useTweets.ts;
+       then." Opening the Thread view writes it (src/web/useArticleThread.ts;
        docs/plans/261022b-summary-thread-writes-only-when-pressed.md). */
     /* **No `relations`.** Marginalia is a main mode since 2026-10-05, and for
        part of that day its relation words were queued here. Greg: "generate
@@ -184,7 +184,7 @@ describe("which steps are queued", () => {
     expect(AUTO_MODE_STEPS).not.toContain("sources-claims");
     expect(modeStep("marginalia")).toBeNull();
     expect(AUTO_MODE_STEPS).not.toContain("relations");
-    expect(AUTO_MODE_STEPS).not.toContain("tweets");
+    expect(AUTO_MODE_STEPS).not.toContain("thread");
     expect(modeStep("ideas")).toBe("ideas");
     expect(AUTO_MODE_STEPS).not.toContain("ideas");
   });

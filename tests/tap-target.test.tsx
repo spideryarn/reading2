@@ -162,7 +162,7 @@ describe("the class", () => {
 
   it.each([
     ".gloss-where:has(> .tap-target)",
-    ".tweets-from:has(> .tap-target)",
+    ".article-thread-from:has(> .tap-target)",
     ".chat-pointed li:has(> .tap-target)",
     ".simple-refs:has(> .tap-target)",
     ".quiz-evidence:has(> .tap-target)",

@@ -42,7 +42,7 @@ The code that changed:
   [`src/converse.ts`](../../src/converse.ts) — request-path calls, now with breakpoints
 - [`src/labels.ts`](../../src/labels.ts) — `batchParts`, and a staggered fan-out
 - [`src/glossary.ts`](../../src/glossary.ts), [`src/arc.ts`](../../src/arc.ts),
-  [`src/tweets.ts`](../../src/tweets.ts) — article moved into a cached `system` block
+  [`src/tweets.ts`](../../src/article-thread.ts) — article moved into a cached `system` block
 - `src/summarise.ts` — `repair` moved out of position zero
 - [`src/pipeline.ts`](../../src/pipeline.ts), [`src/toc.ts`](../../src/structure.ts) — cache counts logged
 - **New** [`tests/article-prompt.test.ts`](../../tests/article-prompt.test.ts),

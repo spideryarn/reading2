@@ -69,7 +69,7 @@ requireFixture("writes", [
   "tree.json",
   "labels.json",
   "arc.json",
-  "tweets.json",
+  "thread.json",
   "glossary.json",
   "ideas.json",
   "quiz.json",

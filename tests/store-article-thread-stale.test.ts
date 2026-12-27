@@ -7,11 +7,11 @@
  * from `articleFingerprint` to `articleWithIdsFingerprint`, the Postgres read
  * had to start selecting the final URL (`CITED_FINGERPRINT_COLUMNS`) and hand
  * it over (`citedMetaFingerprintOf`), and every thread written before the
- * change still has to be judged the way it was written (src/tweets.ts §
+ * change still has to be judged the way it was written (src/article-thread.ts §
  * `fingerprintFor`). docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md.
  *
- * The pure half is tests/tweets.test.ts. This is the half only a database can
- * show: that `loadTweets` really selects the URL and really passes it on. A
+ * The pure half is tests/article-thread.test.ts. This is the half only a database can
+ * show: that `loadArticleThread` really selects the URL and really passes it on. A
  * projection that left `finalUrl` out would compute a fingerprint with an
  * empty URL in it — current here, where the fixture has one, only by accident,
  * and stale for ever on every real article. So the three cases are:
@@ -25,7 +25,7 @@
  *     `stale: false` — the old threads are not all suddenly out of date.
  *
  * The article is built through `beginRevision` and `publishRevision`, the way
- * tests/store-carry-forward.test.ts builds its own, because `loadTweets` reads
+ * tests/store-carry-forward.test.ts builds its own, because `loadArticleThread` reads
  * the *published* revision and a hand-inserted row would skip the guard that
  * decides what publishing means.
  */
@@ -45,17 +45,17 @@ import { articleFingerprint, articleWithIdsFingerprint, hashBlocks } from "../sr
 import { NO_INPUT_HASH, PIPELINE_RUN } from "../src/store/artifacts.js";
 import { pgArticleReader } from "../src/store/pg.js";
 import { beginRevision, publishRevision, recordStepRun } from "../src/store/pg-revisions.js";
-import type { Block, StepName, Tree, TweetThread } from "../src/types.js";
+import type { Block, StepName, Tree, ArticleThread } from "../src/types.js";
 import { pgReady } from "./helpers/pg-ready.js";
-import { PROMPT_VERSION as TWEETS_PROMPT_VERSION } from "../src/tweets.js";
+import { PROMPT_VERSION as ARTICLE_THREAD_PROMPT_VERSION } from "../src/article-thread.js";
 import { CAPABLE_MODEL, HIGH_POWER_MODEL } from "../src/models.js";
 
 loadEnvLocal();
 
-const SLUG = "test-tweets-stale";
+const SLUG = "test-article-thread-stale";
 
 await pgReady({
-  suite: "tests/store-tweets-stale.test.ts",
+  suite: "tests/store-article-thread-stale.test.ts",
   tables: ["spideryarn.article_revisions"],
 });
 
@@ -95,7 +95,7 @@ const TREE: Tree = {
       children: BLOCKS.map((_, i) => `n${i + 1}`),
       range: [BLOCKS[0]?.id ?? "", BLOCKS[BLOCKS.length - 1]?.id ?? ""],
       title: "A fixture article",
-      gist: "A fixture built by tests/store-tweets-stale.test.ts and nothing else.",
+      gist: "A fixture built by tests/store-article-thread-stale.test.ts and nothing else.",
     },
     ...Object.fromEntries(
       BLOCKS.map((b, i) => [
@@ -115,8 +115,8 @@ const TREE: Tree = {
 } as Tree;
 
 const TITLE = "A fixture article";
-const URL1 = "https://example.com/tweets-stale";
-const URL2 = "https://example.com/tweets-stale-after-a-redirect";
+const URL1 = "https://example.com/article-thread-stale";
+const URL2 = "https://example.com/article-thread-stale-after-a-redirect";
 
 /**
  * The cited head, spelled the way `citedMetaFingerprintOf` rebuilds it from the
@@ -125,13 +125,13 @@ const URL2 = "https://example.com/tweets-stale-after-a-redirect";
  */
 const CITED_META = { title: TITLE, url: URL1 };
 
-const threadFor = (version: string, sourceHash: string): TweetThread => ({
+const threadFor = (version: string, sourceHash: string): ArticleThread => ({
   version,
   generator: "fixture",
   slug: SLUG,
   sourceHash,
   limit: 280,
-  tweets: [{ text: "A fixture thread of exactly one post.", chars: 36, blocks: [BLOCKS[0]?.id ?? ""] }],
+  posts: [{ text: "A fixture thread of exactly one post.", chars: 36, blocks: [BLOCKS[0]?.id ?? ""] }],
   generatedAt: "2026-09-29T00:00:00.000Z",
   elapsedMs: 1,
 });
@@ -189,7 +189,7 @@ beforeAll(async () => {
     extractedHtml: "<p>A fixture article.</p>",
     stampedHtml: BLOCKS.map((b) => b.html).join("\n"),
     tree: TREE,
-    tweets: threadFor("tweets/5", articleWithIdsFingerprint(BLOCKS, TREE, CITED_META)),
+    thread: threadFor("tweets/5", articleWithIdsFingerprint(BLOCKS, TREE, CITED_META)),
   });
   for (const name of ["fetch", "extract", "blocks"] as StepName[]) await step(name);
   await step("structure", hashBlocks(BLOCKS));
@@ -209,9 +209,9 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe("loadTweets on a tweets/5 thread", () => {
+describe("loadArticleThread on a tweets/5 thread", () => {
   it("reads current when stamped over the blocks, the tree and the cited head", async () => {
-    const found = await pgArticleReader.loadTweets(SLUG);
+    const found = await pgArticleReader.loadArticleThread(SLUG);
     // The fixture is the thread it was given, or the case below proves nothing.
     expect(found.thread.version).toBe("tweets/5");
     expect(found.stale).toBe(false);
@@ -223,30 +223,30 @@ describe("loadTweets on a tweets/5 thread", () => {
        from is not the prompt this article would send now. */
     await setRevision({ finalUrl: URL2 });
     try {
-      expect((await pgArticleReader.loadTweets(SLUG)).stale).toBe(true);
+      expect((await pgArticleReader.loadArticleThread(SLUG)).stale).toBe(true);
     } finally {
       await setRevision({ finalUrl: URL1 });
     }
     // And back, so the flip above was the URL and not the write.
-    expect((await pgArticleReader.loadTweets(SLUG)).stale).toBe(false);
+    expect((await pgArticleReader.loadArticleThread(SLUG)).stale).toBe(false);
   }, 30_000);
 });
 
-describe("loadTweets on a thread written before tweets/5", () => {
+describe("loadArticleThread on a thread written before tweets/5", () => {
   it("reads current when stamped with articleFingerprint, the way it was written", async () => {
     /* `articleText`'s head: title, byline, site name — no URL. Asked the newer
        question, every thread stored before 2026-09-29 would read stale. */
     await setRevision({
-      tweets: threadFor("tweets/4", articleFingerprint(BLOCKS, TREE, { title: TITLE })),
+      thread: threadFor("tweets/4", articleFingerprint(BLOCKS, TREE, { title: TITLE })),
     });
-    const found = await pgArticleReader.loadTweets(SLUG);
+    const found = await pgArticleReader.loadArticleThread(SLUG);
     expect(found.thread.version).toBe("tweets/4");
     expect(found.stale).toBe(false);
     /* The old question does not look at the URL, so a redirect alone does not
        make an old thread stale — which is what separates it from the case above. */
     await setRevision({ finalUrl: URL2 });
     try {
-      expect((await pgArticleReader.loadTweets(SLUG)).stale).toBe(false);
+      expect((await pgArticleReader.loadArticleThread(SLUG)).stale).toBe(false);
     } finally {
       await setRevision({ finalUrl: URL1 });
     }
@@ -254,8 +254,8 @@ describe("loadTweets on a thread written before tweets/5", () => {
 });
 
 /**
- * **Metadata's Tweets row asks about the prompt and the model too** — plan
- * 261001p, GPT Sol's plan review P1-5. Until then `isCurrent`'s `case "tweets"`
+ * **Metadata's Thread row asks about the prompt and the model too** — plan
+ * 261001p, GPT Sol's plan review P1-5. Until then `isCurrent`'s `case "thread"`
  * compared only the article, so a thread written by an older prompt was
  * "current" for ever and the page never offered the rewrite. The positive
  * control is the same thread at today's version and model.
@@ -268,21 +268,21 @@ describe("loadTweets on a thread written before tweets/5", () => {
  * Sonnet or Opus, so a `sameStamp` that stopped comparing the model at all
  * would still pass here.
  */
-describe("articleMetadata's Tweets row", () => {
-  const tweetsDone = async (): Promise<boolean | undefined> =>
-    (await pgArticleReader.articleMetadata(SLUG)).stages.find((s) => s.step === "tweets")?.done;
+describe("articleMetadata's Thread row", () => {
+  const articleThreadDone = async (): Promise<boolean | undefined> =>
+    (await pgArticleReader.articleMetadata(SLUG)).stages.find((s) => s.step === "thread")?.done;
 
   it("is current at today's prompt in either power tier, and not at an older prompt", async () => {
     const hash = articleWithIdsFingerprint(BLOCKS, TREE, CITED_META);
-    await step("tweets", hash);
-    await setRevision({ tweets: { ...threadFor(TWEETS_PROMPT_VERSION, hash), generator: CAPABLE_MODEL } });
-    expect(await tweetsDone()).toBe(true);
+    await step("thread", hash);
+    await setRevision({ thread: { ...threadFor(ARTICLE_THREAD_PROMPT_VERSION, hash), generator: CAPABLE_MODEL } });
+    expect(await articleThreadDone()).toBe(true);
     /* `sameStamp` compares model generations: switching High-powered AI must
        not make an Opus-written thread look stale against the standard-tier
        expectation used by Metadata. */
-    await setRevision({ tweets: { ...threadFor(TWEETS_PROMPT_VERSION, hash), generator: HIGH_POWER_MODEL } });
-    expect(await tweetsDone()).toBe(true);
-    await setRevision({ tweets: { ...threadFor("tweets/5", hash), generator: CAPABLE_MODEL } });
-    expect(await tweetsDone()).toBe(false);
+    await setRevision({ thread: { ...threadFor(ARTICLE_THREAD_PROMPT_VERSION, hash), generator: HIGH_POWER_MODEL } });
+    expect(await articleThreadDone()).toBe(true);
+    await setRevision({ thread: { ...threadFor("tweets/5", hash), generator: CAPABLE_MODEL } });
+    expect(await articleThreadDone()).toBe(false);
   }, 30_000);
 });

@@ -1,6 +1,6 @@
 /**
  * **The same question as run.ts and answers.ts, for every other prompt that
- * writes words a reader reads**: arc, tweets, ideas, quotes' reasons,
+ * writes words a reader reads**: arc, thread, ideas, quotes' reasons,
  * Bibliography's why, illustrated, quiz, FAQ, labels, sketch, timeline, quiz-mark,
  * search, Learn, chat's "?" help turn and the referee's claims.
  * docs/plans/260926a-plainer-summaries-and-glossary.md § Stage 3, "Measuring
@@ -90,7 +90,7 @@ const SLUG = "noema-mythology-of-conscious-ai";
 
 const GENERATORS = [
   "arc",
-  "tweets",
+  "thread",
   "ideas",
   "quotes",
   "bibliography",
@@ -109,7 +109,7 @@ const GENERATORS = [
 type Generator = (typeof GENERATORS)[number];
 
 /** Whether an item is paired across arms by position rather than by content. */
-const BY_POSITION: ReadonlySet<Generator> = new Set(["arc", "tweets", "ideas", "sketch", "illustrated", "quiz", "faq", "timeline", "referee-promises"]);
+const BY_POSITION: ReadonlySet<Generator> = new Set(["arc", "thread", "ideas", "sketch", "illustrated", "quiz", "faq", "timeline", "referee-promises"]);
 
 /** The generators whose words should keep the author's own key term. */
 const KEY_TERM: ReadonlySet<Generator> = new Set(["labels", "sketch", "timeline"]);
@@ -117,7 +117,7 @@ const KEY_TERM: ReadonlySet<Generator> = new Set(["labels", "sketch", "timeline"
 /** The source files whose prompt each generator sends; source-fingerprint.ts adds the shared prompt modules they import. */
 export const PROMPT_FILES: Record<Generator, string[]> = {
   arc: ["arc.ts"],
-  tweets: ["tweets.ts"],
+  thread: ["article-thread.ts"],
   ideas: ["ideas.ts"],
   quotes: ["quotes.ts"],
   bibliography: ["bibliography.ts"],
@@ -310,7 +310,7 @@ async function plan(): Promise<void> {
 
 /* -------------------------------------------------------------- generate ---- */
 
-async function generate(arm: string, only: Set<Generator> | null): Promise<void> {
+export async function generate(arm: string, only: Set<Generator> | null): Promise<void> {
   if (MARK_CASES.length !== 3) throw new Error(`MARK_CASES has ${MARK_CASES.length} cases; write three before a paid run`);
   /* Before the generators are imported and run, not in `write()` after them: a
      file edited during a long call would otherwise be recorded as what was sent. */
@@ -321,7 +321,7 @@ async function generate(arm: string, only: Set<Generator> | null): Promise<void>
   const { owner, runAsOwner, article } = await loadTheArticle();
   const { nullCheckpointStore } = await import("../../src/store/checkpoints.js");
   const { generateArc } = await import("../../src/arc.js");
-  const { generateTweets } = await import("../../src/tweets.js");
+  const { generateArticleThread } = await import("../../src/article-thread.js");
   const { generateIdeas } = await import("../../src/ideas.js");
   const { generateQuotes } = await import("../../src/quotes.js");
   const { generateBibliography } = await import("../../src/bibliography.js");
@@ -351,12 +351,13 @@ async function generate(arm: string, only: Set<Generator> | null): Promise<void>
   fs.mkdirSync(dir, { recursive: true });
   const fileOf = (g: Generator) => path.join(dir, `${g}.json`);
   const fullSketch = path.join(dir, "sketch.full.json");
-  const wanted = (g: Generator) => (only ? only.has(g) : true) && !fs.existsSync(fileOf(g));
+  // A resumed arm may already have paid for this under its former name.
+  const wanted = (g: Generator) => (only ? only.has(g) : true) && !fs.existsSync(storedResult(fileOf(g)));
 
   function write(g: Generator, items: Item[], extra: Partial<ArmFile> = {}): void {
     if (items.length === 0) throw new Error(`${g}: the generator returned nothing to read`);
     const out = fileOf(g);
-    if (fs.existsSync(out)) throw new Error(`refusing to overwrite ${path.relative(process.cwd(), out)}`);
+    if (fs.existsSync(storedResult(out))) throw new Error(`refusing to overwrite ${path.relative(process.cwd(), out)}`);
     const file: ArmFile = { arm, generator: g, slug: SLUG, sourceSha256: sourceSha256[g], blocksSha256, at: new Date().toISOString(), ...extra, items };
     fs.writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
     console.log(`${arm}: wrote ${path.relative(process.cwd(), out)} (${items.length} items)`);
@@ -368,9 +369,9 @@ async function generate(arm: string, only: Set<Generator> | null): Promise<void>
       const run = await generateArc({ power: "standard", article });
       write("arc", run.arc.entries.map((e, i) => ({ key: pos(i), field: "text", text: e.text })), usageOf(run));
     },
-    tweets: async () => {
-      const run = await generateTweets({ power: "standard", article, profile: null });
-      write("tweets", run.thread.tweets.map((t, i) => ({ key: pos(i), field: "text", text: t.text })), usageOf(run));
+    thread: async () => {
+      const run = await generateArticleThread({ power: "standard", article, profile: null });
+      write("thread", run.thread.posts.map((t, i) => ({ key: pos(i), field: "text", text: t.text })), usageOf(run));
     },
     ideas: async () => {
       const run = await generateIdeas({ power: "standard", article, previous: null, profile: null });

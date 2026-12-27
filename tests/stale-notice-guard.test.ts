@@ -131,7 +131,7 @@ describe("the stale notice guard", () => {
       ["TimelinePanel.tsx", /staleNotice\.showing\.length === 0\s*&&/g, 1],
       ["SimplePanel.tsx", /staleNotice\.showing\.length === 0\s*&&/g, 1],
       ["BibliographyPanel.tsx", /staleNotice\.showing\.length === 0\s*&&/g, 1],
-      ["Tweets.tsx", /!bannerShowing\s*&&/g, 3],
+      ["ArticleThreadPanel.tsx", /!bannerShowing\s*&&/g, 3],
       ["QuotesPanel.tsx", /staleNotice\.showing\.length === 0\s*&&/g, 1],
       ["ReceptionAndClaimsPanel.tsx", /staleNotice\.showing\.length === 0\s*&&/g, 2],
     ];

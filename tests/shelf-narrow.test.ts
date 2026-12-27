@@ -39,7 +39,7 @@ function entry(slug: string, over: Partial<LibraryEntry> = {}): LibraryEntry {
     sections: 1,
     comments: 0,
     opens: 1,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
     ...over,
   } as LibraryEntry;
 }

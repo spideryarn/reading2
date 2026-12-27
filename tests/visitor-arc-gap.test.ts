@@ -38,7 +38,7 @@ import type { PublicArtefacts } from "../src/public-types.js";
 
 const NOTHING_BUILT: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,

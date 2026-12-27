@@ -538,7 +538,7 @@ is a Gemini model.
 Four things that file will tell you and this one will not: why the two spellings are not derived
 from each other, why the quick tier has no Messages-wire spelling *and cannot have one*, why the
 provider pin and the cache breakpoint have to move with the model, and why editing the capable
-model marks stored tweet threads stale.
+model marks stored threads stale.
 
 Per-call overrides, for a one-off comparison run — most of them; `SPIDERYARN_CITATION_FIND_MODEL`'s row below names
 an exception, which `/profile` still reports but which no longer controls what a reader
@@ -603,7 +603,7 @@ Each stage runs on its own against a slug, so any one can be re-run without the 
 a browser as `POST /api/jobs { slug, steps: ["arc"], force: ["arc"] }`
 ([ingest-queue.md](ingest-queue.md)), and from a terminal as the five commands below (`ingest`, `extract`, `blocks`, `structure`, `labels`).
 
-**The eight article-reading stages lost their command lines on 2026-09-01** — `arc`, `tweets`,
+**The eight article-reading stages lost their command lines on 2026-09-01** — `arc`, `thread`,
 `glossary`, `ideas`, `quotes`, `timeline`, `quiz` and `sketch`. Each read `blocks.json`, `tree.json`
 and `meta.json` out of a folder and wrote its artefact back beside them, which is a second way to do
 what a job already does — and the job is the one that exercises the store writes, the half that
@@ -671,19 +671,19 @@ ingest queue runs the same chain in the server process, with each stage named as
 [ingest-queue.md](ingest-queue.md). The commands are for when you want one stage on its own, or want
 to see its output.
 
-**Except `tweets` and `glossary`, which an add never runs.** Both are in the pipeline's order and
+**Except `thread` and `glossary`, which an add never runs.** Both are in the pipeline's order and
 neither is in its default list, so each is produced only when something asks for it by name:
-`POST /api/jobs { slug, steps: ["tweets"] }` / `{ steps: ["glossary"] }`. Each
+`POST /api/jobs { slug, steps: ["thread"] }` / `{ steps: ["glossary"] }`. Each
 costs a model call over the whole article and each is somewhere you go — a page, and a mode — rather
 than part of making an article readable
 ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md#the-one-real-snag-stated-precisely),
-[glossary.md](glossary.md)). Read them back with `GET /api/tweets/<slug>` and
+[glossary.md](glossary.md)). Read them back with `GET /api/thread/<slug>` and
 `GET /api/glossary/<slug>`, both of which also say whether what they return still describes the
 article.
 
 They are also the two stages that will not re-run over their own good output: each checks whether its
 artefact still matches the blocks on disk rather than whether the file exists. Add
-`force: ["tweets"]` to write a different thread.
+`force: ["thread"]` to write a different thread.
 
 **`force: ["glossary"]` does something different, and it is the one asymmetry here.** Forcing the
 glossary does not replace the list, it **appends another batch of terms** to it — that is what the

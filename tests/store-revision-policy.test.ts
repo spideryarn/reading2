@@ -99,7 +99,7 @@ describe("the carry-forward policy", () => {
        A name swapped in rather than one simply removed, because what this
        assertion is worth is the *count* of artefacts nobody remembered — and a
        list that only ever shrinks stops being that. */
-    for (const column of ["tree", "labels", "arc", "assets", "glossary", "tweets", "quotes"]) {
+    for (const column of ["tree", "labels", "arc", "assets", "glossary", "thread", "quotes"]) {
       expect(REVISION_CARRY_POLICY[column as never], column).toBe("carry");
     }
   });

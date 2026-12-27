@@ -220,7 +220,7 @@ than the ones below are in `src/step-order.ts` § `STEP_ORDER`.
 | 4.5 | **assets** — fetch the article's own images and host them, so a hotlink cannot rot and no reader announces themselves to the publisher's CDN ([article-images.md](article-images.md)). The one stage that calls no model | **fetch agent** ([`src/collect-assets.ts`](../../src/collect-assets.ts)) | `assets.json`, plus objects in Storage |
 | 5 | summarize (gists per node) | granularity zoom | `tree.json` (gists) |
 | 5b | the arc — one article-level sentence per part ([granularity-zoom.md § The arc](granularity-zoom.md#the-arc)) | **granularity zoom** | `arc.json` |
-| 5c | the thread — the article as numbered posts ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)). **Not run by a plain add**: in `STEP_ORDER`, out of `DEFAULT_INGEST_STEPS` | **tweet thread** ([`src/tweets.ts`](../../src/tweets.ts)) | `tweets.json` |
+| 5c | the thread — the article as numbered posts ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)). **Not run by a plain add**: in `STEP_ORDER`, out of `DEFAULT_INGEST_STEPS` | **thread** ([`src/article-thread.ts`](../../src/article-thread.ts)) | `thread.json` |
 | 5d | the glossary — the terms this piece uses, defined from it ([glossary.md](glossary.md)). **Not run by a plain add**, same as 5c | **glossary** ([`src/glossary.ts`](../../src/glossary.ts)) | `glossary.json` |
 | 5f | the **ideas** — the propositions the piece needs you to hold, the ones it assumes and the ones it adds ([ideas.md](ideas.md)). **Not run by a plain add**, same as 5c–5d. The first stage whose freshness covers the *tree* as well as the blocks, and the first that lets the model name block ids — so every one it names is checked against `blocks.json` | **ideas** ([`src/ideas.ts`](../../src/ideas.ts)) | `ideas.json` |
 | 6 | server + client — see [granularity-zoom.md § The tabular view](granularity-zoom.md#the-tabular-view). **Sanitises again at ingress** ([security.md](security.md#sanitised-twice-on-purpose)) — stage 3 used jsdom's parser, this one uses the browser's | **granularity zoom** | `src/routes.ts`, `src/store/pg.ts`, `src/web/` |
@@ -288,7 +288,7 @@ The layout the pipeline used to write, one directory per article, until 2026-09-
     tree.json       nodes: ranges, titles, gists
     arc.json        one sentence per part: where the argument stands there
                     (stage 5b — joined to the tree by RANGE, never by node id)
-    tweets.json     the article as a numbered thread (stage 5c, on demand only —
+    thread.json     the article as a numbered thread (stage 5c, on demand only —
                     docs/plans/260825g-tweet-thread-page.md). Carries a sourceHash, so a
                     thread that has gone stale can say so.
     glossary.json   the terms the piece uses, and which blocks use them (stage 5d,
@@ -310,7 +310,7 @@ The layout the pipeline used to write, one directory per article, until 2026-09-
 Anything expensive is cached on a content hash. `tree.json` is keyed on
 `hash(blocks.json) + prompt version + model id` — change any of those and it regenerates.
 
-**That was aspirational until 2026-08-25, and the article-reading artefacts really do it now.** `tweets.json` was
+**That was aspirational until 2026-08-25, and the article-reading artefacts really do it now.** `thread.json` was
 first, and the pipeline reads its hash (`isDone` on a step, see
 [ingest-queue.md](ingest-queue.md#a-step-can-now-say-whether-its-artefact-is-current-not-just-present));
 `arc.json` joined on 2026-08-29 with the first fingerprint that covered everything its prompt reads.
@@ -326,8 +326,8 @@ heads exist today and the list grows as stages arrive:
 
 | function | stages | what its head prints |
 |---|---|---|
-| `articleFingerprint` | `arc`, `glossary`, `quotes` (and a `tweets` thread stored before its prompt sent block ids) | `TITLE:`, `BY:`, `PUBLISHED IN:` (`articleText`) |
-| `articleWithIdsFingerprint` | `tweets`, `ideas`, `sketch`, `quiz`, `faq`, `reception`, `bibliography` | those three **and `URL:`** (`articleWithIds`) |
+| `articleFingerprint` | `arc`, `glossary`, `quotes` (and a thread stored before its prompt sent block ids) | `TITLE:`, `BY:`, `PUBLISHED IN:` (`articleText`) |
+| `articleWithIdsFingerprint` | `thread`, `ideas`, `sketch`, `quiz`, `faq`, `reception`, `bibliography` | those three **and `URL:`** (`articleWithIds`) |
 | `datedArticleFingerprint` | `timeline` | those four **and the publication date**, which is its reference frame |
 
 The last two also hash the synthetic `TITLE: <tree.slug>` their stages fall back to when there is

@@ -787,7 +787,7 @@ export const GATE_FIXTURES = [
   "tests/fixtures/data-root/data/writes/labels.json",
   "tests/fixtures/data-root/data/writes/blocks.json",
   "tests/fixtures/data-root/data/writes/arc.json",
-  "tests/fixtures/data-root/data/writes/tweets.json",
+  "tests/fixtures/data-root/data/writes/thread.json",
   "tests/fixtures/data-root/data/writes/glossary.json",
   "tests/fixtures/data-root/data/writes/ideas.json",
   "tests/fixtures/data-root/data/constitution/labels.json",

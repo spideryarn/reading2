@@ -38,10 +38,10 @@ import type { StepName } from "./types.js";
  * import (src/web/useRelations.ts;
  * docs/plans/261005d-marginalia-out-of-the-experimental-switch.md).
  *
- * **Not `tweets`**, Summary's thread. It was on the list from 2026-09-30 to
+ * **Not `thread`**, Summary's thread. It was on the list from 2026-09-30 to
  * 2026-10-22; Greg took it off: "I don't think we need to generate the thread
  * submode by default. I think we should generate that if someone presses on
- * it". Opening the Thread view writes it (src/web/useTweets.ts;
+ * it". Opening the Thread view writes it (src/web/useArticleThread.ts;
  * docs/plans/261022b-summary-thread-writes-only-when-pressed.md).
  *
  * **Not `ideas`**, since 2026-10-29. Greg (`spya-shwpw5`): "I don't think the

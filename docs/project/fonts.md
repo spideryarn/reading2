@@ -118,7 +118,7 @@ decision for Greg**, not a detail of the change that needs it.
 ## Whose voice is it? The rule
 
 - **Prose a model generated → `--font-ai`.** Summaries, gists, glossary entries and term names,
-  idea names, quiz questions, chat replies (but code in them is `--font-mono`, like all code), Tweets' posts, Sketch's
+  idea names, quiz questions, chat replies (but code in them is `--font-mono`, like all code), the thread's posts, Sketch's
   and Illustrated's titles and captions, a "why this one" tooltip. If a model chose the words, it is
   AI.
 - **Text a model only copied or transcribed keeps its writer's voice.** A heading-leaf's label is
@@ -185,7 +185,7 @@ Then:
    `.marg-note`, `.chat-pointed` and others reset to `--font-ui`, so an AI ancestor does not carry
    through them.
 3. **A `tw:font-*` utility on the same element wins** (Tailwind's layer comes after `voices`). Wrap the
-   words in a classed `<span>` rather than fighting it; that is how Tweets' posts are voiced.
+   words in a classed `<span>` rather than fighting it; that is how the thread's posts are voiced.
 4. **Model text drawn in SVG is measured in TypeScript**, so its face and its width per character
    are one decision. Sketch's is `SKETCH_LABEL_VOICE` in `src/sketch-scene.ts`: it sets the
    `<svg>`'s `voiceClass`, the exporter's stack and `CHAR_W`, and

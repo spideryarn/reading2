@@ -120,7 +120,7 @@ target-centred-context, so the enrichment is measured rather than assumed.
 ### 2. A space id, not "model + hash"
 
 The first draft made `EMBEDDING_MODEL` part of `isDone`. Sol pointed out that identifies less than
-`threadIsCurrent` already does in [`src/tweets.ts`](../../src/tweets.ts), and misses the things that
+`threadIsCurrent` already does in [`src/tweets.ts`](../../src/article-thread.ts), and misses the things that
 silently change what a vector *means*:
 
 ```ts

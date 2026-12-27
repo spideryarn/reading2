@@ -28,7 +28,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { useQueryState } from "nuqs";
 import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { PublicTweets } from "../src/public-types.js";
+import type { PublicArticleThread } from "../src/public-types.js";
 import type { Article } from "../src/types.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,10 +52,10 @@ const SLUG = "shared-piece";
 const POST = "The one post of the stored thread.";
 
 /** What the public payload carries: a thread, and no `simpleSummary` at all. */
-const THREAD: PublicTweets = {
+const THREAD: PublicArticleThread = {
   limit: 280,
-  tweets: [{ text: POST, chars: [...POST].length }],
-} as PublicTweets;
+  posts: [{ text: POST, chars: [...POST].length }],
+} as PublicArticleThread;
 
 const ARTICLE: Article = {
   highPowerSince: null,
@@ -220,7 +220,7 @@ describe("the same visitor, with no thread stored either", () => {
       root.render(createElement(NuqsAdapter, null, createElement(Bare)));
     });
     expect(host.textContent).toContain("Nobody has built a tweet thread for this one yet.");
-    expect(host.querySelector(".mode-band.tweets")).toBeNull();
+    expect(host.querySelector(".mode-band.article-thread")).toBeNull();
     expect(host.querySelectorAll('.summ-views [role="radio"]')).toHaveLength(3);
   });
 });

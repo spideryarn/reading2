@@ -4,7 +4,7 @@
  * There are two, and the difference between them is the point. `blocksFor`
  * returns blocks to be *rendered*, so it takes the HTML and runs the sanitiser
  * over it. `blockHashInputs` returns blocks to be *fingerprinted* — for the
- * four reads (`loadTweets`, `loadGlossary`, `loadSummaries`, `loadIdeas`) whose
+ * four reads (`loadArticleThread`, `loadGlossary`, `loadSummaries`, `loadIdeas`) whose
  * only use of the article is one call to `hashBlocks` — so it takes two columns
  * and no sanitiser at all.
  *

@@ -127,7 +127,7 @@ never actually used it, and a twentieth of an article going missing is not edito
 
 ## The two siblings had the same bug, unfired
 
-[`src/arc.ts`](../../src/arc.ts) and [`src/tweets.ts`](../../src/tweets.ts) both passed
+[`src/arc.ts`](../../src/arc.ts) and [`src/tweets.ts`](../../src/article-thread.ts) both passed
 `max_tokens: 16000`. Their answers are small and roughly constant — a sentence per part, a bounded
 thread — so it is tempting to call them fine.
 

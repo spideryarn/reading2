@@ -1,7 +1,7 @@
 /* summary.css — the Summary band: one row with a three-way control, Brief |
    Fuller | Thread, and under it the chosen length's paragraphs or the thread.
    SummaryMode.tsx, SimplePanel.tsx, docs/project/summaries.md. The thread's own
-   rules are glossary.css § tweets; only the control row is shared with it.
+   rules are glossary.css § article-thread; only the control row is shared with it.
 
    It also drew the tree's gists as a nested outline, at Parts or Sections,
    until 2026-10-01; that outline and its rules went then
@@ -14,7 +14,7 @@
 /* ---- the one row: the three-way control ----
    Greg, 2026-09-30: *"avoid wasting vertical space"* (SPIDERYARN-READING2-7A).
    **The same row in both views**: Summary's own surface draws it over the
-   paragraphs and the thread's panel draws it over the thread (Tweets.tsx §
+   paragraphs and the thread's panel draws it over the thread (ArticleThreadPanel.tsx §
    `controls`), so the control does not move when the view changes.
    **Wrapping rather than scrolling** at the band's narrowest (18rem, MODE_MIN
    in layout.ts). */

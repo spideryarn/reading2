@@ -436,7 +436,7 @@ describe("the fit signature", () => {
 
 const NOTHING_SHARED: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,
@@ -450,7 +450,7 @@ const NOTHING_SHARED: PublicArtefacts = {
 };
 const EVERYTHING_SHARED: PublicArtefacts = {
   arc: true,
-  tweets: true,
+  thread: true,
   glossary: true,
   ideas: true,
   quotes: true,

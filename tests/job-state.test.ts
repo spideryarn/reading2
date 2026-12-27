@@ -202,7 +202,7 @@ const EXPECTED_THRESHOLD_MS: Record<StepName, number> = {
   labels: 600_000,
   assets: 180_000,
   arc: 180_000,
-  tweets: 180_000,
+  thread: 180_000,
   glossary: 180_000,
   ideas: 180_000,
   quotes: 180_000,

@@ -680,9 +680,9 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     witnesses: ["/api/metadata/w1"],
   },
   {
-    match: { kind: "regex", source: "^\\/api\\/tweets\\/([\\w.%-]+)$", flags: "" },
+    match: { kind: "regex", source: "^\\/api\\/thread\\/([\\w.%-]+)$", flags: "" },
     methods: ["GET"],
-    witnesses: ["/api/tweets/w1"],
+    witnesses: ["/api/thread/w1"],
   },
   // -------------------------------------------------------------- glossary
   {
@@ -2514,7 +2514,7 @@ describe("the authenticated API's route contract", () => {
         "GET regex /^\\/api\\/export\\/([\\w.%-]+)$/",
         "GET regex /^\\/api\\/export\\/([\\w.%-]+)\\/your-words$/",
         "GET regex /^\\/api\\/metadata\\/([\\w.%-]+)$/",
-        "GET regex /^\\/api\\/tweets\\/([\\w.%-]+)$/",
+        "GET regex /^\\/api\\/thread\\/([\\w.%-]+)$/",
         // the glossary, 260911d
         "GET regex /^\\/api\\/glossary\\/([\\w.%-]+)$/",
         "DELETE regex /^\\/api\\/glossary\\/([\\w.%-]+)$/",

@@ -119,7 +119,7 @@ const WRITERS = [
   "src/pdf-read.ts",
   "src/pipeline.ts",
   "src/structure.ts",
-  "src/tweets.ts",
+  "src/article-thread.ts",
   /* Writes `timeline.json`, and spends. Listed the day the stage landed rather
      than the day it was wired, because a *missing* row here is a silent gap:
      nothing goes red when a writer is left out, so the guard simply stops

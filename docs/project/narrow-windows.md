@@ -140,7 +140,7 @@ Three things worth carrying to whatever is built next:
   [`layout.ts`](../../src/web/layout.ts): **standard** (`MODE_MIN`–`MODE_IDEAL`, 18–25rem), the
   **roomy** one Summary has since 2026-10-01 (the same, capped at `ROOMY_IDEAL_REM`, 28rem — it only
   grows once the prose has its minimum, so from about 957px and reaching 448px near 1004px;
-  [summaries.md](summaries.md)), Tweets' **wide** one (`WIDE_SHARE` of the room up to `wideIdeal`, the
+  [summaries.md](summaries.md)), the thread's **wide** one (`WIDE_SHARE` of the room up to `wideIdeal`, the
   one band that takes room the prose was defending), and Structure's, below.
   **Since 2026-10-02 a standard or roomy band also grows past its ideal on a wide window**, but only
   into what the prose cell holds beyond the width the prose can use (`proseAloneMaxPx`), and only to

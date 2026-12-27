@@ -124,7 +124,7 @@ async function visitor(available: PublicArtefacts): Promise<void> {
 
 const NONE: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,
@@ -138,7 +138,7 @@ const NONE: PublicArtefacts = {
 };
 const ALL: PublicArtefacts = {
   arc: true,
-  tweets: true,
+  thread: true,
   glossary: true,
   ideas: true,
   quotes: true,

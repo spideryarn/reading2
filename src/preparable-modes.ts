@@ -16,7 +16,7 @@
  *
  * - Each step is what the mode's own band starts on open (src/web/activation.ts
  *   § `MODE_TARGET`, `subModeTarget`): Summary's Brief and Fuller both arm
- *   `simple`, its Thread writes `tweets`, Learn's Quiz arms `quiz`.
+ *   `simple`, its Thread writes `thread`, Learn's Quiz arms `quiz`.
  * - **Not `mode:summary`**: its press lands on whichever view the address
  *   holds, so it has no one job (GPT Sol's F1 on the plan).
  * - Not Timeline, FAQ or Diagram: behind the experimental switch, so not guide
@@ -34,7 +34,7 @@ export const MODE_PREPARATION_ALREADY_CLAIMED = "This conversation has already s
 
 export interface Preparable {
   /** The step the mode's own panel starts. */
-  readonly step: "simple" | "tweets" | "glossary" | "quotes" | "ideas" | "skim" | "quiz";
+  readonly step: "simple" | "thread" | "glossary" | "quotes" | "ideas" | "skim" | "quiz";
   /** Its name on the button: *Get «name» ready*. */
   readonly name: string;
 }
@@ -42,7 +42,7 @@ export interface Preparable {
 export const PREPARABLE: Readonly<Record<string, Preparable>> = {
   "submode:summary:brief": { step: "simple", name: "Summary" },
   "submode:summary:fuller": { step: "simple", name: "Summary" },
-  "submode:summary:thread": { step: "tweets", name: "the Summary thread" },
+  "submode:summary:thread": { step: "thread", name: "the Summary thread" },
   "mode:glossary": { step: "glossary", name: "Glossary" },
   "mode:quotes": { step: "quotes", name: "Quotes" },
   "mode:ideas": { step: "ideas", name: "Ideas" },

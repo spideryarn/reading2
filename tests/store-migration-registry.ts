@@ -196,7 +196,7 @@ export const STORE_CONVERSIONS: Readonly<Record<string, Conversion>> = {
    * but do not say `**No mutation…**`.
    *
    * Counted after B3 closed its two greens, 2026-09-04: the search store's
-   * `remove` gained a second run, the tweets waiver became a real mutation and
+   * `remove` gained a second run, the thread's waiver became a real mutation and
    * the admin block a second one, so twelve rather than the ten it converted
    * with. Recorded at what the file carries now rather than at what it carried
    * first, because the floor is only worth what the last measurement was.
@@ -214,11 +214,11 @@ export const STORE_CONVERSIONS: Readonly<Record<string, Conversion>> = {
   /* Recorded 2026-10-01 (plan 261001p) when its Metadata block gained the
      file's first mutation; it was a Postgres suite from birth, so "converted"
      here means "carries evidence", which is what this record checks. */
-  "tests/store-tweets-stale.test.ts":
+  "tests/store-article-thread-stale.test.ts":
     { date: "2026-10-01", stage: "261001p", mutations: 1, blindSpots: 1, blocksWithoutJudgement: 2 },
   "tests/the-query-string-does-not-decide-the-route.test.ts":
     { date: "2026-09-04", stage: "B", mutations: 2, blindSpots: 2, blocksWithoutJudgement: 2 },
-  "tests/tweets.test.ts":
+  "tests/article-thread.test.ts":
     { date: "2026-09-05", stage: "D", mutations: 1, blindSpots: 1, blocksWithoutJudgement: 0 },
   "tests/upload-records.test.ts":
     { date: "2026-09-04", stage: "B", mutations: 3, blindSpots: 3, blocksWithoutJudgement: 5 },
@@ -481,6 +481,10 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
   "tests/citation-web-note-route.test.ts": "private-postgres",
   /* Plan 261227b: the migration that finishes the Sources rename, replayed against history. */
   "tests/sources-contract-migration.test.ts": "private-postgres",
+  /* Plan 261227e: the migration that starts the Thread rename, replayed against history. */
+  "tests/thread-expand-migration.test.ts": "private-postgres",
+  /* Plan 261227e: a job queued as `tweets`, and the key it shares with a new one. */
+  "tests/thread-old-names.test.ts": "private-postgres",
   /* Plan 261011g: the old Referee Claims store's statements through the `referee_claims` view. */
   "tests/referee-promises-expand-pg.test.ts": "private-postgres",
   "tests/billing-admission.test.ts": "private-postgres",
@@ -1242,10 +1246,10 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
   "tests/store-step-fence.test.ts": "private-postgres",
   "tests/store-tags-pg.test.ts": "private-postgres",
   "tests/store-transaction-isolation.test.ts": "private-postgres",
-  /* Added 2026-09-29 with `tweets/5` (plan 260929f): `loadTweets` must select
+  /* Added 2026-09-29 with `tweets/5` (plan 260929f): `loadArticleThread` must select
      the final URL and judge a thread the way it was written. Its own
      `test-`-prefixed article, published through `beginRevision`. */
-  "tests/store-tweets-stale.test.ts": "private-postgres",
+  "tests/store-article-thread-stale.test.ts": "private-postgres",
   "tests/store-uploads-parity.test.ts": "private-postgres",
   /* Converted in the hinge, 2026-09-05. It wraps whichever store `routes.ts`
      hands things to and asserts the call; that was the filesystem one because

@@ -665,7 +665,7 @@ describe("a failed recheck, then an ordinary refresh", () => {
  * > — Greg, 2026-10-07
  *
  * The server has already said there are none, and a failure since does not
- * unsay it, so the retry ends where Tweets' always did: the empty state with
+ * unsay it, so the retry ends where the thread's always did: the empty state with
  * its *Find the ideas* button, and the failure beside it. While the retry is
  * out it still looks (*asking*), as before. Until 2026-10-07 this test pinned
  * the other ending — *failed*, and no button. docs/project/mode.md § The

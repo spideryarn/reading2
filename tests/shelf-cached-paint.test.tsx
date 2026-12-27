@@ -92,7 +92,7 @@ function entry(over: Partial<LibraryEntry> & { slug: string }): LibraryEntry {
     opens: 0,
     tags: [],
     sourceReusable: true,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
     ...over,
   };
 }
@@ -705,6 +705,12 @@ describe("tag edits and shelf races", () => {
 });
 
 describe("a body saved by an older deployment", () => {
+  it("opens a shelf saved while the thread's flag was `tweets` (plan 261227e)", () => {
+    const now = entry({ slug: "a-piece", has: { arc: true, thread: true, glossary: false } });
+    const saved = { ...now, has: { arc: true, tweets: true, glossary: false } };
+    expect(shelfFromCachedBody({ articles: [saved] })).toEqual([now]);
+  });
+
   /**
    * The risk this stage adds. Until now the saved body was only ever drawn by a
    * reader with no network; now it is drawn on every repeat visit, and

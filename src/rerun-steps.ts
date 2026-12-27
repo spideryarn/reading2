@@ -114,7 +114,7 @@ export const METADATA_RERUN_STEPS = [
      changed is the first bullet of this file's header. */
   "structure",
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   "quotes",
   "ideas",

@@ -93,7 +93,7 @@ import type {
   SkimIntros,
   SkimStop,
   Tree,
-  Tweet,
+  ThreadPost,
   SourceGuess,
 } from "./types.js";
 import type { RatedDifficulty } from "./reading-time.js";
@@ -416,7 +416,7 @@ export interface PublicCrossrefs {
  * ## What is not here, and it is the most important paragraph in this file
  *
  * **No `stale`, no `outdated`.** Both are computed by `isStale` in
- * `src/glossary.ts`, `src/tweets.ts` and `src/ideas.ts` —
+ * `src/glossary.ts`, `src/article-thread.ts` and `src/ideas.ts` —
  * the writer modules, which tests/public-imports.test.ts forbids the public
  * graph from reaching because they pull in the model machinery. Carrying them
  * would mean extracting three freshness functions into import-free leaves across
@@ -445,7 +445,7 @@ export interface PublicArtefactSet {
   glossary?: PublicGlossary;
   ideas?: PublicIdeas;
   quotes?: PublicQuotes;
-  tweets?: PublicTweets;
+  thread?: PublicArticleThread;
   timeline?: PublicTimeline;
   skim?: PublicSkim;
   faq?: PublicFaq;
@@ -546,9 +546,9 @@ export interface PublicQuotes {
  * written under an older limit reports itself honestly, and a page that
  * re-judged it under today's number would flag posts nobody wrote wrong.
  */
-export interface PublicTweets {
+export interface PublicArticleThread {
   limit: number;
-  tweets: Tweet[];
+  posts: ThreadPost[];
 }
 
 /**
@@ -616,7 +616,7 @@ export interface PublicTimeline {
  * `elapsedMs`.
  *
  * The cues (a figure stop's among them) and intros *may* have been shaped by the owner's profile and their *why I'm
- * reading this*, exactly as the glossary, ideas, quotes, tweets and sketch may;
+ * reading this*, exactly as the glossary, ideas, quotes, thread and sketch may;
  * `PROFILE_RULES` (src/profile.ts) forbids a sentence about the reader, and
  * /features/public-readable-sharing tells the author so.
  */

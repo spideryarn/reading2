@@ -1,8 +1,10 @@
 /**
  * **The article as a numbered thread, in the band beside it.**
  *
- * This file keeps the `Tweets` name on purpose: it is Summary's Thread view now, but the step,
- * the column and the route are still `tweets` (plan 261003l).
+ * `ArticleThread` in code, because *thread* alone is a chat conversation here
+ * (`ChatThread`, `thread-source.ts`); `thread` in the step, the column and the
+ * route. All of it said `tweets` until 2026-12-27 (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md).
  *
  * A page of its own at `/read/<slug>/tweets` from 2026-08-25 until 2026-09-29,
  * when Greg asked for it as an ordinary mode:
@@ -28,7 +30,7 @@
  * `?mode=summary&summary=thread` (router.ts § `liftLegacyTweets`).
  * docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md.
  *
- * The write half is src/tweets.ts, the read half `GET /api/tweets/:slug`, and
+ * The write half is src/article-thread.ts, the read half `GET /api/thread/:slug`, and
  * the argument for the feature existing at all — including the two product-vision.md
  * anti-goals it sits next to — is docs/plans/260825g-tweet-thread-page.md.
  * Read that before changing what is on screen here; several things this does
@@ -46,7 +48,7 @@
  * ## The three things that are load-bearing
  *
  *  - **The number is `index + 1`, at the point of display.** Nothing stores a
- *    post number, on purpose (src/types.ts § Tweet).
+ *    post number, on purpose (src/types.ts § ThreadPost).
  *  - **The count is against `thread.limit`, not against 280**, and only an
  *    actual violation is flagged: a page that cries wolf at 190 teaches you to
  *    ignore the flag at 281.
@@ -66,8 +68,8 @@
 import { type ReactNode, useMemo } from "react";
 import { Check, Copy, PenLine, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Article, BlockId, Job, TweetThread } from "../types.js";
-import type { PublicTweets } from "../public-types.js";
+import type { Article, ArticleThread, BlockId, Job } from "../types.js";
+import type { PublicArticleThread } from "../public-types.js";
 import { BlockRef } from "./BlockRef.js";
 import { JobProgress } from "./JobProgress.js";
 import { AboutMade } from "./BandAbout.js";
@@ -76,7 +78,7 @@ import { useRenderCount } from "./perf.js";
 import { carriedSearch, readHref } from "./router.js";
 import { articleStats } from "./stats.js";
 import { useCopy } from "./useCopy.js";
-import type { UseTweets } from "./useTweets.js";
+import type { UseArticleThread } from "./useArticleThread.js";
 import { WrittenForYou } from "./WrittenForYou.js";
 import { ReadError } from "./ReadError.js";
 import { RewriteWaiting } from "./RewriteWaiting.js";
@@ -90,23 +92,23 @@ const COPIED_MS = 1600;
 
 /**
  * **Who is reading, and the thread they get — one prop, so the two cannot
- * disagree.** The owner's arm is the whole `useTweets` read and job; the
+ * disagree.** The owner's arm is the whole `useArticleThread` read and job; the
  * visitor's is the stored thread off the public payload and nothing else, so a
  * visitor's panel has nothing to press that could ask the model.
  * src/web/reader-capability.ts; `FaqAccess` is the sibling.
  */
-export type TweetsAccess =
-  | { kind: "owner"; owner: UseTweets }
-  | { kind: "visitor"; thread: PublicTweets; owner?: never };
+export type ArticleThreadAccess =
+  | { kind: "owner"; owner: UseArticleThread }
+  | { kind: "visitor"; thread: PublicArticleThread; owner?: never };
 
-export function TweetsPanel({
+export function ArticleThreadPanel({
   access,
   article,
   slug,
   onJump,
   controls,
 }: {
-  access: TweetsAccess;
+  access: ArticleThreadAccess;
   article: Article;
   slug: string;
   onJump(id: BlockId): void;
@@ -119,14 +121,14 @@ export function TweetsPanel({
    */
   controls?: ReactNode;
 }) {
-  useRenderCount("TweetsPanel");
+  useRenderCount("ArticleThreadPanel");
   const owner = access.kind === "owner" ? access.owner : null;
-  const thread: PublicTweets | null = owner ? owner.thread : access.kind === "visitor" ? access.thread : null;
+  const thread: PublicArticleThread | null = owner ? owner.thread : access.kind === "visitor" ? access.thread : null;
   const ready = thread !== null && (owner === null || owner.status === "ready");
   /* The stale banner's × (plan 261010a): this thread, by its clock. */
   const staleNotice = useStaleNotice({
     slug: owner ? slug : null,
-    mode: "tweets",
+    mode: "thread",
     identities: owner?.stale ? (owner.thread?.generatedAt ?? null) : null,
   });
   /* **A head only when there is a thread**: *Copy the thread*, which is not
@@ -139,14 +141,14 @@ export function TweetsPanel({
 
   return (
     <ModeSurface
-      /* The band is Summary's: `tweets` left `MODES` on 2026-10-03, so the (i)
+      /* The band is Summary's: the thread left `MODES` on 2026-10-03, so the (i)
          opens with Summary's own words and then this view's `about`. */
       label="Summary"
       mode="summary"
       /* `summ` because the band is Summary's, as its paragraphs' band is
-         (SummaryMode.tsx § `SummarySurface`); `gloss tweets` are this panel's
-         own styles (glossary.css § tweets). */
-      feature="summ gloss tweets"
+         (SummaryMode.tsx § `SummarySurface`); `gloss article-thread` are this panel's
+         own styles (glossary.css § article-thread). */
+      feature="summ gloss article-thread"
       /* `ModeSurface` draws its `head` first, and the controls have to come
          before it; so under a control row the head is drawn below, in the
          same `.band-head`. */
@@ -167,7 +169,7 @@ export function TweetsPanel({
         ) : null
       }
       about={
-        <TweetsAbout thread={ready ? thread : null} article={article} made={ready ? (owner?.thread ?? null) : null} />
+        <ArticleThreadAbout thread={ready ? thread : null} article={article} made={ready ? (owner?.thread ?? null) : null} />
       }
       foot={owner?.thread && ready ? <RunRow owner={owner} bannerShowing={staleNotice.showing.length > 0} /> : null}
     >
@@ -216,15 +218,15 @@ export function TweetsPanel({
  * **A rewrite has finished and its thread is not here yet.** Every forced
  * control gives way to a read, never to a second paid run — rewrite-hold.ts.
  */
-const waitingForRewrite = (owner: UseTweets) =>
+const waitingForRewrite = (owner: UseArticleThread) =>
   owner.rewriting && !owner.job && !owner.starting && !owner.failed;
 
-function NewThreadWaiting({ owner }: { owner: UseTweets }) {
+function NewThreadWaiting({ owner }: { owner: UseArticleThread }) {
   return <RewriteWaiting line="The new thread hasn't loaded yet." onRead={owner.refresh} className="tw:m-0" />;
 }
 
 /** The band's run button: the empty state's, and the stale banner's. */
-function Run({ owner, label, force = false }: { owner: UseTweets; label: string; force?: boolean }) {
+function Run({ owner, label, force = false }: { owner: UseArticleThread; label: string; force?: boolean }) {
   if (force && waitingForRewrite(owner) && !owner.error) return <NewThreadWaiting owner={owner} />;
   return (
     <JobProgress
@@ -239,7 +241,7 @@ function Run({ owner, label, force = false }: { owner: UseTweets; label: string;
       runDisabled={force && owner.rewriting}
       onCancel={owner.cancel}
       label={label}
-      step="tweets"
+      step="thread"
       icon={<PenLine size={13} />}
       runningLabel="Writing…"
     />
@@ -256,8 +258,8 @@ function Run({ owner, label, force = false }: { owner: UseTweets; label: string;
  * announced (260929c); this is about a feature missing from what is on screen.
  * The owner's alone: a visitor cannot re-run anything.
  */
-function UnlinkedNote({ thread, slug }: { thread: PublicTweets; slug: string }) {
-  if (thread.tweets.some((t) => t.blocks !== undefined)) return null;
+function UnlinkedNote({ thread, slug }: { thread: PublicArticleThread; slug: string }) {
+  if (thread.posts.some((t) => t.blocks !== undefined)) return null;
   return (
     <p className="tw:mt-3 tw:mb-0 tw:text-xs tw:text-muted-foreground">
       Written before posts linked back to the text. Re-run <em>Thread</em> in{" "}
@@ -269,11 +271,11 @@ function UnlinkedNote({ thread, slug }: { thread: PublicTweets; slug: string }) 
 
 /**
  * **The head row: *Copy the thread*.** The thread's numbers were here until
- * 2026-10-01; they are in `TweetsAbout` now (spya-ucu35y). The owner's profile
+ * 2026-10-01; they are in `ArticleThreadAbout` now (spya-ucu35y). The owner's profile
  * badge was here too, and is in the band's corner since 2026-10-02 (plan
  * 261002e).
  */
-export function ThreadHead({ thread, article }: { thread: PublicTweets; article: Article }) {
+export function ThreadHead({ thread, article }: { thread: PublicArticleThread; article: Article }) {
   return (
     <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1">
       <CopyButton
@@ -300,21 +302,21 @@ export function ThreadHead({ thread, article }: { thread: PublicTweets; article:
  * band until Greg, 2026-10-01 (spya-ucu35y): *"Move this into a tooltip for a
  * (i) icon in the top-right"*.
  */
-export function TweetsAbout({
+export function ArticleThreadAbout({
   thread,
   article,
   made,
 }: {
-  thread: PublicTweets | null;
+  thread: PublicArticleThread | null;
   article: Article;
-  made: TweetThread | null;
+  made: ArticleThread | null;
 }) {
   const words = useMemo(() => articleStats(article).words, [article]);
   if (!thread) return null;
-  const total = thread.tweets.length;
+  const total = thread.posts.length;
   /* Summed here rather than stored — the same reason nothing stores a post number. */
-  const chars = thread.tweets.reduce((n, t) => n + t.chars, 0);
-  const over = thread.tweets.filter((t) => t.chars > thread.limit).length;
+  const chars = thread.posts.reduce((n, t) => n + t.chars, 0);
+  const over = thread.posts.filter((t) => t.chars > thread.limit).length;
   return (
     <>
       <p>
@@ -353,14 +355,14 @@ export function ThreadPosts({
   thread,
   onJump,
 }: {
-  thread: PublicTweets;
+  thread: PublicArticleThread;
   onJump(id: BlockId): void;
 }) {
-  const total = thread.tweets.length;
+  const total = thread.posts.length;
 
   return (
     <ol className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:p-0">
-      {thread.tweets.map((tweet, i) => (
+      {thread.posts.map((post, i) => (
         <li
           // Position is the identity: no stored id, no stored number, and two
           // posts can legitimately carry the same text.
@@ -376,34 +378,34 @@ export function ThreadPosts({
             </span>
             {/* The post is the model's; a span because `tw:font-sans` on the
                 <p> would beat voices.css on the same element. */}
-            <span className="tweets-text">{tweet.text}</span>
+            <span className="article-thread-text">{post.text}</span>
           </p>
           <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-xs tw:text-ink-faint">
-            {tweet.blocks && tweet.blocks.length > 0 && (
-              <span className="tweets-from tw:flex tw:flex-wrap tw:items-center tw:gap-x-1.5">
+            {post.blocks && post.blocks.length > 0 && (
+              <span className="article-thread-from tw:flex tw:flex-wrap tw:items-center tw:gap-x-1.5">
                 <span>From</span>
-                {tweet.blocks.map((id) => (
+                {post.blocks.map((id) => (
                   <BlockRef key={id} id={id} onJump={onJump} />
                 ))}
               </span>
             )}
             <span
-              className={`tw:font-mono ${tweet.chars > thread.limit ? "tw:text-danger" : ""}`}
+              className={`tw:font-mono ${post.chars > thread.limit ? "tw:text-danger" : ""}`}
               data-tip={
-                tweet.chars > thread.limit
-                  ? `Over the ${thread.limit}-character limit by ${tweet.chars - thread.limit}`
+                post.chars > thread.limit
+                  ? `Over the ${thread.limit}-character limit by ${post.chars - thread.limit}`
                   : undefined
               }
             >
-              {tweet.chars}/{thread.limit}
-              {tweet.chars > thread.limit && (
+              {post.chars}/{thread.limit}
+              {post.chars > thread.limit && (
                 <span className="tw:sr-only">
-                  , over the {thread.limit}-character limit by {tweet.chars - thread.limit}
+                  , over the {thread.limit}-character limit by {post.chars - thread.limit}
                 </span>
               )}
             </span>
             <CopyButton
-              text={() => tweet.text}
+              text={() => post.text}
               label="Copy this post"
               what="post"
               tip="Copy this post's text"
@@ -424,9 +426,9 @@ export function ThreadPosts({
  * *"let's just rely on the Metadata mode for that."* A job started from Metadata
  * or from the stale banner shows its progress and its Stop here, and a failed
  * one says why. Who wrote the thread and when was the first line of this foot
- * until 2026-10-01; it is in the (i) now (`TweetsAbout`, spya-ucu35y).
+ * until 2026-10-01; it is in the (i) now (`ArticleThreadAbout`, spya-ucu35y).
  */
-function RunRow({ owner, bannerShowing }: { owner: UseTweets; bannerShowing: boolean }) {
+function RunRow({ owner, bannerShowing }: { owner: UseArticleThread; bannerShowing: boolean }) {
   /* While the stale banner shows, its own control says it — `Run`. Not
      "while stale": a dismissed banner carries no job (plan 261010a). */
   const running = !bannerShowing && (owner.job || owner.starting);
@@ -445,7 +447,7 @@ function RunRow({ owner, bannerShowing }: { owner: UseTweets; bannerShowing: boo
 }
 
 /** A run under way on a current thread: its progress and its Stop. Failure is `Provenance`'s. */
-function RunFoot({ job, owner }: { job: Job | null; owner: UseTweets }) {
+function RunFoot({ job, owner }: { job: Job | null; owner: UseArticleThread }) {
   return (
     <span className="tw:w-full">
       <JobProgress
@@ -456,7 +458,7 @@ function RunFoot({ job, owner }: { job: Job | null; owner: UseTweets }) {
         onRun={() => owner.regenerate()}
         onCancel={owner.cancel}
         label="Write it again"
-        step="tweets"
+        step="thread"
         icon={<PenLine size={13} />}
         runningLabel="Writing…"
       />
@@ -562,8 +564,8 @@ function CopyButton({
  * form you post. A single post copies as its own text, which is what its
  * character count describes.
  */
-export function threadMarkdown(thread: PublicTweets, article: Article): string {
+export function threadMarkdown(thread: PublicArticleThread, article: Article): string {
   const head = [article.meta.title, article.meta.url].filter(Boolean).join("\n");
-  const posts = thread.tweets.map((t, i) => `${i + 1}/${thread.tweets.length} ${t.text}`);
+  const posts = thread.posts.map((t, i) => `${i + 1}/${thread.posts.length} ${t.text}`);
   return [head, ...posts].join("\n\n");
 }

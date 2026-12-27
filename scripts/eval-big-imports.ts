@@ -274,7 +274,7 @@ const BUDGET_CALLERS = [
   { file: "src/labels.ts", exercised: "no: the budget is two lines inside runBatch, straight before the call. Needs a pure export (say labelBatchBudget(count, headroom)) that runBatch also calls. planBatches was run for the batch count only" },
   { file: "src/structure-expand.ts", exercised: "no: needs a real tree's section targets (expectedChildren); off by default behind SPIDERYARN_DEEPEN_STRUCTURE as far as the plan says" },
   { file: "src/arc.ts", exercised: "no: 300 + parts × 80 is inline in generateArc, and parts come off a model-built tree" },
-  { file: "src/tweets.ts", exercised: "no: inline in the generator; the answer is capped by suggestedLength" },
+  { file: "src/article-thread.ts", exercised: "no: inline in the generator; the answer is capped by suggestedLength" },
   { file: "src/glossary.ts", exercised: "no: 600 + count × 340 is inline in the generator" },
   { file: "src/ideas.ts", exercised: "no: 400 + count × 420 is inline in the generator" },
   { file: "src/quotes.ts", exercised: "no: answerTokensFor(count) is exported but count is settled inside the generator" },

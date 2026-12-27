@@ -69,7 +69,7 @@ import { mintUniqueId } from "../src/ids.js";
 import { LABELS_PROMPT_VERSION } from "../src/labels.js";
 import { CAPABLE_MODEL } from "../src/models.js";
 import { articleFingerprint, articleWithIdsFingerprint, hashBlocks } from "../src/source-hash.js";
-import { PROMPT_VERSION as TWEETS_PROMPT_VERSION } from "../src/tweets.js";
+import { PROMPT_VERSION as ARTICLE_THREAD_PROMPT_VERSION } from "../src/article-thread.js";
 import { pgArticleReader } from "../src/store/pg.js";
 import { pgGlossaryStore } from "../src/store/pg-glossary.js";
 import {
@@ -84,7 +84,7 @@ import type {
   Glossary,
   StepName,
   Tree,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 import { pgReady } from "./helpers/pg-ready.js";
 
@@ -175,7 +175,7 @@ const ASSETS_HASH1 = assetsInputHash(B1);
 
 /**
  * The **article** fingerprint of each publication — blocks, tree and metadata
- * head, which is what `tweets` and `glossary` stamp
+ * head, which is what `thread` and `glossary` stamp
  * (src/source-hash.ts § `articleFingerprint`).
  *
  * Separate from `HASH1`/`HASH2` above rather than replacing them, because the
@@ -242,7 +242,7 @@ FINGERPRINT1 = articleFingerprint(B1, treeFor(B1), { title: "A fixture article" 
  * read stale from its first publication, and *"survives a re-extraction, stale
  * rather than gone"* would pass without the re-extraction doing anything.
  */
-const TWEETS_FINGERPRINT1 = articleWithIdsFingerprint(B1, treeFor(B1), {
+const ARTICLE_THREAD_FINGERPRINT1 = articleWithIdsFingerprint(B1, treeFor(B1), {
   title: "A fixture article",
   url: "https://example.com/carry-forward",
 });
@@ -306,13 +306,13 @@ const glossaryFor = (hash: string): Glossary => ({
   elapsedMs: 1,
 });
 
-const tweetsFor = (hash: string): TweetThread => ({
-  version: TWEETS_PROMPT_VERSION,
+const articleThreadFor = (hash: string): ArticleThread => ({
+  version: ARTICLE_THREAD_PROMPT_VERSION,
   generator: CAPABLE_MODEL,
   slug: SLUG,
   sourceHash: hash,
   limit: 280,
-  tweets: [{ text: "A fixture thread of exactly one post.", chars: 36 }],
+  posts: [{ text: "A fixture thread of exactly one post.", chars: 36 }],
   generatedAt: "2026-08-26T00:00:00.000Z",
   elapsedMs: 1,
 });
@@ -423,7 +423,7 @@ async function writeTheFiles(): Promise<void> {
      manifest did not, so both stores have to say the images want re-fetching. */
   await writeFileJson("assets.json", assetsFor(ASSETS_HASH1));
   await writeFileJson("glossary.json", glossaryFor(FINGERPRINT1));
-  await writeFileJson("tweets.json", tweetsFor(TWEETS_FINGERPRINT1));
+  await writeFileJson("thread.json", articleThreadFor(ARTICLE_THREAD_FINGERPRINT1));
   await writeFileJson("meta.json", {
     slug: SLUG,
     title: "A fixture article",
@@ -469,7 +469,7 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
         tree: treeFor(B1),
         arc: arcFor(B1),
         assets: assetsFor(ASSETS_HASH1),
-        tweets: tweetsFor(TWEETS_FINGERPRINT1),
+        thread: articleThreadFor(ARTICLE_THREAD_FINGERPRINT1),
         glossary: glossaryFor(FINGERPRINT1),
       })
       .where(eq(articleRevisions.id, firstRevision));
@@ -504,9 +504,9 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
       promptVersion: ASSETS_VERSION,
     });
     await step(firstRevision, "arc", { inputHash: HASH1 });
-    await step(firstRevision, "tweets", {
-      inputHash: TWEETS_FINGERPRINT1,
-      promptVersion: TWEETS_PROMPT_VERSION,
+    await step(firstRevision, "thread", {
+      inputHash: ARTICLE_THREAD_FINGERPRINT1,
+      promptVersion: ARTICLE_THREAD_PROMPT_VERSION,
       model: CAPABLE_MODEL,
     });
     await step(firstRevision, "glossary", {
@@ -544,8 +544,8 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
     const found = await pgArticleReader.loadGlossary(SLUG);
     expect(found.stale, "stamped against the blocks it was published with").toBe(false);
     /* The thread too, or its `stale: true` after the re-extraction below says
-       nothing about the re-extraction. See `TWEETS_FINGERPRINT1`. */
-    const thread = await pgArticleReader.loadTweets(SLUG);
+       nothing about the re-extraction. See `ARTICLE_THREAD_FINGERPRINT1`. */
+    const thread = await pgArticleReader.loadArticleThread(SLUG);
     expect(thread.stale, "the thread, stamped against what it was published with").toBe(false);
   }, 30_000);
 
@@ -559,7 +559,9 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
        paragraphs; without the step runs the metadata page reports a stage that
        never ran while the column beside it holds a thread. */
     expect(begun.blocksCopied).toBe(3);
-    expect(begun.stepRunsCopied).toBe(9);
+    /* Nine steps, and the thread's run twice: under `tweets` too until plan
+       261227e's contract migration deletes that spelling. */
+    expect(begun.stepRunsCopied).toBe(10);
 
     const draft = await revisionRow(secondRevision);
     expect(draft?.status).toBe("draft");
@@ -568,7 +570,7 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
        to point at bytes that have gone — and NOT carrying it would leave an
        article hot-linking every image again after an unrelated `{steps:
        ["blocks"]}` run, with nothing anywhere saying so. */
-    for (const column of ["tree", "arc", "assets", "tweets", "glossary"] as const) {
+    for (const column of ["tree", "arc", "assets", "thread", "glossary"] as const) {
       expect(draft?.[column], `${column} should have been carried`).not.toBeNull();
     }
 
@@ -612,14 +614,14 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
   }, 30_000);
 
   it("survives a re-extraction, stale rather than gone", async () => {
-    const [glossary, tweets] = await Promise.all([
+    const [glossary, thread] = await Promise.all([
       pgArticleReader.loadGlossary(SLUG),
-      pgArticleReader.loadTweets(SLUG),
+      pgArticleReader.loadArticleThread(SLUG),
     ]);
 
     expect(glossary.glossary.entries).toHaveLength(1);
     expect(glossary.stale, "written against B1, published beside B2").toBe(true);
-    expect(tweets.stale).toBe(true);
+    expect(thread.stale).toBe(true);
     // The one thing that must not have happened: the artefact reading as
     // "nobody has found the terms for this one yet" under a green tick.
     expect(glossary.glossary.sourceHash).toBe(FINGERPRINT1);
@@ -628,9 +630,9 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
   it("still says what the carried artefacts ran against", async () => {
     const runs = await runsFor(secondRevision);
     /* `input_hash` unchanged by the copy, which is the whole point of it: the
-       row says *tweets ran against B1* while the blocks hash B2, and that
+       row says *thread ran against B1* while the blocks hash B2, and that
        comparison is what yields "present but not current". */
-    expect(runs.get("tweets")?.inputHash).toBe(TWEETS_FINGERPRINT1);
+    expect(runs.get("thread")?.inputHash).toBe(ARTICLE_THREAD_FINGERPRINT1);
     expect(runs.get("glossary")?.inputHash).toBe(FINGERPRINT1);
     expect(runs.get("structure")?.inputHash, "structure was re-run against B2").toBe(HASH2);
     expect(runs.get("fetch")?.inputHash, "fetch records nothing about its input").toBe(
@@ -702,7 +704,7 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
        free — that arm went with src/api.ts, and what it was buying (a second
        opinion the switch could be checked against) is not replaceable, only
        nameable. docs/plans/260903f-delete-the-spideryarn-store-flag-and-the-filesystem-store.md § G. */
-    for (const name of ["assets", "glossary", "tweets"] as StepName[]) {
+    for (const name of ["assets", "glossary", "thread"] as StepName[]) {
       expect(pg[name], `Postgres should offer to regenerate ${name}`).toBe(false);
     }
     /* **`labels` is the fourth, and its arm reads the run row rather than the
@@ -830,7 +832,7 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
        "the last revision that had a glossary" would resurrect one the reader
        threw away, weeks later, with nothing to say where it came from. */
     expect(draft?.glossary).toBeNull();
-    expect(draft?.tweets, "and the artefacts nobody deleted still carry").not.toBeNull();
+    expect(draft?.thread, "and the artefacts nobody deleted still carry").not.toBeNull();
 
     await db.delete(articleRevisions).where(eq(articleRevisions.id, begun.revisionId));
   }, 30_000);

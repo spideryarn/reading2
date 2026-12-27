@@ -65,7 +65,7 @@ export const RESET_ROLE = {
   matter: "successor",
   assets: "import",
   arc: "extra",
-  tweets: "extra",
+  thread: "extra",
   glossary: "extra",
   quotes: "extra",
   /* Made on demand when a reader opens the mode, off DEFAULT_INGEST_STEPS, a

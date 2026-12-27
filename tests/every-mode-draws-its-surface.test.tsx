@@ -105,7 +105,7 @@ import type {
   SimpleSummary,
   Timeline,
   Skim,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 import type { SavedCriterion } from "../src/saved-criteria.js";
 
@@ -314,7 +314,7 @@ const EXPLANATION_TEXT = "The rig was trusted before anyone could say why it wor
 const SKIM_ROLE = "Where the chapter turns";
 /* A post's own words — the numbered list's content, not the counts line or
    *Copy the thread*, which a thread of any posts would draw alike. */
-const TWEET_POST = "The rig came first; the theory of what it measured came later.";
+const THREAD_POST = "The rig came first; the theory of what it measured came later.";
 const SKETCH_NODE = "The calibrated rig";
 const SEARCH_CRITERION = "wherever the piece leans on an unnamed source";
 const CRITERION_TEXT = "every claim that rests on a single study";
@@ -467,13 +467,13 @@ const SIMPLE: SimpleSummary = {
   },
 };
 
-const THREAD: TweetThread = {
+const THREAD: ArticleThread = {
   version: "tweets/5",
   generator: "test",
   slug: SLUG,
   sourceHash: "hash",
   limit: 280,
-  tweets: [{ text: TWEET_POST, chars: [...TWEET_POST].length, blocks: ["spya-bbbbbb" as BlockId] }],
+  posts: [{ text: THREAD_POST, chars: [...THREAD_POST].length, blocks: ["spya-bbbbbb" as BlockId] }],
   generatedAt: "2026-09-01T09:00:00.000Z",
   elapsedMs: 1,
 };
@@ -846,7 +846,7 @@ const EVERY_TARGET: Record<AutoRunTarget, true> = {
   skim: true,
   sketch: true,
   illustrated: true,
-  tweets: true,
+  thread: true,
   quiz: true,
   /* Summary's Simple chip — armed one level down, never by the mode button. */
   simple: true,
@@ -904,7 +904,7 @@ function artefact(url: string): Response | null {
           outdated: false,
         })
       : GONE();
-  if (url.startsWith("/api/tweets/"))
+  if (url.startsWith("/api/thread/"))
     return has ? json({ thread: stamped(THREAD), stale: false, profileChanged: false }) : GONE();
   if (url.startsWith("/api/skim/"))
     return has
@@ -1302,15 +1302,15 @@ const SPENDS: Record<Mode, Spend> = {
      **Three presses since 2026-10-03**, when the thread became Summary's third
      view (plan 261003l): Summary opens on whichever view `?summary=` names, as
      Diagram does on its picture. On the thread the press arms nothing and the
-     band writes the thread on *arrival*, by Greg's 2026-09-12 word (useTweets.ts
-     § `useAutoRunOnArrival`) — one `tweets` job either way, and no `simple`
+     band writes the thread on *arrival*, by Greg's 2026-09-12 word (useArticleThread.ts
+     § `useAutoRunOnArrival`) — one `thread` job either way, and no `simple`
      token left for a later Back to spend, which `stillPending` below watches. */
   summary: {
     kind: "delegated",
     presses: [
       { search: "", steps: ["simple"], spends: [] },
       { search: "?summary=fuller", steps: ["simple"], spends: [] },
-      { search: "?summary=thread", steps: ["tweets"], spends: [] },
+      { search: "?summary=thread", steps: ["thread"], spends: [] },
     ],
   },
   /* The tree's questions, the arc and other modes' lists are read, never
@@ -1757,7 +1757,7 @@ describe("phase B — what each mode's real controller drew", () => {
         expect(readable(band as Element), `${mode}: the band drew no body`).toContain(row.says);
 
         /* Who wrote it belongs in the (i), not on the band — the line Greg's
-           report was about was Tweets' "Written by claude-sonnet-5 · …". */
+           report was about was the thread's "Written by claude-sonnet-5 · …". */
         expect(readable(band as Element), `${mode}: provenance on the band`).not.toMatch(/Written by /);
 
         /* The (i): one, a direct child of the band (the corner, not some row's
@@ -1788,10 +1788,10 @@ describe("phase B — what each mode's real controller drew", () => {
 /* **Summary's second band.** The thread was a row of `DRAWS` while it was a
    mode (2026-09-29 to 2026-10-03); it is Summary's Thread view now, behind
    `?summary=thread`, and `DRAWS.summary` above can name only one body. So the
-   same checks, on the other one. `.tweets` and not `.gloss`: the panel's
-   feature string is `"summ gloss tweets"`, and `.gloss` alone would also match
+   same checks, on the other one. `.article-thread` and not `.gloss`: the panel's
+   feature string is `"summ gloss article-thread"`, and `.gloss` alone would also match
    Glossary's band. */
-const THREAD_VIEW = { search: "?mode=summary&summary=thread", where: ".mode-band.summ.tweets" } as const;
+const THREAD_VIEW = { search: "?mode=summary&summary=thread", where: ".mode-band.summ.article-thread" } as const;
 
 describe("phase B — Summary's Thread view", () => {
   it(
@@ -1803,7 +1803,7 @@ describe("phase B — Summary's Thread view", () => {
       const band = host.querySelector(THREAD_VIEW.where);
       expect(band, `no ${THREAD_VIEW.where} on the page`).not.toBeNull();
       /* A post's own words, off the thread in the payload. */
-      expect(readable(band as Element), "the band drew no thread").toContain(TWEET_POST);
+      expect(readable(band as Element), "the band drew no thread").toContain(THREAD_POST);
       expect(readable(band as Element), "the paragraphs were drawn too").not.toContain(BRIEF_PARA);
       expect(host.querySelectorAll(".mode-band"), "one band").toHaveLength(1);
       expect(readable(band as Element), "provenance on the band").not.toMatch(/Written by /);
@@ -1855,7 +1855,7 @@ const PROFILED_BANDS: readonly { name: string; search: string; where: string; sa
     if (row.kind !== "band") throw new Error(`${mode} draws no band`);
     return { name: mode, search: `?mode=${mode}`, where: row.where, says: row.says };
   }),
-  { name: "summary's thread", search: THREAD_VIEW.search, where: THREAD_VIEW.where, says: TWEET_POST },
+  { name: "summary's thread", search: THREAD_VIEW.search, where: THREAD_VIEW.where, says: THREAD_POST },
 ];
 
 describe("the profile icon sits in the band's corner", () => {
@@ -2090,20 +2090,20 @@ describe("Summary Thread through the real Reader", () => {
     expect(posts).toEqual([]);
     expect(host.querySelector(".simple-scroll")).not.toBeNull();
     chooseSegment("Thread");
-    expect(host.querySelector(".mode-band.tweets")).not.toBeNull();
+    expect(host.querySelector(".mode-band.article-thread")).not.toBeNull();
     expect(new URLSearchParams(location.search).get("summary")).toBeNull();
     takeCommand("summary", "mode");
     await settle();
     expect(stillPending()).toEqual([]);
-    expect(posts.map((p) => p.steps)).toEqual([["tweets"]]);
+    expect(posts.map((p) => p.steps)).toEqual([["thread"]]);
     await waitFor(() => new URLSearchParams(location.search).get("summary") === "thread");
     act(() => history.back());
     await waitFor(() => host.querySelector(".simple-scroll") !== null);
-    expect(posts.map((p) => p.steps)).toEqual([["tweets"]]);
+    expect(posts.map((p) => p.steps)).toEqual([["thread"]]);
     expect(stillPending()).toEqual([]);
     chooseSegment("Brief");
     await settle();
-    expect(posts.map((p) => p.steps)).toEqual([["tweets"], ["simple"]]);
+    expect(posts.map((p) => p.steps)).toEqual([["thread"], ["simple"]]);
   });
 
   it("tweets plus Enter replaces Fuller with Thread and never arms simple", async () => {
@@ -2111,8 +2111,8 @@ describe("Summary Thread through the real Reader", () => {
     expect(posts).toEqual([]);
     takeCommand("tweets", "submode");
     await waitFor(() => new URLSearchParams(location.search).get("summary") === "thread");
-    expect(host.querySelector(".mode-band.tweets")).not.toBeNull();
-    expect(posts.map((p) => p.steps)).toEqual([["tweets"]]);
+    expect(host.querySelector(".mode-band.article-thread")).not.toBeNull();
+    expect(posts.map((p) => p.steps)).toEqual([["thread"]]);
     expect(stillPending()).toEqual([]);
   });
 

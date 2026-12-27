@@ -64,6 +64,21 @@ import type { FailureKind } from "../messages.js";
 import type { Job, JobReset, JobStatus, JobStep, JobUpload, OwnerId, PaidPurchase, StepName } from "../types.js";
 
 /**
+ * **The word a step is hashed as, which for the thread is still `tweets`.**
+ *
+ * `jobs_active_work` deduplicates on the key, and the key is stored. A job the
+ * code before plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md
+ * queued was hashed as `tweets`; hashing the same request as `thread` would give
+ * it another key, so both would be active and a forced thread would be bought
+ * twice (GPT Sol's F1 on that plan). Kept on purpose, and it costs nothing to
+ * keep: the word is only ever hashed.
+ */
+function workKeyWord(name: StepName): string {
+  return name === "thread" ? "tweets" : name;
+}
+
+/**
  * A fingerprint of exactly what `sameWork` compares, computed once.
  *
  * **Immutable, which `job.steps` is not.** Statuses move as a job runs, so a
@@ -98,7 +113,7 @@ export function workKeyFor(
   return createHash("sha256")
     .update(
       JSON.stringify({
-        steps: names.map((n) => [n, forced.has(n)]),
+        steps: names.map((n) => [workKeyWord(n), forced.has(n)]),
         upload: upload?.id ?? "",
         profile: profile ?? "",
         /* **`urlKey`, not the URL.** `http://x.test/p` and `https://x.test/p/`

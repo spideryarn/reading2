@@ -153,7 +153,7 @@ export const MODE_PROSE_FLOOR = 400; // 25rem
  * them away from their paragraphs; and `spareBeyondTheMeasure` gives a band
  * only what the cell cannot use, so slack delays when bands widen. 34 would
  * have widened the band on an iPad in landscape (1194px) from 400 to 544, the
- * width Greg called too wide there for the Thread view (then Tweets) on 2026-09-30. Asked
+ * width Greg called too wide there for the Thread view (then a mode) on 2026-09-30. Asked
  * (q-z3j0ep), he said *"Maybe somewhere in the middle? Dunno. Take
  * screenshots, use your judgment."* (2026-10-22). 42 is the middle of 34 and
  * 49, and the smallest whole value at which the standard band on his iPad in

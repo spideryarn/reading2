@@ -151,7 +151,7 @@ describe("the public revision read", () => {
    */
   it("asks for the manifest, and not for the article around it", () => {
     expect(assetQuery.sql).toContain('"assets"');
-    for (const column of ['"tree"', '"glossary"', '"ideas"', '"quotes"', '"tweets"', '"sketch"', '"title"']) {
+    for (const column of ['"tree"', '"glossary"', '"ideas"', '"quotes"', '"thread"', '"sketch"', '"title"']) {
       expect({ column, taken: assetQuery.sql.includes(column) }).toEqual({ column, taken: false });
     }
   });
@@ -228,7 +228,7 @@ describe("the public revision read", () => {
       "glossary",
       "ideas",
       "quotes",
-      "tweets",
+      "thread",
       "timeline",
       "skim",
       "faq",
@@ -296,7 +296,7 @@ describe("the public head read", () => {
      * after the column: a select-list item is followed by `,` or by ` from`,
      * and a column inside an expression is followed by ` is not null`.
      */
-    for (const doc of ["tree", "arc", "glossary", "summary", "ideas", "tweets"]) {
+    for (const doc of ["tree", "arc", "glossary", "summary", "ideas", "thread"]) {
       const selected = `"spideryarn"."article_revisions"."${doc}"`;
       expect(headSql, doc).not.toContain(`${selected},`);
       expect(headSql, doc).not.toContain(`${selected} from`);

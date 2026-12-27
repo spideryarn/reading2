@@ -419,7 +419,7 @@ export function App() {
      draw one unconditionally are still drawing nothing for a stranger.
 
      **And it stops covering `read`**, which is the route whose corners moved
-     into the bottom bar. The reading view, the metadata page (and the tweets page until 2026-09-29) and
+     into the bottom bar. The reading view, the metadata page (and the thread's page until 2026-09-29) and
      the three visitor stand-ins all mount a `Dock` and draw the trigger there
      (Dock.tsx). `ArticlePage`'s four branches that have no `Dock` — loading,
      error, not-shared and reauth-required — each draw the corner trigger

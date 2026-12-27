@@ -16,8 +16,8 @@
  * **It was red for the steps with no freshness check and green for the three
  * that had one**, and that difference is the whole argument for `has()` asking
  * `whyUnusable` rather than asking whether something is there. `threadIsCurrent`
- * read `tweets.json` itself and answered false when it would not parse, so
- * `tweets` was never exposed; `arc`, `structure`, `extract` and `blocks` had no
+ * read `thread.json` itself and answered false when it would not parse, so
+ * `thread` was never exposed; `arc`, `structure`, `extract` and `blocks` had no
  * such function, and were.
  *
  * Written in the past tense since D0, because the accident of protection has
@@ -143,9 +143,9 @@ import {
   skimInputHash,
 } from "../src/skim.js";
 import {
-  inputFingerprint as tweetsFingerprint,
-  PROMPT_VERSION as TWEETS_VERSION,
-} from "../src/tweets.js";
+  inputFingerprint as articleThreadFingerprint,
+  PROMPT_VERSION as ARTICLE_THREAD_VERSION,
+} from "../src/article-thread.js";
 import { splitIntoBlocks } from "../src/blocks.js";
 import { MATTER_PROMPT_VERSION, matterInputHash } from "../src/matter-current.js";
 import { MATTER_GENERATOR } from "../src/matter-step.js";
@@ -296,11 +296,11 @@ const SOURCES_CLAIMS_SOURCE_HASH = sourcesClaimsFingerprint(BLOCKS, TREE, META);
 const CROSSREFS_SOURCE_HASH = crossrefsFingerprint(BLOCKS, TREE, META);
 /* `simple` fingerprints the exact article string it sends, through its own module. */
 const SIMPLE_SOURCE_HASH = simpleFingerprint(BLOCKS, TREE, META);
-/* `tweets` joined these on 2026-09-29: `tweets/5` sends `articleWithIds` so
+/* `thread` joined these on 2026-09-29: `tweets/5` sends `articleWithIds` so
    each post can name its passages, and its fingerprint moved with the head
-   (src/tweets.ts § `inputFingerprint`; plan 260929f). Through its own module,
+   (src/article-thread.ts § `inputFingerprint`; plan 260929f). Through its own module,
    for the same reason as the four above. */
-const TWEETS_SOURCE_HASH = tweetsFingerprint(BLOCKS, TREE, META);
+const ARTICLE_THREAD_SOURCE_HASH = articleThreadFingerprint(BLOCKS, TREE, META);
 const ARC_SOURCE_HASH = arcFingerprint(BLOCKS, TREE, META);
 /* **The one that is not `articleFingerprint` underneath.** `timeline` stamps
    `datedArticleFingerprint` — the blocks, the tree and a head that carries
@@ -311,8 +311,8 @@ const ARC_SOURCE_HASH = arcFingerprint(BLOCKS, TREE, META);
    what the stage's `stamp` computes off the same file. */
 const TIMELINE_SOURCE_HASH = timelineFingerprint(BLOCKS, TREE, META);
 /**
- * What `glossary` stamps — and `tweets` did, until `tweets/5` moved it to
- * `TWEETS_SOURCE_HASH` above. The same three inputs; the glossary exports no
+ * What `glossary` stamps — and `thread` did, until `tweets/5` moved it to
+ * `ARTICLE_THREAD_SOURCE_HASH` above. The same three inputs; the glossary exports no
  * fingerprint function of its own, because it computed none until the shared
  * definition existed.
  */
@@ -355,12 +355,12 @@ function ctxOf(slug: string = SLUG): StepContext {
  * net worked exactly once, on 2026-08-26, when all three versions moved in one
  * afternoon and five tests went red for a reason that had nothing to do with
  * what they test. A net that catches the drift is worse than not having the
- * drift: `tweets.ts` now exports its version the way `glossary.ts` already
+ * drift: `article-thread.ts` now exports its version the way `glossary.ts` already
  * did.
  */
 function writeWholeArticle(store: MemoryArtifactStore): void {
   /* `PROSE_SOURCE_HASH`, not `SOURCE_HASH`: the artefacts built from this
-     are `tweets` and `glossary`, whose prompts read the tree and the
+     are `thread` and `glossary`, whose prompts read the tree and the
      metadata head as well as the blocks. `SOURCE_HASH` — the blocks alone — is
      still what `assets` and `labels` carry, because those two really are
      written from the blocks and nothing else. */
@@ -478,12 +478,12 @@ function writeWholeArticle(store: MemoryArtifactStore): void {
     sourceHash: ARC_SOURCE_HASH,
     entries: [{ range: [HEAD.id, BODY.id], text: "It begins." }],
   });
-  store.plant(SLUG, "tweets", "tweets", {
+  store.plant(SLUG, "thread", "thread", {
     ...stamped,
-    sourceHash: TWEETS_SOURCE_HASH,
-    version: TWEETS_VERSION,
+    sourceHash: ARTICLE_THREAD_SOURCE_HASH,
+    version: ARTICLE_THREAD_VERSION,
     limit: 280,
-    tweets: [{ text: "One post.", chars: 9 }],
+    posts: [{ text: "One post.", chars: 9 }],
     generatedAt: new Date().toISOString(),
     elapsedMs: 1,
   });
@@ -907,7 +907,7 @@ const BROKEN: Partial<Record<ArtifactKind, unknown>> = {
   tree: { nodes: [] },
   labels: { labels: [] },
   arc: { entries: {} },
-  tweets: { tweets: {} },
+  thread: { thread: {} },
   glossary: { entries: {} },
 };
 
@@ -924,7 +924,7 @@ describe("an artefact that cannot be used must not report its step finished", ()
     { step: "structure", kind: "tree" },
     { step: "structure", kind: "labels" },
     { step: "arc", kind: "arc" },
-    { step: "tweets", kind: "tweets" },
+    { step: "thread", kind: "thread" },
     { step: "glossary", kind: "glossary" },
   ];
 
@@ -982,7 +982,7 @@ describe("a real artefact of every kind goes into a store and comes back", () =>
       part: "labels.json",
     },
     { step: "arc", kind: "arc", from: "writes", part: "arc.json" },
-    { step: "tweets", kind: "tweets", from: "writes", part: "tweets.json" },
+    { step: "thread", kind: "thread", from: "writes", part: "thread.json" },
     { step: "glossary", kind: "glossary", from: "writes", part: "glossary.json" },
   ];
 
@@ -1024,13 +1024,13 @@ describe("a real artefact of every kind goes into a store and comes back", () =>
   });
 
   it("reads a stamp back off the artefact, and only for steps that carry one", async () => {
-    const tweets: unknown = JSON.parse(
-      await readFile(fixturePath("writes", "tweets.json"), "utf-8"),
+    const thread: unknown = JSON.parse(
+      await readFile(fixturePath("writes", "thread.json"), "utf-8"),
     );
-    const t = tweets as { sourceHash: string; version: string; generator: string };
-    await store.write(scratch, "tweets", { tweets: tweets as never }, {});
+    const t = thread as { sourceHash: string; version: string; generator: string };
+    await store.write(scratch, "thread", { thread: thread as never }, {});
 
-    expect(await store.stampFor(scratch, "tweets")).toEqual({
+    expect(await store.stampFor(scratch, "thread")).toEqual({
       inputHash: t.sourceHash,
       promptVersion: t.version,
       model: t.generator,
@@ -1492,7 +1492,7 @@ describe("blocks is only done if the HTML really carries its ids", () => {
  * A step's stamp has to cover **every** input its prompt reads, not just the
  * blocks.
  *
- * `tweets` and `glossary` both read `tree.json` and `meta.json` as
+ * `thread` and `glossary` both read `tree.json` and `meta.json` as
  * well as `blocks.json` and put both into the prompt — the tree as the
  * skeleton, the metadata as the `TITLE:`/`BY:`/`PUBLISHED IN:` head that
  * `articleText` writes (src/article-prompt.ts). `ideas` and `sketch` covered
@@ -1514,7 +1514,7 @@ describe("every stamped step covers everything its prompt reads", () => {
   const store = memoryArtefacts();
 
   /** Every step whose prompt reads the article's prose, its shape and its head. */
-  const PROSE_STEPS: StepName[] = ["arc", "tweets", "glossary", "ideas", "sketch"];
+  const PROSE_STEPS: StepName[] = ["arc", "thread", "glossary", "ideas", "sketch"];
 
   /**
    * All of them not-done, as one object.
@@ -1522,7 +1522,7 @@ describe("every stamped step covers everything its prompt reads", () => {
    * **Compared whole rather than asserted in a loop**, because a loop stops at
    * the first failure and the first failure is not the finding — "which of them
    * noticed" is. Run against the fingerprints as they stood on 2026-08-30,
-   * a loop reported `tweets` and said nothing about the rest.
+   * a loop reported `thread` and said nothing about the rest.
    */
   const ALL_STALE = Object.fromEntries(PROSE_STEPS.map((s) => [s, false]));
 
@@ -1578,7 +1578,7 @@ describe("every stamped step covers everything its prompt reads", () => {
    * writing side and the checking side can quietly disagree.
    *
    * Every one of these stages tolerates a missing `meta.json` — `generateArc`
-   * passes `null` down, `generateIdeas`, `generateSketch` and (since `tweets/5`) `generateTweets`
+   * passes `null` down, `generateIdeas`, `generateSketch` and (since `tweets/5`) `generateArticleThread`
    * render a stub head with the slug in it so the prompt still has a head. The
    * stub is a *prompt* fallback and must stop at the prompt: the stamp asks the
    * store and hashes `null`, so a stage that hashed its stub would write a
@@ -1609,7 +1609,7 @@ describe("every stamped step covers everything its prompt reads", () => {
       ["arc", "arc", noMeta],
       /* `articleWithIds` since `tweets/5` (2026-09-29), so the synthesised
          head, like `ideas`. */
-      ["tweets", "tweets", noMetaWithIds],
+      ["thread", "thread", noMetaWithIds],
       ["glossary", "glossary", noMeta],
       ["ideas", "ideas", noMetaWithIds],
       ["sketch", "sketch", noMetaWithIds],
@@ -1627,8 +1627,8 @@ describe("every stamped step covers everything its prompt reads", () => {
 /**
  * **There are two prompt heads in this pipeline, and a fingerprint per head.**
  *
- * `articleText` (arc, glossary; tweets until `tweets/5`) prints `TITLE:`, `BY:` and
- * `PUBLISHED IN:`. `articleWithIds` (ideas, sketch, and tweets since 2026-09-29) prints those three **and a
+ * `articleText` (arc, glossary; thread until `tweets/5`) prints `TITLE:`, `BY:` and
+ * `PUBLISHED IN:`. `articleWithIds` (ideas, sketch, and thread since 2026-09-29) prints those three **and a
  * fourth `URL:` line** — and when there is no `meta.json` at all those two
  * stages do not skip the head, they synthesise `TITLE: <tree.slug>` so the
  * model still has one (src/ideas.ts, src/sketch.ts).

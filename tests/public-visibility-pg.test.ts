@@ -62,7 +62,7 @@ import { MATTER_PROMPT_VERSION, matterInputHash } from "../src/matter-current.js
 import { documentTitle } from "../src/title-text.js";
 import { safePublicCanonical } from "../src/urls.js";
 import { currentOwnerId, type OwnerId, runInRequest } from "../src/owner.js";
-import type { Bibliography, Block, BlockId, Reception, Faq, Glossary, Ideas, Skim, Tree, TweetThread } from "../src/types.js";
+import type { Bibliography, Block, BlockId, Reception, Faq, Glossary, Ideas, Skim, Tree, ArticleThread } from "../src/types.js";
 
 loadEnvLocal();
 
@@ -108,7 +108,7 @@ const PRIVATE_PROFILE_HASH = "profilehash-nobodyelsesbusiness";
 /** And what a visitor *must* see, so the absences above are not absence of everything. */
 const PUBLIC_TERM = "Integrated information theory";
 const PUBLIC_IDEA = "You cannot theorise about what you have no way to measure.";
-const PUBLIC_TWEET = "The first post of the thread.";
+const PUBLIC_POST = "The first post of the thread.";
 /** A stored Skim stop's cue — on the wire once published, never before. */
 const PUBLIC_CUE = "Look for what the measurement is being asked to carry.";
 /** A stored Skim pass intro — the same, since 2026-10-12 (plan 261012a). */
@@ -175,7 +175,7 @@ const NEIGHBOUR_CRITERION = "a question asked of a piece nobody else can read";
 const ARTEFACTS: {
   glossary: Glossary;
   ideas: Ideas;
-  tweets: TweetThread;
+  thread: ArticleThread;
   skim: Skim;
   faq: Faq;
   bibliography: Bibliography;
@@ -228,14 +228,14 @@ const ARTEFACTS: {
       },
     ],
   },
-  tweets: {
+  thread: {
     version: "tweets/1",
     generator: "test",
     slug: SLUG,
     sourceHash: "abc",
     profileHash: PRIVATE_PROFILE_HASH,
     limit: 280,
-    tweets: [{ text: PUBLIC_TWEET, chars: 29 }],
+    posts: [{ text: PUBLIC_POST, chars: 29 }],
     generatedAt: "2026-02-02T00:00:00.000Z",
     elapsedMs: 1,
   },
@@ -845,7 +845,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
        Skim is on this row too, and must not be readable either. */
     /* The FAQ's question and the cited work's title joined the same day. */
     /* And the legacy Claims row's quotation, since plan 260929c stage 4. */
-    for (const canary of [PUBLIC_TERM, PUBLIC_IDEA, PUBLIC_TWEET, PUBLIC_CUE, PUBLIC_INTRO, PUBLIC_QUESTION, PUBLIC_WORK, PUBLIC_RECEPTION_QUOTE]) {
+    for (const canary of [PUBLIC_TERM, PUBLIC_IDEA, PUBLIC_POST, PUBLIC_CUE, PUBLIC_INTRO, PUBLIC_QUESTION, PUBLIC_WORK, PUBLIC_RECEPTION_QUOTE]) {
       expect(r.text, canary).not.toContain(canary);
     }
   });
@@ -1121,12 +1121,12 @@ describe("sharing one article", { timeout: 60_000 }, () => {
     const body = r.body as {
       glossary?: { entries: { name: string }[] };
       ideas?: { ideas: { statement: string }[] };
-      tweets?: { limit: number; tweets: { text: string }[] };
+      thread?: { limit: number; posts: { text: string }[] };
     };
     expect(body.glossary?.entries[0]?.name).toBe(PUBLIC_TERM);
     expect(body.ideas?.ideas[0]?.statement).toBe(PUBLIC_IDEA);
-    expect(body.tweets?.tweets[0]?.text).toBe(PUBLIC_TWEET);
-    expect(body.tweets?.limit).toBe(280);
+    expect(body.thread?.posts[0]?.text).toBe(PUBLIC_POST);
+    expect(body.thread?.limit).toBe(280);
   });
 
   /**
@@ -1688,7 +1688,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
          The order is `STEP_ORDER`'s, which is what the store walks.
          The case below plants a mixed set, and asserts the empty reading too,
          so this is not the only shape this field is ever seen in. */
-      personalised: ["tweets", "glossary", "ideas", "skim"],
+      personalised: ["thread", "glossary", "ideas", "skim"],
       /**
        * **What a shared link would carry, against a real Postgres** — and the
        * only place that claim is checked end to end.
@@ -1712,7 +1712,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
        */
       available: {
         arc: false,
-        tweets: true,
+        thread: true,
         glossary: true,
         ideas: true,
         quotes: false,
@@ -1778,7 +1778,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
    *   deliberately without a profile* (src/types.ts) and is a different thing
    *   from personalised — must NOT be listed, and is what a truthy test or a
    *   `!== undefined` test would get wrong;
-   * - **`tweets` absent entirely** — must not be listed, which is the "only
+   * - **`thread` absent entirely** — must not be listed, which is the "only
    *   artefacts that exist" guarantee. An artefact never generated cannot have
    *   been personalised, and listing one would have the dialog name a thread
    *   that is not there.
@@ -1792,7 +1792,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
        canary, so it is asserted deliberately here instead of being lost. */
     await db
       .update(articleRevisions)
-      .set({ glossary: null, ideas: null, tweets: null, skim: null })
+      .set({ glossary: null, ideas: null, thread: null, skim: null })
       .where(eq(articleRevisions.id, REVISION_ID));
     const none = await call("GET", `/api/metadata/${SLUG}`, { as: OWNER });
     expect((none.body.sharing as { personalised: string[] }).personalised).toEqual([]);
@@ -1831,7 +1831,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
            artefacts are listed, and a thread left over from the fixture — which
            carries a `profileHash` — would put another name in the list. The
            route, since 2026-09-29, for the same reason. */
-        tweets: null,
+        thread: null,
         skim: null,
       })
       .where(eq(articleRevisions.id, REVISION_ID));
@@ -1842,7 +1842,7 @@ describe("sharing one article", { timeout: 60_000 }, () => {
       /* Said separately, because `toEqual` above would pass a list that happened
          to be right for the wrong reason if the ordering ever changed. */
       expect(sharing.personalised).not.toContain("ideas");
-      expect(sharing.personalised).not.toContain("tweets");
+      expect(sharing.personalised).not.toContain("thread");
       /* And never a step that has no model call to personalise. */
       for (const step of ["fetch", "extract", "blocks", "structure", "arc"]) {
         expect(sharing.personalised, step).not.toContain(step);

@@ -375,7 +375,7 @@ const STAGE_ICONS: Record<StepName, ComponentType<{ size?: number }>> = {
   labels: Tag,
   assets: Image,
   arc: Waypoints,
-  tweets: ListOrdered,
+  thread: ListOrdered,
   glossary: BookA,
   ideas: Lightbulb,
   quotes: Quote,
@@ -949,7 +949,7 @@ export function Metadata({
           wordmark is in it, so there is nothing above this element to clear and
           the strip it was holding open was empty.
           docs/plans/260905g-move-the-wordmark-and-feedback-button-into-the-dock.md
-          § Stage 2. The four other `main`s that copied this — Tweets.tsx and the
+          § Stage 2. The four other `main`s that copied this — ArticleThreadPanel.tsx and the
           three in PublicPages.tsx — moved with it; ProfilePage, ContactPage and
           PrivacyPage keep 3.5rem, because they keep the wordmark.
 
@@ -3954,7 +3954,7 @@ function StageRow({
       <div className="tw:flex tw:items-center tw:gap-3">
         <Chip icon={Icon} />
         {/* **The reader's name first, the key beside it.** Until 2026-09-03 the
-            row led with `step` — `arc`, `tweets`, `blocks` — and showed the
+            row led with `step` — `arc`, `thread`, `blocks` — and showed the
             human label *only when the stage had not run*, so the rows you could
             read were the ones with nothing in them. Until 2026-10-09 that name
             was the pipeline's present-tense label (*Writing the thread*), which
@@ -4118,7 +4118,7 @@ function exactly(when: Date): string {
  *    claim and not an absence, so this draws nothing at all.
  *
  * **All three decline before `howLong` sees the number**, which is what keeps
- * that function's `an unknown time` — right on the Tweets page it was written
+ * that function's `an unknown time` — right on the thread's page it was written
  * for — off this card, where it would sit beside a timestamp we are certain of
  * and read as doubt about the whole line. The formatting is
  * `howLong` in relative-time.ts; deciding whether there is anything to format

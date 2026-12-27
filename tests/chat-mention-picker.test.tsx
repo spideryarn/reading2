@@ -30,7 +30,7 @@ function entry(slug: string, title: string, extra: Partial<LibraryEntry> = {}): 
     comments: 0,
     sourceReusable: true,
     opens: 1,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
     ...extra,
   } as LibraryEntry;
 }

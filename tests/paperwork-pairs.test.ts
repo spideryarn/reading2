@@ -6,10 +6,10 @@ const arm = (name: string, slug: string, over: Partial<ArmFile> = {}): ArmFile =
   slug,
   at: "2026-10-04T00:00:00.000Z",
   sourceSha256: {},
-  versions: { toc: "toc/12", tweets: "tweets/1", simple: "simple-prompt/1" },
+  versions: { toc: "toc/12", thread: "tweets/1", simple: "simple-prompt/1" },
   gists: [{ depth: 0, range: "spya-aaa001..spya-aaa002", title: `${name} ${slug}`, gist: "A claim." }],
   simple: { brief: ["b"], simple: ["s"], fuller: ["f"] },
-  tweets: ["one"],
+  thread: ["one"],
   ...over,
 });
 
@@ -26,7 +26,7 @@ describe("the paperwork comparison's pairs", () => {
     const { pairs, exclusions } = pairUp(
       "before",
       "after",
-      [arm("before", "both", { tweets: { error: "boom" } }), arm("before", "only-a")],
+      [arm("before", "both", { thread: { error: "boom" } }), arm("before", "only-a")],
       [arm("after", "both", { gists: { error: "cut off" } }), arm("after", "only-b")],
     );
     // What is left: the three summary levels of the one shared article.

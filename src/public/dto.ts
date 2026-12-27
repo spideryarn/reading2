@@ -94,8 +94,8 @@ import type {
   TimelineOccurrence,
   Tree,
   TreeNode,
-  Tweet,
-  TweetThread,
+  ThreadPost,
+  ArticleThread,
 } from "../types.js";
 import {
   anchorFields,
@@ -140,7 +140,7 @@ import type {
   PublicSourceGuess,
   PublicTimeline,
   PublicSkim,
-  PublicTweets,
+  PublicArticleThread,
 } from "../public-types.js";
 import { hostOf, publicCitationUrl, publicSourceUrl } from "../urls.js";
 import { matterForReader } from "../matter-current.js";
@@ -1278,16 +1278,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The thread, rebuilt post by post. `limit` crosses; the provenance does not. */
-function publicTweets(thread: TweetThread): PublicTweets {
+function publicArticleThread(thread: ArticleThread): PublicArticleThread {
   return {
     limit: thread.limit,
     /* `blocks` crosses when the post has it: the ids of this public article's
        own blocks, which every other public artefact carries too, and what the
        visitor's band links each post back with. */
-    tweets: thread.tweets.map((tweet): Tweet => ({
-      text: tweet.text,
-      chars: tweet.chars,
-      ...(tweet.blocks ? { blocks: [...tweet.blocks] } : {}),
+    posts: thread.posts.map((post): ThreadPost => ({
+      text: post.text,
+      chars: post.chars,
+      ...(post.blocks ? { blocks: [...post.blocks] } : {}),
     })),
   };
 }
@@ -1348,7 +1348,7 @@ export function publicArticle(row: {
   glossary: Glossary | null;
   ideas: Ideas | null;
   quotes: Quotes | null;
-  tweets: TweetThread | null;
+  thread: ArticleThread | null;
   timeline: Timeline | null;
   skim: Skim | null;
   faq: Faq | null;
@@ -1448,7 +1448,7 @@ export function publicArticle(row: {
     ...(row.glossary !== null ? { glossary: publicGlossary(row.glossary) } : {}),
     ...(row.ideas !== null ? { ideas: publicIdeas(row.ideas) } : {}),
     ...(row.quotes !== null ? { quotes: publicQuotes(row.quotes) } : {}),
-    ...(row.tweets !== null ? { tweets: publicTweets(row.tweets) } : {}),
+    ...(row.thread !== null ? { thread: publicArticleThread(row.thread) } : {}),
     ...(row.timeline !== null ? { timeline: publicTimeline(row.timeline) } : {}),
     ...(row.skim !== null ? { skim: publicSkim(row.skim) } : {}),
     ...(row.faq !== null ? { faq: publicFaq(row.faq) } : {}),

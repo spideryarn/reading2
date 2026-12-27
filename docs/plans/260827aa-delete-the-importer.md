@@ -785,7 +785,7 @@ Two more things the inventory turned up:
   killed process left an entry that made one article permanently unreadable.
 - **`tweets` decides it is done by reading its own output.** `isDone: (ctx) => threadIsCurrent(ctx.dir)`
   compares a `sourceHash` stored in `tweets.json` ([`src/pipeline.ts:1206`](../../src/pipeline.ts),
-  [`src/tweets.ts:140`](../../src/tweets.ts)). That is not a checkpoint and does not belong in B3 —
+  [`src/tweets.ts:140`](../../src/article-thread.ts)). That is not a checkpoint and does not belong in B3 —
   it is an `isDone` over a finished artefact, and the Postgres side already answers it from the step
   run's stamp. It needs porting in D, and it is listed here because a sweep for "reads a file it
   wrote last time" finds it and it is the wrong drawer.

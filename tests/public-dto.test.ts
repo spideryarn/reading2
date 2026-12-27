@@ -57,7 +57,7 @@ import type {
   SkimFigureStop,
   Tree,
   TreeNode,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 import { isUsableSimpleSummary } from "../src/types.js";
 
@@ -73,7 +73,7 @@ const NO_ARTEFACTS = {
   glossary: null,
   ideas: null,
   quotes: null,
-  tweets: null,
+  thread: null,
   timeline: null,
   skim: null,
   faq: null,
@@ -1214,7 +1214,7 @@ describe("the artefacts a shared link carries", () => {
     ],
   };
 
-  const THREAD: TweetThread = {
+  const THREAD: ArticleThread = {
     version: "tweets/5",
     generator: "some-model",
     slug: "noema",
@@ -1225,7 +1225,7 @@ describe("the artefacts a shared link carries", () => {
        (2026-09-29, plan 260929f) — so the allowlist below has to decide the
        field's fate, and the second post proves an absent list stays absent
        rather than crossing as `undefined` or `[]`. */
-    tweets: [
+    posts: [
       { text: "The first post.", chars: 15, blocks: ["spya-k3m9qt" as BlockId] },
       { text: "The second post.", chars: 16 },
     ],
@@ -1757,7 +1757,7 @@ describe("the artefacts a shared link carries", () => {
     glossary: GLOSSARY,
     ideas: IDEAS,
     quotes: QUOTES,
-    tweets: THREAD,
+    thread: THREAD,
     timeline: TIMELINE,
     skim: SKIM,
     faq: FAQ,
@@ -1879,20 +1879,20 @@ describe("the artefacts a shared link carries", () => {
   });
 
   it("carries the thread and the limit it was counted against", () => {
-    /* `tweets[].blocks` since 2026-09-29: the ids of this public article's own
+    /* `posts[].blocks` since 2026-09-29: the ids of this public article's own
        blocks, which every other public artefact carries too, and what a
-       visitor's Tweets band links each post back with (plan 260929f). */
-    expect(pathsUnder("tweets")).toEqual(
-      ["limit", "tweets", "tweets[].blocks", "tweets[].chars", "tweets[].text"].sort(),
+       visitor's Thread view links each post back with (plan 260929f). */
+    expect(pathsUnder("thread")).toEqual(
+      ["limit", "posts", "posts[].blocks", "posts[].chars", "posts[].text"].sort(),
     );
   });
 
   it("carries a post's blocks when it has them, and no key when it does not", () => {
-    const [linked, unlinked] = built.tweets?.tweets ?? [];
+    const [linked, unlinked] = built.thread?.posts ?? [];
     expect(linked?.blocks).toEqual(["spya-k3m9qt"]);
     /* A copy, not the stored array: a projection that handed the row's own
        list across would let a later mutation of one reach the other. */
-    expect(linked?.blocks).not.toBe(THREAD.tweets[0]?.blocks);
+    expect(linked?.blocks).not.toBe(THREAD.posts[0]?.blocks);
     expect(unlinked && "blocks" in unlinked).toBe(false);
   });
 
@@ -2710,8 +2710,8 @@ describe("the artefacts a shared link carries", () => {
     expect(built.glossary?.entries[0]?.blocks).toEqual(["spya-k3m9qt"]);
     expect(built.ideas?.ideas[0]?.statement).toContain("no way to measure");
     expect(built.ideas?.ideas[0]?.occurrences[0]?.quote).toContain("first example");
-    expect(built.tweets?.tweets[0]?.text).toBe("The first post.");
-    expect(built.tweets?.limit).toBe(280);
+    expect(built.thread?.posts[0]?.text).toBe("The first post.");
+    expect(built.thread?.limit).toBe(280);
     expect(built.timeline?.events).toHaveLength(2);
     expect(built.timeline?.events[0]?.label).toBe("The first example is offered");
     /* The second event's `words` dating, which is the arm a one-event fixture
@@ -2759,7 +2759,7 @@ describe("the artefacts a shared link carries", () => {
       glossary: { ...GLOSSARY, entries: [] },
       ideas: { ...IDEAS, ideas: [] },
       quotes: null,
-      tweets: null,
+      thread: null,
       timeline: null,
       skim: null,
       faq: null,
@@ -2782,7 +2782,7 @@ describe("the artefacts a shared link carries", () => {
     expect(empty.glossary?.entries).toEqual([]);
     expect("ideas" in empty).toBe(true);
     expect(empty.ideas?.ideas).toEqual([]);
-    expect("tweets" in empty).toBe(false);
+    expect("thread" in empty).toBe(false);
   });
 
   it("leaves every artefact out when the row carried none", () => {
@@ -2807,7 +2807,7 @@ describe("the artefacts a shared link carries", () => {
       assets: null,
       ...NO_ARTEFACTS,
     });
-    for (const key of ["glossary", "ideas", "tweets", "skim", "faq", "simpleSummary", "bibliography", "reception", "sourcesClaims"]) {
+    for (const key of ["glossary", "ideas", "thread", "skim", "faq", "simpleSummary", "bibliography", "reception", "sourcesClaims"]) {
       expect(key in bare, key).toBe(false);
     }
   });

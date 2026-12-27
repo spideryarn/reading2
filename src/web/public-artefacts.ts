@@ -64,7 +64,7 @@ export function artefactsOf(article: PublicArticle): PublicArtefactSet {
     ...(article.glossary === undefined ? {} : { glossary: article.glossary }),
     ...(article.ideas === undefined ? {} : { ideas: article.ideas }),
     ...(article.quotes === undefined ? {} : { quotes: article.quotes }),
-    ...(article.tweets === undefined ? {} : { tweets: article.tweets }),
+    ...(article.thread === undefined ? {} : { thread: article.thread }),
     ...(article.timeline === undefined ? {} : { timeline: article.timeline }),
     ...(article.skim === undefined ? {} : { skim: article.skim }),
     ...(article.faq === undefined ? {} : { faq: article.faq }),
@@ -86,7 +86,7 @@ export function artefactsOf(article: PublicArticle): PublicArtefactSet {
 export function artefactsIn(article: PublicArticle): PublicArtefacts {
   return {
     arc: article.arc !== undefined,
-    tweets: article.tweets !== undefined,
+    thread: article.thread !== undefined,
     glossary: article.glossary !== undefined,
     ideas: article.ideas !== undefined,
     quotes: article.quotes !== undefined,

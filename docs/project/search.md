@@ -1831,7 +1831,7 @@ what matters here is what it shares with this mode and what it does not.
   `currentSourceHash` alongside `load` to attach one). So `useSearch` learns the fingerprint only from a
   `begin` frame, and a reader who opens an article and looks at yesterday's searches is told
   nothing. Referee mode's two panels do send it and do say it. Re-running from the banner is a
-  separate thing nobody has built; the tweet thread page is the model
+  separate thing nobody has built; the thread is the model
   ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)).
 - **Words mode has no whole-word or case-sensitive option.** Deliberately: find-on-page has a
   meaning readers already hold, and the reader who wants cleverness has the other toggle. But it is

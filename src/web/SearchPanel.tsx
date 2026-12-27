@@ -1298,7 +1298,7 @@ function Saved({
                       {/* Said on the row, not only in a banner, because with
                           several searches on there is no longer one run for a
                           shared area to be about — the same reason the retry
-                          moved down here. The words are the tweet thread
+                          moved down here. The words are the thread's
                           page's, deliberately: this is the same fact about
                           the same article and it should not need a second
                           vocabulary (docs/plans/260825g-tweet-thread-page.md). */}
@@ -1470,7 +1470,7 @@ const STALE_WHY_MANY =
 /**
  * The article moved and these searches did not.
  *
- * The same fact the tweet thread page and the glossary panel already state, in
+ * The same fact the Thread view and the glossary panel already state, in
  * the same words — *"describes an older version of the article"* — because it
  * is the same fact about the same article and a second vocabulary for it would
  * make a reader learn twice (docs/plans/260825g-tweet-thread-page.md,

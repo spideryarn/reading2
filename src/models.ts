@@ -8,7 +8,7 @@
  * > later.
  *
  * Before this, four files each declared `const MODEL = "claude-opus-5"` at the
- * top — src/structure.ts, src/arc.ts, src/tweets.ts and src/explain.ts — and the
+ * top — src/structure.ts, src/arc.ts, src/article-thread.ts and src/explain.ts — and the
  * fourth of them spelled it differently from the other three. Changing the
  * model meant finding all four and knowing which spelling each wanted.
  *
@@ -160,10 +160,10 @@
  * ## Two ways this is quietly not what you think
  *
  * **Changing `CAPABLE_MODEL` marks stored artefacts stale.** Every pipeline
- * stage records the model that wrote its file, and src/tweets.ts § `isFresh`
+ * stage records the model that wrote its file, and src/article-thread.ts § `isFresh`
  * compares that stored `generator` against this constant: a thread written by a
  * different model is treated as out of date. So editing this line marks every
- * article's tweet thread stale, and the metadata page will say so. That is the
+ * article's thread stale, and the metadata page will say so. That is the
  * intended behaviour — a thread written by a different model *is* a different
  * thread — but it is a change to what readers see, from a line that looks like
  * pure configuration. Renaming the constant, as 2026-08-26 did, changes no
@@ -191,7 +191,7 @@ import {
 
 /**
  * **The capable tier, in the Anthropic SDK's spelling** — the pipeline stages
- * (src/structure.ts, src/labels.ts, src/arc.ts, src/tweets.ts, src/glossary.ts,
+ * (src/structure.ts, src/labels.ts, src/arc.ts, src/article-thread.ts, src/glossary.ts,
  * src/glossary.ts) pass this straight to `messages.create`.
  *
  * They all ask for `thinking: { type: "adaptive" }`, which is the only on-mode
@@ -214,7 +214,7 @@ export const CAPABLE_MODEL = "claude-sonnet-5-5";
    On the wire, a model id is an **address**: it has to say which gateway, so it
    carries `anthropic/`. In a stored artefact's `generator` field it is a
    **name**: it says which model wrote this, and that is what every staleness
-   check compares against — `glossary.ts` and `tweets.ts` each
+   check compares against — `glossary.ts` and `article-thread.ts` each
    have a `generator !== CAPABLE_MODEL` line that marks work stale and pays to
    redo it.
 
@@ -782,7 +782,7 @@ export type Task =
   | "structure"
   | "labels"
   | "arc"
-  | "tweets"
+  | "thread"
   | "glossary"
   | "ideas"
   /* The lines worth keeping, in the article's own words —
@@ -1301,7 +1301,7 @@ export type AiJob =
  *   (src/labels.ts), so its cost grows with article length. Those labels help
  *   the reader find paragraphs in Structure. A cheaper tier would need an
  *   evaluation of that navigation quality before a switch.
- * - **`explain`, `chat`, `arc`, `tweets`, `glossary`, `structure`** all
+ * - **`explain`, `chat`, `arc`, `thread`, `glossary`, `structure`** all
  *   write something a person reads, or decide the shape of the whole article.
  *   These are the last places to economise, not the first.
  */
@@ -1309,7 +1309,7 @@ export const TASK_TIER: Record<Task, Tier> = {
   structure: "capable",
   labels: "capable",
   arc: "capable",
-  tweets: "capable",
+  thread: "capable",
   glossary: "capable",
   ideas: "capable",
   quotes: "capable",
@@ -1626,7 +1626,7 @@ export const TASK_WIRE: Record<Task, Wire> = {
   structure: "messages",
   labels: "messages",
   arc: "messages",
-  tweets: "messages",
+  thread: "messages",
   glossary: "messages",
   ideas: "messages",
   quotes: "messages",
@@ -1796,7 +1796,7 @@ export const MODEL_ENV_VAR: Record<Task, string | null> = {
   structure: null,
   labels: null,
   arc: null,
-  tweets: null,
+  thread: null,
   glossary: null,
   ideas: null,
   quotes: null,
@@ -2163,7 +2163,7 @@ export function pipelineEffortOverride(): Effort | undefined {
  */
 export type ArticleStage =
   | "arc"
-  | "tweets"
+  | "thread"
   | "glossary"
   | "quotes"
   | "ideas"
@@ -2181,9 +2181,9 @@ export type ArticleStage =
  * **How hard each article-reading stage thinks — and it lives here because it is
  * part of the cache key, exactly like `CAPABLE_MODEL` above.**
  *
- * That is not obvious and it cost us. `arc`, `tweets` and `glossary` were made
+ * That is not obvious and it cost us. `arc`, `thread` and `glossary` were made
  * to emit a byte-identical article so they could share one cached prefix, and
- * they still could not, because arc and tweets asked for `high` and glossary for
+ * they still could not, because arc and thread asked for `high` and glossary for
  * `medium`. Two stages can agree on every byte of a 47,000-token prompt and miss
  * anyway, over a number that is not in the prompt and says nothing about the
  * article.
@@ -2217,7 +2217,7 @@ export type ArticleStage =
  */
 export const STAGE_EFFORT: Record<ArticleStage, Effort> = {
   arc: "high",
-  tweets: "high",
+  thread: "high",
   glossary: "medium",
   /* `medium`, and it is the same setting for the same reason the glossary's is:
      choosing the sentence a piece turns on is a judgment about *this* text with
@@ -2276,7 +2276,7 @@ export const STAGE_EFFORT: Record<ArticleStage, Effort> = {
      It is a constraint on plan 261001o's caching options, which assumed one
      effort per group. */
   sketch: "low",
-  /* `high`. It matches `ideas`, `quiz`, `faq`, `simple` and `tweets` on effort
+  /* `high`. It matches `ideas`, `quiz`, `faq`, `simple` and `thread` on effort
      and article bytes, but its event schema differs from all of theirs, so the
      former `ids/high` cache group has dissolved.
 
@@ -2369,7 +2369,7 @@ export const STAGE_EFFORT: Record<ArticleStage, Effort> = {
  * id and the ids therefore have to be on the page (src/article-prompt.ts says
  * why the stages that return no ids deliberately omit them). So it can never
  * share a prefix with arc, glossary or quotes however its effort is set. (This
- * said "arc, tweets or glossary" until 2026-10-01; `tweets` has sent the ids too
+ * said "arc, thread or glossary" until 2026-10-01; `thread` has sent the ids too
  * since `tweets/5` on 2026-09-29 — see its row below.)
  * And
  * `sharesArticleCache` in src/pipeline.ts reads all three values,
@@ -2385,7 +2385,7 @@ export const ARTICLE_RENDERER: Record<ArticleStage, "text" | "ids"> = {
   /* `ids` since `tweets/5` (2026-09-29): each post names the blocks it came
      from, so the ids have to be on the page. It sends the body only,
      byte-identical to `ideas` and `faq`. docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md. */
-  tweets: "ids",
+  thread: "ids",
   glossary: "text",
   /* The model returns the words and never a block id — src/quotes.ts § the
      header — so this sends the same bytes `glossary` does. Their schemas

@@ -61,7 +61,7 @@ Summary, and why writing on arrival was kept). The rule that writing on arrival 
 ## What moving under Summary changed, and what it did not
 
 - **Unchanged**: the panel — copy buttons, block links, the (i) with its counts, the profile badge,
-  the stale banner, the visitor's twin — and the `tweets` step, its artefact and its route.
+  the stale banner, the visitor's twin — and the `thread` step, its artefact and its route.
 - **Above it** is Summary's control row, in the same place as over the paragraphs.
 - **The band's (i)** opens with Summary's words and goes on to the thread's counts and who made it.
 - **A press that lands on the thread arms nothing.** The band writes on arrival, so a token would
@@ -85,25 +85,50 @@ Summary, and why writing on arrival was kept). The rule that writing on arrival 
   2026-09-30 to then an import queued it with the main modes
   ([ingest-queue.md § The add page](ingest-queue.md#the-add-page)).
 
+## The names
+
+**`thread`, all the way down, since 2026-12-27**; it was `tweets` in the step, the column, the route,
+the payload and the files. Plan:
+[261227e](../plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md). *Thread* alone
+already means a chat conversation here (`ChatThread`,
+[`src/web/thread-source.ts`](../../src/web/thread-source.ts)), so in code this one is `ArticleThread…` and one item is a `ThreadPost`; only the
+stored and address words are bare `thread`.
+
+**Still `tweets`, on purpose**, each marked with the plan where it stands:
+
+- **the prompt tag, `tweets/N`**: stored with every thread and compared, so a new one would mark them
+  all outdated. The next version is `tweets/9`;
+- **the key the model answers with**, in the prompt and its schema: changing it changes what we send.
+  `buildThread` maps it to `posts`;
+- **the word a thread job is hashed as** (`workKeyFor`), so a job queued before the deploy and the
+  same request after it are one job;
+- **the old addresses**, `/read/<slug>/tweets` and `?mode=tweets`, and the words readers type;
+- **the reads of what is already stored**: `RETIRED_STEPS`, `RETIRED_STALE_NOTICE_MODES`, and a shelf
+  saved on a device (`withRenamedFields`, `src/web/lib/cached-shelf.ts`).
+
+**Until the plan's contract migration**, `article_revisions` has both columns and `revision_step_runs`
+both spellings, kept equal by triggers
+([`drizzle/20261227124947_thread_expand.sql`](../../drizzle/20261227124947_thread_expand.sql)).
+
 ## Where the code is
 
 Each file's header comment says what it owns.
 
-- [`src/tweets.ts`](../../src/tweets.ts) — the pipeline stage that writes the thread. It has no
+- [`src/article-thread.ts`](../../src/article-thread.ts) — the pipeline stage that writes the thread. It has no
   command line; its header says how to re-run it for one article.
-- [`src/web/useTweets.ts`](../../src/web/useTweets.ts) — the thread's read and its job, and where
+- [`src/web/useArticleThread.ts`](../../src/web/useArticleThread.ts) — the thread's read and its job, and where
   opening it starts the job. The read checks a reply has a thread before it publishes any of it
   (since 2026-10-07; a 404 and a `200 null` both mean none yet), so a malformed reply leaves the
   thread on screen and says the re-read failed —
   [`tests/read-error-matrix.test.tsx`](../../tests/read-error-matrix.test.tsx).
-- [`src/web/modes/summary/TweetsMode.tsx`](../../src/web/modes/summary/TweetsMode.tsx) — the thread's band, for
-  the owner and for a visitor; [`src/web/Tweets.tsx`](../../src/web/Tweets.tsx) draws the thread.
+- [`src/web/modes/summary/ArticleThreadMode.tsx`](../../src/web/modes/summary/ArticleThreadMode.tsx) — the thread's band, for
+  the owner and for a visitor; [`src/web/ArticleThreadPanel.tsx`](../../src/web/ArticleThreadPanel.tsx) draws the thread.
   [`SummaryMode.tsx`](../../src/web/modes/summary/SummaryMode.tsx) mounts it and owns the control.
-- Tests: [`tests/tweets.test.ts`](../../tests/tweets.test.ts) (the step),
-  [`tests/tweets-page.test.ts`](../../tests/tweets-page.test.ts),
-  [`tests/tweets-copy-icons.test.tsx`](../../tests/tweets-copy-icons.test.tsx),
-  [`tests/tweets-retry-settles.test.tsx`](../../tests/tweets-retry-settles.test.tsx),
-  [`tests/store-tweets-stale.test.ts`](../../tests/store-tweets-stale.test.ts), and
+- Tests: [`tests/article-thread.test.ts`](../../tests/article-thread.test.ts) (the step),
+  [`tests/article-thread-page.test.ts`](../../tests/article-thread-page.test.ts),
+  [`tests/article-thread-copy-icons.test.tsx`](../../tests/article-thread-copy-icons.test.tsx),
+  [`tests/article-thread-retry-settles.test.tsx`](../../tests/article-thread-retry-settles.test.tsx),
+  [`tests/store-article-thread-stale.test.ts`](../../tests/store-article-thread-stale.test.ts), and
   [`tests/old-tweets-addresses.test.tsx`](../../tests/old-tweets-addresses.test.tsx) (the two old
   addresses landing on the thread).
 

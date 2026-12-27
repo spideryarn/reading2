@@ -68,7 +68,7 @@ const { AccessSharing } = await import("../src/web/AccessSharing.js");
 /* Something in all three lists: a glossary and quotes built, the rest not. */
 const AVAILABLE: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: true,
   ideas: false,
   quotes: true,

@@ -365,11 +365,11 @@ export const MODE_CATALOG: Record<Mode, ModeCatalogEntry> = {
          them together; every paragraph keeps one to three passage ids. A third
          level, Simple, is still written and not shown (plan 261003l), so this
          says "the lengths" and no number.
-       - "the thread is one more pass over the whole article": the `tweets`
-         step, one messages-wire call over `articleWithIds` (src/tweets.ts §
-         generateTweets).
-       - "each post points to the passages it came from": `Tweet.blocks`,
-         validated against the blocks sent (src/tweets.ts § checkBlocks); a post
+       - "the thread is one more pass over the whole article": the `thread`
+         step, one messages-wire call over `articleWithIds` (src/article-thread.ts §
+         generateArticleThread).
+       - "each post points to the passages it came from": `ThreadPost.blocks`,
+         validated against the blocks sent (src/article-thread.ts § checkBlocks); a post
          whose ids were all dropped keeps its text and draws no link, and a
          thread from before `tweets/5` has none — hence "points", not "links".
        - "a post over the length limit is kept as written and marked":

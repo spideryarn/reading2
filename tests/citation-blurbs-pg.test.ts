@@ -190,7 +190,7 @@ describe("a publication that made a Bibliography queues the notes (item 9)", () 
     runAsOwner(OWNER, async () => {
       const slug = `${SLUG_PREFIX}none-${randomUUID().slice(0, 6)}`;
       await articleWithAList(slug);
-      const other = await publishUnder(slug, ["tweets"]);
+      const other = await publishUnder(slug, ["thread"]);
       expect(other.published.citationBlurbs).toEqual([]);
       const emptied = await publishUnder(slug, ["bibliography"], async (revisionId) => {
         await db().update(articleRevisions).set({ bibliography: null }).where(eq(articleRevisions.id, revisionId));

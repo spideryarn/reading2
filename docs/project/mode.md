@@ -216,7 +216,7 @@ Then the residue, which is why this page exists:
   > about what this is, why, how it works, caveats, how to understand it, etc; when it was
   > generated/ran; what model was used.
   >
-  > — Greg, 2026-10-01 (spya-ucu35y), about Tweets' *"Written by claude-sonnet-5 · tweets/5 · 1 Oct
+  > — Greg, 2026-10-01 (spya-ucu35y), about the thread's *"Written by claude-sonnet-5 · tweets/5 · 1 Oct
   > 2026 · 20.0s"* foot
 
   Give `ModeSurface` your mode as `mode`, **unconditionally**: the card then opens with the mode's
@@ -508,7 +508,7 @@ Then the residue nothing refuses at compile time:
   failed refresh or a failed *Try again* ends at `none`, with the failure shown beside the empty
   state and its Generate button, never at `error`. Only a failed *opening* read — nothing ever
   answered — ends at `error`. Each hook keeps the slug the server last said "none yet" for in a
-  `saidNoneFor` ref, read by its catch; Thread's `answered` ref (`useTweets.ts`) was the
+  `saidNoneFor` ref, read by its catch; Thread's `answered` ref (`useArticleThread.ts`) was the
   precedent. The cost, accepted: the reader can start a run while the app does not know whether
   one has landed since — and so can a mode press made in that state, which `useAutoRun` reads as
   *none* and spends on, once. Twelve modes dropped the button there until the owner's answer:

@@ -22,7 +22,7 @@ A **mode** in the band between the spine and the prose: a few short paragraphs i
 saying what the piece is about, why it matters, and its key ideas, at one of two lengths —
 **Brief** or **Fuller** — or the piece as a numbered **Thread**. Press `Summary` in the bottom bar
 and choose with the three-way control at the top. Every paragraph links to the passages it rests
-on. The thread is [tweets.md](tweets.md)'s; this doc is the paragraphs and the control.
+on. The thread is [thread.md](thread.md)'s; this doc is the paragraphs and the control.
 
 **Until 2026-10-01 Summary was also an outline** — one sentence on the article, each part and each
 section, the tree's gists at a Parts | Sections depth. That went because Structure already draws the
@@ -71,7 +71,7 @@ A trial, built so that going back is a client-only revert
   a radiogroup, each its own tab stop, with a card on each. It replaced the slider below. It sits in
   the same place whichever view is showing.
 - **Brief and Fuller arm the plain-words run; Thread arms nothing.** The thread writes when its
-  owner opens it, however they arrived — Greg's 2026-09-12 rule, kept ([tweets.md](tweets.md)). So
+  owner opens it, however they arrived — Greg's 2026-09-12 rule, kept ([thread.md](thread.md)). So
   a press that lands on the thread mints no token, and a last-view restore never opens it. **Only
   Brief and Fuller are made up front** (*Generate the main modes*, and a gift); the thread is not
   part of either batch, since 2026-10-22

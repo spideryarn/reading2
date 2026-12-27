@@ -147,7 +147,7 @@ linked. The outside view is never used against a reader who read the piece right
 goes is each prompt's own `placement`, because Recall must still end on its nudge and Quiz may
 not open with a verdict. `tests/wider-world.test.ts` pins each variant and where it sits.
 
-**Not for the prompts that represent the piece**: Summary, Glossary's `senseHere`, FAQ, Tweets.
+**Not for the prompts that represent the piece**: Summary, Glossary's `senseHere`, FAQ, the thread.
 Outside knowledge filed under the article's label is the regression § Measuring warns about.
 Explore has its own, wider `THE WIDER WORLD`, since placing the piece is that mode's job. The
 evidence is [261018c](../investigations/261018c-modes-say-when-the-piece-is-wrong.md).

@@ -170,7 +170,7 @@ async function visitor(meta: Partial<Meta>, sourceGuess?: SourceGuess) {
         article: { ...article(meta), sourceGuess },
         available: {
           arc: false,
-          tweets: false,
+          thread: false,
           glossary: false,
           ideas: false,
           quotes: false,

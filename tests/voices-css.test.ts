@@ -186,7 +186,7 @@ const VOICES_BY_MODE: Record<Mode, readonly string[] | { noModelText: string }> 
   ],
   /* The plain-words paragraphs, and the thread's posts — Summary's Thread view
      since 2026-10-03, the Tweets mode's before (plan 261003l). */
-  summary: [".simple-text", ".tweets-text"],
+  summary: [".simple-text", ".article-thread-text"],
   diagram: [".sk-card-title", ".sk-title", ".ill-title", ".ill-prompt"],
   ideas: [".ideas-name", ".ideas-reason"],
   learn: [".chat-turn.model", ".quiz-question"],

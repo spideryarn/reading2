@@ -8,7 +8,7 @@
  * their command-bar rows). Several gestures may arm the same target: Summary's
  * bar button, its Brief and Fuller segments and their command rows all arm
  * `simple`.
- * The bar's Tweets link armed a token from 2026-09-06 to 2026-09-15, when the
+ * The bar's link to the thread armed a token from 2026-09-06 to 2026-09-15, when the
  * thread page began writing on arrival instead
  * (useAutoRun.ts § `useAutoRunOnArrival`). The thread is Summary's third view
  * since 2026-10-03 and still writes on arrival, so nothing that opens it arms
@@ -25,7 +25,7 @@
  *
  * **What did not change is which gesture counts.** Every one of the five that
  * arrived that day went through the same token rather than firing from a mount,
- * for the reason the next section gives — and two of them, Tweets and
+ * for the reason the next section gives — and two of them, the thread and
  * Candidates, had been cut back to a button precisely because an earlier version
  * fired on mount. docs/plans/260906b-opening-a-mode-starts-it-generating.md.
  *
@@ -39,7 +39,7 @@
  *
  *  - a `?mode=ideas` link is pasted, bookmarked or shared;
  *  - Back or Forward walks through mode entries — `?mode=` is `history: "push"`;
- *  - the metadata page (or, until 2026-09-29, the tweets page) links in through `withMode`;
+ *  - the metadata page (or, until 2026-09-29, the thread's page) links in through `withMode`;
  *  - a history entry predates the feature entirely.
  *
  * So the press is made into data rather than inferred from the state that
@@ -210,7 +210,7 @@ export type { AutoRunTarget };
  * Reception's spend; plan 261026g § Stage 4).
  *
  * A fourth answer, **`arrival`**, stood here from 2026-09-29 to 2026-10-03 for
- * the one mode whose band starts its own work when it mounts: Tweets. The
+ * the one mode whose band starts its own work when it mounts: Summary's Thread. The
  * thread is Summary's Thread view now and still writes on arrival, which a
  * `delegated` row already says — its function answers `null` for the thread, as
  * Diagram's does for the pictures that buy an embedding on mount — so no mode
@@ -591,11 +591,11 @@ export function armActivationForMode(slug: string, mode: Mode, ctx: PressContext
  * token the boundary retires (`bandTarget`).
  *
  * **The thread arms nothing because its band writes on arrival**, not on a
- * press: `useTweets` calls `useAutoRunOnArrival`, which claims no token
+ * press: `useArticleThread` calls `useAutoRunOnArrival`, which claims no token
  * (Greg, 2026-09-12: *"automatically start generating … when opened (without
  * having to click a button to kick it off)"*, kept on 2026-10-03 with *"keep
  * all of the tweet thread. Functionality and UI"*). A token minted here would
- * be `simple`'s, with `TweetsBand` mounted and no `useSimple` to claim it — a
+ * be `simple`'s, with `ArticleThreadBand` mounted and no `useSimple` to claim it — a
  * spend still owed, which Back onto Brief would then collect.
  * docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md §
  * Decision 6.

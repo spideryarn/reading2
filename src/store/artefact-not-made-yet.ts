@@ -27,7 +27,7 @@
  * **All nineteen routes answer the header**: `loadQuiz`, `loadCrossrefs` and
  * `loadBibliography` first (plan 261006g); `loadSimpleSummary`, `loadIdeas`,
  * `loadFaq`, `loadTimeline`, `loadReception`, `loadGlossary` and `loadQuotes`
- * (plan 261006h); and `loadTweets`, `loadRelations`, `loadSkim`, `loadSketch`,
+ * (plan 261006h); and `loadArticleThread`, `loadRelations`, `loadSkim`, `loadSketch`,
  * `loadIllustrated` and `loadArc` (plan 261007n); `loadSourcesClaims`; and
  * `loadSituate` (plan 261024o), `loadExplanations` (plan 261028c) and
  * `loadSourcesDigest` (plan 261030b), whose routes were born with them.

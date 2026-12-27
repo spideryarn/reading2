@@ -48,7 +48,7 @@ are recorded so nobody re-derives the old answer from the old comment.
    everybody. Named at the point of choosing, per
    [vision.md § Simpler first](../project/principles.md#5-simpler-first); Greg named Diagram explicitly.
 
-2. **Tweets' generate-fail-generate loop.** [`Tweets.tsx`](../../src/web/Tweets.tsx) § `Empty`:
+2. **Tweets' generate-fail-generate loop.** [`Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx) § `Empty`:
    *"Theirs generated automatically when the page became visible, and the effect that did it
    re-fired on every failure … Greg asked for a button, which removes that bug structurally."*
    The button is no longer the only structural fix: `jobEngine.beginAutoAttempt` is one attempt per
@@ -179,7 +179,7 @@ Candidates and is the file this stage has to keep green; it grows the positive c
 - [`Dock.tsx`](../../src/web/Dock.tsx)'s `diagram` row comment and
   [`params.ts`](../../src/web/params.ts)'s `diagramParam` comment both assert *opening Diagram buys
   nothing*. Both become false and both must change.
-- [`Tweets.tsx`](../../src/web/Tweets.tsx) § `Empty` — the "a button, not an effect" note keeps its
+- [`Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx) § `Empty` — the "a button, not an effect" note keeps its
   history and gains what changed.
 - [`CandidatesPanel.tsx`](../../src/web/CandidatesPanel.tsx) § `startBrief` — the same, and it keeps
   the search-engine warning at full strength.

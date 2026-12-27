@@ -1476,7 +1476,7 @@
   ]
  },
  {
-  "id": "action:rerun-tweets",
+  "id": "action:rerun-thread",
   "label": "Summary › Thread › Run again",
   "description": "Written again from scratch; free, and what is here stays until it succeeds",
   "aliases": [

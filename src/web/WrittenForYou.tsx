@@ -55,7 +55,7 @@
  * and when Regenerate shows.
  *
  * **`regenerate` is the mode's own forced run**, passed only by a mode whose
- * forced run *replaces* (Summary, Ideas, Tweets, Sketch) or, for the Glossary,
+ * forced run *replaces* (Summary and its thread, Ideas, Sketch) or, for the Glossary,
  * rewrites because the profile no longer matches. Quotes passes none: its
  * forced run appends to a current list and keeps the first pass's stamp, so it
  * would lengthen the list and leave the badge saying *changed*. Plan 261002b

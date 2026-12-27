@@ -125,11 +125,11 @@ const RERUN_ALSO_CALLED: Partial<Record<MetadataRerunStep, readonly string[]>> =
     /* Its two sub-modes by name, read from the same owner as the joint label. */
     SUMMARY_SUB_MODES.brief.label, SUMMARY_SUB_MODES.fuller.label,
   ],
-  /* The Tweets mode's name and aliases, kept when the mode went on 2026-10-03
-     so `rerun tweets` still forces the thread. Read them from Thread's row so
+  /* The thread's name and aliases as a mode, Tweets, kept when that went on
+     2026-10-03 so `rerun tweets` still forces the thread. Read them from Thread's row so
      a later rename reaches this one too. Not `x`: `rerun x` is too little to
      hang a paid run on. */
-  tweets: (SUMMARY_SUB_MODES.thread.aliases ?? []).filter((alias) => alias !== "x"),
+  thread: (SUMMARY_SUB_MODES.thread.aliases ?? []).filter((alias) => alias !== "x"),
   /* **Each of Sources' re-runs answers to its own sub-mode's words** —
      the retired mode word first (`citations`, `debate`), then the nicknames the
      two modes had, which are the sub-mode rows' own aliases now

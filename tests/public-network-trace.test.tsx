@@ -73,7 +73,7 @@ import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REPEAT_PASTE_ON_THE_SHELF, SHARED_BY_PRIVATE_LINK, SHARED_WITH_YOU } from "../src/messages.js";
 import type { Arc, Article, BlockId, ChatThread, SourceGuess, ThreadSummary } from "../src/types.js";
-import type { PublicArticle, PublicSketch, PublicTweets } from "../src/public-types.js";
+import type { PublicArticle, PublicSketch, PublicArticleThread } from "../src/public-types.js";
 /* The vocabulary itself, so the sweeps below cannot fall behind it — src/modes.ts
    imports nothing, which is why the server can read it too. */
 import { DEFAULT_MODE, MODES, type Mode } from "../src/modes.js";
@@ -166,7 +166,7 @@ const SLUG = "a-piece";
  */
 const PUBLIC_TERM = "Integrated information theory";
 const PUBLIC_IDEA = "Measurement precedes theory";
-const PUBLIC_TWEET = "The first post.";
+const PUBLIC_POST = "The first post.";
 const PUBLIC_CUE = "Watch the example carry the claim.";
 const PUBLIC_QUESTION = "Where does the argument come from?";
 /** The first paragraph of a stored Simple, in plain words. */
@@ -416,14 +416,14 @@ const ARTICLE: PublicArticle = {
 };
 
 /**
- * The thread, for the cases that need the Tweets band to have one.
+ * The thread, for the cases that need the Thread view to have one.
  *
  * Kept off `ARTICLE` so that the default fixture can still prove the *absent*
  * half — the old tweets page said *"There is a tweet thread for this piece"* about an
  * article whose own response said there was not, and that assertion is worth
  * keeping red-able.
  */
-const THREAD: PublicTweets = { limit: 280, tweets: [{ text: PUBLIC_TWEET, chars: 24 }] };
+const THREAD: PublicArticleThread = { limit: 280, posts: [{ text: PUBLIC_POST, chars: 24 }] };
 
 
 /**
@@ -2079,15 +2079,15 @@ describe("a signed-out browser on a shared document", () => {
   });
 
   /**
-   * **The Tweets band reads the flag rather than asserting one.**
+   * **The Thread view reads the flag rather than asserting one.**
    *
    * `TWEETS_GAP` was a constant saying `not-yet-public`, so this page told a
    * visitor *"There is a tweet thread for this piece"* about an article whose
-   * own response said `tweets: false`. The unit test for `tweetsGap` cannot see
+   * own response said `thread: false`. The unit test for `tweetsGap` cannot see
    * that, because the constant was in the *caller* — which is why breaking the
    * call site left `visitor-gaps` entirely green. A page then, a mode from
    * 2026-09-29, and Summary's Thread view since 2026-10-03, where
-   * `VisitorSummaryBand` branches on the payload's own `tweets` key.
+   * `VisitorSummaryBand` branches on the payload's own `thread` key.
    */
   /* `?mode=tweets` in both cases below, **on purpose**: it is the address a
      visitor was sent while Tweets was a mode (2026-09-29 to 2026-10-03), and
@@ -2100,7 +2100,7 @@ describe("a signed-out browser on a shared document", () => {
 
     expect(host.textContent).toContain("Nobody has built a tweet thread for this one yet");
     expect(host.textContent).not.toContain("There is a tweet thread");
-    expect(host.querySelector(".mode-band.tweets")).toBeNull();
+    expect(host.querySelector(".mode-band.article-thread")).toBeNull();
     /* Said inside Summary's own band, under its control — not by the generic
        visitor boundary, and not as a missing summary. */
     const band = host.querySelector(".mode-band.summ");
@@ -2113,20 +2113,20 @@ describe("a signed-out browser on a shared document", () => {
    * half of the same branch, which is what makes the case above evidence
    * rather than a page that always says the same thing.
    *
-   * Still no request outside `/api/public/`: the owner's `TweetsBand` fetches
-   * `GET /api/tweets/:slug`, mounts `useJobs` and writes on arrival, and none of
-   * that may appear here — `VisitorTweetsBand` draws the payload's thread.
+   * Still no request outside `/api/public/`: the owner's `ArticleThreadBand` fetches
+   * `GET /api/thread/:slug`, mounts `useJobs` and writes on arrival, and none of
+   * that may appear here — `VisitorArticleThreadBand` draws the payload's thread.
    */
   it("renders the tweet thread the payload carries, and asks nobody for it", async () => {
-    served = { ...ARTICLE, tweets: THREAD };
+    served = { ...ARTICLE, thread: THREAD };
     await open("?mode=tweets");
-    await until(() => host.querySelector(".mode-band.tweets") !== null);
+    await until(() => host.querySelector(".mode-band.article-thread") !== null);
 
     expect(new URLSearchParams(location.search).getAll("mode")).toEqual(["summary"]);
     expect(new URLSearchParams(location.search).getAll("summary")).toEqual(["thread"]);
-    const band = host.querySelector(".mode-band.tweets");
+    const band = host.querySelector(".mode-band.article-thread");
     expect(band, "the thread's band").not.toBeNull();
-    expect(readable(band as Element)).toContain(PUBLIC_TWEET);
+    expect(readable(band as Element)).toContain(PUBLIC_POST);
     expect(host.textContent).not.toContain("Nobody has built a tweet thread");
     expect(host.textContent, "the old link opened Summary at Brief").not.toContain(PUBLIC_NO_SIMPLE);
     /* The owner's foot: the provenance line and the button that spends. */
@@ -3354,8 +3354,8 @@ describe("when the reader's own session cannot be confirmed", () => {
       "the Tweets mode, when there is a thread",
       "",
       "?mode=tweets",
-      { ...ARTICLE, tweets: THREAD },
-      PUBLIC_TWEET,
+      { ...ARTICLE, thread: THREAD },
+      PUBLIC_POST,
     ],
     [
       "the Tweets mode, when there is none",

@@ -271,7 +271,7 @@ therefore the wrong shape**, and the app already has the right one.
 
 ### Two clicks, not one — the `Tweets.tsx` pattern, reused
 
-[`src/web/Tweets.tsx:678`](../../src/web/Tweets.tsx) § `Rewrite` solved exactly this problem and
+[`src/web/Tweets.tsx:678`](../../src/web/ArticleThreadPanel.tsx) § `Rewrite` solved exactly this problem and
 recorded the reasoning:
 
 > The plan left it out for a stated reason … *"it is a model call one click away, and nothing else in
@@ -472,7 +472,7 @@ Ordered by how much you need them.
 - [`src/web/Metadata.tsx`](../../src/web/Metadata.tsx) § `TechnicalDetails`, § `StageRow`, § `SOON`.
 - [`src/pipeline.ts`](../../src/pipeline.ts) § `FORCE_ONLY_WHEN_NAMED`, § `isStepName`;
   [`src/jobs.ts`](../../src/jobs.ts) § `cascadeForce`, § `unrunnableStepPlan`.
-- [`src/web/Tweets.tsx`](../../src/web/Tweets.tsx) § `Rewrite` — the two-click confirm this copies.
+- [`src/web/Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx) § `Rewrite` — the two-click confirm this copies.
 - [billing.md](../project/billing.md), [ai-gateway.md](../project/ai-gateway.md) — what a slot is,
   and what does not stop a reader spending our money.
 - [postmortem 260905f](../postmortems/260905f-a-tightened-tree-rule-wedged-every-article-that-already-broke-it.md)

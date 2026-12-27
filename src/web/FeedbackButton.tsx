@@ -16,7 +16,7 @@
  * half-written report, an attached screenshot and an in-flight send survive
  * anything else on the page changing. Put such a component inside the `Dock`
  * and the Dock's own unmounts destroy all three: loading → ready, article →
- * metadata → tweets.
+ * metadata → the thread's page.
  *
  * So it splits, and the split is the whole of GPT Sol's P0 on
  * docs/plans/260905g-move-the-wordmark-and-feedback-button-into-the-dock.md:
@@ -187,7 +187,7 @@ export function useFeedbackOpen(): ((request?: FeedbackPrefill) => void) | null 
  * A wrapper rather than a sibling, because a context provider has to be an
  * ancestor of the things that read it. What it wraps is every signed-in page,
  * so a navigation inside the app — including the reading view's article →
- * metadata → tweets loop, which unmounts the `Dock` — leaves the dialog and its
+ * metadata → thread loop, which unmounts the `Dock` — leaves the dialog and its
  * draft exactly where they were.
  *
  * **Until the reader changes** (`readerId`). Another tab signing in as

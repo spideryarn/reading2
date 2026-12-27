@@ -68,7 +68,7 @@ describe("isSharingJob", () => {
 describe("mayOverlap", () => {
   it("lets two independent mode jobs overlap", () => {
     expect(mayOverlap(job(["quotes"]), job(["ideas"]))).toBe(true);
-    expect(mayOverlap(job(["tweets"]), job(["sketch"]))).toBe(true);
+    expect(mayOverlap(job(["thread"]), job(["sketch"]))).toBe(true);
     expect(mayOverlap(job(["glossary"]), job(["bibliography"]))).toBe(true);
   });
 
@@ -107,7 +107,7 @@ describe("mayOverlap", () => {
 
   it("keeps every exclusive job exclusive", () => {
     expect(mayOverlap(job(["structure"]), job(["quotes"]))).toBe(false);
-    expect(mayOverlap(job(["labels"]), job(["tweets"]))).toBe(false);
+    expect(mayOverlap(job(["labels"]), job(["thread"]))).toBe(false);
     expect(mayOverlap(job(["fetch", "extract", "blocks", "structure"]), job(["arc"]))).toBe(false);
   });
 
@@ -126,7 +126,7 @@ describe("the policy", () => {
        docs/plans/260930f-cross-reference-links-between-blocks-with-a-rich-hover-preview.md. */
     expect([...SHARING_STEPS].sort()).toEqual(
       [
-        "arc", "tweets", "glossary", "quotes", "ideas", "timeline", "quiz", "faq",
+        "arc", "thread", "glossary", "quotes", "ideas", "timeline", "quiz", "faq",
         "sketch", "illustrated", "skim", "reception", "bibliography", "crossrefs", "simple",
         /* 2026-10-03, a whole column that reads nothing — plan 261003f. */
         "relations",

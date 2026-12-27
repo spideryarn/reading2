@@ -425,7 +425,7 @@ const REVISION_WRITTEN_ELSEWHERE = [
   "assets",
   "tree",
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   "ideas",
   "quotes",
@@ -510,7 +510,7 @@ function augmentationFiles(rows: ArticleRows): Map<string, string> {
      one structure and not two (docs/project/granularity-zoom.md § The tree). */
   at("tree.json", revision.tree);
   at("arc.json", revision.arc);
-  at("tweets.json", revision.tweets);
+  at("thread.json", revision.thread);
   at("glossary.json", revision.glossary);
   at("ideas.json", revision.ideas);
   at("quotes.json", revision.quotes);
@@ -724,7 +724,7 @@ one thing that will make the rest of these files make sense.
       crossrefs.json       Links from a phrase in one paragraph to the paragraph that backs it.
       simple-summary.json  A few paragraphs in plain words, and the passages each rests on.
       arc.json             The shape of the argument.
-      tweets.json          Short extracts.
+      thread.json          Short extracts.
       labels.json          Section labels.
       comments.json        Your comments, bookmarks and notes, each anchored to a block.
                            A bookmark on a whole paragraph has \`quote\` and \`start\` null.
@@ -945,7 +945,7 @@ const FILE_NOTES: Readonly<Record<string, string>> = {
      rather than carrying them — docs/project/export.md. */
   "augmentations/illustrated.json": "The same argument painted, and where each plate's bytes are.",
   "augmentations/arc.json": "The shape of the argument.",
-  "augmentations/tweets.json": "Short extracts.",
+  "augmentations/thread.json": "Short extracts.",
   "augmentations/labels.json": "Section labels.",
   "augmentations/comments.json": "Your comments, bookmarks and notes, each anchored to a block.",
   "augmentations/chat.json": "Your conversations: threads, with every message nested inside its thread.",

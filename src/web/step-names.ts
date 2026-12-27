@@ -7,7 +7,7 @@
  * that the AI processing sections here map to whatever we're calling the nodes,
  * or have a clear explanation of what they are?"* Until then that section named
  * one step three ways — `RERUN_LABEL`'s *Thread*, the pipeline's *Writing the
- * thread*, the key `tweets` — and none of them was *Summary › Thread*, the name
+ * thread*, the key `thread` — and none of them was *Summary › Thread*, the name
  * on the button. docs/plans/261009x-metadata-ai-processing-named-as-the-modes-are.md.
  *
  * **Read from the tables that own the names, never copied.** A mode's name is
@@ -66,7 +66,7 @@ const STEP_PLACE: Record<StepName, StepPlace> = {
     name: "Arc",
     what: "One sentence per part saying where the argument stands, shown in Structure and Marginalia",
   },
-  tweets: { sub: { mode: "summary", view: "thread" } },
+  thread: { sub: { mode: "summary", view: "thread" } },
   glossary: { mode: "glossary" },
   quotes: { mode: "quotes" },
   skim: { mode: "skim" },

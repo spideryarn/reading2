@@ -9,7 +9,7 @@ Report `spya-jex764` (#671), filed by Greg on 2026-10-21 from Summary, Fuller, o
 >
 > — Greg, 2026-10-21
 
-Up: [summaries.md](../project/summaries.md) · [tweets.md](../project/tweets.md) ·
+Up: [summaries.md](../project/summaries.md) · [tweets.md](../project/thread.md) ·
 [ingest-queue.md § The add page](../project/ingest-queue.md#the-add-page)
 
 ## What is true today (checked 2026-10-22)
@@ -26,7 +26,7 @@ Up: [summaries.md](../project/summaries.md) · [tweets.md](../project/tweets.md)
   [`src/web/auto-modes.ts`](../../src/web/auto-modes.ts)), which a test holds equal to the server's.
 - **The thread already writes itself on press.** Opening Summary's Thread view on your own article
   starts the `tweets` job if none is stored (`useAutoRunOnArrival` in
-  [`src/web/useTweets.ts`](../../src/web/useTweets.ts), Greg's 2026-09-12 rule). So nothing needs
+  [`src/web/useTweets.ts`](../../src/web/useArticleThread.ts), Greg's 2026-09-12 rule). So nothing needs
   building on the client: taking `tweets` off the list is the whole change.
 - **Not eager, left alone**:
   - the Guide's `prepare` step (`submode:summary:thread` in
@@ -44,7 +44,7 @@ Up: [summaries.md](../project/summaries.md) · [tweets.md](../project/tweets.md)
    `tests/publication-queues-the-main-modes.test.ts`, `tests/publication-of-an-awaiting-tree.test.ts` and `tests/open-before-structure-queue.test.ts` (each a deliberate second copy of the list). Plus an explicit
    `expect(AUTO_MODE_STEPS).not.toContain("tweets")` with Greg's words, so putting it back is a
    decision rather than a drift — the same guard `relations` has.
-3. Docs: [tweets.md](../project/tweets.md), [summaries.md](../project/summaries.md),
+3. Docs: [tweets.md](../project/thread.md), [summaries.md](../project/summaries.md),
    [ingest-queue.md](../project/ingest-queue.md) say the thread is not made on import or for a gift.
    The tick-box text names Summary still (its lengths are still made), so it needs no change.
 
@@ -62,7 +62,7 @@ Up: [summaries.md](../project/summaries.md) · [tweets.md](../project/tweets.md)
 Verdict *reject*, on two findings, both declined as a reading of the request, not of the code:
 
 - **"Thread still writes on arrival"** (a pasted link, Back) — true, and kept. That is Greg's
-  explicit 2026-09-12 rule ([tweets.md](../project/tweets.md)), and his report is about what is made
+  explicit 2026-09-12 rule ([tweets.md](../project/thread.md)), and his report is about what is made
   *by default* beside Brief and Fuller, not about how opening the view behaves. Arriving at your own
   thread is asking for it. Reversing that rule would be a second decision he did not make.
 - **The Guide's automatic *prepare*** — kept. Greg designed it on 2026-10-20: the Guide presses only

@@ -395,7 +395,7 @@ export function FeaturesPage({ signedIn }: { signedIn: boolean }) {
         </div>
 
         {/* -------------------------------------------------------- elsewhere --
-            [tissue] heading. Tweets (now Summary's Thread view) is out from behind the switch;
+            [tissue] heading. The thread (now Summary's Thread view) is out from behind the switch;
             cross-references and maths are not modes and are drawn for every
             reader in every mode (src/web/useCrossrefs.ts from
             src/web/article/ArticlePage.tsx unconditionally;
@@ -405,9 +405,9 @@ export function FeaturesPage({ signedIn }: { signedIn: boolean }) {
           {/* Greg, 2026-08-25, "the Tweet Thread view"; 2026-09-12, that it
               starts writing when opened; 2026-09-29, a column alongside the
               text with block links back to relevant passages. The two limits
-              are product facts from src/web/useTweets.ts (only an owner's
-              absent thread auto-runs) and src/tweets.ts § `checkBlocks` plus
-              src/web/Tweets.tsx § `UnlinkedNote` (a post can have no surviving
+              are product facts from src/web/useArticleThread.ts (only an owner's
+              absent thread auto-runs) and src/article-thread.ts § `checkBlocks` plus
+              src/web/ArticleThreadPanel.tsx § `UnlinkedNote` (a post can have no surviving
               passage id, and threads from before tweets/5 have none). GPT Sol's
               code review caught the first draft promising both without the
               limits; "the passages they came from" is unqualified because a

@@ -32,7 +32,7 @@
  *
  * The shelf asks four artefact columns one question — "is there one?" — and it
  * answered it by pulling the whole JSONB document across the wire to compare it
- * with null: 154 KB of tree, glossary, summary, arc and tweets across eight
+ * with null: 154 KB of tree, glossary, summary, arc and thread across eight
  * short articles, per homepage load, to produce twenty booleans. So a read may
  * now take a column by its `"value"` or by its `"presence"`, and `is not null`
  * is evaluated in Postgres.
@@ -219,7 +219,7 @@ const READS = [
   "library",
   "metadata",
   "publish",
-  "tweets",
+  "thread",
   "glossary",
   "ideas",
   "sketch",
@@ -318,13 +318,13 @@ describe("every projection obeys the policy", () => {
     /* The second half of docs/plans/260828c-library-read-latency.md, as a fact about
        the policy rather than as a diff: the library is granted all four of
        these, and granted none of them by value. */
-    for (const column of ["tree", "arc", "tweets", "glossary"] as const) {
+    for (const column of ["tree", "arc", "thread", "glossary"] as const) {
       expect({ column, use: POLICY[column].library }).toEqual({ column, use: "presence" });
     }
     /* And the read that returns each artefact still takes it by value, so
        "presence" cannot spread quietly into the reads that need the document. */
     expect(POLICY.glossary.glossary).toBe("value");
-    expect(POLICY.tweets.tweets).toBe("value");
+    expect(POLICY.thread.thread).toBe("value");
     expect(POLICY.tree.article).toBe("value");
   });
 
@@ -422,8 +422,8 @@ describe("the query actually uses its projection", () => {
     expect(sql).not.toContain('"summary"');
     expect(sql).not.toContain('"ideas"');
     expect(sql).not.toContain('"arc"');
-    /* `tweets` is a whole thread document and was missing from this list. */
-    expect(sql).not.toContain('"tweets"');
+    /* `thread` is a whole thread document and was missing from this list. */
+    expect(sql).not.toContain('"thread"');
   });
 
   /**
@@ -438,7 +438,7 @@ describe("the query actually uses its projection", () => {
    */
   it("gives the tree to every read whose staleness compares it, and no other", () => {
     const compares = new Set([
-      "tweets", "glossary", "ideas", "sketch", "arc", "timeline", "quiz",
+      "thread", "glossary", "ideas", "sketch", "arc", "timeline", "quiz",
     ]);
     for (const read of READS) {
       /* `article`, `metadata` and `publish` render or validate the tree rather
@@ -483,7 +483,7 @@ describe("the shelf's own query", () => {
 
   it("looks at the four artefact columns and reads none of them", () => {
     const sql = shelfSql(false);
-    for (const column of ["tree", "arc", "tweets", "glossary"] as const) {
+    for (const column of ["tree", "arc", "thread", "glossary"] as const) {
       /* Present, and present ONLY as a null test. A bare `"tree"` in the select
          list is the 37 KB document crossing the wire to answer a boolean. */
       expect({ column, asked: sql.includes(`"${column}" is not null`) }).toEqual({
@@ -589,7 +589,7 @@ describe("the revision query that is not reachable as a builder", () => {
  * `{ title: "" }`, which the fingerprint deliberately distinguishes from `null`
  * (they are different states: extraction ran and produced nothing usable, versus
  * nothing was recorded). So the pipeline called such an article current and
- * `loadTweets`, `loadGlossary`, `loadSummaries`, `loadIdeas`, `loadSketch`,
+ * `loadArticleThread`, `loadGlossary`, `loadSummaries`, `loadIdeas`, `loadSketch`,
  * `loadArc` and the metadata page all called it stale. GPT Sol, 2026-08-31.
  *
  * Asserted as the two paths **agreeing**, rather than as "the helper returns

@@ -422,7 +422,7 @@ function EarlyBrief({
  * spya-r9nbkt): a small button at the end of the doors row. It hands over the
  * paragraph's `text` — the whole of it, however it was drawn, and without the
  * bold or the bullets, which are not in `text`. The Thread's per-post Copy is
- * the model for its shape (Tweets.tsx § `CopyButton`); the icon is the prose
+ * the model for its shape (ArticleThreadPanel.tsx § `CopyButton`); the icon is the prose
  * gutter's chat button's.
  */
 function Paragraph({

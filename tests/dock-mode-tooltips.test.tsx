@@ -409,7 +409,7 @@ describe("a mode a visitor cannot have", () => {
        artefact from turning this test red the day it is added. */
     const available: PublicArtefacts = {
       arc: false,
-      tweets: false,
+      thread: false,
       glossary: false,
       ideas: false,
       quotes: false,

@@ -114,7 +114,7 @@ fail without saying so.
 ## What it replaced
 
 Until that day there were two vendors. The seven pipeline stages — [`structure`](../../src/structure.ts),
-[`labels`](../../src/labels.ts), [`arc`](../../src/arc.ts), [`tweets`](../../src/tweets.ts),
+[`labels`](../../src/labels.ts), [`arc`](../../src/arc.ts), [`thread`](../../src/article-thread.ts),
 [`glossary`](../../src/glossary.ts), `summarise`,
 [`ideas`](../../src/ideas.ts) — each built their own `new Anthropic({ logLevel: "off" })` and talked
 to `api.anthropic.com`. Everything a reader waits on went to OpenRouter.
@@ -481,7 +481,7 @@ credits are bought rather than on a per-token markup.
 
 **Everything else is on demand.** `DEFAULT_INGEST_STEPS` is `fetch, extract, blocks, structure,
 assets`, of which only `structure` calls a model. Glossary, quotes, ideas, timeline, quiz, sketch,
-Reception, arc and tweets are each a step a reader *goes to*, and none of them is in the price above.
+Reception, arc and thread are each a step a reader *goes to*, and none of them is in the price above.
 
 [billing.md § The quota](billing.md) is what a reader is charged against it — a slot, not a token.
 The per-token economics of a *search* pass, cold and warm, are a different measurement:

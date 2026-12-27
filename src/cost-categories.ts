@@ -83,7 +83,7 @@ export const CATEGORY_MEANING: Record<CostCategory, string> = {
     "A rerun of one of those steps lands here too; the row cannot tell them apart.",
   "on-demand enrichment":
     "pipeline steps that are off the default — glossary, quotes, ideas, timeline, " +
-    "quiz, sketch, tweets, arc. Somebody asked for each of these.",
+    "quiz, sketch, thread, arc. Somebody asked for each of these.",
   /* ⟨This said "…dictation, embeddings, PDF transcription" until 2026-09-07.
      PDF transcription was never in it: `pdf` runs inside the `extract` step and
      every one of its rows is `job_step`. The prose asserted a row shape the
@@ -183,7 +183,7 @@ export const JOB_DISPOSITION: Record<AiJob | RetiredAiJob, JobDisposition> = {
   structure: "step-driven",
   labels: "step-driven",
   arc: "step-driven",
-  tweets: "step-driven",
+  thread: "step-driven",
   glossary: "step-driven",
   ideas: "step-driven",
   quotes: "step-driven",

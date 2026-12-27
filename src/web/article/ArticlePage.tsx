@@ -67,7 +67,7 @@ import type { OnRenamed } from "../TitleEditor.js";
  * One article, fetched **once for all of its views**.
  *
  * The fetch lives here rather than in the reading view because the metadata and
- * tweet pages need the same payload, and because this component does not
+ * thread pages need the same payload, and because this component does not
  * remount when only the view changes: stepping out to the metadata page and
  * back is then free, rather than 150KB and a spinner each way. The remount that
  * *does* matter is keyed below, on the slug.
@@ -724,7 +724,7 @@ function OwnedReader({
  * owner — the same page either way, because the question is *is this mine*.
  *
  * Note which components are reachable from here: `Reader`, and two small pages
- * written for this case. `Metadata` is not among them (and `Tweets` was not, until it became a mode
+ * written for this case. `Metadata` is not among them (and the thread's page was not, until it became a mode
  * with a visitor band on 2026-09-29), and that is the seam rather than an omission — between them they mount the profile
  * boxes, the delete button, the provenance fetch and `useJobs`.
  */

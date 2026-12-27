@@ -171,6 +171,20 @@ describe("GET and POST /api/stale-notices/:slug", () => {
     expect((await rowsOf(legacyTab)).map((r) => r.mode)).toEqual(["promises"]);
   });
 
+  /* A row the code before plan 261227e wrote, and a later dismissal in the new
+     word: read as one notice, the later winning. */
+  it("honours a dismissal stored as `tweets`, the thread's word until 2026-12-27", async () => {
+    await getDb().insert(staleNoticeDismissals).values({
+      articleId: legacyTab?.articleId ?? "",
+      mode: "tweets" as never,
+      dismissedFor: [FIRST],
+      dismissedAt: new Date(FIRST),
+    });
+    expect((await read(LEGACY_TAB)).body).toMatchObject({ dismissed: { thread: [FIRST] } });
+    expect((await dismiss(LEGACY_TAB, { mode: "tweets", identities: [SECOND] })).status).toBe(204);
+    expect((await read(LEGACY_TAB)).body).toMatchObject({ dismissed: { thread: [SECOND] } });
+  });
+
   it("is a 404 on both verbs for an article somebody else owns, and writes nothing", async () => {
     expect((await read(STRANGERS)).status).toBe(404);
     expect((await dismiss(STRANGERS, { mode: "glossary", identities: [FIRST] })).status).toBe(404);
@@ -193,7 +207,7 @@ describe("GET and POST /api/stale-notices/:slug", () => {
   });
 
   it("goes when the article does", async () => {
-    expect((await dismiss(DOOMED, { mode: "tweets", identities: [FIRST] })).status).toBe(204);
+    expect((await dismiss(DOOMED, { mode: "thread", identities: [FIRST] })).status).toBe(204);
     expect(await rowsOf(doomed)).toHaveLength(1);
     await doomed?.remove();
     expect(await rowsOf(doomed)).toEqual([]);

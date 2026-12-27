@@ -1442,7 +1442,7 @@ ${PROFILE_RULES}`;
  */
 /* Exported for tests/profile-prompts.test.ts, which pins the two things a
    profile must do here: arrive when there is one, and leave no trace when
-   there is not. Same reason src/quotes.ts and src/tweets.ts export theirs. */
+   there is not. Same reason src/quotes.ts and src/article-thread.ts export theirs. */
 export function renderPrompt(opts: {
   tree: Tree;
   count: number;
@@ -1645,7 +1645,7 @@ export async function generateGlossary(opts: {
    * none of them caches anything for itself; the entry only pays off if a stage
    * with the same renderer, effort and output schema runs behind it, inside the
    * 5-minute TTL. No current peer has Glossary's schema (`ARTICLE_OUTPUT_FORMAT`
-   * in src/pipeline.ts). Ordinary ingest stops at `arc` — tweets, glossary and summary
+   * in src/pipeline.ts). Ordinary ingest stops at `arc` — the thread, glossary and summary
    * are things a reader asks for later — so on the normal path that reader never
    * arrives, and marking unconditionally was a premium paid on every article
    * against a read that does not come. src/jobs.ts sets this from the steps the
@@ -1758,7 +1758,7 @@ export async function generateGlossary(opts: {
      inside the builders would be right three times and would silently leave
      `ideas` summarising the bibliography. src/block-policy.ts. */
   const evidence = blocks.filter(isBodyEvidence);
-  /* The **body's** words — see the note in src/tweets.ts. Asking for terms in
+  /* The **body's** words — see the note in src/article-thread.ts. Asking for terms in
      proportion to a length that counts the bibliography, from a prompt that
      does not carry it, is the braiding one layer down. */
   const words = articleWordCounts(blocks).body;

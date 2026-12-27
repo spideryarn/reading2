@@ -220,7 +220,7 @@ without stating" and the ones it puts forward, judged against the reader's profi
 
 ### Summary Thread
 
-How it works today ([tweets.md](../../project/tweets.md)): the article as a numbered thread, each
+How it works today ([tweets.md](../../project/thread.md)): the article as a numbered thread, each
 post linked to its source passages, written on arrival.
 
 - **Untested.** I found no study of thread-formatted summaries; it inherits the organiser evidence
@@ -261,7 +261,7 @@ paragraph is checked against the passages it cites.
 ## Search log
 
 - Read [summaries.md](../../project/summaries.md), [ideas.md](../../project/ideas.md),
-  [tweets.md](../../project/tweets.md) and [links.md](../../project/links.md) (headings and
+  [tweets.md](../../project/thread.md) and [links.md](../../project/links.md) (headings and
   openings), and prior research
   [261002c](../261002c-what-makes-a-good-summary.md) and
   [261005c](../261005c-what-makes-a-longer-summary-followable-by-someone-who-has-not-read-the-piece.md),

@@ -213,7 +213,7 @@ import {
    same head (plan 261001b); re-exported for every caller that imports them
    from here. */
 export { citedMetaFingerprintOf, metaFingerprintOf };
-import { isStale as tweetsStale, PROMPT_VERSION as TWEETS_PROMPT_VERSION } from "../tweets.js";
+import { isStale as articleThreadStale, PROMPT_VERSION as ARTICLE_THREAD_PROMPT_VERSION } from "../article-thread.js";
 import type {
   Arc,
   ArcFound,
@@ -266,7 +266,7 @@ import type {
   StepName,
   ThreadFound,
   Tree,
-  TweetThread,
+  ArticleThread,
   UnreadPaper,
   Visibility,
 } from "../types.js";
@@ -552,7 +552,7 @@ export function onTheShelf() {
  * The library asks four artefact columns one question — "is there one?" — and
  * it used to answer it by pulling the whole JSONB document across the wire and
  * writing `!= null`. On eight short articles that was 154 KB of tree, glossary,
- * summary, arc and tweets, per shelf load, to produce twenty booleans.
+ * summary, arc and thread, per shelf load, to produce twenty booleans.
  *
  * So a read may take a column by `"value"` or by `"presence"`, and the two are
  * genuinely different facts about a query: presence is `is not null` evaluated
@@ -577,7 +577,7 @@ type ColumnUse = "value" | "presence";
 const PRESENCE_OF = {
   hasTree: "tree",
   hasArc: "arc",
-  hasTweets: "tweets",
+  hasThread: "thread",
   hasGlossary: "glossary",
   /* Whether a draft holds a Bibliography: what tells its publication to queue
      the notes on its works (`publishRevisionIn`, plan 261017h). */
@@ -597,7 +597,7 @@ type RevisionReader =
   | "library"
   | "metadata"
   | "publish"
-  | "tweets"
+  | "thread"
   | "glossary"
   | "quotes"
   | "ideas"
@@ -662,7 +662,7 @@ const REVISION_READ_POLICY: Record<
      them to this. */
   id: {
     article: "value", library: "value", metadata: "value", publish: "value",
-    tweets: "value", glossary: "value", quotes: "value", ideas: "value",
+    thread: "value", glossary: "value", quotes: "value", ideas: "value",
     sketch: "value", arc: "value", timeline: "value", quiz: "value", rawSource: "value",
     illustrated: "value", reception: "value", assets: "value", bibliography: "value", faq: "value",
     relations: "value", skim: "value", crossrefs: "value", simpleSummary: "value",
@@ -704,7 +704,7 @@ const REVISION_READ_POLICY: Record<
      re-fetch. */
   title: {
     article: "value", library: "value", metadata: "value", arc: "value",
-    tweets: "value", glossary: "value", quotes: "value", ideas: "value",
+    thread: "value", glossary: "value", quotes: "value", ideas: "value",
     sketch: "value", timeline: "value", quiz: "value",
     /* Pass B sends `articleWithIds`, so this stage is judged on the cited head
        exactly as `ideas`, `sketch`, `timeline` and `quiz` are. */
@@ -736,7 +736,7 @@ const REVISION_READ_POLICY: Record<
   },
   byline: {
     article: "value", library: "value", metadata: "value", arc: "value",
-    tweets: "value", glossary: "value", quotes: "value", ideas: "value",
+    thread: "value", glossary: "value", quotes: "value", ideas: "value",
     sketch: "value", timeline: "value", quiz: "value",
     /* Pass B sends `articleWithIds`, so this stage is judged on the cited head
        exactly as `ideas`, `sketch`, `timeline` and `quiz` are. */
@@ -768,7 +768,7 @@ const REVISION_READ_POLICY: Record<
   },
   siteName: {
     article: "value", library: "value", metadata: "value", arc: "value",
-    tweets: "value", glossary: "value", quotes: "value", ideas: "value",
+    thread: "value", glossary: "value", quotes: "value", ideas: "value",
     sketch: "value", timeline: "value", quiz: "value",
     /* Pass B sends `articleWithIds`, so this stage is judged on the cited head
        exactly as `ideas`, `sketch`, `timeline` and `quiz` are. */
@@ -825,7 +825,7 @@ const REVISION_READ_POLICY: Record<
      assembled without it would be a different artefact from the one on disk and
      tests/store-parity.test.ts compares the two.
 
-     Deliberately **not** on `ideas`, `sketch`, `arc`, `tweets`, `glossary` or
+     Deliberately **not** on `ideas`, `sketch`, `arc`, `thread`, `glossary` or
      `quotes`: none of their prompts prints a date, so a fingerprint over it
      would spend a paid model call every time a publisher re-dated a post. */
   publishedAt: {
@@ -844,10 +844,10 @@ const REVISION_READ_POLICY: Record<
     /* `timeline` sends `articleWithIds` too, so its head prints the same
        `URL:` line — it is the cited set plus the date, not a set of its own. */
     timeline: "value",
-    /* `tweets` since `tweets/5` (2026-09-29): each post names its passages, so
+    /* `thread` since `tweets/5` (2026-09-29): each post names its passages, so
        it sends `articleWithIds` and its fingerprint covers the `URL:` line.
        docs/plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md. */
-    tweets: "value",
+    thread: "value",
     /* `quiz` for the same reason as `ideas` and `sketch`: it sends
        `articleWithIds`, whose head prints a `URL:` line, so its freshness
        fingerprint covers it. A read that could not see the column would compute
@@ -913,7 +913,7 @@ const REVISION_READ_POLICY: Record<
        re-sectioned article's artefact current while the filesystem store called
        it stale — see `REVISION_PROJECTIONS.sketch`.
 
-       **`tweets` and `glossary` joined them on 2026-08-31**, when
+       **`thread` and `glossary` joined them on 2026-08-31**, when
        the other fingerprints were completed to match: every one of these
        prompts is built out of `partsOf(tree)`, so all of them
        were always reading it and only some were comparing it. The marginal
@@ -921,7 +921,7 @@ const REVISION_READ_POLICY: Record<
        block's id and text through `blockHashInputs` to compute the same
        fingerprint, which is the whole article. */
     arc: "value", sketch: "value", timeline: "value", quiz: "value",
-    tweets: "value", glossary: "value",
+    thread: "value", glossary: "value",
     /* Pass B renders the article from the tree's body blocks and its
        `sourceHash` is `articleWithIdsFingerprint`, which hashes the outline as
        well as the paragraphs — so a blocks-only comparison would call a
@@ -1003,7 +1003,11 @@ const REVISION_READ_POLICY: Record<
      **The library takes all four by presence**, which is the whole of what a
      card shows: four ticks in a tooltip. Reading the documents to compare them
      with null was the second half of docs/plans/260828c-library-read-latency.md. */
-  tweets: { metadata: "value", tweets: "value", library: "presence" },
+  thread: { metadata: "value", thread: "value", library: "presence" },
+  /* **No read takes it.** The thread's column before plan 261227e, kept equal to
+     `thread` by a trigger only for the pre-rename code during the deploy;
+     dropped by the contract migration (src/db/schema.ts § `legacyTweets`). */
+  legacyTweets: {},
   glossary: { metadata: "value", glossary: "value", library: "presence" },
   /* Its own reader and the metadata page, and **not the library**: a card shows
      four ticks and a fifth would not fit — the same call `sketch` makes below. */
@@ -1417,7 +1421,7 @@ export const REVISION_PROJECTIONS = {
     rootGist: articleRevisions.rootGist,
     hasTree: sql<boolean>`${articleRevisions.tree} is not null`.as("has_tree"),
     hasArc: sql<boolean>`${articleRevisions.arc} is not null`.as("has_arc"),
-    hasTweets: sql<boolean>`${articleRevisions.tweets} is not null`.as("has_tweets"),
+    hasThread: sql<boolean>`${articleRevisions.thread} is not null`.as("has_thread"),
     hasGlossary: sql<boolean>`${articleRevisions.glossary} is not null`.as("has_glossary"),
     hasRawSource: sql<boolean>`${articleRevisions.rawSourceKind} is not null`.as("has_raw_source"),
   },
@@ -1439,7 +1443,7 @@ export const REVISION_PROJECTIONS = {
        whatever the widest of them is judged on. */
     finalUrl: articleRevisions.finalUrl,
     assets: articleRevisions.assets,
-    tweets: articleRevisions.tweets,
+    thread: articleRevisions.thread,
     glossary: articleRevisions.glossary,
     quotes: articleRevisions.quotes,
     ideas: articleRevisions.ideas,
@@ -1525,7 +1529,7 @@ export const REVISION_PROJECTIONS = {
      docs/plans/260831b-finish-the-database-move.md § stage 1. */
   /* `CITED_FINGERPRINT_COLUMNS` since `tweets/5` (2026-09-29): the thread now
      sends `articleWithIds`, whose head prints the URL. */
-  tweets: { id: articleRevisions.id, tweets: articleRevisions.tweets, ...CITED_FINGERPRINT_COLUMNS },
+  thread: { id: articleRevisions.id, thread: articleRevisions.thread, ...CITED_FINGERPRINT_COLUMNS },
   glossary: { id: articleRevisions.id, glossary: articleRevisions.glossary, ...FINGERPRINT_COLUMNS },
   /* `FINGERPRINT_COLUMNS` and not the cited set: `quotes` sends `articleText`,
      whose head prints no `URL:` line — src/models.ts § ARTICLE_RENDERER. */
@@ -1891,7 +1895,7 @@ function cleanedForReading(blocks: Block[]): Block[] {
 /**
  * The blocks **as a fingerprint**, for the four reads that only want `stale`.
  *
- * `loadTweets`, `loadGlossary` and `loadIdeas` each read every
+ * `loadArticleThread`, `loadGlossary` and `loadIdeas` each read every
  * block row — `text`, `html` and, until 2026-08-27, the generated `fts` vector
  * too — put them through the sanitiser, and then reduce the lot to a sixteen
  * character hash and throw them away. On a 360-block article that is roughly
@@ -2269,7 +2273,7 @@ export const STEP_STORAGE: Record<StepName, string[]> = {
      bucket, which is not a table and so is not listed here. */
   assets: ["article_revisions.assets"],
   arc: ["article_revisions.arc"],
-  tweets: ["article_revisions.tweets"],
+  thread: ["article_revisions.thread"],
   glossary: ["article_revisions.glossary"],
   quotes: ["article_revisions.quotes"],
   ideas: ["article_revisions.ideas"],
@@ -2960,7 +2964,7 @@ export type ProfileCarrying = Exclude<
 type NeverShared = "quiz" | "situate" | "explanations" | "sources-digest";
 
 function personalisedSteps(revision: {
-  tweets: TweetThread | null;
+  thread: ArticleThread | null;
   glossary: Glossary | null;
   quotes: Quotes | null;
   ideas: Ideas | null;
@@ -2973,7 +2977,7 @@ function personalisedSteps(revision: {
      has to fail here, at the compiler, rather than fall off the dialog. It has
      done its job once since — `quotes` joined on 2026-08-31. */
   const carriers: Record<ProfileCarrying, { profileHash?: string | null } | null> = {
-    tweets: revision.tweets,
+    thread: revision.thread,
     glossary: revision.glossary,
     quotes: revision.quotes,
     ideas: revision.ideas,
@@ -3025,7 +3029,7 @@ function personalisedSteps(revision: {
  */
 export function shareableArtefacts(revision: {
   arc: Arc | null;
-  tweets: TweetThread | null;
+  thread: ArticleThread | null;
   glossary: Glossary | null;
   ideas: Ideas | null;
   quotes: Quotes | null;
@@ -3041,7 +3045,7 @@ export function shareableArtefacts(revision: {
 }): PublicArtefacts {
   const present: Record<keyof PublicArtefacts, object | null> = {
     arc: revision.arc,
-    tweets: revision.tweets,
+    thread: revision.thread,
     glossary: revision.glossary,
     ideas: revision.ideas,
     quotes: revision.quotes,
@@ -3068,7 +3072,7 @@ export function shareableArtefacts(revision: {
   };
   return {
     arc: present.arc !== null,
-    tweets: present.tweets !== null,
+    thread: present.thread !== null,
     glossary: present.glossary !== null,
     ideas: present.ideas !== null,
     quotes: present.quotes !== null,
@@ -3394,7 +3398,7 @@ const rawPgArticleReader: ArticleReader = {
              terms are in it, and it was reading all of them to find out. */
           has: {
             arc: row.revision.hasArc,
-            tweets: row.revision.hasTweets,
+            thread: row.revision.hasThread,
             glossary: row.revision.hasGlossary,
           },
           /* **Which of these the owner has put out in the world.** Free:
@@ -3446,28 +3450,23 @@ const rawPgArticleReader: ArticleReader = {
    * catch this, for the same reason it cannot catch carry-forward at all —
    * there is no re-extraction in between.
    *
-   * ## What "current" means per step, and the one half that is still missing
+   * ## What "current" means per step
    *
    * `structure` is checked the way `publishRevision` checks it, so the metadata page
    * and the publication guard cannot disagree: the recorded `input_hash` must
    * equal `hashBlocks` of this revision's blocks.
    *
-   * `tweets` and `glossary` carry their own `sourceHash`, so they
+   * `thread` and `glossary` carry their own `sourceHash`, so they
    * are checked against the artefact itself rather than against the step row —
    * the artefact is what a reader would actually be served.
    *
-   * **The prompt-version and model half of the comparison is only done for the
-   * glossary**, and that is a known, narrow divergence rather than an oversight:
-   * `src/tweets.ts` keeps its `PROMPT_VERSION` module
-   * private, so nothing outside it can say what stamp it *would* write.
-   * The fix is its own and a review already named it — the stage exports an
-   * `expectedStamp(blocks)` factory and keeps the constant private. Until then
-   * a model change makes that step re-runnable on disk and still
-   * green here.
+   * Both also compare the prompt version and model. The thread exports its
+   * `PROMPT_VERSION` from src/article-thread.ts; its switch arm below compares
+   * that stamp as well as the article fingerprint.
    *
    * `arc` gained one on 2026-08-29 — `arc.json` records the blocks, the tree and
    * the three metadata fields its prompt carries (src/arc.ts §
-   * `inputFingerprint`), so it is checked against the artefact like `tweets` and
+   * `inputFingerprint`), so it is checked against the artefact like `thread` and
    * `glossary`, and in full, because its `PROMPT_VERSION` is exported.
    *
    * `fetch`, `metadata` and `extract` have no currency rule on either side —
@@ -3541,7 +3540,7 @@ const rawPgArticleReader: ArticleReader = {
     const tree = revision.tree as Tree | null;
     /* **Two heads, because there are two prompts.** `articleText` (arc,
        glossary) prints three metadata lines; `articleWithIds` (ideas,
-       sketch, and tweets since `tweets/5`) prints those three and a `URL:`, and falls back to the tree's slug
+       sketch, and thread since `tweets/5`) prints those three and a `URL:`, and falls back to the tree's slug
        when there is no metadata at all. src/source-hash.ts. */
     const metaFingerprint = metaFingerprintOf(revision);
     const citedFingerprint = citedMetaFingerprintOf(revision);
@@ -3658,19 +3657,19 @@ const rawPgArticleReader: ArticleReader = {
             { inputHash: assetsInputHash(blocks), promptVersion: ASSETS_VERSION },
           );
         }
-        case "tweets": {
-          const thread = revision.tweets as TweetThread | null;
+        case "thread": {
+          const thread = revision.thread as ArticleThread | null;
           /* The cited head since `tweets/5`, which sends `articleWithIds`; a
              thread from before it is judged on the head it was written from
-             inside `isStale` (src/tweets.ts § `fingerprintFor`). */
-          if (!thread || !tree || tweetsStale(thread, blocks, tree, citedFingerprint)) return false;
+             inside `isStale` (src/article-thread.ts § `fingerprintFor`). */
+          if (!thread || !tree || articleThreadStale(thread, blocks, tree, citedFingerprint)) return false;
           /* **And the prompt and the model**, as every neighbour asks: until
              2026-10-01 this arm compared only the article, so a `tweets/5`
              thread was "current" for ever after `tweets/6` and Metadata never
              offered the rewrite (GPT Sol's plan review of 261001p, P1-5). */
           return sameStamp(
             { promptVersion: thread.version, model: thread.generator },
-            { promptVersion: TWEETS_PROMPT_VERSION, model: CAPABLE_MODEL },
+            { promptVersion: ARTICLE_THREAD_PROMPT_VERSION, model: CAPABLE_MODEL },
           );
         }
         case "glossary":
@@ -4162,7 +4161,7 @@ const rawPgArticleReader: ArticleReader = {
            `shareableArtefacts` for why this is not read off `stages` below. */
         available: shareableArtefacts({
           arc: revision.arc as Arc | null,
-          tweets: revision.tweets as TweetThread | null,
+          thread: revision.thread as ArticleThread | null,
           glossary: revision.glossary as Glossary | null,
           ideas: revision.ideas as Ideas | null,
           quotes: revision.quotes as Quotes | null,
@@ -4179,16 +4178,16 @@ const rawPgArticleReader: ArticleReader = {
     };
   },
 
-  async loadTweets(slug: string): Promise<ThreadFound> {
+  async loadArticleThread(slug: string): Promise<ThreadFound> {
     requireSlug(slug);
-    const found = await currentRevision(slug, "tweets");
+    const found = await currentRevision(slug, "thread");
     if (!found) throw notFound(slug);
 
-    const thread = found.revision.tweets as TweetThread | null;
+    const thread = found.revision.thread as ArticleThread | null;
     if (!thread) {
       throw new ArtefactNotMadeYet(
         `No thread for "${slug}" yet. Write one with ` +
-          `POST /api/jobs { "slug": "${slug}", "steps": ["tweets"] }.`,
+          `POST /api/jobs { "slug": "${slug}", "steps": ["thread"] }.`,
       );
     }
     const blocks = await blockHashInputs(found.revision.id);
@@ -4200,7 +4199,7 @@ const rawPgArticleReader: ArticleReader = {
     const tree = found.revision.tree as Tree | null;
     return {
       thread,
-      stale: !tree || tweetsStale(thread, blocks, tree, citedMetaFingerprintOf(found.revision)),
+      stale: !tree || articleThreadStale(thread, blocks, tree, citedMetaFingerprintOf(found.revision)),
     };
   },
 

@@ -217,7 +217,7 @@ export function publishedLabel(meta: {
  * long*. Both are wall-clock milliseconds turned into the sentence somebody
  * would have said, and both are pure so a test can pin them.
  *
- * **It lived in `Tweets.tsx` from 2026-08-26 to 2026-09-08**, where it showed
+ * **It lived in the thread's component from 2026-08-26 to 2026-09-08**, where it showed
  * how long a thread took to write. The metadata page's step rows wanted the same
  * string ("how long it took" —
  * docs/plans/260908a-exact-time-and-duration-on-the-metadata-step-rows.md) and
@@ -225,14 +225,14 @@ export function publishedLabel(meta: {
  * the *"two ways to do one thing"* CLAUDE.md warns about. This is the one, and
  * the two behaviours below are what the merge settled.
  *
- * **Milliseconds below a second**, which the Tweets copy did not have — it said
+ * **Milliseconds below a second**, which the thread's copy did not have — it said
  * `0.5s`. The difference between 30ms and 900ms is the difference between a
  * copied row and a real read, and on this page it is the thing worth seeing.
- * No thread has ever been fast enough for that branch to change what Tweets
+ * No thread has ever been fast enough for that branch to change what the thread
  * shows.
  *
  * **`an unknown time` for a non-finite or negative input**, which the metadata
- * copy did not have — it is why Tweets shows this at all. Greg's original asked
+ * copy did not have — it is why the thread shows this at all. Greg's original asked
  * the SDK for its own timings, got empty values back, and rendered them as
  * `0ms`: a duration that reads as *instant* rather than as *we don't know*. The
  * metadata card never reaches this branch, because `tookFor` returns `null`
@@ -240,7 +240,7 @@ export function publishedLabel(meta: {
  * timestamp it is certain of would be worse than one that says nothing.
  *
  * **Every boundary is decided on the rounded number, not the raw one.** Rounding
- * after the comparison gives `1000ms`, `60.0s` — the Tweets copy had that one —
+ * after the comparison gives `1000ms`, `60.0s` — the thread's copy had that one —
  * and `3m 60s`, from a 239.6s run whose minutes were floored before its seconds
  * were rounded up.
  */

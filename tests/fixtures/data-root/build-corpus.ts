@@ -73,7 +73,7 @@ const WHOLE: Record<string, readonly string[]> = {
     "tree.json",
     "labels.json",
     "arc.json",
-    "tweets.json",
+    "thread.json",
     "glossary.json",
     "ideas.json",
     /* The corpus's only `quiz.json`, and the reason it is here is the reason
@@ -109,7 +109,7 @@ const WHOLE: Record<string, readonly string[]> = {
     "summary.json",
   ],
   /* The smallest complete article there is: 10 blocks, no reader state ever
-     written, and no arc/tweets/glossary/ideas — so it is the fixture that
+     written, and no arc/thread/glossary/ideas — so it is the fixture that
      exercises the ABSENT branch of every "agrees about X, present or absent"
      row in tests/store-parity.test.ts. It also supplies the two-clock case:
      its raw.json and meta.json fetchedAt are 37 seconds apart, and
@@ -129,7 +129,7 @@ const WHOLE: Record<string, readonly string[]> = {
     "tree.json",
     "labels.json",
     "arc.json",
-    "tweets.json",
+    "thread.json",
     "glossary.json",
     "ideas.json",
     "summary.json",

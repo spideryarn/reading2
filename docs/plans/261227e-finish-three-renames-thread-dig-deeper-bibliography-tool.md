@@ -195,3 +195,23 @@ and Structure's list, owner and visitor.
 - **Part 2 reviewed** ([answer](261227e-part-2-code-review-sol.md), [audit](261227e-part-2-independent-review.md)):
   *land after fixes*. The `citation_finds` writer, which only tests called, went too. A transfer clears
   `citation_investigations` rather than moving it, as it does all reader state; the docs had said the opposite.
+- **Part 1 built.** The expand migration is `20261227124947_thread_expand.sql`; its contract is described in its
+  header and is not written. A few suites use the shared local database, so they need it applied there. Links in 23
+  dated records were repointed, because `doc-links.test.ts` checks them; their prose was left.
+- **Part 1 rehearsed** on a full copy of the local database (1,888 revisions, 471 threads, 472 runs): the real
+  migrator applied it in 3.5 seconds, every thread kept its number of posts, and checksums of every revision,
+  other run and job are unchanged. **The deploy window**: production's source (86c7fb677) with the two pending
+  migrations, on 14 database suites. Two failures are this migration's, both a test noticing the mirror (the
+  extra column, the twin run). The others are the Sources contract's, already explained in plan 261227b.
+- **Part 1 reviewed** ([answer](261227e-part-1-code-review-sol.md), [evidence](261227e-part-1-independent-review.md)):
+  *do not land*, on F1 alone. F2 and F3 were fixed. **F1 is declined, knowingly.** Between the migration and the new
+  build, if a Thread and another mode of the same article are written at once and the Thread finishes first, the old
+  code refuses the other's result and the reader has to retry. Nothing stored is lost. The remedy was a one-line alias
+  in its own deploy first. For a window of minutes and a step production had queued seven times, that is not worth a
+  second deploy; `20261010030345_bibliography_expand.sql` had the same gap.
+- **Browser check** of all three parts, on a migrated copy: Thread (owner, visitor, both old addresses), the shelf,
+  Bibliography, Structure's two faces and Chat, at 1440 and 390. All passed; no request for an old path.
+- **The full suite**: 40,991 passed. The one failure, `admin-store`, reads the shared local database, and passed once
+  the migration was applied there (2026-12-27). **Production is not migrated**: the deploy does that.
+- **Still to do, both the Overseer's to schedule:** the thread contract migration, once this is deployed; and what
+  becomes of `citation_investigations` (§ Part 2).

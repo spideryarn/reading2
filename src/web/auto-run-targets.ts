@@ -79,7 +79,7 @@ type StepAutoRunTarget = StepTarget<
      it starts on arrival rather than on a press — no token is ever armed for
      it; it is here because `beginAutoAttempt` is keyed on this union
      (useAutoRun.ts § `useAutoRunOnArrival`). */
-  | "tweets"
+  | "thread"
   /* The second half of Learn: the questions the piece asks you back. */
   | "quiz"
   /* Summary's plain-words work, armed by its bar button and by its Brief and

@@ -77,7 +77,7 @@ export function BandAbout({
 /**
  * **How a mode's contents were made, in one line** — the provenance half of a
  * band's (i): *"Written by claude-sonnet-5 (tweets/5), 1 Oct 2026, 14:03 (3
- * hours ago), in 20.0s."* It was Tweets' foot until Greg moved it, 2026-10-01
+ * hours ago), in 20.0s."* It was the thread's foot until Greg moved it, 2026-10-01
  * (spya-ucu35y).
  *
  * Every field is optional because a **visitor's** artefact carries none of them

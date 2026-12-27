@@ -8,7 +8,7 @@
  *   npm run eval:cost -- --steps fetch,extract               (free: stops before the paid step)
  *   npm run eval:cost -- --steps fetch,extract,blocks,structure,arc --keep
  *   npm run eval:cost -- --fixture short-html --all-modes     (ingest, then 8 mode jobs)
- *   npm run eval:cost -- --against <slug> --steps arc,tweets --batched-modes
+ *   npm run eval:cost -- --against <slug> --steps arc,thread --batched-modes
  *
  * `--steps` names the steps the job runs, so a mode step has to be named after
  * the ingest steps it depends on — a fresh slug has no blocks for `arc` to read.

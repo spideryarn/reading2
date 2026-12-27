@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * **Tweets' copy buttons are icons, and a failed copy still says so in words.**
+ * **The thread's copy buttons are icons, and a failed copy still says so in words.**
  *
  * > In tweet thread mode, we have a button to copy each tweet item. Let's just
  * > have the icon. I don't think we need the text copy. Maybe there's a
@@ -16,9 +16,9 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PublicTweets } from "../src/public-types.js";
+import type { PublicArticleThread } from "../src/public-types.js";
 import type { Article } from "../src/types.js";
-import { ThreadHead, ThreadPosts } from "../src/web/Tweets.js";
+import { ThreadHead, ThreadPosts } from "../src/web/ArticleThreadPanel.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,9 +33,9 @@ const ARTICLE: Article = {
   tree: { rootId: "spya-root", nodes: {} } as unknown as Article["tree"],
 };
 
-const THREAD: PublicTweets = {
+const THREAD: PublicArticleThread = {
   limit: 280,
-  tweets: [
+  posts: [
     { text: "The first post.", chars: 15 },
     { text: "The second post.", chars: 16 },
   ],
@@ -88,7 +88,7 @@ async function press(b: HTMLButtonElement): Promise<void> {
   });
 }
 
-describe("Tweets' copy buttons", () => {
+describe("the thread's copy buttons", () => {
   it("draw an icon and no words, and are named for what they copy", async () => {
     draw();
     expect(button("Copy the thread")).toHaveLength(1);
@@ -195,7 +195,7 @@ describe("Tweets' copy buttons", () => {
  * per-press token and hung its timer off an effect keyed on the state. They
  * are `useCopy`'s now (plan 261004e, stage 3).
  */
-describe("Tweets' copy buttons, pressed twice", () => {
+describe("the thread's copy buttons, pressed twice", () => {
   it("let the newest press win when an older one is refused afterwards", async () => {
     const settlers: Array<{ ok(): void; no(): void }> = [];
     const writeText = vi.fn(

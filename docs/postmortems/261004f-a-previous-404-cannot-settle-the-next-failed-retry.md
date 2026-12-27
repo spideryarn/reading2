@@ -2,19 +2,19 @@
 
 The sweep cluster 5 review found a pre-existing Thread retry defect, reported as F17, P1. After a
 clean 404, a failed recheck and another failed retry, the hook stays `loading` although the request
-has finished. [Tweets](../../src/web/Tweets.tsx) then says *Looking for a thread…* beside the
+has finished. [Tweets](../../src/web/ArticleThreadPanel.tsx) then says *Looking for a thread…* beside the
 failure. No production incident was established. It was reported rather than fixed in that review,
 because the older Thread recheck policy was outside the two candidate commits' narrow repair.
 
 **Fixed 2026-10-04**, in stage 2 of the same plan, by countermeasures 1 and 2 below: the recheck
 catch now ends `loading` (back to `none`, which is what the earlier 404 said) while keeping the
 recheck sentence and anything already loaded, and
-[tests/tweets-retry-settles.test.tsx](../../tests/tweets-retry-settles.test.tsx) is the transition
+[tests/tweets-retry-settles.test.tsx](../../tests/article-thread-retry-settles.test.tsx) is the transition
 test, seen red first with the review's own message. `answered` keeps its meaning.
 
 ## The class: historical success is used to decide whether a new request must settle
 
-[useTweets](../../src/web/useTweets.ts) records `answered.current = true` for a thread or a clean
+[useTweets](../../src/web/useArticleThread.ts) records `answered.current = true` for a thread or a clean
 404. Its recheck catch preserves the view whenever that flag is true. However, `retryRead` uses a
 different fact: `loaded === null` means move to `loading`. After a 404 both conditions are true.
 Before the fix, the retry moved to `loading`, failed, and its catch set only the error because a
@@ -33,7 +33,7 @@ by success, and a retry that answers 404. Neither traverses 404 → failed reche
 The review reproduction did, and failed: *the GET rejected, so this is no longer loading:
 expected 'loading' not to be 'loading'*. The request had completed and the hook held
 `THREAD_RECHECK_FAILED`, so the loading state was stale, rather than a slow request. The retained
-regression is [tweets-retry-settles.test.tsx](../../tests/tweets-retry-settles.test.tsx), with a
+regression is [tweets-retry-settles.test.tsx](../../tests/article-thread-retry-settles.test.tsx), with a
 pending-then-success control beside the failure case.
 
 ## What would have caught it, ranked by ease against value

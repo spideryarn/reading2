@@ -37,7 +37,7 @@ function entry(slug: string, title: string, over: Partial<LibraryEntry> = {}): L
     sections: 1,
     comments: 0,
     opens: 1,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
     ...over,
   } as LibraryEntry;
 }

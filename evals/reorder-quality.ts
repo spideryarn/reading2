@@ -98,14 +98,14 @@ async function textsOf(dir: string): Promise<{ source: string; parts: Record<str
     .join("\n\n");
 
   const arc = await readIf<Arc>(path.join(dir, "arc.json"));
-  const thread = await readIf<{ tweets?: { text: string }[] }>(path.join(dir, "tweets.json"));
+  const thread = await readIf<{ posts?: { text: string }[] }>(path.join(dir, "thread.json"));
   const glossary = await readIf<Glossary>(path.join(dir, "glossary.json"));
 
   return {
     source,
     parts: {
       arc: (arc?.entries ?? []).map((e) => e.text).filter(Boolean),
-      thread: (thread?.tweets ?? []).map((t) => t.text).filter(Boolean),
+      thread: (thread?.posts ?? []).map((t) => t.text).filter(Boolean),
       /* The gloss, not the name — the name is a term lifted from the article and
          would score a perfect retention that means nothing. */
       /* `senseHere` and `background`, not `gloss` — the field was renamed when an

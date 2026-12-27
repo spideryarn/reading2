@@ -16,7 +16,7 @@ No further behavioral defect found:
 Files changed, all **uncommitted**:
 
 - [Reply matrix](../../tests/read-error-matrix.test.tsx), [hold tests](../../tests/rewrite-hold.test.tsx)
-- [useSkim](../../src/web/useSkim.ts), [useTweets](../../src/web/useTweets.ts) — comments only
+- [useSkim](../../src/web/useSkim.ts), [useTweets](../../src/web/useArticleThread.ts) — comments only
 - [Skim docs](../project/skim.md), [stage plan](261007e-seventh-sweep-skim-hold-two-unchecked-replies-and-the-picture-flags.md)
 
 All completed Vitest runs used `--pool=threads --maxWorkers=1`:

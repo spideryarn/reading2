@@ -429,16 +429,16 @@ const ROWS: Row[] = [
   },
   {
     name: "Thread",
-    hook: "useTweets.ts",
-    step: "tweets",
-    path: "/api/tweets/",
+    hook: "useArticleThread.ts",
+    step: "thread",
+    path: "/api/thread/",
     search: "?summary=thread",
     body: (which, { stale, profiled }) => ({
       thread: {
         ...stamp(which, profiled),
         version: "tweets/5",
         limit: 280,
-        tweets: [{ text: `${SAYS[which]} thread.`, chars: 15, blocks: ["spya-bbbbbb"] }],
+        posts: [{ text: `${SAYS[which]} thread.`, chars: 15, blocks: ["spya-bbbbbb"] }],
       },
       stale,
       profileChanged: profiled,

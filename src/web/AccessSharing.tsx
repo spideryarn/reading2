@@ -199,7 +199,7 @@ export function asArticleSharing(value: unknown): ArticleSharing | undefined {
  * (tests/shared-inventory.test.ts) so another artefact cannot be validated into
  * existence by being forgotten.
  */
-export const ARTEFACT_KEYS = ["arc", "tweets", "glossary", "ideas", "quotes", "timeline", "sketch", "skim", "faq", "simpleSummary", "bibliography", "reception"] as const satisfies
+export const ARTEFACT_KEYS = ["arc", "thread", "glossary", "ideas", "quotes", "timeline", "sketch", "skim", "faq", "simpleSummary", "bibliography", "reception"] as const satisfies
   readonly (keyof PublicArtefacts)[];
 
 export function asPublicArtefacts(value: unknown): PublicArtefacts | undefined {
@@ -208,7 +208,7 @@ export function asPublicArtefacts(value: unknown): PublicArtefacts | undefined {
   if (ARTEFACT_KEYS.some((k) => typeof row[k] !== "boolean")) return undefined;
   return {
     arc: row.arc as boolean,
-    tweets: row.tweets as boolean,
+    thread: row.thread as boolean,
     glossary: row.glossary as boolean,
     ideas: row.ideas as boolean,
     quotes: row.quotes as boolean,

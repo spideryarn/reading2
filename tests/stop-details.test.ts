@@ -4,7 +4,7 @@
  *
  * Anthropic answers a blocked request with `stop_reason: "refusal"` and a
  * `stop_details` object beside it. Seven pipeline stages — arc, glossary, ideas,
- * labels, structure, tweets — see that object, and until 2026-08-26 every one of
+ * labels, structure, thread — see that object, and until 2026-08-26 every one of
  * them threw `` `Model refused: ${JSON.stringify(message.stop_details)}` ``.
  * A thrown message is not a private thing: src/jobs.ts logs a failed step with
  * `errorFields`, which keeps `message` and `stack`, and copies the same string
@@ -98,7 +98,7 @@ const helper = (name: string) => JSON.stringify(path.join(ROOT, "tests", "helper
 const LEAK = {
   structure: "ZQTOCAAAAA",
   arc: "ZQARCBBBBB",
-  tweets: "ZQTWEETSCC",
+  thread: "ZQTHREADCC",
   glossary: "ZQGLOSSDDD",
   labels: "ZQLABELFFF",
   ideas: "ZQIDEASHHH",
@@ -112,7 +112,7 @@ const LEAK = {
  * one stage added after this harness was written was the one stage never checked
  * for the leak the harness exists to catch. GPT Sol pointed it out twice.
  */
-const STAGES = ["structure", "arc", "tweets", "glossary", "ideas", "labels"] as const;
+const STAGES = ["structure", "arc", "thread", "glossary", "ideas", "labels"] as const;
 
 /**
  * One line per stage, plus the control, each carrying its own `step` field.
@@ -224,7 +224,7 @@ beforeAll(async () => {
 
     const { generateStructure } = await import(${src("structure.ts")});
     const { generateArc } = await import(${src("arc.ts")});
-    const { generateTweets } = await import(${src("tweets.ts")});
+    const { generateArticleThread } = await import(${src("article-thread.ts")});
     const { generateGlossary } = await import(${src("glossary.ts")});
     const { readArticleFromDir } = await import(${helper("article-from-dir.ts")});
     const { generateIdeas } = await import(${src("ideas.ts")});
@@ -268,7 +268,7 @@ beforeAll(async () => {
 
     await step("structure", () => generateStructure({ blocks, slug: "stop-details", checkpoints: nullCheckpointStore() }));
     await step("arc", () => generateArc({ article }));
-    await step("tweets", () => generateTweets({ article }));
+    await step("thread", () => generateArticleThread({ article }));
     await step("glossary", () => generateGlossary({ article, previous: null }));
     await step("ideas", () => generateIdeas({ article, previous: null }));
     await step("labels", () => generateLabels({ tree, blocks, slug: "stop-details", checkpoints: nullCheckpointStore() }));

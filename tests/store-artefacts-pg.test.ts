@@ -453,7 +453,7 @@ describe("reading an artefact out of Postgres", () => {
 
   it("returns null for an artefact no step has written", async () => {
     expect(await read("glossary", "glossary")).toBeNull();
-    expect(await read("tweets", "tweets")).toBeNull();
+    expect(await read("thread", "thread")).toBeNull();
   });
 
   it("brings the blocks back in document order", async () => {

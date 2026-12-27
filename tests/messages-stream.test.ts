@@ -285,7 +285,7 @@ describe("streamMessage — the recording lifecycle", () => {
     const t = stubTransport(cannedStream());
     try {
       const exposed: string[] = [];
-      for (const task of ["structure", "arc", "labels", "quotes", "glossary", "ideas", "tweets"] as const) {
+      for (const task of ["structure", "arc", "labels", "quotes", "glossary", "ideas", "thread"] as const) {
         const call = streamMessage(task, { max_tokens: 16, messages: A_BODY.messages }, { power: "standard" });
         exposed.push(call.model);
         await call.finalMessage();
@@ -293,7 +293,7 @@ describe("streamMessage — the recording lifecycle", () => {
       const sent = t.seenRequests.map((r) => r.body.model);
       expect(exposed).toEqual(sent);
       expect(sent).toEqual(sent.map((_, i) => modelFor(
-        (["structure", "arc", "labels", "quotes", "glossary", "ideas", "tweets"] as const)[i]!, "standard",
+        (["structure", "arc", "labels", "quotes", "glossary", "ideas", "thread"] as const)[i]!, "standard",
       )));
       /* And specifically: the prefixed spelling, never the artefact stamp. */
       for (const m of sent) {
@@ -676,7 +676,7 @@ describe("messageText and finishedText", () => {
     );
     const want = truncationFailure("thread", 50_000, 10_000, { outputTokens: 900, answerChars: 7 });
     expect(err.message).toBe(want.message);
-    expect(readerFailureOf(err, "tweets")).toBe(readerFailureOf(want, "tweets"));
+    expect(readerFailureOf(err, "thread")).toBe(readerFailureOf(want, "thread"));
     expect(failureKindOf(err)).toBe("bug");
   });
 

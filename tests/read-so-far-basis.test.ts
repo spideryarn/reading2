@@ -34,7 +34,7 @@ describe("READ_SO_FAR_RECIPE", () => {
     }).toEqual({
       recipe: "rsf/1",
       "src/authors.ts": "4869233d97790730",
-      "src/block-policy.ts": "0b7aaa23eae2e49a",
+      "src/block-policy.ts": "92ecbc9c254e3973",
       "src/matter-current.ts": "f60f63648292dc89",
       "src/web/front-matter.ts": "2dfc6d84266726a8",
       "src/web/masthead-echo.ts": "c2114c5d18ef454a",

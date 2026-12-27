@@ -211,7 +211,7 @@ beforeAll(async () => {
     /* A stage reading a *model's* answer — the same leak from the other side.
        Called through \`stripFence\` then \`parseJsonFrom\`, which is exactly what
        every stage's own private \`parseJson\` does (src/glossary.ts, src/arc.ts,
-       src/structure.ts, src/tweets.ts, src/quotes.ts — none of them exports it). It
+       src/structure.ts, src/article-thread.ts, src/quotes.ts — none of them exports it). It
        used to go through src/summarise.ts, the one that did; that module is
        gone (docs/plans/260831s-gist-only-summaries.md) and this is the same two calls
        without the wrapper. */
@@ -749,7 +749,7 @@ describe("parseJsonAnswer", () => {
 
   it("does not go hunting for a root array, because no caller asks for one", () => {
     /* All eleven prompts ask for a root object — `{"arc":…}`, `{"root":…}`,
-       `{"labels":…}`, `{"tweets":…}`. Scanning for `[` as well would buy
+       `{"labels":…}`, `{"thread":…}`. Scanning for `[` as well would buy
        nothing and would latch onto the `[1]` of a footnote marker in a
        preamble, which articles are full of. A bare array with nothing around it
        still parses, because step one parses the response whole. */
@@ -783,7 +783,7 @@ const STAGES = [
   "sketch",
   "structure",
   "timeline",
-  "tweets",
+  "article-thread",
 ] as const;
 
 describe("the stages that parse a model's JSON", () => {

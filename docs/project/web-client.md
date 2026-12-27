@@ -44,7 +44,7 @@ Why the feature exists and what a gist may and may not be:
 | [`src/web/LazyPage.tsx`](../../src/web/LazyPage.tsx) | **the routes whose code is not in the reader's first download** — the `/admin` pages, `/design`, `/changelog` and `/help`, each fetched when somebody asks for the address. Takes a loader and a route key rather than children, because a rejected `React.lazy` re-throws its rejection forever, so *Try again* has to build a **fresh** lazy type, and because every such route sits in the same position in `SignedIn`'s tree, so without the key one route's failure — or its loaded component — follows the reader to the other. Reader, shelf and mode code stays **eager** on purpose: cached JSON cannot make an unloaded chunk execute, and in-tab offline navigation depends on that. [`tests/eager-client-graph.test.ts`](../../tests/eager-client-graph.test.ts) is what stops the boundary quietly rotting, and [260905i](../plans/260905i-lazy-load-admin-and-design-routes.md) has the numbers |
 | [`src/web/router.ts`](../../src/web/router.ts) + [`Link.tsx`](../../src/web/Link.tsx) | `/`, `/read/<slug>`, and its `/metadata` page (`/tweets` redirects to Summary's Thread view) — [library.md](library.md) |
 | [`src/web/Metadata.tsx`](../../src/web/Metadata.tsx) | `/read/<slug>/metadata`: what the article is, what shape it is, and which pipeline stages have run — [260825e-metadata-page.md](../plans/260825e-metadata-page.md). **Any change to its sections or their controls keeps its search current**, because Greg asked (`spya-nkjpte`, 2026-10-02): *"any time we update the Metadata page, we keep that search and ToC up-to-date."* The contents list (ToC) needs nothing: it reads the page's `<Section>`s ([`PageSection.tsx`](../../src/web/PageSection.tsx), shared with `/profile` since 2026-10-03). The search needs words: every `<Section>` must carry `keywords` (a type error without them), written as the words a reader would *type* — *regenerate*, *get rid of* — not the ones the section prints; a new kind of word that means the same everywhere on the page goes in [`page-search.ts`](../../src/web/page-search.ts) § `METADATA_SYNONYMS`; and a new control gets a phrasing in [`tests/metadata-contents-reveal.test.tsx`](../../tests/metadata-contents-reveal.test.tsx) § the words a reader brings. A new thing to *do* there may want an alias on the command bar's Metadata row too (`CommandBar.tsx` § `articleRows`) — [261002c](../plans/261002c-metadata-search-aliases-and-keeping-its-search-current.md) |
-| [`src/web/Tweets.tsx`](../../src/web/Tweets.tsx) | `TweetsPanel`, the thread's band — Summary's Thread view since 2026-10-03 ([261003l](../plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md)); a mode before that, and a page at `/read/<slug>/tweets` until 2026-09-29 — [plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md)): the article as a numbered thread, each post linking to its passages, with the line that says the thread is out of date; the read and the job live in [`useTweets.ts`](../../src/web/useTweets.ts) — [260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md) |
+| [`src/web/ArticleThreadPanel.tsx`](../../src/web/ArticleThreadPanel.tsx) | `ArticleThreadPanel`, the thread's band — Summary's Thread view since 2026-10-03 ([261003l](../plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md)); a mode before that, and a page at `/read/<slug>/tweets` until 2026-09-29 — [plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md)): the article as a numbered thread, each post linking to its passages, with the line that says the thread is out of date; the read and the job live in [`useArticleThread.ts`](../../src/web/useArticleThread.ts) — [260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md) |
 | [`src/web/Library.tsx`](../../src/web/Library.tsx) | the homepage: the shelf of articles — [library.md](library.md) |
 | [`src/web/AddArticle.tsx`](../../src/web/AddArticle.tsx) + [`useJobs.ts`](../../src/web/useJobs.ts) | paste a URL, watch the five stages tick over — [ingest-queue.md](ingest-queue.md). The poll is deliberate; `jobEngine.ts`'s header says why it is not server-sent events. `useJobs` has two ways in: `add(url)` for an ingest, `run(stepRunRequest(slug, step, …))` for a named step on an article already on the shelf — called by [`useStepJob.ts`](../../src/web/useStepJob.ts) (every mode's job) and by the command bar's *Run again* rows |
 | [`src/web/jobEngine.ts`](../../src/web/jobEngine.ts) | **the one thing here that is not a component and not view state**: a module-scope service, one per tab, that polls the job list and walks each job through its steps. On Vercel the browser is the worker, and `App()` is a chain of early returns — so while this lived in `useJobs`, whether an import kept running depended on whether the route you opened happened to mount an unrelated feature hook. `useJobSession` (in `useJobs.ts`) starts and stops it on `user.id` and resumes it on a fresh access token; `useJobs` is a `useSyncExternalStore` subscriber over it. [ingest-queue.md § The browser is the worker](ingest-queue.md#the-browser-is-the-worker) |
@@ -112,7 +112,7 @@ too — see [url-state.md](url-state.md) for the full set, for the rule that div
 query, and for why scrolling *replaces* the history entry while toggling a column *pushes* one.
 
 An article has **two pages**, and which one is a third path segment: the reading view itself and
-`/metadata` ([260825e-metadata-page.md](../plans/260825e-metadata-page.md)). The Tweets thread was a third page
+`/metadata` ([260825e-metadata-page.md](../plans/260825e-metadata-page.md)). The thread was a third page
 ([260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)) until 2026-09-29, when it became a mode ([plan](../plans/260929f-tweets-become-a-mode-with-a-wide-band-and-block-links.md)), and since 2026-10-03 one of Summary's views. They share the fetch, the bottom bar and the
 query string, so moving between them keeps your place and costs no request.
 
@@ -247,7 +247,7 @@ of. The server's list is [architecture.md § Shared code (server)](architecture.
 - **`src/web/useCopy.ts` § `useCopy`** — anything that puts text on the clipboard: the guard for a
   browser with no clipboard, only the newest press reporting, and the timer that takes the tick
   away. The button, its glyphs and its words stay the caller's; there is no shared copy *button*
-  (`src/web/Tweets.tsx` § `CopyButton` is private to that file). `tests/use-copy.test.tsx` fails if
+  (`src/web/ArticleThreadPanel.tsx` § `CopyButton` is private to that file). `tests/use-copy.test.tsx` fails if
   another file under `src/web` reads `navigator.clipboard` itself.
 
 ## The middle is a slot
@@ -741,7 +741,7 @@ Three kinds of site deliberately do **not**:
 - **A response about to be streamed.** `if (!r.ok || !r.body)` asks a second
   question, and a stream can end by simply stopping, which looks exactly like
   finishing. `useComments` § `answer`, `useSearch` § `run`, `chat/effects.ts`.
-- **A status that is an answer.** A 404 from `/api/tweets/:slug` means nobody has
+- **A status that is an answer.** A 404 from `/api/thread/:slug` means nobody has
   asked for a thread yet; a 409 from the chat stream means somebody else is already
   answering; `/api/public/…` answers 404 for a piece that is not shared. Those
   callers read the status before deciding, and throwing would report an ordinary
@@ -902,14 +902,14 @@ setStatus((was) => (was === "loading" ? "error" : was));
 Only the opening read has nothing to fall back on. **The error is still
 reported** — `error` is a separate field from `status`, and the panels put it
 above the list — so this is not a swallowed failure, it is a failure said beside
-the thing it failed to replace. `Tweets.tsx` used to say it in a second state
+the thing it failed to replace. `ArticleThreadPanel.tsx` used to say it in a second state
 (`reloadError`), because its `Loaded` union could not hold a thread and a message
-at once; since the read moved into [`useTweets.ts`](../../src/web/useTweets.ts) it
+at once; since the read moved into [`useArticleThread.ts`](../../src/web/useArticleThread.ts) it
 has the same `status` and `error` pair as the others.
 
 [`useGlossary`](../../src/web/useGlossary.ts) learned this from a GPT Sol review
 of the built code on 2026-08-28. **Three hooks had been copied from it before
-that** — `useSummaries` (26 Aug), `useIdeas` (27 Aug) and `Tweets.tsx` — and
+that** — `useSummaries` (26 Aug), `useIdeas` (27 Aug) and `ArticleThreadPanel.tsx` — and
 none of them inherited the fix, because a fix that lands in the original after
 the copies were taken has nothing to propagate it. Two of the three were live:
 `IdeasPanel` and the thread page both render only in their ready branch.
@@ -951,7 +951,7 @@ first place. `tests/refused-job-reason-survives.test.tsx` drives the real
 sequence, polls and all.
 
 The four surfaces then were `useGlossary`, `useIdeas`, `useSummaries` (deleted 2026-08-31) and
-[`Tweets.tsx`](../../src/web/Tweets.tsx); every mode's job now goes through `useStepJob`. The thread page came last, a day after
+[`ArticleThreadPanel.tsx`](../../src/web/ArticleThreadPanel.tsx); every mode's job now goes through `useStepJob`. The thread page came last, a day after
 the others, and was the one whose copy was **inline in a component** rather than
 in a hook — so `jscpd` never saw it, and it drifted furthest. For that day it
 went on reading `queue.error` at render, because the fix lived in the hook and

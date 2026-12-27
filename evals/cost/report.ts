@@ -667,7 +667,7 @@ export type DrawPhase = "ingest" | "mode" | "batched";
  *
  * **A per-mode draw: no cache read at all, on any call.** Every one of the eight
  * modes gates its only `cache_control` on `opts.cacheArticle` (src/arc.ts,
- * tweets.ts, glossary.ts, quotes.ts, ideas.ts, timeline.ts, quiz.ts,
+ * article-thread.ts, glossary.ts, quotes.ts, ideas.ts, timeline.ts, quiz.ts,
  * sketch.ts), and a single-mode job leaves that false — so no breakpoint is
  * sent, and Anthropic can neither write nor read one. A read of *any* size is
  * therefore anomalous, not merely a warm first call, and the weaker

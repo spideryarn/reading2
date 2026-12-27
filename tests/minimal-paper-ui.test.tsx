@@ -91,7 +91,7 @@ const MINIMAL: LibraryEntry = {
   comments: 0,
   opens: 0,
   sourceReusable: true,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
   processing: "minimal",
   abstract: "We read papers, and say how.",
   doi: "10.1234/abcd.5678",

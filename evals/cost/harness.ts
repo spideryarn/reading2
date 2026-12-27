@@ -197,7 +197,7 @@ export function blocksFromDetail(detail: string | undefined): number | null {
 const PAYING_STEPS: readonly StepName[] = [
   "structure",
   "arc",
-  "tweets",
+  "thread",
   "glossary",
   "quotes",
   "ideas",

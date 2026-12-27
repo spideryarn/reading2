@@ -4,7 +4,7 @@
  * (docs/plans/261006g-none-yet-is-not-a-404-and-admin-costs-scroll-cue.md §
  * Stage 1), seven more after
  * (docs/plans/261006h-the-other-seven-artefact-reads-answer-none-yet-as-200-null.md),
- * and the last six — tweets, relations, Skim, Sketch, Illustrated and Arc —
+ * and the last six — thread, relations, Skim, Sketch, Illustrated and Arc —
  * in docs/plans/261007n-the-last-six-artefact-reads-answer-none-yet-as-200-null.md.
  *
  * 1. **With the header, an article that has none of the sixteen answers
@@ -35,7 +35,7 @@ import { articleRevisions, articles } from "../src/db/schema.js";
 import { loadEnvLocal } from "../src/env.js";
 import { runAsOwner } from "../src/owner.js";
 import { ArtefactNotMadeYet } from "../src/store/artefact-not-made-yet.js";
-import { loadArc, loadIllustrated, loadRelations, loadSketch, loadSkim, loadTweets } from "../src/store/index.js";
+import { loadArc, loadIllustrated, loadRelations, loadSketch, loadSkim, loadArticleThread } from "../src/store/index.js";
 import { NONE_YET_AS_NULL_HEADER } from "../src/types.js";
 import { acceptAny, AUTHED_HEADERS, TEST_OWNER } from "./helpers/authed.js";
 import { pgReady } from "./helpers/pg-ready.js";
@@ -66,7 +66,7 @@ const ROUTES = [
   "reception",
   "glossary",
   "quotes",
-  "tweets",
+  "thread",
   "relations",
   /* Owner only, with the profile's third fact on it (plan 261028c). */
   "explanations",
@@ -123,7 +123,7 @@ beforeAll(async () => {
   };
   bare = await scratchArticleInPg(BARE, { ownerId: TEST_OWNER, mutate: strip });
   /* And the two of the last six that the corpus article carries. */
-  await setOnCurrentRevision(bare, { tweets: null, arc: null });
+  await setOnCurrentRevision(bare, { thread: null, arc: null });
   withQuiz = await scratchArticleInPg(WITH_QUIZ, { ownerId: TEST_OWNER });
   await setOnCurrentRevision(withQuiz, EMPTY as never);
   unusable = await scratchArticleInPg(UNUSABLE, { ownerId: TEST_OWNER, mutate: strip });
@@ -198,13 +198,13 @@ describe("an article with none of the sixteen", () => {
 
 /**
  * **The last six loaders say "not made yet" with the type the helper reads.**
- * Tweets, relations, Skim, Sketch, Illustrated and Arc threw a plain error with
+ * Thread, relations, Skim, Sketch, Illustrated and Arc threw a plain error with
  * `status: 404` until plan 261007d; `orNullWhenNotMadeYet` passes anything
  * that is not an `ArtefactNotMadeYet` through as the error it is, so the route
  * cases above rest on this.
  */
 const LAST_SIX = {
-  tweets: loadTweets,
+  thread: loadArticleThread,
   relations: loadRelations,
   skim: loadSkim,
   sketch: loadSketch,
@@ -283,7 +283,7 @@ describe("a valid but empty artefact is an artefact", () => {
 
 describe("the other artefacts the corpus article has", () => {
   /* Route, and the field its answer carries the artefact in. */
-  const CARRIED = { glossary: "glossary", ideas: "ideas", tweets: "thread", arc: "arc" } as const;
+  const CARRIED = { glossary: "glossary", ideas: "ideas", thread: "thread", arc: "arc" } as const;
   for (const [route, field] of Object.entries(CARRIED)) {
     it(`${route}: served, whether or not the client asks`, async () => {
       for (const asks of [true, false]) {

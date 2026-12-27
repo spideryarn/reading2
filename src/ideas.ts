@@ -975,7 +975,7 @@ export async function generateIdeas(opts: {
      inside the builders would be right three times and would silently leave
      `ideas` summarising the bibliography. src/block-policy.ts. */
   const evidence = blocks.filter(isBodyEvidence);
-  /* The **body's** words — see the note in src/tweets.ts. */
+  /* The **body's** words — see the note in src/article-thread.ts. */
   const words = articleWordCounts(blocks).body;
   const count = suggestedIdeas(words);
   const started = Date.now();

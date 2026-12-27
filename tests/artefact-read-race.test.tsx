@@ -46,7 +46,7 @@ import type {
   Quiz,
   Quotes,
   Timeline,
-  TweetThread,
+  ArticleThread,
 } from "../src/types.js";
 
 /* React only permits `act` when the environment says it is a test one. */
@@ -128,13 +128,13 @@ function arcArtefact(): Arc {
   } as unknown as Arc;
 }
 
-function threadArtefact(): TweetThread {
+function threadArtefact(): ArticleThread {
   return {
     ...STAMP,
     version: "tweets/1",
     limit: 280,
-    tweets: [{ text: value, chars: [...value].length }],
-  } as unknown as TweetThread;
+    posts: [{ text: value, chars: [...value].length }],
+  } as unknown as ArticleThread;
 }
 
 function faqArtefact(): Faq {
@@ -196,7 +196,7 @@ function bodyFor(url: string): string {
   if (url.startsWith("/api/quiz/")) return JSON.stringify({ quiz: quizArtefact(), ...dated });
   if (url.startsWith("/api/arc/")) return JSON.stringify({ arc: arcArtefact(), ...dated });
   if (url.startsWith("/api/sketch/")) return JSON.stringify({ sketch: sketchArtefact(), ...dated });
-  if (url.startsWith("/api/tweets/")) {
+  if (url.startsWith("/api/thread/")) {
     return JSON.stringify({ thread: threadArtefact(), ...dated });
   }
   if (url.startsWith("/api/faq/")) return JSON.stringify({ faq: faqArtefact(), ...dated });
@@ -249,7 +249,7 @@ const { useTimeline } = await import("../src/web/useTimeline.js");
 const { useQuiz, useQuizRead } = await import("../src/web/useQuiz.js");
 const { useArc } = await import("../src/web/useArc.js");
 const { useSketch } = await import("../src/web/useSketch.js");
-const { useTweets } = await import("../src/web/useTweets.js");
+const { useArticleThread } = await import("../src/web/useArticleThread.js");
 const { useFaq } = await import("../src/web/useFaq.js");
 const { useReception } = await import("../src/web/useReception.js");
 
@@ -327,13 +327,13 @@ function SketchHarness({ slug }: { slug: string }): ReactElement {
   return createElement("aside", null, labels || all.status);
 }
 
-function TweetsHarness({ slug }: { slug: string }): ReactElement {
+function ArticleThreadHarness({ slug }: { slug: string }): ReactElement {
   /* The eighth reader was a page until 2026-09-29, its GET inline in the
-     component; as a mode its read lives in `useTweets`, so it is mounted as a
+     component; as a mode its read lives in `useArticleThread`, so it is mounted as a
      hook like the other seven. The thread is `ready` from the first answer, so
      the arrival run (`useAutoRunOnArrival`) has nothing to write. */
-  const all = useTweets(slug);
-  return createElement("aside", null, all.thread?.tweets.map((t) => t.text).join(",") ?? all.status);
+  const all = useArticleThread(slug);
+  return createElement("aside", null, all.thread?.posts.map((t) => t.text).join(",") ?? all.status);
 }
 
 function FaqHarness({ slug }: { slug: string }): ReactElement {
@@ -364,7 +364,7 @@ const READERS: Reader[] = [
   { name: "useQuiz", step: "quiz", url: `/api/quiz/${SLUG}`, Harness: QuizHarness },
   { name: "useArc", step: "arc", url: `/api/arc/${SLUG}`, Harness: ArcHarness },
   { name: "useSketch", step: "sketch", url: `/api/sketch/${SLUG}`, Harness: SketchHarness },
-  { name: "useTweets", step: "tweets", url: `/api/tweets/${SLUG}`, Harness: TweetsHarness },
+  { name: "useArticleThread", step: "thread", url: `/api/thread/${SLUG}`, Harness: ArticleThreadHarness },
   { name: "useFaq", step: "faq", url: `/api/faq/${SLUG}`, Harness: FaqHarness },
   { name: "useReception", step: "reception", url: `/api/reception/${SLUG}`, Harness: ReceptionHarness },
 ];

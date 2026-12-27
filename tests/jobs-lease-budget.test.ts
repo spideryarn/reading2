@@ -42,7 +42,7 @@ import { MAX_PLATES } from "../src/illustrated-plate.js";
 import { QUIZ_MAX_TOKENS } from "../src/quiz.js";
 import { SKETCH_ANSWER_TOKENS } from "../src/sketch.js";
 import { budgetFor, deadlineFor } from "../src/token-budget.js";
-import { suggestedLength, threadAnswerTokens } from "../src/tweets.js";
+import { suggestedLength, threadAnswerTokens } from "../src/article-thread.js";
 import { DEFAULT_INGEST_STEPS } from "../src/pipeline.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -436,7 +436,7 @@ describe("the job lease and the platform's kill", () => {
   /**
    * **Admission estimates derived from the steps' token counts.**
    *
-   * `ideas`, `tweets`, `sketch` and the `illustrated` brief are one streamed
+   * `ideas`, `thread`, `sketch` and the `illustrated` brief are one streamed
    * Messages call each, and `reception` up to two non-streamed ones; none has a wall
    * clock of its own (`streamMessage` sets none, the SDK's timeout stops at
    * the response headers, `openRouterJson` fetches without one). What the code
@@ -463,8 +463,8 @@ describe("the job lease and the platform's kill", () => {
 
   it("reserves the token time of the longest thread, and less than a claim", () => {
     const floor = tokenTimeMs("thread", threadAnswerTokens(suggestedLength(Number.MAX_SAFE_INTEGER)));
-    expect(STEP_BUDGET_MS.tweets, `the longest thread may stream for ${floor} ms`).toBeGreaterThanOrEqual(floor);
-    expect(STEP_BUDGET_MS.tweets).toBeLessThan(claimMs);
+    expect(STEP_BUDGET_MS.thread, `the longest thread may stream for ${floor} ms`).toBeGreaterThanOrEqual(floor);
+    expect(STEP_BUDGET_MS.thread).toBeLessThan(claimMs);
   });
 
   it("reserves the token time of the Sketch call, and less than a claim", () => {

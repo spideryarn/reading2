@@ -166,7 +166,7 @@ const SAYS = {
   faq: "Why trust a rig nobody could yet explain?",
   simple: "A short one about the rig.",
   skim: "Where the chapter turns",
-  tweets: "The rig came first; the theory of what it measured came later.",
+  thread: "The rig came first; the theory of what it measured came later.",
   ideas: "Instruments outrun explanation",
   timeline: "The Vienna calibration",
   quotes: QUOTE_LINE,
@@ -251,12 +251,12 @@ const BODIES: Record<string, unknown> = {
     profileChanged: false,
     notOnRoute: 0,
   },
-  tweets: {
+  thread: {
     thread: {
       ...STAMP,
       version: "tweets/5",
       limit: 280,
-      tweets: [{ text: SAYS.tweets, chars: [...SAYS.tweets].length, blocks: ["spya-bbbbbb"] }],
+      posts: [{ text: SAYS.thread, chars: [...SAYS.thread].length, blocks: ["spya-bbbbbb"] }],
     },
     stale: false,
     profileChanged: false,
@@ -631,7 +631,7 @@ const { useIdeasRead } = await import("../src/web/useIdeas.js");
 const { useQuotesRead } = await import("../src/web/useQuotes.js");
 const { useGlossaryRead } = await import("../src/web/useGlossary.js");
 const { useQuizRead } = await import("../src/web/useQuiz.js");
-const { useTweets } = await import("../src/web/useTweets.js");
+const { useArticleThread } = await import("../src/web/useArticleThread.js");
 const { useSkim } = await import("../src/web/useSkim.js");
 const { useSketch } = await import("../src/web/useSketch.js");
 const { useIllustrated } = await import("../src/web/useIllustrated.js");
@@ -672,7 +672,7 @@ beforeEach(() => {
   }
   URL.createObjectURL = vi.fn(() => "blob:spideryarn/plate-1");
   URL.revokeObjectURL = vi.fn();
-  /* `describeFetchFailure` reports a fault to the console, and Tweets logs its
+  /* `describeFetchFailure` reports a fault to the console, and the thread logs its
      own; neither is what a failing row should be read through. */
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
@@ -756,7 +756,7 @@ const ROWS: readonly Row[] = [
   { hook: "useExplanations.ts", kind: "explanations", search: "?mode=explanations", where: ".mode-band.expl" },
   { hook: "useSimple.ts", kind: "simple", search: "?mode=summary", where: ".mode-band.summ" },
   { hook: "useSkim.ts", kind: "skim", search: "?mode=skim", where: ".mode-band.skim", needs: ["quotes"] },
-  { hook: "useTweets.ts", kind: "tweets", search: "?mode=summary&summary=thread", where: ".mode-band.summ.tweets" },
+  { hook: "useArticleThread.ts", kind: "thread", search: "?mode=summary&summary=thread", where: ".mode-band.summ.article-thread" },
   { hook: "useIdeas.ts", kind: "ideas", search: "?mode=ideas", where: ".mode-band.ideas" },
   { hook: "useTimeline.ts", kind: "timeline", search: "?mode=timeline", where: ".mode-band.timeline" },
   { hook: "useQuotes.ts", kind: "quotes", search: "?mode=quotes", where: ".mode-band.quotes" },
@@ -1143,16 +1143,16 @@ const CORPUS = path.resolve(import.meta.dirname, "fixtures", "data-root", "data"
 
 describe.each([
   {
-    kind: "tweets",
+    kind: "thread",
     needs: [] as string[],
     use: () => {
-      const read = useTweets(SLUG);
+      const read = useArticleThread(SLUG);
       return { read, artefact: read.thread, flags: [read.stale, read.profileChanged] };
     },
-    /* Thread's own sentence for any failed re-read of a thread it has (useTweets.ts § the catch). */
+    /* Thread's own sentence for any failed re-read of a thread it has (useArticleThread.ts § the catch). */
     recheck: THREAD_RECHECK_FAILED.message,
     /* Thread starts by arrival: "none yet" is its cue to write one, a 404's or a null's alike. */
-    onNone: [{ slug: SLUG, steps: ["tweets"] }] as unknown[],
+    onNone: [{ slug: SLUG, steps: ["thread"] }] as unknown[],
     broken: [
       {},
       [],
@@ -1212,11 +1212,11 @@ describe.each([
     /* The current writers refuse empty output, but the store can still
        answer 200 for an empty array or an older producer's object. */
     const envelope = BODIES[kind] as Record<string, object>;
-    const key = kind === "tweets" ? "thread" : "skim";
+    const key = kind === "thread" ? "thread" : "skim";
     const artefact = {
       ...envelope[key],
-      ...(kind === "tweets"
-        ? { version: "tweets/1", tweets: variant === "empty" ? [] : ["A stored legacy post."] }
+      ...(kind === "thread"
+        ? { version: "tweets/1", posts: variant === "empty" ? [] : ["A stored legacy post."] }
         : { version: "trajectory/1", stops: variant === "empty" ? [] : [{ quoteId: "spya-qte234", depth: 1, role: "An old stop" }] }),
     };
     await mount({ body: { ...envelope, [key]: artefact } });
@@ -1303,14 +1303,14 @@ describe.each([
 });
 
 /* **The envelopes the server really sends pass.** The corpus holds two stored
-   threads, each wrapped here as `GET /api/tweets/:slug` wraps one (`loadTweets`
+   threads, each wrapped here as `GET /api/thread/:slug` wraps one (`loadArticleThread`
    then `withProfileChanged`, src/routes.ts). It holds no Skim route, so Skim's
    real envelope is argued from `loadSkim`, which answers 404 unless `skim.stops`
    is a list: the one thing the page asks of a route. */
-describe("tweets: every thread stored in the fixture corpus is accepted", () => {
+describe("thread: every thread stored in the fixture corpus is accepted", () => {
   const stored = readdirSync(CORPUS).filter((slug) => {
     try {
-      readFileSync(path.join(CORPUS, slug, "tweets.json"));
+      readFileSync(path.join(CORPUS, slug, "thread.json"));
       return true;
     } catch {
       return false;
@@ -1322,19 +1322,19 @@ describe("tweets: every thread stored in the fixture corpus is accepted", () => 
   });
 
   it.each(stored)("%s", async (slug) => {
-    const thread = JSON.parse(readFileSync(path.join(CORPUS, slug, "tweets.json"), "utf8")) as { tweets: unknown[] };
-    let seen!: ReturnType<typeof useTweets>;
+    const thread = JSON.parse(readFileSync(path.join(CORPUS, slug, "thread.json"), "utf8")) as { posts: unknown[] };
+    let seen!: ReturnType<typeof useArticleThread>;
     function Probe() {
-      seen = useTweets(SLUG);
+      seen = useArticleThread(SLUG);
       return null;
     }
-    answers = { tweets: { body: { thread, stale: false, profileChanged: false } } };
+    answers = { thread: { body: { thread, stale: false, profileChanged: false } } };
     jobEngine.start(OWNER.id);
     await act(async () => root.render(createElement(Probe)));
     await settle();
     expect(seen.error).toBeNull();
     expect(seen.status).toBe("ready");
-    expect(seen.thread?.tweets).toHaveLength(thread.tweets.length);
+    expect(seen.thread?.posts).toHaveLength(thread.posts.length);
   });
 });
 
@@ -1351,7 +1351,7 @@ function modeButton(mode: Mode): HTMLElement {
 
 describe("Try again answered by a 404", () => {
   const ideasBand = () => host.querySelector(".mode-band.ideas");
-  const threadBand = () => host.querySelector(".mode-band.summ.tweets");
+  const threadBand = () => host.querySelector(".mode-band.summ.article-thread");
 
   it("an armed press over none plus a failed read spends once in StrictMode, even after another failed retry", async () => {
     vi.stubEnv("PROD", true);
@@ -1403,15 +1403,15 @@ describe("Try again answered by a 404", () => {
   });
 
   it("Thread starts by arrival, so its Try again ends in exactly one unforced run", async () => {
-    answers = { tweets: "transport" };
+    answers = { thread: "transport" };
     await open("?mode=summary&summary=thread");
     expect(tryAgain(threadBand())).toBeDefined();
     expect(posts).toEqual([]);
 
-    answers = { tweets: "missing" };
+    answers = { thread: "missing" };
     await press(tryAgain(threadBand()));
     await settle();
-    expect(posts.map((p) => p.steps)).toEqual([["tweets"]]);
+    expect(posts.map((p) => p.steps)).toEqual([["thread"]]);
     expect(posts[0]?.force ?? []).toEqual([]);
   });
 });
@@ -1430,13 +1430,13 @@ describe("Try again answered by a 404", () => {
    again* took it away in twelve modes until 2026-10-07 — the retry went back to
    asking, and a failure with nothing loaded was the opening read's `error` —
    so the button that starts a run was gone and only a reload brought it back.
-   Thread had always kept it (useTweets.ts § the catch, postmortem 261004f), so
+   Thread had always kept it (useArticleThread.ts § the catch, postmortem 261004f), so
    it is the precedent and not a row. A failed *opening* read still ends at
    `error`: nothing was ever answered. docs/project/mode.md § The artefact, if
    the mode shows one;
    docs/plans/261007g-keep-the-generate-button-and-drop-the-unused-queue-column.md. */
 
-const AFTER_NONE = ROWS.filter((row) => row.hook !== "useTweets.ts");
+const AFTER_NONE = ROWS.filter((row) => row.hook !== "useArticleThread.ts");
 
 /** The words on every button a reader can see in `within`. */
 function labels(within: Element | null): string[] {

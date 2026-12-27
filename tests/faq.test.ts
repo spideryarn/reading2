@@ -453,7 +453,7 @@ describe("the request", () => {
     expect(sharesArticleCache("quiz", ["faq"])).toBe(false);
     /* Tweets joined on 2026-09-29: `tweets/5` sends `articleWithIds` so each
        post can name its passages (plan 260929f). */
-    expect(sharesArticleCache("faq", ["tweets"])).toBe(false);
+    expect(sharesArticleCache("faq", ["thread"])).toBe(false);
     expect(sharesArticleCache("faq", ["arc", "glossary", "quotes"])).toBe(false);
     /* Sketch left on 2026-10-01 for `low` effort: same bytes, different key. */
     expect(sharesArticleCache("faq", ["sketch"])).toBe(false);

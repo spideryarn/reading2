@@ -487,7 +487,7 @@ describe("no bare 2.5rem finger floor", () => {
       ["src/web/PlanHelp.tsx", 1],
       ["src/web/ReceptionAndClaimsPanel.tsx", 2],
       ["src/web/SimplePanel.tsx", 1],
-      ["src/web/Tweets.tsx", 1],
+      ["src/web/ArticleThreadPanel.tsx", 1],
     ];
     for (const [file, expected] of targets) {
       const hits = source(file).match(/tw:any-pointer-coarse:(?:size|min-h)-\[40px\]/g) ?? [];

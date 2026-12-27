@@ -480,7 +480,7 @@ export async function exportArticle(
      from the bucket it came from, which is the same contract `raw_source_sha256`
      already has. docs/plans/260829b-hosting-the-articles-images.md. */
   if (revision.assets) await put("article_revisions", "assets.json", revision.assets);
-  if (revision.tweets) await put("article_revisions", "tweets.json", revision.tweets);
+  if (revision.thread) await put("article_revisions", "thread.json", revision.thread);
   if (revision.glossary) await put("article_revisions", "glossary.json", revision.glossary);
   /* No `summary.json`: stage 5e, the `summary` artefact kind and the column
      that held it all went on 2026-08-31 (docs/plans/260831s-gist-only-summaries.md). */

@@ -298,7 +298,7 @@ describe("the date in the fingerprint", () => {
   });
 
   /* The reason this is a third fingerprint rather than a fourth field on
-     `MetaFingerprint`. `arc`, `tweets`, `glossary`, `summary` and `quotes`
+     `MetaFingerprint`. `arc`, `thread`, `glossary`, `summary` and `quotes`
      print no date, so a date arriving by re-extraction must not mark their
      artefacts stale and re-run five paid stages for bytes no model saw. */
   it("does not reach the stages whose prompt never names a date", () => {

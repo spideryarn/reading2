@@ -316,7 +316,7 @@ describe("Summary's Brief | Fuller | Thread control", () => {
   });
 
   it("arms nothing for Thread, and still moves to it", () => {
-    /* The thread's band writes on arrival and claims no token (useTweets.ts §
+    /* The thread's band writes on arrival and claims no token (useArticleThread.ts §
        `useAutoRunOnArrival`). A `simple` token here would have no `useSimple`
        mounted to claim it, and would wait for Back onto Brief to spend it. The
        positive half is the move: without it, "arms nothing" would pass on a
@@ -325,7 +325,7 @@ describe("Summary's Brief | Fuller | Thread control", () => {
     pressSegment("Thread");
     expect(changes).toEqual(["thread"]);
     expect(armed("simple")).toBe(false);
-    expect(armed("tweets")).toBe(false);
+    expect(armed("thread")).toBe(false);
   });
 
   it("arms a fresh press when pressed on the length already showing", () => {
@@ -345,7 +345,7 @@ describe("Summary's Brief | Fuller | Thread control", () => {
     const changes = mountSummaryControls("thread");
     pressSegment("Thread");
     expect(armed("simple")).toBe(false);
-    expect(armed("tweets")).toBe(false);
+    expect(armed("thread")).toBe(false);
     expect(changes).toEqual([]);
   });
 
@@ -362,7 +362,7 @@ describe("Summary's Brief | Fuller | Thread control", () => {
     pressSegment("Thread");
     pressSegment("Brief");
     expect(armed("simple")).toBe(false);
-    expect(armed("tweets")).toBe(false);
+    expect(armed("thread")).toBe(false);
     /* `value` is a prop the harness does not move, so Brief is "already there". */
     expect(changes).toEqual(["fuller", "thread"]);
   });

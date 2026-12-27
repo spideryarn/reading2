@@ -264,7 +264,7 @@ export function parseJsonFrom<T>(text: string, source: string): T {
  *
  * Every stage that asks a model for JSON needs this. Eight of them each carried
  * a copy — arc, glossary, ideas, labels, search, summarise, structure and
- * tweets, in two spellings that were checked against each other on eighteen
+ * the thread, in two spellings that were checked against each other on eighteen
  * awkward inputs (bare fence, `json` fence, CRLF, backticks inside a string, a
  * missing close fence, prose before, prose after, no fence at all, and ten
  * more) and agreed on every one. The divergence was accidental, so this is the
@@ -466,7 +466,7 @@ export function objectEnd(text: string): number {
  *
  * **This is what a stage that asks a model for JSON calls** — arc, glossary,
  * ideas, illustrated, labels, quiz, quotes, sketch, structure, timeline,
- * tweets. All eleven used to spell `parseJsonFrom(stripFence(raw), …)` instead,
+ * the thread. All eleven used to spell `parseJsonFrom(stripFence(raw), …)` instead,
  * which assumes the JSON *is* the whole response — and on 2026-09-03 two paid
  * steps died in production because it is not. The **timeline** step got prose
  * before the fence, so `stripFence` — which only strips a fence at the very

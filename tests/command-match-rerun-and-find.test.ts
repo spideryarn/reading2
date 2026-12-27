@@ -74,7 +74,7 @@ describe("the Run again rows", () => {
     for (const query of ["rerun tweets", "regenerate thread", "redo tweet thread", "twitter again"]) {
       const ranked = rankCommands(query, LIST);
       expect(labels(ranked)[0], query).toBe("Summary › Thread › Run again");
-      expect(ranked[0], query).toMatchObject({ kind: "action", id: "rerun-tweets" });
+      expect(ranked[0], query).toMatchObject({ kind: "action", id: "rerun-thread" });
     }
   });
 
@@ -98,7 +98,7 @@ describe("the Run again rows", () => {
   it("keeps the retired Social nickname on the thread's re-run row (F5)", () => {
     for (const query of ["rerun social", "regenerate social", "social again"]) {
       const ranked = rankCommands(query, LIST);
-      expect(ranked[0], query).toMatchObject({ kind: "action", id: "rerun-tweets" });
+      expect(ranked[0], query).toMatchObject({ kind: "action", id: "rerun-thread" });
       expect(ranked, query).not.toContainEqual(expect.objectContaining({ id: "rerun-simple" }));
     }
   });
@@ -110,7 +110,7 @@ describe("the Run again rows", () => {
       expect(
         ranked.map((c) => (c.kind === "action" ? c.id : "")),
         query,
-      ).not.toContain("rerun-tweets");
+      ).not.toContain("rerun-thread");
     }
   });
 

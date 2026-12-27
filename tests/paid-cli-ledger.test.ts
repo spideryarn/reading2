@@ -171,7 +171,7 @@ const PAID_CLIS: Readonly<Record<string, string>> = {
 
 /**
  * **It was ten until 2026-09-01, and seven of them were deleted rather than
- * fixed.** `arc`, `tweets`, `glossary`, `ideas`, `quotes`, `timeline` and
+ * fixed.** `arc`, `thread`, `glossary`, `ideas`, `quotes`, `timeline` and
  * `quiz` each had a folder-reading command line that was a *second* way to do
  * what `{ slug, steps: ["arc"], force: ["arc"] }` on the queue already does —
  * and the queue is the one that exercises the store writes. So the entrypoints

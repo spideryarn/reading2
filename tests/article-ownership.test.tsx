@@ -130,7 +130,7 @@ const ARTICLE: Article = {
 
 const NONE: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: false,
   ideas: false,
   quotes: false,

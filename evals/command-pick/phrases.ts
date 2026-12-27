@@ -227,7 +227,7 @@ const OLD: readonly Hand[] = [
   { id: "h04", style: "hard", text: "make the sketch prettier", accept: ["submode:diagram:illustrated"] },
   { id: "h05", style: "hard", text: "who has responded to this online", accept: ["submode:sources:reception"] },
   { id: "h06", style: "hard", text: "what papers does this build on", accept: ["submode:sources:bibliography", "mode:sources"] },
-  { id: "h07", style: "hard", text: "redo the thread", accept: ["action:rerun-tweets"] },
+  { id: "h07", style: "hard", text: "redo the thread", accept: ["action:rerun-thread"] },
   { id: "h08", style: "hard", text: "the cross references look wrong, make them again", accept: ["action:rerun-crossrefs"] },
   { id: "h09", style: "hard", text: "make this private again", accept: [SHARE] },
   { id: "h10", style: "hard", text: "I'm done with this one", accept: ["action:archive", "page:/"] },
@@ -506,6 +506,10 @@ const BLIND_RELABEL: Readonly<Record<string, { accept: readonly string[]; why: s
   b04: {
     accept: ["mode:tweets", THREAD],
     why: "As p15, 2026-10-04: the thread's new id added; `mode:tweets` is no longer a row.",
+  },
+  b21: {
+    accept: ["action:rerun-thread", "mode:tweets"],
+    why: "2026-12-27: the same row under the step's new name (plan 261227e); the writer's frozen file keeps the old id.",
   },
   /* The raw file says `submode:remember:quiz`, also `mode:remember`: the ids
      of 2026-10-02. The mode's id became `learn` on 2026-10-06 and those rows

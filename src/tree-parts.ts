@@ -22,7 +22,7 @@ import type { Arc, Tree, TreeNode } from "./types.js";
  *    article with endnotes — the loud failure, and the one that made this
  *    obvious;
  *  - `renderPrompt` below, and the skeletons in src/glossary.ts, src/ideas.ts
- *    and src/tweets.ts, would each show a model a part called "Notes" with no
+ *    and src/article-thread.ts, would each show a model a part called "Notes" with no
  *    gist and invite it to write about the bibliography;
  *  - the step marker would read "3 / 9" where the argument has seven parts,
  *    which is the one place the structure states a count out loud.

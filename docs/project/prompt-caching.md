@@ -117,8 +117,8 @@ accepted: the worst case is a few cents and a batch of latency, and the alternat
 
 ### Glossary is a third cache, and the reason is not the article
 
-`arc`, `tweets` and `glossary` did emit byte-identical article text — that part of the design worked.
-(Tweets has since moved to `articleWithIds`, on 2026-09-29, so it left arc's group for the `ids` one;
+`arc`, `thread` and `glossary` did emit byte-identical article text — that part of the design worked.
+(The thread has since moved to `articleWithIds`, on 2026-09-29, so it left arc's group for the `ids` one;
 the argument below about effort is unchanged.)
 They still cannot share a cache, because **`output_config.effort` is part of the cache key**, and
 the three stages are not all set to the same effort (`src/models.ts` § `STAGE_EFFORT`, which is
@@ -171,7 +171,7 @@ renderer was that fact.
 
 `DEFAULT_INGEST_STEPS` is `fetch, extract, blocks, structure, assets`
 ([`src/pipeline.ts`](../../src/pipeline.ts)) — `arc` moved out of it on 2026-08-29
-([260829f](../plans/260829f-defer-arc-and-rename-hierarchy.md)), and `tweets`, `glossary` and
+([260829f](../plans/260829f-defer-arc-and-rename-hierarchy.md)), and `thread`, `glossary` and
 `summary` were always things a reader asks for later, by Greg's decision of 2026-08-25. So an
 ordinary ingest now runs **no article stage at all**, and a top-up minutes or days later has long
 missed the 5-minute TTL.
@@ -203,7 +203,7 @@ question a stage has to answer is not "could this be cached" but "is anyone comi
 >
 > Found by measuring money, in `evals/cost`, and by nothing else: the job succeeded, the artefacts
 > were right, and `tests/article-cache-group.test.ts` asserted the broken behaviour as correct.
-> **Fixed 2026-09-03** and verified on a paid run — `arc` writes 25,428 tokens, `tweets` reads 25,428
+> **Fixed 2026-09-03** and verified on a paid run — `arc` writes 25,428 tokens, `thread` (then `tweets`) reads 25,428
 > back and its uncached input falls from 27,533 to 2,112, worth $0.0458 on that one pair (predicted
 > $0.045770, measured $0.045756).
 > [260903c](../postmortems/260903c-the-conditional-article-cache-breakpoint-marks-the-writer-but-never-the-reader.md)
@@ -266,7 +266,7 @@ Nothing of this reaches a reader yet: the wave is behind `SPIDERYARN_DEEPEN_STRU
 ## What production actually does
 
 **Measured 2026-10-01, and it is the fact to start from: the ordinary one-call article stages have
-never cached anything in production.** Zero reads and zero writes on every arc, tweets, glossary,
+never cached anything in production.** Zero reads and zero writes on every arc, thread, glossary,
 quotes, ideas, sketch, timeline, quiz and faq call in thirty days of `ai_calls` — the audit, with its
 SQL, is [261001a-prompt-caching-production-audit](../investigations/261001a-prompt-caching-production-audit/README.md).
 
@@ -279,7 +279,7 @@ caching off — and on the numbers that is about right:
   saved was a few dollars of it.
 - **The one recurring shape is the import burst** — an import's publication queues every main mode at
   once ([`autoModePosts`](../../src/auto-mode-steps.ts)), and mode jobs on one article run in
-  parallel since 2026-09-29. Of the jobs it posted, **two pairs** could share an article — tweets
+  parallel since 2026-09-29. Of the jobs it posted, **two pairs** could share an article — thread
   with ideas, glossary with quotes — worth about **2.6¢ an import** on a 10,000-token article.
   Since 2026-10-22 the thread is no longer posted
   ([261022b](../plans/261022b-summary-thread-writes-only-when-pressed.md)), so only glossary with

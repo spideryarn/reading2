@@ -1544,7 +1544,7 @@ and **bookmark a passage** and the reader's **tags** are built that way.
 |---|---|
 | **Plant a question on a section** — a comment waiting where the reader will hit it | **Do this one first** — as a command button, not a tool the model calls. It is the most Spideryarn-ish thing on the list: the model prepares the reading rather than replacing it, and it is the only one that acts *later*. Needs a `Comment` that is a question rather than an answer, which is a schema change — see [comments.md](comments.md) |
 | **Glossary add/update** | **Add is built, as a button** (2026-10-03): *Look up “X” in this article* runs the glossary's own look-up, so the entry carries the provenance any looked-up term does ([glossary.md § Looking a term up](glossary.md#looking-a-term-up)). Updating an entry from chat is not |
-| **Generate a tweet thread** | Least valuable of the three. It is a whole pipeline stage with a mode of its own (a page until 2026-09-29; [260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)), it is expensive, and "make me a thread" from inside a reading companion is a different product |
+| **Generate the thread** | Least valuable of the three. It is a whole pipeline stage with a mode of its own (a page until 2026-09-29; [260825g-tweet-thread-page.md](../plans/260825g-tweet-thread-page.md)), it is expensive, and "make me a thread" from inside a reading companion is a different product |
 | **`add_to_library(url)`** — offered and not taken | Would want a confirm step rather than firing on the model's say-so: it spends money and changes state. [ingest-queue.md](ingest-queue.md) |
 
 ## What the browser pass found

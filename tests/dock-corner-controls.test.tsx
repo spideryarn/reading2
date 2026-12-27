@@ -287,7 +287,7 @@ beforeEach(() => {
     if (url === "/api/public/library") return json({ entries: [], topics: [], truncated: false });
     /* 404, and it is the ordinary answer: most articles have no thread. A 200
        with `{}` in it is the one thing the page cannot read. */
-    if (url.startsWith("/api/tweets/")) return json({}, 404);
+    if (url.startsWith("/api/thread/")) return json({}, 404);
     return json({});
   });
   host = document.createElement("div");
@@ -856,10 +856,10 @@ describe("nothing reserves the corners they left", () => {
       expect(src(file), `${file} still reserves the corner`).not.toContain("pt-[calc(3.5rem");
       expect(src(file), `${file} lost its top padding`).toContain("pt-[calc(2.5rem");
     }
-    /* Tweets.tsx was the third page until 2026-09-29; it is a band inside the
+    /* ArticleThreadPanel.tsx was the third page until 2026-09-29; it is a band inside the
        reading view now (plan 260929f), so it has no page padding to keep — only
        the corner's room must not have come back with it. */
-    expect(src("Tweets.tsx"), "Tweets.tsx still reserves the corner").not.toContain("pt-[calc(3.5rem");
+    expect(src("ArticleThreadPanel.tsx"), "ArticleThreadPanel.tsx still reserves the corner").not.toContain("pt-[calc(3.5rem");
     /* `/contact` and `/privacy` keep the room through `DocumentPage` since
        2026-10-07 (plan 261007h, F4b), which holds it signed in only — signed
        out the site bar is above them instead. */

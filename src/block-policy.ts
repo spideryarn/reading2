@@ -106,7 +106,7 @@ export function isSearchable(block: Gistable): boolean {
  * **May an automatic model call read this block as evidence about the piece?**
  * — body only.
  *
- * The summaries, the arc, the ideas, the glossary and the tweet thread all
+ * The summaries, the arc, the ideas, the glossary and the thread all
  * describe the argument, and a bibliography is not part of the argument.
  *
  * **The split does not follow the two prompt builders**, which is the trap.
@@ -204,7 +204,7 @@ export interface WordCounts {
  * summed `b.words` themselves and agreed only by coincidence. Now there are
  * six: the shelf card (src/library-scalars.ts), the masthead
  * (src/web/stats.ts), and the three stages that pick how much output to ask a
- * model for from the article's length (src/tweets.ts, src/ideas.ts,
+ * model for from the article's length (src/article-thread.ts, src/ideas.ts,
  * src/glossary.ts). Prompts that exclude the notes while the output sizes
  * include them is the same braiding one layer down.
  *

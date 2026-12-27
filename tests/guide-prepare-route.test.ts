@@ -32,7 +32,7 @@ vi.mock("../src/store/index.js", async (importOriginal) => {
   return {
     ...real,
     loadSimpleSummary: fake("simple"),
-    loadTweets: fake("tweets"),
+    loadArticleThread: fake("thread"),
     loadGlossary: fake("glossary"),
     loadQuotes: fake("quotes"),
     loadIdeas: fake("ideas"),

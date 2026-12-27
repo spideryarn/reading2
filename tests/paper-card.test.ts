@@ -27,7 +27,7 @@ const ENTRY: LibraryEntry = {
   opens: 3,
   sourceReusable: true,
   gist: "Slow reading compounds.",
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
 };
 
 /** ENTRY without some of its optional fields — `exactOptionalPropertyTypes` refuses `undefined`. */

@@ -1346,7 +1346,7 @@ describe("the rows that are not modes", () => {
    * selects that row and **not** Summary's own, which would open Brief (GPT
    * Sol's F3), and taking it opens Summary on the thread without moving the
    * address. The marker is still true: the band writes the thread on arrival
-   * when there is none (useTweets.ts § `useAutoRunOnArrival`), which
+   * when there is none (useArticleThread.ts § `useAutoRunOnArrival`), which
    * tests/summary-thread-press.test.tsx holds end to end.
    */
   it("selects the thread's row for `tweets`, opens it in place, and wears the `generates` marker", () => {

@@ -72,7 +72,7 @@ Half built, and the halves are different things:
 - Article → Metadata → back **already keeps your place in the article**. `carriedSearch`
   ([`router.ts`](../../src/web/router.ts)) strips only `panel=` and keeps every other pair
   byte-for-byte, so `?at=` travels both ways
-  ([`Metadata.tsx`](../../src/web/Metadata.tsx), [`Tweets.tsx`](../../src/web/Tweets.tsx)).
+  ([`Metadata.tsx`](../../src/web/Metadata.tsx), [`Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx)).
 - Your scroll position *within* Tweets or Metadata is not remembered, and neither is which of the
   three pages you were last on.
 
@@ -80,7 +80,7 @@ Half built, and the halves are different things:
 [§ Deliberately not in this plan](#deliberately-not-in-this-plan). It looked like a small stage and
 is not: neither page has anything this app can address. Tweets are `{ text, chars }` with **no ids
 at all**, keyed by array position and rebuilt wholesale when the article's fingerprint changes
-([`src/tweets.ts`](../../src/tweets.ts), [`Tweets.tsx`](../../src/web/Tweets.tsx)); Metadata's
+([`src/tweets.ts`](../../src/article-thread.ts), [`Tweets.tsx`](../../src/web/ArticleThreadPanel.tsx)); Metadata's
 sections are keyed by labels, not block ids. So "remember the position by block id", which is what
 the rest of the app does, is not available on either page, and the review was right that the stage
 had no implementable identity contract.

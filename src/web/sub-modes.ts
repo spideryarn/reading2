@@ -58,7 +58,7 @@ export type ModeWithSubModes = SubMode["mode"];
  * other mode puts the whole mode behind it or none.
  *
  * `aliases` is for a sub-mode a reader knows by another word, and two have
- * them: Summary's Thread, which was the Tweets mode until 2026-10-03, and
+ * them: Summary's Thread, which was a mode, Tweets, until 2026-10-03, and
  * Learn's Recall, which took Learn's Tutorial in on 2026-10-20. They are the
  * row's own and not its parent's, because the parent's catalog aliases find the
  * *mode* row, which opens whatever view the address already names — typing
@@ -218,7 +218,8 @@ export const SUMMARY_SUB_MODES: Readonly<Record<SummaryView, SubModeWords>> = {
     label: "Thread",
     description: "The article as a numbered thread of short posts",
     experimental: false,
-    /* The Tweets mode's own name and its catalog aliases, until 2026-10-03.
+    /* The thread's own name and aliases as a mode, until 2026-10-03, kept on
+       purpose because readers type them (plan 261227e).
        `tweets` first: it is the word on every old link and in every reader's
        habit. */
     aliases: ["tweets", "tweet thread", "twitter", "x", "social"],

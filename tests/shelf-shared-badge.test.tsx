@@ -61,7 +61,7 @@ function entry(over: Partial<LibraryEntry> = {}): LibraryEntry {
     comments: 0,
     opens: 2,
     sourceReusable: true,
-    has: { arc: false, tweets: false, glossary: false },
+    has: { arc: false, thread: false, glossary: false },
     ...over,
   };
 }

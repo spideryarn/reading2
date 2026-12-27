@@ -56,7 +56,7 @@ const linkFor = (key: string) => `${location.origin}/read/${SLUG}?key=${key}`;
 
 const AVAILABLE: PublicArtefacts = {
   arc: false,
-  tweets: false,
+  thread: false,
   glossary: true,
   ideas: false,
   quotes: true,

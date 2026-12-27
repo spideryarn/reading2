@@ -542,7 +542,7 @@ export function Tile({
  * only if `MODE_CATALOG[mode].experimental` is true, so a mode that leaves the
  * switch loses its tag with no caption to edit. Typing "(experimental)" into
  * the words would have gone stale three times already: Structure, Skim and
- * Tweets each left the switch. docs/plans/261002b-…, Stage 1.
+ * the thread each left the switch. docs/plans/261002b-…, Stage 1.
  *
  * What the tag means is said once, near the top of `/features`, not here. The
  * callers' `data-mode` is what tests/features-page-modes.test.tsx finds them by.

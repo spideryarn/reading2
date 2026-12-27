@@ -3,7 +3,7 @@
  *
  * `tests/article-prompt.test.ts` covers the request path — search, explain and
  * chat — because that is where the caching argument lives. It has never covered
- * glossary or tweets at all, and that gap is not academic: the
+ * glossary or thread at all, and that gap is not academic: the
  * chat-cache bug of 2026-08-26 survived precisely because the one test file
  * that looked at prompts looked at three of the eight
  * (docs/postmortems/260826h-chat-cache-automatic-breakpoint.md).
@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 import type { Meta, Tree, TreeNode } from "../src/types.js";
 import { renderProfile } from "../src/profile.js";
 import { renderPrompt as glossaryPrompt } from "../src/glossary.js";
-import { renderPrompt as tweetsPrompt } from "../src/tweets.js";
+import { renderPrompt as articleThreadPrompt } from "../src/article-thread.js";
 import { renderPrompt as quotesPrompt } from "../src/quotes.js";
 import { renderPrompt as quizPrompt } from "../src/quiz.js";
 
@@ -78,9 +78,9 @@ describe("glossary's prompt", () => {
   });
 });
 
-describe("tweets' prompt", () => {
+describe("the thread's prompt", () => {
   const render = (profile: string | null) =>
-    tweetsPrompt({ meta: META, tree: TREE, posts: 6, profile });
+    articleThreadPrompt({ meta: META, tree: TREE, posts: 6, profile });
 
   it("carries the profile when there is one", () => {
     const out = render(PROFILE);
@@ -94,7 +94,7 @@ describe("tweets' prompt", () => {
   });
 
   it("turns a many-author byline into an attribution instruction, never a list", () => {
-    const out = tweetsPrompt({
+    const out = articleThreadPrompt({
       meta: {
         ...META,
         byline: "A. One, B. Two, C. Three",
@@ -117,7 +117,7 @@ describe("tweets' prompt", () => {
 /**
  * **Quotes, which took summaries' place here on 2026-08-31.**
  *
- * This file used to cover glossary, tweets and summaries. Stage 5e is gone
+ * This file used to cover glossary, thread and summaries. Stage 5e is gone
  * (docs/plans/260831s-gist-only-summaries.md), and leaving two stages behind would have
  * made the header's own point — *"the one test file that looked at prompts
  * looked at three of the eight"* — truer than it was before. `quotes` is the

@@ -101,7 +101,7 @@ const OWNED = [
   { step: "structure", kind: "labels", part: "labels.json" },
   { step: "structure", kind: "blocks", part: "blocks.json" },
   { step: "arc", kind: "arc", part: "arc.json" },
-  { step: "tweets", kind: "tweets", part: "tweets.json" },
+  { step: "thread", kind: "thread", part: "thread.json" },
   { step: "glossary", kind: "glossary", part: "glossary.json" },
   /* **No `summary`.** The stage that wrote it and the `summary` artefact kind
      both went on 2026-08-31 (docs/plans/260831s-gist-only-summaries.md), so the

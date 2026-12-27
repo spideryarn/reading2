@@ -35,7 +35,7 @@ import {
   loadQuotes,
   loadSimpleSummary,
   loadSkim,
-  loadTweets,
+  loadArticleThread,
 } from "./store/index.js";
 import { ArtefactNotMadeYet } from "./store/artefact-not-made-yet.js";
 import type { Job, StepName } from "./types.js";
@@ -54,12 +54,12 @@ async function made<T>(load: () => Promise<T>): Promise<T | null> {
 }
 
 /** The read whose answer says whether the step's artefact is there. Skim's has its own branch below. */
-function loaderFor(step: "simple" | "tweets" | "glossary" | "quotes" | "ideas" | "quiz"): (slug: string) => Promise<unknown> {
+function loaderFor(step: "simple" | "thread" | "glossary" | "quotes" | "ideas" | "quiz"): (slug: string) => Promise<unknown> {
   switch (step) {
     case "simple":
       return loadSimpleSummary;
-    case "tweets":
-      return loadTweets;
+    case "thread":
+      return loadArticleThread;
     case "glossary":
       return loadGlossary;
     case "quotes":

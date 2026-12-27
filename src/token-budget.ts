@@ -2,7 +2,7 @@
  * How big one model response is allowed to be — and why that is a function of
  * the article rather than a constant.
  *
- * Three stages (structure, arc, tweets) each make one streamed call and each has to
+ * Three stages (structure, arc, thread) each make one streamed call and each has to
  * pass a `max_tokens`. All three used to pass a number somebody had typed once:
  * 32,000 for the tree, 16,000 for the other two. On 2026-08-25 the first stage
  * met an article long enough to blow through its number and the ingest failed

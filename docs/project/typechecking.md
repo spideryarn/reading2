@@ -218,7 +218,7 @@ resolve it, from four different files, and each fails its own way:
 | vite | [`vite.config.ts`](../../vite.config.ts) | the dev server and the build cannot find the module |
 | vitest | [`vitest.config.ts`](../../vitest.config.ts) | **vitest loads this file instead of `vite.config.ts`**, so an alias declared only there is invisible to tests while the dev server is perfectly happy |
 | tsc, the client | [`src/web/tsconfig.json`](../../src/web/tsconfig.json) | the typecheck fails, or worse, resolves somewhere wrong |
-| tsc, the tests | [`tests/tsconfig.json`](../../tests/tsconfig.json) | a test that imports a component which imports a shadcn one fails to typecheck, on a module vite and vitest both resolve perfectly well. Added 2026-08-25, when `tweets-page.test.ts` became the first test to reach one |
+| tsc, the tests | [`tests/tsconfig.json`](../../tests/tsconfig.json) | a test that imports a component which imports a shadcn one fails to typecheck, on a module vite and vitest both resolve perfectly well. Added 2026-08-25, when `article-thread-page.test.ts` became the first test to reach one |
 
 **`paths` lives in the project that needs it, never in the base.** `paths` entries resolve relative to
 the config file that declares them, so in `tsconfig.base.json` a `"@/*": ["./*"]` would point at the

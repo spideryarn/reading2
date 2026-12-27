@@ -382,7 +382,7 @@ export function Reader({
    * The visitor's half, read the same way and for the same reason.
    *
    * `artefacts` is what slice 1b added: the glossary, the summaries, the ideas
-   * and the tweet thread, as **data** rather than as a loader, because they
+   * and the thread, as **data** rather than as a loader, because they
    * arrived inside the payload this page is already drawing.
    * reader-capability.ts.
    *
@@ -4476,7 +4476,7 @@ export function Reader({
             <VisitorSummaryBand
               slug={slug}
               simple={artefacts?.simpleSummary}
-              thread={artefacts?.tweets}
+              thread={artefacts?.thread}
               article={article}
               onJump={bandJump}
             />

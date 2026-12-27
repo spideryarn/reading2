@@ -159,7 +159,7 @@ const JONES = {
   comments: 0,
   sourceReusable: true,
   opens: 1,
-  has: { arc: false, tweets: false, glossary: false },
+  has: { arc: false, thread: false, glossary: false },
 };
 
 function thread(id: string, kind: ChatThread["kind"], title: string): ChatThread {

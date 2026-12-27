@@ -990,7 +990,7 @@ describe("ALL_MODES", () => {
        would change what a run costs without anybody choosing it. */
     expect([...ALL_MODES]).toEqual([
       "arc",
-      "tweets",
+      "thread",
       "glossary",
       "quotes",
       "ideas",
@@ -1096,7 +1096,7 @@ describe("assertSweepArgs", () => {
         ...base,
         against: "kept-1",
         fixtures: [],
-        steps: ["arc", "tweets"],
+        steps: ["arc", "thread"],
         batchedModes: true,
       }),
     ).not.toThrow();
@@ -1273,12 +1273,12 @@ const PRE_261001S_GROUPS = (step: string | null): string | null => {
 
 describe("checkBatchedDraw", () => {
   /* The numbers below are a real job's, and that job priced `arc,tweets` — the
-     same-group pair of the day. The rows now carry `tweets` and `faq`, because
+     same-group pair of the day. The rows now carry `thread` and `faq`, because
      `checkBatchedDraw` groups by the live effort, renderer, and output-format
      tables. Both remain `high` + `ids` + no schema. */
   const writer = row({
     id: "writer",
-    stepName: "tweets",
+    stepName: "thread",
     startedAt: "2026-09-03T05:47:10.000Z",
     cacheWriteTokens: 25_428,
     cacheReadTokens: 0,
@@ -1302,7 +1302,7 @@ describe("checkBatchedDraw", () => {
     const findings = checkBatchedDraw([writer, reader], "batched", PRE_261001S_GROUPS);
     expect(findings.map((f) => f.kind)).toEqual(["unclaimed-cache-write"]);
     expect(findings[0]!.fatal).toBe(true);
-    expect(findings[0]!.step).toBe("tweets");
+    expect(findings[0]!.step).toBe("thread");
     expect(findings[0]!.message).toContain("25428");
     expect(findings[0]!.message).toContain("the best any of them managed was 0");
   });
@@ -1332,7 +1332,7 @@ describe("checkBatchedDraw", () => {
       cacheReadTokens: 0,
     });
     const findings = checkBatchedDraw([writer, other], "batched", PRE_261001S_GROUPS);
-    expect(findings.map((f) => f.step)).toEqual(["tweets", "faq"]);
+    expect(findings.map((f) => f.step)).toEqual(["thread", "faq"]);
     expect(findings.every((f) => f.kind === "unclaimed-cache-write")).toBe(true);
   });
 
@@ -1391,7 +1391,7 @@ describe("checkBatchedDraw", () => {
       row({ id, stepName: step as never, startedAt: at, cacheWriteTokens: 0, cacheReadTokens: 0 });
     const findings = checkBatchedDraw(
       [
-        cold("a", "tweets", "2026-09-03T05:47:10.000Z"),
+        cold("a", "thread", "2026-09-03T05:47:10.000Z"),
         cold("b", "faq", "2026-09-03T05:47:40.000Z"),
       ],
       "batched",

@@ -45,7 +45,7 @@
  * postcondition, the same commit.
  *
  * **It carries no `stamp`, deliberately**, and that is the same choice
- * `fakeTweets` makes in tests/store-pg-session.test.ts for the same reason. The
+ * `fakeArticleThread` makes in tests/store-pg-session.test.ts for the same reason. The
  * real stamp compares three values a fixture cannot honestly supply — the
  * article's input hash, the prompt version and the model id — and comparing them
  * is not what this file is about. Without a stamp, `stepIsDone`
