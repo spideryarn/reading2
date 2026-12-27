@@ -27,7 +27,7 @@
  *   second sweep in a row that finds it, and not again while it lasts. The
  *   readiness loop's tree is one of these, permanently: one message, ever.
  *   This keeps the Overseer renewal's own rule (*"in use or needing a look that
- *   no live session … owns"*, standing-jobs.md), which GPT Sol's plan review
+ *   no live session … owns"*, the old renewal job's prompt), which GPT Sol's plan review
  *   (finding 8) caught the first draft dropping.
  * - `removed`, and `in-use` under a live Claude session: nothing.
  *

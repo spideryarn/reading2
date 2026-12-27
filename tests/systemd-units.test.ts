@@ -34,7 +34,6 @@ import { describe, expect, it } from "vitest";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 const PROVISION = readFileSync(`${REPO}infra/hetzner/provision.sh`, "utf8");
-const STANDING_JOBS = readFileSync(`${REPO}scripts/overseer-tools/standing-jobs.md`, "utf8");
 
 /** The units this box runs, and the heredoc delimiter each is spliced under. */
 const UNITS = [
@@ -848,12 +847,6 @@ describe.each([
       rmSync(dir, { recursive: true, force: true });
     }
   });
-});
-
-it("the renewal fallback requires the worktree timer to be both enabled and active", () => {
-  expect(STANDING_JOBS).toContain("systemctl is-enabled worktree-sweep.timer");
-  expect(STANDING_JOBS).toContain("systemctl is-active worktree-sweep.timer");
-  expect(STANDING_JOBS).not.toContain("the timer ran it at 06:30");
 });
 
 it("systemd job wrappers use the checkout's tsx rather than network-capable npx", () => {

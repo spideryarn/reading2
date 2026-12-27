@@ -82,7 +82,8 @@ import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 
-import { formatCheck, runSessionChecks, type SessionCheck } from "./overseer-watchdog-checks.js";
+import { needsCheck } from "./overseer-needs.js";
+import { assessDeployLag, assessOverseerSession, findOverseerSession, formatCheck, readDeployLag, type SessionCheck } from "./overseer-watchdog-checks.js";
 import { MEASURED_CADENCE_MS, TICK_MS, staleAfterMs } from "../tools/overseer/daemon.js";
 import { STORE_SCHEMA, readCheckpoint, storeRoot, type CheckpointRead } from "../tools/overseer/store.js";
 
@@ -273,9 +274,10 @@ function showUnit(): Record<string, string> | null {
   return shown;
 }
 
-const HELP = `overseer-watchdog -- checks the Overseer daemon's heartbeat AND its snapshot clock, the Overseer
-session's pacer heartbeat, and how far production is behind dev; exits 0 (all ok) or 1 (anything
-unhealthy or unknown)
+const HELP = `overseer-watchdog -- checks the Overseer daemon's heartbeat AND its snapshot clock, that an Overseer
+session is there, how far production is behind dev, and whether anything needs the Overseer; exits
+0 (all ok) or 1 (anything unhealthy or unknown). Only the timer's own run tells the Overseer
+anything; run by hand it prints what it would say
 
   npx tsx scripts/overseer-watchdog.ts [--max-tick-age-ms N] [--max-snapshot-age-ms N]
 
@@ -301,12 +303,17 @@ function parsePositiveMs(raw: string | undefined, flagName: string): { ok: true;
 }
 
 /**
- * `sessionChecks` are the two about the Overseer SESSION rather than the daemon
- * — the pacer heartbeat and production's lag behind dev, added 2026-10-08
- * (scripts/overseer-watchdog-checks.ts). Injected so a test of the daemon
- * verdict does not read tmux or fetch from GitHub.
+ * The checks that are not about the daemon: whether an Overseer session is there, how far
+ * production is behind dev, and whether anything needs the session, which is told if so
+ * (scripts/overseer-needs.ts). That one last, because it is the one that acts.
  */
-export async function main(argv: readonly string[], sessionChecks: () => Promise<SessionCheck[]> = () => runSessionChecks()): Promise<number> {
+async function runSessionChecks(): Promise<SessionCheck[]> {
+  const lag = await readDeployLag();
+  return [assessOverseerSession(findOverseerSession()), assessDeployLag(lag.trunk, lag.streak, Date.now(), lag.windowMs), await needsCheck(lag.trunk)];
+}
+
+/** `sessionChecks` is injected so a test of the daemon verdict does not read tmux or fetch from GitHub. */
+export async function main(argv: readonly string[], sessionChecks: () => Promise<SessionCheck[]> = runSessionChecks): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
     allowPositionals: false,

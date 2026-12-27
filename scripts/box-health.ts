@@ -65,6 +65,7 @@ import {
   type BoxNotifyOutcome,
   type NotifyOptions,
 } from "./box-notify.js";
+import { heartbeatProblem, readPacerHeartbeat } from "./overseer-watchdog-checks.js";
 
 /**
  * How many runs in a row a smaller alarm set must hold before it is said.
@@ -77,7 +78,7 @@ export const HOLD_RUNS = 2;
 /** How often an unchanged alarm is said again. */
 export const REMIND_MS = 24 * 3_600_000;
 
-export type AlarmKey = "critical" | "unknown" | "disk:/" | "disk:/home" | "units:cannot-tell" | `failed:${string}`;
+export type AlarmKey = "critical" | "unknown" | "disk:/" | "disk:/home" | "units:cannot-tell" | "needs-check" | `failed:${string}`;
 
 /**
  * The box's own units whose `failed` state is an alarm. Each of the oneshot
@@ -115,7 +116,7 @@ export function parseIsFailed(stdout: string, units: readonly string[]): UnitsRe
 }
 
 /** The alarm in one report: its keys, sorted, and the sentences to say about it. */
-export function alarmOf(report: Pick<HealthReport, "verdict" | "disk" | "homeDisk">, units: UnitsReading): { keys: AlarmKey[]; reasons: string[] } {
+export function alarmOf(report: Pick<HealthReport, "verdict" | "disk" | "homeDisk">, units: UnitsReading, needsCheck: string | null): { keys: AlarmKey[]; reasons: string[] } {
   const keys = new Set<AlarmKey>();
   const reasons = [...report.verdict.reasons];
   if (report.verdict.level === "critical") keys.add("critical");
@@ -132,6 +133,10 @@ export function alarmOf(report: Pick<HealthReport, "verdict" | "disk" | "homeDis
       keys.add(`failed:${u}`);
       reasons.push(`${u} failed its last run — journalctl -u ${u} -n 20`);
     }
+  }
+  if (needsCheck !== null) {
+    keys.add("needs-check");
+    reasons.push(needsCheck);
   }
   return { keys: [...keys].sort(), reasons };
 }
@@ -294,6 +299,8 @@ export function writeState(file: string, s: BoxHealthState): void {
 export type RunDeps = {
   collect: () => Pick<HealthReport, "verdict" | "disk" | "homeDisk">;
   units: () => UnitsReading;
+  /** What is wrong with the needs check's heartbeat (scripts/overseer-needs.ts), or null. It watches this one in turn, by the age of `file`. */
+  needsCheck: () => string | null;
   file: string;
   now: () => number;
   notify: NotifyOptions;
@@ -343,7 +350,7 @@ async function deliverPending(
 /** One timer tick. Returns the exit code. */
 export async function runOnce(deps: RunDeps): Promise<number> {
   const report = deps.collect();
-  const alarm = alarmOf(report, deps.units());
+  const alarm = alarmOf(report, deps.units(), deps.needsCheck());
   deps.log(`${report.verdict.level}${alarm.keys.length > 0 ? ` — ALARM ${alarm.keys.join(", ")}` : ""}: ${alarm.reasons.join("; ")}`);
   const unhealthy = alarm.keys.length > 0;
 
@@ -400,6 +407,7 @@ if (isMain()) {
   runOnce({
     collect: () => collectHealth(),
     units: readUnits,
+    needsCheck: () => heartbeatProblem(readPacerHeartbeat(), Date.now()),
     file: statePath(),
     now: Date.now,
     notify: {},

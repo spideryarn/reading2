@@ -1,16 +1,14 @@
 /**
- * Two checks `scripts/overseer-watchdog.ts` runs beside its daemon check, both
- * about the Overseer SESSION rather than the daemon: is it still pacing the
- * queue, and is production keeping up with dev?
+ * Two checks `scripts/overseer-watchdog.ts` runs beside its daemon check: is an
+ * Overseer session there, and is production keeping up with dev? And the reading
+ * of the needs check's heartbeat, which box-health makes.
  *
- * Why they exist: the session's queue pacer is a Claude Code scheduled job, and
- * a recurring one is deleted 7 days after it is made. It expired silently on
- * 2026-10-07 at 23:15 UTC and production went 17 hours undeployed while a red
- * test sat on dev; nothing outside the session noticed. Greg, 2026-10-08:
+ * Why they exist: the session used to pace itself by scheduled Claude jobs, and
+ * those expired silently on 2026-10-07; production went 17 hours undeployed while
+ * a red test sat on dev, and nothing outside the session noticed. Greg, 2026-10-08:
  * *"Why haven't there been any deploys in 17h? … ideally improve so it's less
- * likely to break going forwards"*. The plan is
- * docs/plans/261008g-watchdog-alarms-for-a-stopped-pacer-and-production-lagging-dev.md;
- * the session side is scripts/overseer-tools/standing-jobs.md.
+ * likely to break going forwards"*
+ * (docs/plans/261008g-watchdog-alarms-for-a-stopped-pacer-and-production-lagging-dev.md).
  *
  * **Three states, and `unknown` is never `ok`** (docs/reusable/silent-success.md).
  * A heartbeat that will not parse, a tmux that cannot be asked, a fetch that
@@ -36,7 +34,7 @@ import { storeRoot } from "../tools/overseer/store.js";
 import { SESSION_ROLE_ENV } from "./gjd-remote-tmux.js";
 
 export type CheckState = "ok" | "unhealthy" | "unknown";
-export type SessionCheck = { name: "pacer" | "deploy-lag"; state: CheckState; detail: string };
+export type SessionCheck = { name: "session" | "deploy-lag" | "needs"; state: CheckState; detail: string };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -48,22 +46,18 @@ export function formatCheck(check: SessionCheck): string {
 }
 
 /* ------------------------------------------------------------------ *
- * 1. The pacer heartbeat.
+ * 1. The Overseer session, and the needs check's heartbeat.
  * ------------------------------------------------------------------ */
 
-/**
- * The file each pacer tick writes, `date -u +%FT%TZ > ~/.overseer/pacer-heartbeat`
- * (standing-jobs.md § 1). Read under `storeRoot()`, which is `~/.overseer` on the
- * box: the unit sets `OVERSEER_STORE_DIR` to exactly that, and the pacer's text
- * names the literal path. If either moves, both must.
- */
+/** Written by the needs check at the end of each whole run, under `storeRoot()`. */
 export const PACER_HEARTBEAT_FILE = "pacer-heartbeat";
 
 /**
- * The pacer runs hourly at :12 (twice hourly until 2026-10-12), so this is two
- * missed ticks and half an hour's slack, not one unlucky one.
+ * The needs check writes it every ten minutes, at the end of a whole run (scripts/overseer-needs.ts),
+ * so this is fifteen in a row that did not finish. The name is the hourly Claude job's it replaced
+ * (docs/plans/261227a), kept so that at no moment did nothing write it.
  */
-export const MAX_PACER_AGE_MS = 150 * MINUTE;
+export const MAX_HEARTBEAT_AGE_MS = 150 * MINUTE;
 
 /** How far ahead of this clock a heartbeat may be before it is not believed. */
 const FUTURE_SLACK_MS = 5 * MINUTE;
@@ -77,63 +71,30 @@ export type HeartbeatRead = { kind: "absent" } | { kind: "unreadable"; why: stri
  */
 export type OverseerSession = { kind: "present"; name: string } | { kind: "absent" } | { kind: "cannot-tell"; why: string };
 
-const RECREATE =
-  "Recreate the three jobs in the Overseer session from scripts/overseer-tools/standing-jobs.md, exactly as written, " +
-  "and check CronList shows three.";
+/** Somebody has to be there for the needs check to tell. */
+export function assessOverseerSession(session: OverseerSession): SessionCheck {
+  const check = (state: CheckState, detail: string): SessionCheck => ({ name: "session", state, detail });
+  if (session.kind === "present") return check("ok", `${session.name} holds the Overseer claim`);
+  if (session.kind === "absent") return check("unhealthy", "no Overseer session is running, so nobody is told what needs doing and nothing deploys. Start it: docs/project/overseer.md");
+  return check("unknown", `whether an Overseer session is running could not be asked (${session.why})`);
+}
 
-export function assessPacer(
-  heartbeat: HeartbeatRead,
-  session: OverseerSession,
-  nowMs: number,
-  maxAgeMs: number = MAX_PACER_AGE_MS,
-): SessionCheck {
-  const check = (state: CheckState, detail: string): SessionCheck => ({ name: "pacer", state, detail });
-
-  if (heartbeat.kind === "unreadable") {
-    return check("unknown", `the pacer heartbeat exists but could not be read (${heartbeat.why}), so whether the queue is being paced is not known`);
-  }
-  if (heartbeat.kind === "absent") {
-    if (session.kind === "present") {
-      return check("unhealthy", `the Overseer session (${session.name}) is running but no pacer tick has ever written a heartbeat: its scheduled jobs are missing. ${RECREATE}`);
-    }
-    if (session.kind === "absent") {
-      return check("unhealthy", `no Overseer session is running and there is no pacer heartbeat, so nothing is pacing the queue or deploying. Start the Overseer, then: ${RECREATE}`);
-    }
-    return check("unknown", `there is no pacer heartbeat, and whether an Overseer session exists could not be asked (${session.why})`);
-  }
-
+/**
+ * Why the needs check cannot be taken to be running, or null when it can. **Asked by box-health,
+ * from its own timer**: the watchdog cannot say that the watchdog has stopped.
+ */
+export function heartbeatProblem(heartbeat: HeartbeatRead, nowMs: number, maxAgeMs: number = MAX_HEARTBEAT_AGE_MS): string | null {
+  const silent = "so nothing is checking whether anything needs the Overseer: journalctl -u overseer-watchdog -n 20";
+  if (heartbeat.kind === "unreadable") return `the needs check's heartbeat could not be read (${heartbeat.why})`;
+  if (heartbeat.kind === "absent") return `the needs check has left no heartbeat, ${silent}`;
   const text = heartbeat.text.trim();
-  // The exact shape `date -u +%FT%TZ` writes, and nothing looser: Date.parse
-  // accepts a great deal that the pacer never writes.
+  // An exact UTC time and nothing looser: Date.parse accepts a great deal that nothing here writes.
   const atMs = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(text) ? Date.parse(text) : Number.NaN;
-  if (Number.isNaN(atMs)) {
-    return check("unknown", `the pacer heartbeat does not hold a UTC time (${JSON.stringify(text.slice(0, 60))}), so its age is not known`);
-  }
+  if (Number.isNaN(atMs)) return `the needs check's heartbeat does not hold a UTC time (${JSON.stringify(text.slice(0, 60))})`;
   const ageMs = nowMs - atMs;
-  if (ageMs < -FUTURE_SLACK_MS) {
-    return check("unknown", `the pacer heartbeat says ${text}, ${Math.round(-ageMs / MINUTE)} min in the future; a clock is wrong, and its age is not known`);
-  }
-  const ageMin = Math.max(0, Math.round(ageMs / MINUTE));
-  if (ageMs > maxAgeMs) {
-    const where =
-      session.kind === "present"
-        ? `the Overseer session (${session.name}) is still there but has stopped pacing the queue`
-        : session.kind === "absent"
-          ? "no Overseer session is running, so nothing is pacing the queue"
-          : "the Overseer session has stopped pacing the queue";
-    return check(
-      "unhealthy",
-      `last pacer tick ${ageMin} min ago (${text}), over the ${Math.round(maxAgeMs / MINUTE)} min threshold: ${where}, ` +
-        `so nothing is releasing work or deploying. ${RECREATE}`,
-    );
-  }
-  if (session.kind === "cannot-tell") {
-    return check("unknown", `last pacer tick ${ageMin} min ago, but the Overseer session could not be read (${session.why})`);
-  }
-  if (session.kind === "absent") {
-    return check("unhealthy", `last pacer tick ${ageMin} min ago, but no Overseer session is running. Start the Overseer, then: ${RECREATE}`);
-  }
-  return check("ok", `last pacer tick ${ageMin} min ago`);
+  if (ageMs < -FUTURE_SLACK_MS) return `the needs check's heartbeat says ${text}, which is in the future; a clock is wrong`;
+  if (ageMs > maxAgeMs) return `the needs check last finished ${Math.round(ageMs / MINUTE)} minutes ago (${text}), ${silent}`;
+  return null;
 }
 
 export function readPacerHeartbeat(root: string = storeRoot()): HeartbeatRead {
@@ -204,8 +165,8 @@ export function findOverseerSession(ask: typeof tmux = tmux): OverseerSession {
  * ------------------------------------------------------------------ */
 
 /**
- * Production may trail dev by this much before it is an alarm. The 6-hourly check aims for
- * twelve (it was 3-hourly aiming for six, with a 12-hour alarm, until 2026-10-12).
+ * Production may trail dev by this much before it is an alarm. The needs check asks for a
+ * deploy from six hours, so by now it has been asked for several times.
  */
 export const MAX_DEPLOY_LAG_MS = 24 * HOUR;
 
@@ -392,7 +353,7 @@ export function assessDeployLag(
     "unhealthy",
     `${behind}, over the ${hours(maxLagMs)} hour threshold. ${readiness}. ` +
       "Deploy if dev is ready (docs/project/overseer.md § Deploying); if it is red, fix that first. " +
-      "If nothing has tried, check the pacer line above.",
+      "If nothing has tried, check the needs line below.",
   );
 }
 
@@ -403,24 +364,26 @@ export type SessionCheckDeps = {
   askStreak?: ((devSha: string) => Promise<AppAnswer<StreakReport>>) | undefined;
 };
 
+/** What {@link assessDeployLag} takes. Read once a run: the needs check uses the trunk too. */
+export type DeployLag = { trunk: TrunkRead; streak: ReadinessStreak; windowMs: number };
+
 /**
  * Production's lag behind dev, read from the app's checkout. **An app that will
  * not answer is never `ok`**, and it does not hide a lag git can still see.
  */
-export async function checkDeployLag(nowMs: number, deps: SessionCheckDeps = {}): Promise<SessionCheck> {
+export async function readDeployLag(deps: SessionCheckDeps = {}): Promise<DeployLag> {
   const app = deps.app ?? appTarget();
-  const unread = (why: string): SessionCheck => assessDeployLag({ kind: "unknown", why }, { kind: "unknown", why }, nowMs, 0);
+  const unread = (why: string): DeployLag => ({ trunk: { kind: "unknown", why }, streak: { kind: "unknown", why }, windowMs: 0 });
   if (!app.ok) return unread(app.why);
   const log = readTrunk(app.target.dir);
   if (log.kind === "unknown") return unread(log.why);
   const answer = await (deps.askStreak ?? ((devSha: string) => runAppCommand(readinessStreakCommand(devSha), { app })))(log.devSha);
-  if (!answer.ok) return assessDeployLag(measureTrunk(log, null), { kind: "unknown", why: answer.why }, nowMs, 0);
+  if (!answer.ok) return { trunk: measureTrunk(log, null), streak: { kind: "unknown", why: answer.why }, windowMs: 0 };
   const { streak, notReleasePaths, windowMs } = answer.value;
-  return assessDeployLag(measureTrunk(log, notReleasePaths), streak, nowMs, windowMs);
+  return { trunk: measureTrunk(log, notReleasePaths), streak, windowMs };
 }
 
-/** Both checks, read from the box. What `main()` in the watchdog calls. */
-export async function runSessionChecks(nowMs: number = Date.now(), deps: SessionCheckDeps = {}): Promise<SessionCheck[]> {
-  const pacer = assessPacer(readPacerHeartbeat(), findOverseerSession(), nowMs);
-  return [pacer, await checkDeployLag(nowMs, deps)];
+export async function checkDeployLag(nowMs: number, deps: SessionCheckDeps = {}): Promise<SessionCheck> {
+  const { trunk, streak, windowMs } = await readDeployLag(deps);
+  return assessDeployLag(trunk, streak, nowMs, windowMs);
 }

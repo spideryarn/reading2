@@ -5,6 +5,7 @@
  *     npx tsx scripts/feedback-questions.ts --new "<title>"    # a fresh path and header; creates nothing
  *     npx tsx scripts/feedback-questions.ts --publish q-xxxxxx # put it in front of Greg now (or --all)
  *     npx tsx scripts/feedback-questions.ts --answers          # his replies nobody has acted on yet
+ *     npx tsx scripts/feedback-questions.ts --json             # all of that as ids, for a script
  *     … --publish … --local, --answers --local                 # the same against the local database
  *
  * A question is a file, `docs/user-feedback/questions/q-xxxxxx.md`
@@ -54,7 +55,8 @@
  * line by line, with terminal controls escaped, so a reply cannot draw over
  * the lines around it.
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import type { QueryResultRow } from "pg";
 
@@ -444,6 +446,83 @@ async function renderDrift(read: ReadProduction, questions: readonly QuestionFil
   return lines.length > 0 ? lines : [`Every question file is published as it stands (${rows.length} rows).`];
 }
 
+/**
+ * **What this script would tell an agent to do, as ids** (`--json`), so a program can
+ * decide whether an agent is needed (docs/plans/261227a). The control plane reads it:
+ * scripts/overseer-questions.ts. **No reply's words**, which are for whoever acts on it.
+ * A change a reader could misread bumps the schema.
+ */
+export interface QuestionsDocument {
+  schema: 1;
+  kind: "feedback-questions";
+  target: string;
+  /** An administrator's replies no `acted:` line records, whatever the question's status. */
+  replies: { id: string; questionId: string; title: string | null; createdAt: string }[];
+  /** Question files Greg cannot see, or sees an older copy of. */
+  unpublished: string[];
+  differs: string[];
+  waitingWithoutQuestion: string[];
+  incompleteSplits: string[];
+  /** Notes whose header does not parse, so what they say of their report is unknown. */
+  unreadableNotes: string[];
+  /** The short ids listed under Attempted abuse, which Greg has not yet been told of. */
+  abuse: string[];
+}
+
+/**
+ * The entries under `## Attempted abuse` in awaiting-approval.md: its list items. "None so
+ * far." is none. Anything else that is not prose from the section's opening is an entry this cannot read.
+ */
+export function attemptedAbuse(text: string): string[] {
+  const section = /^## Attempted abuse[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1];
+  if (section === undefined) throw new CannotTell("awaiting-approval.md has no Attempted abuse section");
+  const items = [...section.matchAll(/^[-*] +(.+)$/gm)].map((match) => match[1] as string);
+  if (items.length === 0 && !/^None so far\.$/m.test(section)) {
+    throw new CannotTell('the Attempted abuse section has no list items and does not say "None so far."');
+  }
+  return items.map((item) => /\b(?:SPIDERYARN-READING2-[A-Z0-9]+|spya-[a-z0-9]{6})\b/.exec(item)?.[0] ?? item.slice(0, 40));
+}
+
+/** Throws {@link CannotTell} rather than answer with a part missing. */
+export async function questionsDocument(
+  read: ReadProduction,
+  files: readonly NoteFile[],
+  notes: readonly NoteFile[],
+  abuseText: string,
+  admin: (ownerId: string) => boolean = isAdmin,
+): Promise<QuestionsDocument> {
+  const { questions, problems } = compileQuestions(files);
+  const endings = compileEndings(notes);
+  /* An `acted:` line that cannot be read makes every reply look new. */
+  if (problems.length > 0) throw new CannotTell(`${problems.length} question file(s) do not parse: ${problems.join("; ")}`);
+  const { target, rows } = await read<StoredAnswer>(answersSql(), []);
+  const verdict = classifyAnswers(
+    rows.map((row) => ({ id: row.id, ownerId: row.owner_id, questionId: row.question_id, body: "", environment: row.environment, createdAt: row.created_at })),
+    questions,
+    admin,
+  );
+  if (verdict.kind === "cannot-tell") throw new CannotTell(verdict.why);
+  const { rows: published } = await read<Parameters<typeof fromStored>[0]>(PUBLISHED_ROWS_SQL, []);
+  const drift = questionDrift(questions.map(publishedRow), published.map(fromStored));
+  return {
+    schema: 1,
+    kind: "feedback-questions",
+    target,
+    replies: verdict.unhandled.map(({ row, question }) => ({
+      id: row.id,
+      questionId: row.questionId,
+      title: question?.title ?? null,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    unpublished: drift.unpublished,
+    differs: drift.differs,
+    waitingWithoutQuestion: waitingWithoutQuestion(endings.endings, questions),
+    incompleteSplits: endings.incomplete,
+    unreadableNotes: endings.problems,
+    abuse: attemptedAbuse(abuseText),
+  };
+}
+
 /** The ids `questions/` already has a file for, by file name: a file that does not parse still holds its id. */
 function takenIds(dir: string = QUESTIONS_DIR): Set<string> {
   try {
@@ -574,17 +653,19 @@ export function renderWaitingWithoutQuestion(ids: readonly string[]): string[] {
 
 type Command =
   | { kind: "list" }
+  | { kind: "json" }
   | { kind: "answers"; target: QuestionsTarget }
   | { kind: "publish"; which: { all: true } | { ids: readonly string[] }; target: QuestionsTarget }
   | { kind: "new"; title: string }
   | { kind: "show"; id: string };
 
 const USAGE =
-  'usage: feedback-questions.ts [--answers [--local] | --publish (q-xxxxxx… | --all) [--local] | --new "<title>" | --show q-xxxxxx]';
+  'usage: feedback-questions.ts [--json | --answers [--local] | --publish (q-xxxxxx… | --all) [--local] | --new "<title>" | --show q-xxxxxx]';
 
 export function parseCommand(argv: readonly string[]): Command {
   const [flag, value, ...rest] = argv;
   if (flag === undefined) return { kind: "list" };
+  if (flag === "--json" && value === undefined) return { kind: "json" };
   if (flag === "--answers" && (value === undefined || (value === "--local" && rest.length === 0))) {
     return { kind: "answers", target: value === "--local" ? "local" : "production" };
   }
@@ -615,6 +696,17 @@ async function main(argv: readonly string[]): Promise<number> {
   switch (command.kind) {
     case "answers":
       return runAnswers(reader(command.target), readQuestionFiles(), (line) => console.log(line), command.target);
+    case "json": {
+      /* One document or none: whatever went wrong is stderr and exit 2. */
+      try {
+        const abuse = readFileSync(path.join(path.dirname(QUESTIONS_DIR), "awaiting-approval.md"), "utf8");
+        process.stdout.write(`${JSON.stringify(await questionsDocument(reader("production"), readQuestionFiles(), readNotes(), abuse))}\n`);
+        return 0;
+      } catch (error) {
+        console.error(error instanceof CannotTell ? error.message : "the questions could not be read (details withheld)");
+        return 2;
+      }
+    }
     case "publish":
       return runPublish(() => questionsClient(command.target), readQuestionFiles(), command.which, (line) =>
         console.log(line),

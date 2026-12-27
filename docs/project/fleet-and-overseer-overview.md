@@ -155,8 +155,11 @@ command that starts reading a new one has to be given it: `ALWAYS_PASSED` and `e
   installs and arms it. A timer,
   [`overseer-watchdog.timer`](../../infra/hetzner/systemd/overseer-watchdog.timer), runs
   [`scripts/overseer-watchdog.ts`](../../scripts/overseer-watchdog.ts) against its heartbeat, and
-  [`scripts/overseer-watchdog-checks.ts`](../../scripts/overseer-watchdog-checks.ts) against the
-  Overseer session's pacer heartbeat and production's lag behind dev.
+  [`scripts/overseer-watchdog-checks.ts`](../../scripts/overseer-watchdog-checks.ts) against whether an
+  Overseer session is there and production's lag behind dev. Then
+  [`scripts/overseer-needs.ts`](../../scripts/overseer-needs.ts) looks for anything the Overseer should act
+  on and messages it only if there is something
+  ([overseer.md § What a needs message asks for](overseer.md#what-a-needs-message-asks-for)).
 - **The readiness loop** is a plain loop under tmux, not a unit:
   [`scripts/readiness-loop.ts`](../../scripts/readiness-loop.ts), and
   [`scripts/readiness-run.ts`](../../scripts/readiness-run.ts) for one run.

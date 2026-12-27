@@ -354,7 +354,7 @@ describe("main()", () => {
   // these tests are about the daemon, so they are handed checks that pass.
   // Their own tests are in tests/overseer-watchdog-checks.test.ts.
   const allOk = async (): Promise<SessionCheck[]> => [
-    { name: "pacer", state: "ok", detail: "stub" },
+    { name: "session", state: "ok", detail: "stub" },
     { name: "deploy-lag", state: "ok", detail: "stub" },
   ];
 
@@ -363,7 +363,7 @@ describe("main()", () => {
     process.env["OVERSEER_STORE_DIR"] = root;
     writeCheckpointFile(root, JSON.stringify(checkpointAgoReal(0, 0)));
     expect(await main([], allOk)).toBe(0);
-    expect(await main([], async () => [{ name: "pacer", state: "unhealthy", detail: "stale" }])).toBe(1);
+    expect(await main([], async () => [{ name: "session", state: "unhealthy", detail: "stale" }])).toBe(1);
     // Unknown is not ok: a check that could not read its input has not found things healthy.
     expect(await main([], async () => [{ name: "deploy-lag", state: "unknown", detail: "fetch failed" }])).toBe(1);
   });
