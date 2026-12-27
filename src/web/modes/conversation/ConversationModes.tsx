@@ -1335,7 +1335,11 @@ export function ConversationBand({
        our word for it, so this being wrong is a 409 rather than a corrupted
        transcript. */
     const sendKind: ThreadKind = as ?? threads.find((t) => t.id === to)?.kind ?? kind;
-    const origin = sendKind === "chat" ? pendingOrigin(to) : undefined;
+    const waiting = sendKind === "chat" ? pendingOrigin(to) : undefined;
+    /* A citation check's identity goes only with the check's own question,
+       which is the press's: the route refuses it with any other, so words typed
+       after a refusal keep the paragraph and leave it (plan 261227f). */
+    const origin = waiting?.mode === "cite-check" && !first ? undefined : waiting;
     const anchor = sendKind === "chat" ? pendingAnchor(to) : undefined;
     /* The list's composer would otherwise unmount at once and take its picked
        chips with it. A mentioned first question stays there until `begin`; a

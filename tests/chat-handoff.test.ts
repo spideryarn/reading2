@@ -15,15 +15,18 @@
  * `anchorSection` in src/converse.ts and tests/article-prompt.test.ts.
  */
 import { describe, expect, it } from "vitest";
+import { titleFrom } from "../src/chat-title.js";
 import { MAX_CHAT_QUESTION_CHARS, MAX_QUIZ_ANSWER_CHARS, SIMPLE_LIMITS } from "../src/types.js";
 import { MAX_PARAGRAPHS_PER_SECTION } from "../src/sources-digest.js";
 
 import { MAX_ORIGIN_NAME_CHARS } from "../src/types.js";
 import {
+  aboutBlock,
   askAboutBlock,
   askDoesItSayThat,
   askDoesItSayThatAboutBlock,
   DOES_IT_SAY_THAT_QUESTION,
+  questionAsShown,
 } from "../src/chat-question.js";
 import {
   askAboutCitedWork,
@@ -97,6 +100,35 @@ describe("the message a selection pre-fills", () => {
     const asked = askAboutBlock({ blockId: "spya-k3m9qt", question: "why?" });
     expect(asked).toContain("About block k3m9qt:");
     expect(asked).not.toContain('"');
+  });
+});
+
+/* Plan 261227f. The words sent keep the block's id; the words drawn never do. */
+describe("a passage question as the reader is shown it", () => {
+  it("names the passage in words, with and without an opening", () => {
+    const blockId = "spya-k3m9qt";
+    expect(questionAsShown(askAboutBlock({ blockId, quote: "qualia realism", question: "why?" }))).toBe(
+      'About this passage ("qualia realism"):\n\nwhy?',
+    );
+    expect(questionAsShown(askAboutBlock({ blockId, question: "why?" }))).toBe("About this passage:\n\nwhy?");
+  });
+
+  it("reads a stored title, which is the same words cut short and on one line", () => {
+    const question = askAboutBlock({ blockId: "spya-epw4h3", quote: "word ".repeat(30), question: "why?" });
+    expect(titleFrom(question)).toMatch(/^About block epw4h3 /);
+    expect(questionAsShown(titleFrom(question))).toMatch(/^About this passage \("word .*…$/);
+  });
+
+  it("leaves the reader's own words alone", () => {
+    for (const own of ["About block quotes: why?", "About block k3m9qt, why?", "See: About block k3m9qt:", "Why?"]) {
+      expect(questionAsShown(own)).toBe(own);
+    }
+  });
+
+  it("is already in the shown words where the box is filled for the reader to finish", () => {
+    expect(aboutBlock({ blockId: "spya-k3m9qt", quote: "qualia realism" })).toBe(
+      'About this passage ("qualia realism"):\n\n',
+    );
   });
 });
 

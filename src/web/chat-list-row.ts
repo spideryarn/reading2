@@ -15,6 +15,7 @@
  * the list reads it from there. Nothing stored changes, which is why
  * conversations made before this get the longer row too.
  */
+import { questionAsShown } from "../chat-question.js";
 import { titleFrom } from "../chat-title.js";
 import type { ChatThread } from "../types.js";
 
@@ -34,12 +35,15 @@ export const ROW_TITLE_MAX = 240;
  * test would have drawn their question back over the name. A rename that is
  * character for character what `titleFrom` would have made cannot be told
  * from no rename, and gets the question — which is what it abbreviates.
+ *
+ * Either way as the reader is shown it, never with a block's id
+ * (`questionAsShown`).
  */
 export function rowTitle(thread: Pick<ChatThread, "title" | "messages">): string {
   const { title } = thread;
   const first = thread.messages.find((m) => m.role === "user");
-  if (!first || !title.endsWith("…") || titleFrom(first.text) !== title) return title;
-  const question = first.text.replace(/\s+/g, " ").trim();
+  if (!first || !title.endsWith("…") || titleFrom(first.text) !== title) return questionAsShown(title);
+  const question = questionAsShown(first.text).replace(/\s+/g, " ").trim();
   if (question.length <= ROW_TITLE_MAX) return question;
   /* A UTF-16 cut can land between an emoji's surrogate pair. Drop the first
      half rather than drawing the replacement character before the ellipsis. */

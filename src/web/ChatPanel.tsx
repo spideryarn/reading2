@@ -85,6 +85,7 @@ import {
 } from "lucide-react";
 import { withoutCommandLines } from "../citable.js";
 import { conversationDocument, type MarkdownArticle } from "../chat-markdown.js";
+import { questionAsShown } from "../chat-question.js";
 import { worthRetrying } from "../messages.js";
 import { splitHint } from "../recall-hint.js";
 import { currentToolName } from "../retired-tools.js";
@@ -723,7 +724,7 @@ export function ChatPanel({
               </span>
             ) : open ? (
               /* The title is the reader's first question, or their rename. */
-              <span className="chat-head-title">{open.title}</span>
+              <span className="chat-head-title">{questionAsShown(open.title)}</span>
             ) : (
               "Chat"
             )}
@@ -1166,9 +1167,12 @@ function ThreadList({
             <li key={t.id}>
               {renaming === t.id ? (
                 <RenameRow
-                  initial={t.title}
+                  initial={questionAsShown(t.title)}
                   onDone={(title) => {
-                    if (title.trim() !== "") onRename(t.id, title.trim());
+                    /* Unchanged is not a rename: it would store the shown
+                       words over the title the row reads its question by. */
+                    const next = title.trim();
+                    if (next !== "" && next !== questionAsShown(t.title).trim()) onRename(t.id, next);
                     setRenaming(null);
                   }}
                   onCancel={() => setRenaming(null)}
@@ -1429,8 +1433,10 @@ const LAST_MAX = 120;
 function lastSaid(t: ChatThread): { text: string; role: ChatMessage["role"] } | undefined {
   for (let i = t.messages.length - 1; i >= 0; i--) {
     const message = t.messages[i];
-    const said = message?.text.replace(/\s+/g, " ").trim();
-    if (message && said) {
+    if (!message) continue;
+    const shown = message.role === "user" ? questionAsShown(message.text) : message.text;
+    const said = shown.replace(/\s+/g, " ").trim();
+    if (said) {
       return { text: said.length > LAST_MAX ? `${said.slice(0, LAST_MAX)}…` : said, role: message.role };
     }
   }
@@ -1665,7 +1671,7 @@ export function Conversation({
       /* The box stays editable while Stop settles. Recheck here as well as at
          the press: the reader may since have restored the original words (or
          cleared them), which is no longer an edit and must not discard turns. */
-      if (next !== "" && next !== rewrite.original.trim()) onEdit(rewriting, next);
+      if (next !== "" && next !== questionAsShown(rewrite.original).trim()) onEdit(rewriting, next);
     }
   }, [rewrite, rewriting, busy, last?.status, onEdit]);
   /**
@@ -1680,7 +1686,7 @@ export function Conversation({
     /* An edit to the same words is not an edit: re-running would throw away
        the answers below to arrive at the same question. Checked before the
        stop, so an unchanged Enter never stops a useful answer (Sol F2). */
-    if (next === "" || next === r.original.trim()) {
+    if (next === "" || next === questionAsShown(r.original).trim()) {
       setRewrite(null);
       return;
     }
@@ -2150,7 +2156,7 @@ export function Conversation({
                2026-10-20, report spya-yur0eq); it is the ask that waits — see
                `askRewrite`. */
             onRewrite={() =>
-              setRewrite({ id: m.id, index: i, original: m.text, text: m.text, queued: false })
+              setRewrite({ id: m.id, index: i, original: m.text, text: questionAsShown(m.text), queued: false })
             }
             editor={
               rewrite && rewriting === m.id
@@ -2563,7 +2569,7 @@ export function Turn({
     if (editor) return <EditQuestion {...editor} discards={discards} />;
     return (
       <div className="chat-turn you" data-turn="user">
-        {message.text}
+        {questionAsShown(message.text)}
         {message.editedAt && (
           /* The only trace that this conversation once went elsewhere. Without
              it, a reader coming back to a thread they edited reads answers that
@@ -3134,7 +3140,7 @@ interface Rewrite {
   /** The row's id when the editor opened; it may since have been renamed. */
   id: string;
   index: number;
-  /** The question as it stood, which is also what finds a renamed row. */
+  /** The question as stored, which is also what finds a renamed row. `text` starts from it as shown. */
   original: string;
   text: string;
   /** Asked while an answer was arriving: that answer is being stopped. */

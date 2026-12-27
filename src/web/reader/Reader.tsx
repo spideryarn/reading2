@@ -3209,6 +3209,7 @@ export function Reader({
    * (useChatAnchors.ts § Since 2026-10-05). Plan 261005i, F1.
    */
   const refreshChats = owner?.chatAnchors.refresh;
+  const isStoredChat = owner?.chatAnchors.isStored;
   const modeWas = useRef(mode);
   useEffect(() => {
     if (modeWas.current === "chat" && mode !== "chat") refreshChats?.();
@@ -3253,7 +3254,10 @@ export function Reader({
    * paragraph button, which records no origin.
    */
   useEffect(() => {
-    const known = new Set(chatSummaries.map((s) => s.id));
+    /* Stored, not merely listed: a citation check's row is listed at the
+       press (`handoffThread`), and may yet be refused or stored under another
+       id (plan 261227f). */
+    const known = new Set(chatSummaries.map((s) => s.id).filter((id) => isStoredChat?.(id)));
     if (handedItemChats.current.length > 0) {
       handedItemChats.current = handedItemChats.current.filter((h) => !known.has(h.id));
     }
@@ -3268,7 +3272,7 @@ export function Reader({
     const drafts = chatDraftsFor(slug);
     for (const id of known) drafts.clearOrigin(id);
     for (const id of known) drafts.clearAnchor(id);
-  }, [chatSummaries, slug]);
+  }, [chatSummaries, isStoredChat, slug]);
   const reopenItemChat = useCallback(
     (origin: ThreadOrigin | undefined): boolean => {
       if (!origin) return false;

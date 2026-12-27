@@ -39,9 +39,8 @@ const OPENING_CHARS = 60;
  * conversation passes twenty turns, while the panel and the database go on
  * saying the thread is anchored to it. See src/converse.ts § anchorSection.
  *
- * So this text is **for the human**. It is the reader's own words, editable
- * before they send and shown back to them in the transcript, and nothing
- * downstream parses it.
+ * So this text is **for the human**. It is shown back to them in the
+ * transcript, through `questionAsShown` below, which puts the id in words.
  */
 export function askAboutBlock(opts: {
   blockId: string;
@@ -54,16 +53,44 @@ export function askAboutBlock(opts: {
      keeps the old one-press behaviour a keystroke away rather than gone. The
      sentence is the reader's, phrased as they would phrase it. */
   const asked = opts.question?.trim() || "Explain this passage.";
-  return `${aboutBlock(opts)}${asked}`;
+  return `${blockHead(opts)}${asked}`;
 }
 
 /**
  * **The heading alone, and a blank line for the question**: what the gutter's
  * chat button puts in Chat's box when Chat or Learn is open (plan 261227d).
  * There the paragraph is not drawn above the box, as the floating chat draws
- * it, so the words are how the reader sees which one they pressed.
+ * it, so the words are how the reader sees which one they pressed. In the
+ * shown words, because a box shows exactly what it sends; the block goes as
+ * the conversation's anchor.
  */
 export function aboutBlock(opts: { blockId: string; quote?: string | undefined }): string {
+  return questionAsShown(blockHead(opts));
+}
+
+/**
+ * What `askAboutBlock` opens with, as far as the id and the mark after it. The
+ * id's own letters only (src/ids.ts: no i, l, o or 1), so a reader's *About
+ * block quotes:* is left as they wrote it.
+ */
+const BLOCK_HEAD = /^About block [a-hjkmnp-z][a-hjkmnp-z02-9]{5}(?=:| \(")/;
+
+/**
+ * **A question, or a title cut from one, as the reader is shown it**: the
+ * opening `askAboutBlock` writes with the block's id said in words. The stored
+ * and sent words keep the id, so conversations from before this read properly
+ * too, and the route can still compare a citation check's question.
+ *
+ * Every place that draws a question or a conversation's title goes through
+ * here. Read from the text and not from the conversation's anchor, which a
+ * conversation begun in this tab does not carry until a reload.
+ * docs/plans/261227f-chat-never-shows-a-block-id-and-a-citation-check-waits-for-the-server.md.
+ */
+export function questionAsShown(text: string): string {
+  return text.replace(BLOCK_HEAD, "About this passage");
+}
+
+function blockHead(opts: { blockId: string; quote?: string | undefined }): string {
   const short = opts.blockId.replace(/^spya-/, "");
   const opening = opts.quote?.trim();
   const trimmed =
