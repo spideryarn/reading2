@@ -11,7 +11,7 @@ reached everybody
 ## What changes
 
 - **`scripts/typecheck.ts`** starts `npm run --silent cycles` before the first project and reads its
-  answer after the coverage check. It goes through the npm script, so there is one definition of the
+  answer before the coverage footer. It goes through the npm script, so there is one definition of the
   rule. Measured on the box: the compiler takes 45 s, the loop check 8 s alone.
 - **Both results are always printed.** Neither stops the other, and either one fails the command.
   Biome's long report goes to stdout; the compiler's errors and one line naming every file in a loop
@@ -63,3 +63,10 @@ type error out of the deploy gate's 20 lines, F4 the limit of 20.
 `npm run typecheck` and `npm run typecheck:committed -- …` both exited 1 with `✗ import loop:
 src/extract.ts, src/read-article.ts, src/read-parts.ts`. The line was then removed. `parseTypecheck`
 read that output as a finished run: 5 projects, 0 type errors.
+
+## Code review
+
+GPT Sol, [review](261227c-code-review-sol.md): approved, no P0 or P1. It fixed two things, both kept:
+the test now captures output through files, so it also runs in the reviewer's sandbox
+([postmortem](../postmortems/261227a-a-new-process-test-repeats-a-known-capture-failure.md)), and two
+wrong sentences in the docs.

@@ -10,7 +10,7 @@
  * own path, so a copy checks the tree it was copied into.
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -50,13 +50,25 @@ function typecheck(files: Record<string, string>, cycles = CYCLES) {
     }),
   );
   for (const [file, text] of Object.entries(files)) writeFileSync(path.join(dir, file), text);
-  const run = spawnSync(process.execPath, ["--import", "tsx", "scripts/typecheck.ts"], {
-    cwd: dir,
-    encoding: "utf8",
-    timeout: 60_000,
-  });
-  if (run.error) throw run.error;
-  return { code: run.status, out: `${run.stdout}${run.stderr}` };
+  // Synchronous pipe capture can return EPERM after the child has run in a
+  // sandbox. Match check-steps.test.ts: capture to files, retaining the deploy
+  // gate's stdout-then-stderr order.
+  const stdout = path.join(dir, "stdout.log");
+  const stderr = path.join(dir, "stderr.log");
+  const out = openSync(stdout, "w");
+  const err = openSync(stderr, "w");
+  try {
+    const run = spawnSync(process.execPath, ["--import", "tsx", "scripts/typecheck.ts"], {
+      cwd: dir,
+      stdio: ["ignore", out, err],
+      timeout: 60_000,
+    });
+    if (run.error) throw run.error;
+    return { code: run.status, out: `${readFileSync(stdout, "utf8")}${readFileSync(stderr, "utf8")}` };
+  } finally {
+    closeSync(out);
+    closeSync(err);
+  }
 }
 
 const lastLines = (out: string) => out.trimEnd().split("\n").slice(-20).join("\n");
