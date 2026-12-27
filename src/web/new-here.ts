@@ -14,7 +14,7 @@ import { storageReader } from "./lib/storage-reader.js";
 
 const doneHere = new Set<string>();
 
-export function newHereKey(readerId: string | null): string {
+function newHereKey(readerId: string | null): string {
   return `spya.newHereDone.${storageReader(readerId)}`;
 }
 
