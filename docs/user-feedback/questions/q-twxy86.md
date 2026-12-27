@@ -1,7 +1,8 @@
 ---
 id: q-twxy86
 report: spya-byavx3
-status: open
+status: answered
+acted: spya-z0yatm
 asked: 2026-12-24
 title: Should the first article somebody opens on a phone offer them the guide?
 refs: docs/plans/261224b-first-open-guide-modes-as-buttons-and-a-tour.md · docs/investigations/261224a-naive-readers-shown-the-opening-guide.md · docs/project/url-state.md
@@ -39,3 +40,9 @@ This is what B would look like:
 ```
 
 What would decide it: if hardly any new people arrive on a phone, A is fine. If you share links that people open on their phones, B is worth its line.
+
+Greg, 2026-12-27 (`spya-z0yatm`):
+
+> B And actually that idea of just the small line at the top for people who are new might even be better (and less confusing/intrusive) on the desktop/larger screens as well.
+
+Read as: the line replaces the guide opening by itself at every width, not only on a phone. Being built.

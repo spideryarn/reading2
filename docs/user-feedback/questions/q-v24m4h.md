@@ -1,7 +1,8 @@
 ---
 id: q-v24m4h
 report: none
-status: open
+status: answered
+acted: spya-y2udxx
 asked: 2026-12-24
 title: With Chat open, the "?" beside a paragraph does nothing. Where should it ask?
 refs: src/web/reader/Reader.tsx § overlay and helpAboutBlock · tests/question-press-answer-does-not-loop.test.tsx
@@ -28,3 +29,9 @@ Learn is probably the same: the window is turned off there too, though I have no
 Why A. The reader is already looking at the place where answers appear, and a new reader keeps the guide one press away. B is simpler, but closing a panel nobody asked to close is its own surprise.
 
 What would decide it: whether you would rather "?" always looks the same (B), or always answers where you are already looking (A).
+
+Greg, 2026-12-27 (`spya-y2udxx`):
+
+> A
+
+The question is asked inside Chat, as a new conversation. Being built.

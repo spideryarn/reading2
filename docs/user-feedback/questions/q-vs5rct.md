@@ -1,7 +1,8 @@
 ---
 id: q-vs5rct
 report: none
-status: open
+status: answered
+acted: spya-vr37uc
 asked: 2026-12-24
 title: Three leftover old names: rename tweets to thread, Bibliography's investigate, and a chat tool?
 refs: session tidy-renames-sweep · docs/plans/261027g-partial-renames-swept-and-the-rename-policy.md (follow-ups F1, F2, F4) · docs/plans/261003l-fewer-top-level-modes-tweets-become-summary-s-thread.md · docs/plans/261009k-ask-in-chat-replaces-dig-deeper-and-a-chat-goes-back-to-its-item.md (D5)
@@ -35,3 +36,9 @@ You asked on 2026-10-27 whether renames had only been partly applied. A sweep fo
 3: renaming a chat tool changes a name stored inside past conversations, hence the alias.
 
 Three smaller follow-ups need no decision and are listed in plan 261027g for an agent to pick up: renaming the Outline file names to Structure's list face, the remaining lowercase "a debate" in test prose, and a fresh Help screenshot of the glossary card.
+
+Greg, 2026-12-27 (`spya-vr37uc`):
+
+> If these are renames that we have already agreed to and have already more or less enacted, then yes, we would want to clean up/finish things off so that there aren't vestigial confusing things that need renaming.
+
+Read as the recommendation on all three (1A, 2A if nothing shows the old answers any more and otherwise 2B, 3A). Stored answers are exported before any table goes. Starts after the Sources columns are done, because both change the database.
