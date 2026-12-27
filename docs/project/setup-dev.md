@@ -660,7 +660,7 @@ knowing here:
 | `npm run build` | production bundle, both passes — the client, then the API function ([deployment.md](deployment.md)) | `dist/`, `api-dist/` |
 | `npm test` | the deterministic unit tests ([testing.md](testing.md)) | — |
 | `npm run eval:structure-labels -- <dir>…` | not a test — measures nav-label quality against committed artefacts ([evals/README.md](../../evals/README.md)). Calls no model; run it after any change to stage 4 | `evals/results/<slug>-<date>.json` |
-| `npm run typecheck` | every tsconfig, plus the guards that the checking happened ([typechecking.md](typechecking.md)) | — |
+| `npm run typecheck` | every tsconfig, plus the guards that the checking happened, and no import loops ([typechecking.md](typechecking.md)) | — |
 | `npm run lint` | Biome over the paths allow-listed in `biome.json` ([linting.md](linting.md)) | — |
 
 The comment endpoints have no CLI stage — they are driven from the reading view. They write rows in

@@ -19,10 +19,10 @@ Two rules an agent will otherwise break:
 | `npm test` | the deterministic vitest suites in [`tests/`](../../tests) | **gate** |
 | `npm run test:watch` | the same, while you work | — |
 | `npm run test:control-plane` | the tests of the fleet dashboard, the Overseer, gjd-remote, the agent wrappers and the box, which `npm test` and `npm run check` do **not** run — [testing.md § Two suites](testing.md#two-suites) | before pushing a change to that code |
-| `npm run typecheck` | every tsconfig project (four today: the node side, the client, the fleet client, the tests), plus guards that the checking happened | **gate** |
+| `npm run typecheck` | every tsconfig project (four today: the node side, the client, the fleet client, the tests), plus guards that the checking happened, plus `npm run cycles` ([typechecking.md](typechecking.md#import-loops)) | **gate** |
 | `npm run build` | that vite can resolve, bundle and parse it — typechecking does not prove this. **Both passes**: the client, then the API function. | **gate** |
 | `npm run typecheck:committed` | that `HEAD` compiles, as opposed to your copy of it — they differ by your uncommitted files | **gate** |
-| `npm run cycles` | import cycles (zero today, so a failure is news) | **gate** |
+| `npm run cycles` | import cycles (zero today, so a failure is news). `npm run typecheck` runs it, so this is the quick way to ask only that | **gate**, inside typecheck |
 | `npm run lint:hook-deps` | React hooks whose dependency list does not match what they read — one Biome rule, [linting.md](linting.md#two-rules-that-are-gates-on-their-own) | **gate** |
 | `npm run lint:promises` | promises nobody awaits, handles or marks `void` — one Biome rule, same section | **gate** |
 | `npm run db:chain` | that `drizzle/meta/` is one unforked chain | **gate** |

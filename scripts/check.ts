@@ -74,6 +74,8 @@ const countMatches = (re: RegExp) => (out: string) => out.match(re)?.length ?? 0
 const STEPS: Step[] = [
   // ---- gates: green today, so a failure is news --------------------------
   {
+    // Import loops too: scripts/typecheck.ts runs `npm run cycles` beside the
+    // compiler, so there is no `cycles` step here to scan the tree again.
     name: "typecheck",
     gate: true,
     argv: ["run", "--silent", "typecheck"],
@@ -108,14 +110,6 @@ const STEPS: Step[] = [
     name: "test",
     gate: true,
     argv: ["run", "--silent", "test"],
-  },
-  {
-    // Import cycles. Zero of them today, across four independent tools, so
-    // this gates from day one. Biome parses with its own parser rather than
-    // tsc, which is why it works at all under TypeScript 7.
-    name: "cycles",
-    gate: true,
-    argv: ["run", "--silent", "cycles"],
   },
   {
     /**

@@ -17,7 +17,7 @@
     "worktree:remove": "tsx scripts/worktree-remove.ts",
     "lint": "biome lint --max-diagnostics=none .",
     "lint:fix": "biome lint --write --max-diagnostics=none .",
-    "cycles": "biome lint --only=suspicious/noImportCycles .",
+    "cycles": "biome lint --only=suspicious/noImportCycles --max-diagnostics=none .",
     "lint:hook-deps": "biome lint --only=correctness/useExhaustiveDependencies --max-diagnostics=none .",
     "lint:promises": "biome lint --only=nursery/noFloatingPromises --max-diagnostics=none .",
     "complexity": "biome lint --only=complexity/noExcessiveCognitiveComplexity --max-diagnostics=none .",
