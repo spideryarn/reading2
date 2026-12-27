@@ -93,7 +93,7 @@ export function titleKey(text: string): string {
 
 /**
  * **Which row the model means**, by title only (Sol S3): an exact title wins;
- * otherwise every title containing the words, as a run. `article_citations`'
+ * otherwise every title containing the words, as a run. `article_bibliography`'
  * query also searches `why`, which is the model's own sentence, and could pick
  * a work because its paraphrase happened to contain the words.
  */
@@ -228,7 +228,7 @@ export async function readCitedWork(
   if (wanted === "") {
     return {
       detail: "no work named",
-      content: "No work was named. Pass the work's title as article_citations lists it.",
+      content: "No work was named. Pass the work's title as article_bibliography lists it.",
     };
   }
 
@@ -253,7 +253,7 @@ export async function readCitedWork(
     };
   }
   /* Stale: its works and block ids may describe an earlier article (Sol S3,
-     the rule `article_citations` already keeps). */
+     the rule `article_bibliography` already keeps). */
   if (found.stale) {
     return {
       detail: "list out of date",
@@ -268,7 +268,7 @@ export async function readCitedWork(
     return {
       detail: "no such work",
       content:
-        "No work in this article's citations list has that title. Call article_citations to see the titles, " +
+        "No work in this article's citations list has that title. Call article_bibliography to see the titles, " +
         "then pass one as it is listed.",
     };
   }

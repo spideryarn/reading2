@@ -241,7 +241,7 @@ describe("read_cited_work — which work", () => {
     expect(readPaper).not.toHaveBeenCalled();
   });
 
-  it("no match points at article_citations", async () => {
+  it("no match points at article_bibliography", async () => {
     const out = await readCitedWork({ work: "Nope", claim: "x" }, ctx, deps().d);
     expect(out.detail).toBe("no such work");
   });

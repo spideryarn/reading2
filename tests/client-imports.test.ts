@@ -104,13 +104,17 @@ const SHARED = new Set([
   "save-closeness.js",
   /* Which influence a Bibliography row shows — the web one from a kept *Dig
      deeper* answer, else the list's own — read by the band and by chat's
-     `article_citations` tool, so the two cannot disagree. Imports `types.js`
+     `article_bibliography` tool, so the two cannot disagree. Imports `types.js`
      (types only) and nothing else. Plan 261003m, stage 2. */
   "citation-effective-influence.js",
   /* What a cited work's note is, in words — the band, the hover card and
-     chat's `article_citations` say where a note came from in one voice.
+     chat's `article_bibliography` say where a note came from in one voice.
      Imports `types.js` (types only) and nothing else. Plan 261017h stage 3c. */
   "citation-blurb-words.js",
+  /* A chat tool's old name read as its new one — the live routes and the
+     conversation's tool icon both meet stored or stale names, so the two cannot
+     disagree. Imports nothing. Plan 261227e. */
+  "retired-tools.js",
   "ids.js", // minting and validating block ids
   /* Which pasted addresses name a paper a source knows (arXiv), and that
      paper's one key and slug: `ingest.js` asks it in `urlKey` and

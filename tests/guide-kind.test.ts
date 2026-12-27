@@ -297,7 +297,7 @@ describe("the guide's tools", () => {
       "search_article_meaning",
       "article_links",
       "article_glossary",
-      "article_citations",
+      "article_bibliography",
     ]);
     /* The same definitions, not copies. */
     for (const tool of GUIDE_TOOLS) expect(CHAT_TOOLS).toContain(tool);

@@ -87,6 +87,7 @@ import { withoutCommandLines } from "../citable.js";
 import { conversationDocument, type MarkdownArticle } from "../chat-markdown.js";
 import { worthRetrying } from "../messages.js";
 import { splitHint } from "../recall-hint.js";
+import { currentToolName } from "../retired-tools.js";
 import { MODE_LABEL } from "../title-text.js";
 import type {
   BlockId,
@@ -2862,7 +2863,7 @@ function ToolStrip({
  * failure than a blank row.
  */
 function ToolIcon({ name }: { name: string }) {
-  switch (name) {
+  switch (currentToolName(name)) {
     case "read_web_page":
       return <Globe size={12} aria-hidden />;
     case "search_library":
@@ -2875,7 +2876,7 @@ function ToolIcon({ name }: { name: string }) {
     /* The reader's own notes: a page of writing, like the glossary's. */
     case "reader_notes":
       return <FileText size={12} aria-hidden />;
-    case "article_citations":
+    case "article_bibliography":
       return <BookMarked size={12} aria-hidden />;
     default:
       return <Search size={12} aria-hidden />;

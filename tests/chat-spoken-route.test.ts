@@ -375,6 +375,13 @@ describe("what the route refuses to take the browser's word for", () => {
     expect(out.status).toBe(400);
   });
 
+  it("files a receipt under a tool's old name as the tool it is now", async () => {
+    const thread = threadOf(
+      await post("spya-vaaabh", exchange({ tools: [{ name: "article_citations", label: "read this article's citations" }] })),
+    );
+    expect(thread.messages[1]?.tools?.[0]?.name).toBe("article_bibliography");
+  });
+
   it("takes a receipt for show_passage, which is answered in the browser", async () => {
     /* It is not in `LIVE_SERVER_TOOLS` — this server never runs it — but it is
        a real thing the model asked for and the reader saw happen, so its

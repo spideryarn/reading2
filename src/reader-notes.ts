@@ -21,7 +21,7 @@
  * rows that fit *and* the number there really are, and the sentence above the
  * rows says which it is.
  *
- * **A budget here is a hard one.** `article_links` and `article_citations` let
+ * **A budget here is a hard one.** `article_links` and `article_bibliography` let
  * the first row out whatever its length, which is safe there only because
  * every field is bounded as well. Every field is bounded here too — so the
  * first row always fits a default budget — and nothing goes out over it. Stage

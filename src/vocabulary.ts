@@ -59,8 +59,6 @@ export const SITE_TERMS: readonly string[] = [
      guess right, and it is in the app's own copy already. Second because it is
      the other proper noun a reader talking about this app is likely to say. */
   "Greg Detre",
-  "granularity zoom",
-  "gist column",
   "block id",
   "block ids of the form spya-k3m9qt",
   "the shelf",

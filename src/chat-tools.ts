@@ -168,7 +168,7 @@ export const MAX_LINK_TEXT_CHARS = 80;
  */
 export const MAX_LINK_BLOCKS = 6;
 /**
- * Most works `article_citations` lists. The counts above them are never capped.
+ * Most works `article_bibliography` lists. The counts above them are never capped.
  *
  * The model contributes up to `MAX_CITATIONS` (300), and code may add the
  * separately capped rows it finds in the article's text. A row is several
@@ -511,7 +511,7 @@ export const CHAT_TOOLS: FunctionTool[] = [
   {
     type: "function",
     function: {
-      name: "article_citations",
+      name: "article_bibliography",
       description:
         "The works THIS article cites, from a citations list made earlier, if one has been " +
         "made: each with its title, authors and year, what the piece uses it for, where the " +
@@ -616,7 +616,7 @@ export const READ_CITED_WORK_TOOL: FunctionTool = {
       properties: {
         work: {
           type: "string",
-          description: "The work's title, as article_citations lists it.",
+          description: "The work's title, as article_bibliography lists it.",
         },
         claim: {
           type: "string",
@@ -650,7 +650,7 @@ export const GUIDE_TOOL_NAMES = [
   "search_article_meaning",
   "article_links",
   "article_glossary",
-  "article_citations",
+  "article_bibliography",
 ] as const;
 
 export const GUIDE_TOOLS: FunctionTool[] = (() => {
@@ -1038,7 +1038,7 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
     }
     case "article_glossary":
       return "read this article's glossary";
-    case "article_citations": {
+    case "article_bibliography": {
       const what = quoted(args.query);
       return what ? `looked through the citations for ${what}` : "read this article's citations";
     }
@@ -2024,7 +2024,7 @@ async function readGlossary(ctx: ToolContext): Promise<ToolOutcome> {
   }
 }
 
-/* ------------------------------------------------------- article_citations --
+/* ------------------------------------------------------- article_bibliography --
    The stored citations list (src/bibliography.ts, docs/project/bibliography.md),
    read and never made. The formatter is two pure functions so the arithmetic
    is testable without a store; `readCitations` is only the load and its
@@ -2262,7 +2262,7 @@ function bibliographyResult(
   query: string,
 ): { outcome: ToolOutcome; listed: { total: number; matched: number; shown: number } | null } {
   const q = query.trim();
-  const label = describeCall("article_citations", q ? { query: q } : {});
+  const label = describeCall("article_bibliography", q ? { query: q } : {});
 
   /* **Stale emits no rows** (GPT Sol F5). The list describes an earlier version
      of the article, so its block ids and even its works may not be in the one
@@ -2396,7 +2396,7 @@ async function readCitations(args: Record<string, unknown>, ctx: ToolContext): P
   try {
     found = await loadBibliography(ctx.slug);
   } catch (err) {
-    const label = describeCall("article_citations", args);
+    const label = describeCall("article_bibliography", args);
     const status = (err as { status?: unknown } | null)?.status;
     if (err instanceof BibliographyListNotFound) {
       /* The ordinary case: the step is off `DEFAULT_INGEST_STEPS`
@@ -2412,7 +2412,7 @@ async function readCitations(args: Record<string, unknown>, ctx: ToolContext): P
     const code = (err as { code?: unknown } | null)?.code;
     log("model").warn(
       {
-        tool: "article_citations",
+        tool: "article_bibliography",
         slug: ctx.slug,
         errType: err instanceof Error ? err.name : typeof err,
         ...(typeof status === "number" ? { status } : {}),
@@ -2431,7 +2431,7 @@ async function readCitations(args: Record<string, unknown>, ctx: ToolContext): P
   const { outcome, listed } = bibliographyResult(found, query);
   log("model").info(
     {
-      tool: "article_citations",
+      tool: "article_bibliography",
       slug: ctx.slug,
       stale: found.stale,
       outdated: found.outdated,
@@ -2788,7 +2788,7 @@ export async function runTool(
       return readArticleLinks(args, ctx);
     case "article_glossary":
       return readGlossary(ctx);
-    case "article_citations":
+    case "article_bibliography":
       return readCitations(args, ctx);
     case "read_web_page": {
       if (ctx.kind !== "guide") return readWebPage(args.url, ctx);
