@@ -172,14 +172,14 @@ export function articleWithIds(
 }
 
 /**
- * The article for prompts whose answers must **not** cite blocks — the arc, the
- * thread, the glossary, and a whole-article summary.
+ * The article for prompts whose answers must **not** cite blocks — the arc,
+ * glossary and quotes. The thread sends `articleWithIds` instead.
  *
  * Bare block text, no ids and no tags, because those stages ask for prose about
  * the piece rather than pointers into it, and an id in the prompt is an
  * invitation to put one in the answer.
  *
- * **These four stages produce the same bytes for the same article, and that is
+ * **These stages produce the same bytes for the same article, and that is
  * the point.** Before this they each built the string themselves — the same
  * one-line formula, copy-pasted three times, wrapped in three different sets of
  * headings. Identical enough to look shared, different enough to share nothing.

@@ -24,6 +24,7 @@ import { loadEnvLocal } from "../src/env.js";
 import { currentOwnerId } from "../src/owner.js";
 import { beforeThreadExpand, statementsOf, THREAD_EXPAND_FILE } from "./helpers/before-thread-expand.js";
 import { pgReady } from "./helpers/pg-ready.js";
+import { seedAuthUser } from "./helpers/seed-auth-user.js";
 
 loadEnvLocal();
 
@@ -203,6 +204,55 @@ describe("the step runs, written from either side", () => {
         [R1, R2],
       );
       expect(await mirroredRun(c, R2)).toMatchObject({ status: "done", input_hash: "h" });
+    });
+  });
+
+  it("keeps both spellings through a bulk update, then deletes both without resurrecting either", async () => {
+    await afterExpand(async (c) => {
+      const updated = await c.query(
+        "update spideryarn.revision_step_runs set status = 'error' where revision_id = $1 and step_name in ('tweets', 'thread')",
+        [R1],
+      );
+      expect(updated.rowCount).toBe(2);
+      expect(await mirroredRun(c)).toMatchObject({ status: "error" });
+      const deleted = await c.query("delete from spideryarn.revision_step_runs where revision_id = $1", [R1]);
+      expect(deleted.rowCount).toBe(3);
+      expect(await mirroredRun(c)).toBeUndefined();
+    });
+  });
+
+  it("cascades both spellings when a draft or an article is deleted", async () => {
+    await afterExpand(async (c) => {
+      await c.query(
+        `insert into spideryarn.revision_step_runs (revision_id, step_name, input_hash, implementation_version, status)
+         select $2, step_name, input_hash, implementation_version, status
+           from spideryarn.revision_step_runs where revision_id = $1`,
+        [R1, R2],
+      );
+      await c.query("delete from spideryarn.article_revisions where id = $1", [R2]);
+      expect(await mirroredRun(c, R2)).toBeUndefined();
+      expect(await mirroredRun(c, R1)).toMatchObject({ status: "done" });
+      await c.query("delete from spideryarn.articles where id = $1", [A]);
+      expect(await mirroredRun(c, R1)).toBeUndefined();
+    });
+  });
+
+  it("cascades both spellings when the owning account is deleted", async () => {
+    await afterExpand(async (c) => {
+      const owner = "a4000000-0000-4000-8000-0000007b4ead";
+      const article = "a5000000-0000-4000-8000-0000007b4ead";
+      await seedAuthUser(c, { id: owner, email: "thread-expand-cascade@example.invalid" });
+      await c.query("insert into spideryarn.articles (id, owner_id, slug) values ($1, $2, 'thread-expand-cascade')", [article, owner]);
+      await c.query("insert into spideryarn.article_revisions (id, article_id, status, thread) values ($1, $2, 'draft', $3)", [R3, article, newShape("account")]);
+      await c.query(
+        `insert into spideryarn.revision_step_runs (revision_id, step_name, input_hash, implementation_version, status)
+         values ($1, 'thread', 'h', 'v1', 'done')`,
+        [R3],
+      );
+      expect(await mirroredRun(c, R3)).toMatchObject({ status: "done" });
+      await c.query("delete from auth.users where id = $1", [owner]);
+      expect(await pair(c, R3)).toBeUndefined();
+      expect(await mirroredRun(c, R3)).toBeUndefined();
     });
   });
 });

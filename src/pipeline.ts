@@ -1087,20 +1087,10 @@ export interface PipelineStep<N extends StepName = StepName> {
    * act. `assertProduced` reads `produces` instead, because "did you write it"
    * stays a separate question from "was it worth writing".
    *
-   * **`stamp` above is what replaces this, and one step is still here** —
-   * `thread`.
-   *
-   * The reason used to be that it kept `PROMPT_VERSION` module-private, so a
-   * `stamp` for it would have written the version out a second time in this
-   * file: two copies of one string, free to drift, and the drift showing up as
-   * an artefact that never regenerates. **That reason has gone** — it exports
-   * it now (`tweets/2`), as `glossary` did when it made the move.
-   * What is left is one `stamp` line here and one deletion in the stage.
-   *
-   * Worth doing before the artefacts left the filesystem rather than after:
-   * both of these `isDone` implementations used to read a directory off `ctx`,
-   * and under Postgres there is no directory to read.
-   * docs/plans/260827j-transactional-stage-runner.md § D.
+   * The thread uses `stamp`, like its generated siblings. `blocks` and
+   * `structure` still use this hook to ask questions a provenance stamp cannot
+   * answer: whether the HTML would produce the same blocks, and whether the
+   * tree is a stand-in.
    */
   isDone?(ctx: StepContext, store: ArtifactReads): Promise<boolean>;
   /**
@@ -1338,7 +1328,7 @@ export async function stepIsDone(
  *
  * The three inputs every prompt in this half of the pipeline actually consumes —
  * `articleFingerprint` in src/source-hash.ts says which fields and why. Used by
- * `thread` and `glossary`; `arc`, `ideas` and `sketch` call their own
+ * `glossary`; the thread, `arc`, `ideas` and `sketch` call their own
  * stage's `inputFingerprint`, which is the same function under a name that
  * belongs to the stage.
  *

@@ -310,7 +310,7 @@ async function plan(): Promise<void> {
 
 /* -------------------------------------------------------------- generate ---- */
 
-async function generate(arm: string, only: Set<Generator> | null): Promise<void> {
+export async function generate(arm: string, only: Set<Generator> | null): Promise<void> {
   if (MARK_CASES.length !== 3) throw new Error(`MARK_CASES has ${MARK_CASES.length} cases; write three before a paid run`);
   /* Before the generators are imported and run, not in `write()` after them: a
      file edited during a long call would otherwise be recorded as what was sent. */
@@ -351,12 +351,13 @@ async function generate(arm: string, only: Set<Generator> | null): Promise<void>
   fs.mkdirSync(dir, { recursive: true });
   const fileOf = (g: Generator) => path.join(dir, `${g}.json`);
   const fullSketch = path.join(dir, "sketch.full.json");
-  const wanted = (g: Generator) => (only ? only.has(g) : true) && !fs.existsSync(fileOf(g));
+  // A resumed arm may already have paid for this under its former name.
+  const wanted = (g: Generator) => (only ? only.has(g) : true) && !fs.existsSync(storedResult(fileOf(g)));
 
   function write(g: Generator, items: Item[], extra: Partial<ArmFile> = {}): void {
     if (items.length === 0) throw new Error(`${g}: the generator returned nothing to read`);
     const out = fileOf(g);
-    if (fs.existsSync(out)) throw new Error(`refusing to overwrite ${path.relative(process.cwd(), out)}`);
+    if (fs.existsSync(storedResult(out))) throw new Error(`refusing to overwrite ${path.relative(process.cwd(), out)}`);
     const file: ArmFile = { arm, generator: g, slug: SLUG, sourceSha256: sourceSha256[g], blocksSha256, at: new Date().toISOString(), ...extra, items };
     fs.writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
     console.log(`${arm}: wrote ${path.relative(process.cwd(), out)} (${items.length} items)`);

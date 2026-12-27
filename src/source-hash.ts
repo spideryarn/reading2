@@ -302,9 +302,9 @@ export function fallbackHeadTitle(tree: Tree): string {
  * What an article-reading stage was written from: its **prose, its shape and
  * its head**.
  *
- * **For the stages that send `articleText`** — `arc`, `thread`, `glossary`,
- * `summary`, and `quotes` since it arrived. The two that send `articleWithIds`,
- * `ideas` and `sketch`, use `articleWithIdsFingerprint` below: their head has a
+ * **For the stages that send `articleText`** — see `ARTICLE_RENDERER` in
+ * src/models.ts. Stages that send `articleWithIds`, including the thread,
+ * use `articleWithIdsFingerprint` below: their head has a
  * fourth line and a fallback title, so it is a different question and hashing
  * it with this one let a redirect or a re-slug move the prompt while the hash
  * stood still (GPT Sol, 2026-08-31).

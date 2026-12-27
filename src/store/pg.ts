@@ -3450,7 +3450,7 @@ const rawPgArticleReader: ArticleReader = {
    * catch this, for the same reason it cannot catch carry-forward at all —
    * there is no re-extraction in between.
    *
-   * ## What "current" means per step, and the one half that is still missing
+   * ## What "current" means per step
    *
    * `structure` is checked the way `publishRevision` checks it, so the metadata page
    * and the publication guard cannot disagree: the recorded `input_hash` must
@@ -3460,14 +3460,9 @@ const rawPgArticleReader: ArticleReader = {
    * are checked against the artefact itself rather than against the step row —
    * the artefact is what a reader would actually be served.
    *
-   * **The prompt-version and model half of the comparison is only done for the
-   * glossary**, and that is a known, narrow divergence rather than an oversight:
-   * `src/article-thread.ts` keeps its `PROMPT_VERSION` module
-   * private, so nothing outside it can say what stamp it *would* write.
-   * The fix is its own and a review already named it — the stage exports an
-   * `expectedStamp(blocks)` factory and keeps the constant private. Until then
-   * a model change makes that step re-runnable on disk and still
-   * green here.
+   * Both also compare the prompt version and model. The thread exports its
+   * `PROMPT_VERSION` from src/article-thread.ts; its switch arm below compares
+   * that stamp as well as the article fingerprint.
    *
    * `arc` gained one on 2026-08-29 — `arc.json` records the blocks, the tree and
    * the three metadata fields its prompt carries (src/arc.ts §
