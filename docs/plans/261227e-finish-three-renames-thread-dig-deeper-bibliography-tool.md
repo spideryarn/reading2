@@ -70,7 +70,9 @@ Stays:
   bundle, the article transfer and the admin count, because the rows are a reader's. Its row codec
   shrinks to what the export needs. The schema comment says it is kept only until the Overseer settles
   it, naming this plan.
-- The ledger: `ai_calls` keeps the old job names for ever, so `cost-categories.ts` still files them.
+- The ledger: `ai_calls` keeps the old job names for ever, so `cost-categories.ts` still files them, under a
+  key type that is the current jobs plus the named retired ones (plan review F4).
+- `citation-find.ts`' shared constants and `SPIDERYARN_CITATION_FIND_MODEL`.
 - `src/dig-deeper.ts` (glossary and comments): a different server half, not in the question.
 
 **No migration in this part.** Narrowing the rate-bucket CHECK would be one, so it goes with the table's.
@@ -103,6 +105,10 @@ bar; `RETIRED_STEPS.tweets` for the ledger, queued jobs and a stale tab's job re
 own words do not change, and neither does the JSON schema the model answers in, **unless** it already
 says `tweets`, in which case the key is mapped on the way in and the prompt bytes stay.
 
+**In the browser's own store** (plan review F3): a saved shelf holding `has.tweets` is read as `has.thread`
+where saved shelves are read. An article's saved offline copy of its thread, keyed on the old address, is
+lost until it is next opened online, as in 261009w.
+
 **Accepted:** a tab open across the deploy gets a 404 in the Thread view until it reloads. Greg was told
 that in the question.
 
@@ -117,8 +123,12 @@ As [261009w](261009w-peer-review-becomes-sources-all-the-way-down.md) § The dat
 2. `revision_step_runs`: CHECK admits both words, rows copied under `thread`, and the mirror trigger
    (as 261009w's, one pair) keeps the two spellings of a run equal, so neither version starts a
    duplicate paid run.
-3. `stale_notice_dismissals`: CHECK admits both. No rows to rewrite.
-4. `jobs` rows are not rewritten: read through `RETIRED_STEPS`.
+3. `stale_notice_dismissals`: CHECK admits both, and `RETIRED_STALE_NOTICE_MODES` gains `tweets: "thread"`:
+   the old code can still write a dismissal in the window, and it must be honoured (plan review F2). The
+   contract rewrites any such row before narrowing.
+4. `jobs` rows are not rewritten: read through `RETIRED_STEPS`. **`workKeyFor` goes on hashing the step as
+   `tweets`**, or an active job queued by the old code and the same request to the new code get different
+   keys and a forced thread is bought twice (plan review F1).
 5. A postcondition that raises if any pair differs or any run lacks its twin.
 
 `legacyTweets` stays declared in `schema.ts`, listed in `LEGACY_REVISION_COLUMNS`, policy `mirror`.
@@ -135,6 +145,8 @@ and the new build.
 - A migration test that puts the private database back to before the expand, seeds old-shape rows, runs
   the migration's own SQL, then writes as old code and as new code and reads both ways.
 - The existing suites, renamed. The old addresses' tests stay as they are and must stay green.
+- A stored old work key equals the new request's, forced included; a dismissal written as `tweets` is
+  honoured; a shelf saved in the browser before the rename still opens.
 - `RETIRED_STEPS`: a queued `tweets` job runs as `thread`.
 
 ## The follow-ups from 261027g
@@ -161,3 +173,11 @@ and Structure's list, owner and visitor.
 - **The Thread contract**, after this has been deployed.
 
 ## Log
+
+- **Plan review, GPT Sol** ([answer](261227e-plan-review-sol.md)): *do not build until F1 and F2 are
+  addressed*. F1, F2 and F4 taken, F3 taken for the shelf and declined for the offline copy. It would keep
+  the inner key `tweets` as an alias, as a non-blocking preference. Kept as `posts`: the translation is one
+  expression in a trigger the contract deletes, and the alternative leaves `thread.tweets` in the code for good.
+- **Part 3 built and reviewed** ([answer](261227e-part-3-code-review-sol.md)): *land after fixes*. The alias
+  was read only at the routes; `scripts/live-spike.ts` calls the dispatcher directly, so `runTool` and
+  `describeCall` read it too. Its postmortem was dropped: nothing had shipped.
