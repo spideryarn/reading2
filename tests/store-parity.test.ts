@@ -469,7 +469,7 @@ describe("the Postgres store, over the whole corpus", () => {
          — and, because the read runs its projection first, that the
          `relations` column is really there to select. */
       ["relations", (r: typeof pgArticleReader) => r.loadRelations(slug)],
-      /* And Debate's claims list (plan 261008i): the 404, and the column. */
+      /* And the claims list (plan 261008i): the 404, and the column. */
       ["sources-claims", (r: typeof pgArticleReader) => r.loadSourcesClaims(slug)],
     ] as const) {
       it(`answers about ${name}, present or absent`, async () => {

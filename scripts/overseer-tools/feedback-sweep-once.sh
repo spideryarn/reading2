@@ -1,14 +1,12 @@
 #!/bin/bash
-# ONE feedback sweep: a run-claude job under the box's default Claude login (its Sentry MCP is
-# signed in; the mindstone pool account has no Sentry server), not a gjd-remote session. Since
-# 21:05Z 2026-09-10. The prompt is prompt-feedback-sweep.md beside this script; the debrief goes
-# to OVERSEER_SCRATCH.
+# ONE feedback sweep, every six hours from feedback-sweep.timer. A script looks first
+# (scripts/overseer-feedback-gate.ts) and Claude starts only if it found something, told what
+# (docs/plans/261227a). The prompt is prompt-feedback-sweep.md beside this script; the debrief goes
+# to OVERSEER_SCRATCH. A run-claude job under the box's default login, not a gjd-remote session.
 #
-# Run every six hours by feedback-sweep.timer (plan 261010d) once Greg has approved it as a
-# permanent unit, and until then by feedback-sweep-loop.sh in tmux. One body for both, so the two
-# cannot drift. Exits with run-claude's status, or 3 if that was 0 and no feedback list was read
-# during the sweep: a model that stops at a failed command still ends well. Either marks the unit
-# failed and box-health tells the Overseer.
+# Exits 0 when there was nothing to do; else run-claude's status, or 3 if that was 0 and no feedback
+# list was read during the sweep: a model that stops at a failed command still ends well. 4 when the
+# gate could not tell. Anything but 0 marks the unit failed and box-health tells the Overseer.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 S=${OVERSEER_SCRATCH:?set OVERSEER_SCRATCH to the Overseer working directory; see scripts/overseer-tools/README.md}
@@ -25,9 +23,20 @@ receipts=$(mktemp -d "$S/fbsweep-$stamp-XXXXXX") || exit 1
 run=$(basename "$receipts")
 trap 'rm -rf "$receipts"' EXIT
 export OVERSEER_FEEDBACK_RECEIPT=$receipts/listed
-echo "$(date -u +%FT%TZ) starting $run (run-claude, ambient login, --mcp)" | tee -a "$LOG"
-./node_modules/.bin/tsx scripts/run-claude.ts --model opus --effort high --access write --mcp --tools Read,Grep,Glob,Bash,Edit,Write,TodoWrite,mcp__sentry__search_issues,mcp__sentry__get_sentry_resource,mcp__sentry__search_events,mcp__sentry__update_issue --allow mcp__sentry__search_issues --allow mcp__sentry__get_sentry_resource --allow mcp__sentry__search_events --allow mcp__sentry__update_issue \
-  --timeout-minutes 150 --prompt-file "$PROMPT" \
+./node_modules/.bin/tsx scripts/overseer-feedback-gate.ts > "$receipts/found" 2>> "$LOG"
+gate=$?
+cat "$receipts/found" >> "$LOG"
+if [ "$gate" -eq 10 ]; then
+  echo "$(date -u +%FT%TZ) $run nothing to do; no Claude started" | tee -a "$LOG"
+  exit 0
+elif [ "$gate" -ne 0 ]; then
+  echo "$(date -u +%FT%TZ) $run FAILED: the gate could not tell whether there is work (exit $gate); no Claude started" | tee -a "$LOG"
+  exit 4
+fi
+{ cat "$PROMPT" && printf '\n## What the script that started you found\n\n' && cat "$receipts/found"; } > "$receipts/prompt.md" || exit 1
+echo "$(date -u +%FT%TZ) starting $run (run-claude, ambient login)" | tee -a "$LOG"
+./node_modules/.bin/tsx scripts/run-claude.ts --model opus --effort high --access write --tools Read,Grep,Glob,Bash,Edit,Write,TodoWrite \
+  --timeout-minutes 150 --prompt-file "$receipts/prompt.md" \
   --output "$S/$run.md" --activity-log "$S/$run.activity.jsonl" >> "$LOG" 2>&1
 rc=$?
 receipt_problem() {

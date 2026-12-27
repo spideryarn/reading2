@@ -10,8 +10,8 @@ and the other four as tools inside the first
 
 - **Where it sits**: what came after the piece, what it leans on, and the literature search (the
   owner's default, since 2026-10-25). Its four tools:
-  - **Reception**: what others have written about the piece (one of Debate's two).
-  - **Claims**: the claims it rests on, for the reader to check against the web (Debate's other).
+  - **Reception**: what others have written about the piece (one of the former Debate mode's two).
+  - **Claims**: the claims it rests on, for the reader to check against the web (the former Debate mode's other).
   - **Not cited**: papers close to it that its bibliography does not list (the owner's, since
     2026-10-11).
   - **Investigate**: questions for Chat about all of that (the owner's, since 2026-10-20).

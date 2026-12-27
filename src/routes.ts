@@ -251,6 +251,7 @@ import { type FeedbackQuestions, readFeedbackQuestions } from "./feedback-questi
 import { isFeedbackQuestionId, questionState } from "./feedback-question-values.js";
 import { CHAT_TIMEOUT_MS, converse } from "./converse.js";
 import { runTool, type ToolOutcome, type ToolRun } from "./chat-tools.js";
+import { currentToolName } from "./retired-tools.js";
 import { explainStream } from "./explain.js";
 import { type DigFindings, admitDig, searchFirst } from "./dig-deeper.js";
 import { markAnswerStream } from "./quiz-mark.js";
@@ -752,7 +753,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
  * answered — the handler's cue to stop.
  *
  * For every artefact read — quiz, crossrefs and bibliography first, simple,
- * ideas, faq, timeline, debate, glossary and quotes in plan 261006h, and
+ * ideas, faq, timeline, reception, glossary and quotes in plan 261006h, and
  * tweets, relations, skim, sketch, illustrated and arc in plan 261007n: "not
  * made yet" is their ordinary answer, and as a 404 it was a red line in the
  * console for each one an ordinary page load asked for.
@@ -4922,10 +4923,11 @@ function parseSpokenTools(x: unknown): { tools: ToolRun[] } | undefined {
   if (!Array.isArray(x)) throw httpError(400, "tools must be a list");
   if (x.length > MAX_SPOKEN_ITEMS) throw httpError(400, "too many tool runs in one exchange");
   const tools = x.map((raw) => {
-    const { name, label, detail } = (raw ?? {}) as Record<string, unknown>;
-    if (typeof name !== "string" || typeof label !== "string") {
+    const { name: sent, label, detail } = (raw ?? {}) as Record<string, unknown>;
+    if (typeof sent !== "string" || typeof label !== "string") {
       throw httpError(400, "each tool run needs a name and a label");
     }
+    const name = currentToolName(sent);
     /* **A receipt for something that could have happened.** The name is stored
        and shown to the reader as a thing the companion did, and without this a
        browser could file `delete_database` against its own transcript — a claim
@@ -5412,8 +5414,10 @@ async function liveClose(sessionId: string, body: unknown): Promise<{ ok: true }
  * docs/project/chat-tools.md § The reader's notes.
  */
 async function liveTool(slug: string, body: unknown): Promise<ToolOutcome> {
-  const { name, args, kind } = (body ?? {}) as Record<string, unknown>;
-  if (typeof name !== "string" || !LIVE_SERVER_TOOLS.has(name)) {
+  const { name: sent, args, kind } = (body ?? {}) as Record<string, unknown>;
+  /* A session open across a rename still asks by the old name. */
+  const name = typeof sent === "string" ? currentToolName(sent) : null;
+  if (name === null || !LIVE_SERVER_TOOLS.has(name)) {
     throw httpError(400, "That is not a tool a live session may run");
   }
   /* **The session's kind, so `runTool`'s own spoken gate applies**: a guide's
@@ -13466,7 +13470,7 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
   },
 
   /* Every work the piece cites — docs/plans/260911g-citations-mode.md. GET
-     only, and no DELETE, for the reason `ideas`, `timeline` and `debate` have
+     only, and no DELETE, for the reason `ideas`, `timeline` and `reception` have
      none: the step replaces, so finding them again is
      POST /api/jobs { slug, steps: ["bibliography"] }. This route never spends.
      The matching is `bibliographyForRoute` above.

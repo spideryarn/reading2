@@ -1,5 +1,5 @@
 /**
- * **The `debate` step's registration, asked as effects rather than as lists** —
+ * **The `reception` step's registration, asked as effects rather than as lists** —
  * the shape `tests/quiz-step-registration.test.ts` established, applied to the
  * one stage that is not on the Messages wire.
  *
@@ -17,7 +17,7 @@
  *    than it is for the quiz;
  * 2. **a `STAMP_SOURCE` row that says the wrong thing**, which makes `stampFor`
  *    answer `null` for the same result one door along. A *missing* row is a
- *    typecheck error; `debate: null` still compiles;
+ *    typecheck error; `reception: null` still compiles;
  * 3. **the model in the stamp.** This is the one stamped stage whose model can
  *    be overridden by the environment (`SPIDERYARN_RECEPTION_MODEL`), so the stamp
  *    has to resolve `modelFor("reception")` rather than compare against
@@ -89,7 +89,7 @@ function ctxFor(): StepContext {
  * **The row has to survive validation**, and that is deliberate rather than
  * incidental: an artefact with two empty groups is a perfectly good one here —
  * it is the commonest real outcome — so a stub whose quotations stopped matching
- * would write an empty debate carrying a perfectly good `sourceHash`, and every
+ * would write an empty Reception carrying a perfectly good `sourceHash`, and every
  * assertion below would go on passing while testing nothing.
  * docs/reusable/silent-success.md.
  */
@@ -153,7 +153,7 @@ async function runAndWrite(): Promise<Reception> {
   expect(answers).toEqual([]);
   const reception = result.parts?.reception as Reception;
   const stamp = await STEPS.reception.stamp?.(ctx, store);
-  if (!stamp) throw new Error("the debate step's stamp answered null for a readable article");
+  if (!stamp) throw new Error("the reception step's stamp answered null for a readable article");
   await store.write(SLUG, "reception", { reception }, stamp);
   return reception;
 }
@@ -175,8 +175,8 @@ beforeEach(async () => {
 
 /* -------------------------------------------------------------- the stamp -- */
 
-describe("what the store records when the debate step has run", () => {
-  it("names the debate artefact in STAMP_SOURCE, and does not say null", () => {
+describe("what the store records when the reception step has run", () => {
+  it("names the reception artefact in STAMP_SOURCE, and does not say null", () => {
     expect(STAMP_SOURCE.reception).toBe("reception");
   });
 
@@ -191,7 +191,7 @@ describe("what the store records when the debate step has run", () => {
     expect(BASELINE).not.toHaveProperty("reception");
   });
 
-  it("stamps a debate it can read back, and the stamp is the one the step expects", async () => {
+  it("stamps a Reception it can read back, and the stamp is the one the step expects", async () => {
     await runAndWrite();
 
     const recorded = await store.stampFor(SLUG, "reception");
@@ -286,7 +286,7 @@ describe("running the step again", () => {
 
     calls = 0;
     const done = await stepIsDone(STEPS.reception, ctxFor(), store);
-    expect(done, "a debate written a moment ago is not current").toBe(true);
+    expect(done, "a Reception written a moment ago is not current").toBe(true);
     /* **Zero model spend, measured where a charge can happen.** The failure this
        guards is not a crash: it is up to $0.27 spent again on every job for
        ever, writing a perfectly good artefact each time. */
@@ -296,7 +296,7 @@ describe("running the step again", () => {
   it("does not skip when the article moves underneath it", async () => {
     /* **The negative control.** Without it the assertion above would pass on a
        `stepIsDone` that answered `true` unconditionally — the same feature
-       broken the other way, and much worse: a debate about an article nobody is
+       broken the other way, and much worse: a Reception about an article nobody is
        reading any more, served for ever with a green tick over it. */
     await runAndWrite();
 

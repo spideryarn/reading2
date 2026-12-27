@@ -377,7 +377,7 @@ describe("what a visitor is told, mode by mode", () => {
       ["chat", "referee", "learn", "explanations"].sort(),
     );
     /* And one at a time, so a mode reading the wrong flag shows up. Bibliography'
-       and Debate's flags both open Sources since 2026-10-09. */
+       and Reception's flags both open Sources since 2026-10-09. */
     const MODE_OF = { bibliography: "sources", reception: "sources" } as const;
     for (const built of ["glossary", "ideas", "quotes", "timeline", "skim", "faq", "bibliography", "reception"] as const) {
       const mode: Mode = built === "bibliography" || built === "reception" ? MODE_OF[built] : built;
@@ -401,7 +401,7 @@ describe("what a visitor is told, mode by mode", () => {
       reception,
     });
     expect(visitorGap("sources", withFlags(true, false)), "citations only").toBeNull();
-    /* `debate` is set by the search or by Claims' list alone (public-artefacts.ts § artefactsIn). */
+    /* `reception` is set by the search or by Claims' list alone (public-artefacts.ts § artefactsIn). */
     expect(visitorGap("sources", withFlags(false, true)), "reception or claims only").toBeNull();
     expect(visitorGap("sources", withFlags(true, true)), "mixed").toBeNull();
     expect(visitorGap("sources", withFlags(false, false))).toEqual({
@@ -417,7 +417,7 @@ describe("what a visitor is told, mode by mode", () => {
       const gap = visitorGap(mode, EVERYTHING_BUILT);
       if (
         mode === "plain" ||
-        /* Same tree, in columns or (Outline's) nested list, and it reaches no
+        /* Same tree, in columns or a nested list, and it reaches no
            artefact that could be missing — so a visitor is short of nothing
            and there is no gap to report.
            docs/plans/260910g-structure-mode-subsumes-outline.md. */

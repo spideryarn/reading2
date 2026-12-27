@@ -14,7 +14,7 @@
  * ## What Stage A is for
  *
  * Two live debate runs cost $0.6252 and **bought no replayable evidence**: only
- * *kept* rows reach `debate.json`, so every refused row and every page extract
+ * *kept* rows reach `reception.json`, so every refused row and every page extract
  * the model was actually reading was gone the moment the step ended. This runner
  * exists so the next dollar buys a record.
  *

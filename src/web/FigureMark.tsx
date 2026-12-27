@@ -7,7 +7,7 @@
  * docs/plans/261011b-skim-figures-walk-and-structure-figure-marks.md § Half 2.
  *
  * One component for both of Structure's faces, drawn through each face's one
- * shared row body (StructurePanel.tsx § `Row`, OutlinePanel.tsx § `RowBody`),
+ * shared row body (StructurePanel.tsx § `Row`, StructureListPanel.tsx § `RowBody`),
  * so the hidden measuring copies carry exactly the mark the drawn rows do.
  *
  * **Counted by row index, never by id** (block-ids.md § range checks): the

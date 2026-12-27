@@ -1,5 +1,5 @@
 /**
- * `article_citations` — chat reading the stored citations list.
+ * `article_bibliography` — chat reading the stored citations list.
  *
  * docs/plans/260913b-chat-and-comment-questions-reach-for-the-web-and-the-citations-list.md
  * § Stage 2, and the GPT Sol review beside it (F5, F6, F7, F9).
@@ -550,10 +550,10 @@ describe("bibliographyOutcome — what goes back to the model", () => {
   });
 });
 
-describe("runTool(\"article_citations\") — the load, and its four answers", () => {
+describe("runTool(\"article_bibliography\") — the load, and its four answers", () => {
   it("reads the list for the article the reader has open", async () => {
     store.loadBibliography = async () => found(list(THREE));
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(store.calls).toEqual(["piece"]);
     expect(out.detail).toBe("3 works");
     expect(out.content).toContain("<<<UNTRUSTED ARTICLE CITATIONS");
@@ -562,17 +562,31 @@ describe("runTool(\"article_citations\") — the load, and its four answers", ()
 
   it("passes the query through", async () => {
     store.loadBibliography = async () => found(list(THREE));
-    const out = await runTool("article_citations", { query: "Seth" }, ctx);
+    const out = await runTool("article_bibliography", { query: "Seth" }, ctx);
     expect(out.detail).toBe("1 work");
     expect(out.content).toContain("Being You");
     expect(out.content).not.toContain("Minds, Brains");
   });
 
+  /* The shared dispatcher also has direct callers (scripts/live-spike.ts),
+     so the HTTP route's alias alone does not fulfil plan 261227e Part 3. */
+  it.each([{}, { kind: "guide" as const, spoken: true as const }])(
+    "reads the retired tool name with the same query and result (%j)",
+    async (conversation) => {
+      store.loadBibliography = async () => found(list(THREE));
+      const current = await runTool("article_bibliography", { query: "Seth" }, { ...ctx, ...conversation });
+      store.calls = [];
+      const retired = await runTool("article_citations", { query: "Seth" }, { ...ctx, ...conversation });
+      expect(retired).toEqual(current);
+      expect(store.calls).toEqual(["piece"]);
+    },
+  );
+
   it("the missing-list 404 says no list was made, and does not pretend to have read one", async () => {
     store.loadBibliography = async () => {
       throw new BibliographyListNotFound();
     };
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(out.content).toContain("citations list has been made for this article");
     expect(out.content).toContain("complete answer, not an error");
     expect(out.content).toMatch(/do not pretend to have read one/);
@@ -583,7 +597,7 @@ describe("runTool(\"article_citations\") — the load, and its four answers", ()
     store.loadBibliography = async () => {
       throw Object.assign(new Error("article disappeared"), { status: 404 });
     };
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(out.content).toMatch(/could not be read/);
     expect(out.content).toMatch(/does not mean there is none/);
     expect(out.content).not.toContain("has been made for this article");
@@ -594,7 +608,7 @@ describe("runTool(\"article_citations\") — the load, and its four answers", ()
     store.loadBibliography = async () => {
       throw Object.assign(new Error("connection terminated"), { code: "57P01" });
     };
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(out.content).toMatch(/could not be read/);
     expect(out.content).toMatch(/does not mean there is none/);
     expect(out.content).not.toContain("has been made for this article");
@@ -606,20 +620,20 @@ describe("runTool(\"article_citations\") — the load, and its four answers", ()
     store.loadBibliography = async () => {
       throw Object.assign(new Error("boom"), { status: 500 });
     };
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(out.detail).toBe("could not read it");
   });
 
   it("a stale list comes back as a non-error outcome with no rows", async () => {
     store.loadBibliography = async () => found(list(THREE), { stale: true });
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(out.detail).toBe("out of date");
     expect(out.content).not.toContain("Minds, Brains");
   });
 
   it("an outdated list says so and still lists", async () => {
     store.loadBibliography = async () => found(list(THREE), { outdated: true });
-    const out = await runTool("article_citations", {}, ctx);
+    const out = await runTool("article_bibliography", {}, ctx);
     expect(out.content).toMatch(/older version of the Bibliography step/);
     expect(out.content).toContain("Minds, Brains");
   });
@@ -627,14 +641,15 @@ describe("runTool(\"article_citations\") — the load, and its four answers", ()
 
 describe("the definition", () => {
   it("is one of the tools, with an optional query", () => {
-    expect(TOOL_NAMES.has("article_citations")).toBe(true);
-    const def = CHAT_TOOLS.find((t) => t.function.name === "article_citations");
+    expect(TOOL_NAMES.has("article_bibliography")).toBe(true);
+    expect(TOOL_NAMES.has("article_citations")).toBe(false);
+    const def = CHAT_TOOLS.find((t) => t.function.name === "article_bibliography");
     expect(def?.function.parameters.properties).toHaveProperty("query");
     expect(def?.function.parameters.required ?? []).not.toContain("query");
   });
 
   it("does not oversell itself, and says a link is not a reason to fetch", () => {
-    const text = CHAT_TOOLS.find((t) => t.function.name === "article_citations")?.function
+    const text = CHAT_TOOLS.find((t) => t.function.name === "article_bibliography")?.function
       .description ?? "";
     expect(text).toMatch(/Do NOT use it for a question the article itself answers/);
     expect(text).toMatch(/not a reason to fetch it/);
@@ -642,6 +657,13 @@ describe("the definition", () => {
   });
 
   it("names the call before it runs", () => {
+    expect(describeCall("article_bibliography", {})).toBe("read this article's citations");
+    expect(describeCall("article_bibliography", { query: "Searle" })).toBe(
+      "looked through the citations for “Searle”",
+    );
+  });
+
+  it("names a retired call before it runs, without exposing the old identifier", () => {
     expect(describeCall("article_citations", {})).toBe("read this article's citations");
     expect(describeCall("article_citations", { query: "Searle" })).toBe(
       "looked through the citations for “Searle”",

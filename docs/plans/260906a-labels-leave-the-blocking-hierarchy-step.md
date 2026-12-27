@@ -115,7 +115,7 @@ ideas, notes or diagrams. Surveyed 2026-09-06, it reaches a reader through exact
 | surface | on by default? | how many at once | what happens with no label |
 |---|---|---|---|
 | spine hover card ([`Spine.tsx`](../../src/web/Spine.tsx):912) | **yes**, but hover-only | ≤ 5 (`MAX_CHILDREN`) | falls to `title`, then `""`; empty rows are filtered out, so the row **disappears** |
-| outline mode rung 5 ([`outline.ts`](../../src/web/outline.ts):118) | opt-in mode, current section only | ≤ 8 (`PARAGRAPH_CAP`) | `rowText` returns `null`, **row not drawn** |
+| outline mode rung 5 ([`outline.ts`](../../src/web/structure-list.ts):118) | opt-in mode, current section only | ≤ 8 (`PARAGRAPH_CAP`) | `rowText` returns `null`, **row not drawn** |
 | `Paragraphs` column ([`TableView.tsx`](../../src/web/TableView.tsx):985) | opt-in, never auto-fit | whole article in the DOM | `{navLabel ?? title}` → **a visible blank cell** |
 | outline mode's leaf column | ~~it *is* the view~~ **unreachable** | — | — |
 
@@ -125,7 +125,7 @@ eight articles in `data/`, 853 of 888 depth-3 nodes carry a label (~96%).
 **The fourth row of that table was wrong and is struck through above.** The table's own outline mode
 — `showText` false, the leaf column as the whole view — cannot be reached: nothing sets that flag any
 more, and `?text=0` is rewritten at boot to `?mode=outline`, which is the *band*
-([`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx)) and a different feature.
+([`OutlinePanel.tsx`](../../src/web/StructureListPanel.tsx)) and a different feature.
 [browser-testing.md](../project/browser-testing.md) already said so; this survey did not check it, and
 stage 1 built a whole arm of the client against a state no reader can be in before a browser found
 out. So the `Paragraphs` column reaches a reader by exactly two routes — the pill, and a `?cols=`

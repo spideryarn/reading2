@@ -5,7 +5,7 @@
  * run-claude that lists or does not.
  */
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -15,16 +15,19 @@ const WRAPPER = path.resolve(import.meta.dirname, "..", "scripts/overseer-tools/
 const dir = mkdtempSync(path.join(tmpdir(), "feedback-sweep-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-function sweep(name: string, runClaude: string) {
+/** `gate` stands in for overseer-feedback-gate.ts: by default it finds one thing. */
+const WORK = `echo 'report spya-aaaaaa: no note'; exit 0`;
+
+function sweep(name: string, runClaude: string, gate = WORK) {
   const home = path.join(dir, name);
   const scratch = path.join(home, "scratch");
   const bin = path.join(home, "code/spideryarn2/node_modules/.bin");
   mkdirSync(bin, { recursive: true });
   mkdirSync(scratch);
-  writeFileSync(path.join(bin, "tsx"), `#!/bin/sh\n${runClaude}\n`);
+  writeFileSync(path.join(bin, "tsx"), `#!/bin/sh\ncase "$1" in\n*overseer-feedback-gate.ts) ${gate};;\n*run-claude.ts) touch '${home}/claude-ran'\n${runClaude};;\n*) exit 99;;\nesac\n`);
   chmodSync(path.join(bin, "tsx"), 0o755);
   const ran = spawnSync("/bin/bash", [WRAPPER], { encoding: "utf8", env: { PATH: process.env["PATH"], HOME: home, OVERSEER_SCRATCH: scratch } });
-  return { status: ran.status, log: readFileSync(path.join(home, "code/spideryarn2/logs/feedback-sweep-loop.log"), "utf8") };
+  return { status: ran.status, scratch, claudeRan: existsSync(path.join(home, "claude-ran")), log: readFileSync(path.join(home, "code/spideryarn2/logs/feedback-sweep-loop.log"), "utf8") };
 }
 
 const LISTS = `printf 'unswept: 0 reports, 0 addenda (since 2026-12-01)\\ncomplete\\n' > "$OVERSEER_FEEDBACK_RECEIPT"`;
@@ -71,4 +74,28 @@ it("gives each sweep a receipt, a debrief and a log of its own, two in one minut
 
 it("keeps run-claude's own failure", () => {
   expect(sweep("failed", `${LISTS}; exit 7`).status).toBe(7);
+});
+
+it("starts no Claude when the gate finds nothing, and says so in the log", () => {
+  const ran = sweep("quiet", LISTS, "exit 10");
+  expect(ran).toMatchObject({ status: 0, claudeRan: false });
+  expect(ran.log).toContain("nothing to do");
+});
+
+it.each([1, 2, 126, 127, 137])("fails, and starts no Claude, when the gate exits %i: it could not tell", (code) => {
+  const ran = sweep(`gate-${code}`, LISTS, `echo 'no database' >&2; exit ${code}`);
+  expect(ran.claudeRan).toBe(false);
+  expect(ran.status).not.toBe(0);
+  expect(ran.log).toMatch(/FAILED: .*could not tell/);
+  expect(ran.log).toContain("no database");
+});
+
+it("gives Claude the prompt and what the gate found, and loads no connected tools", () => {
+  const seen = path.join(dir, "prompt-seen");
+  const ran = sweep("prompted", `echo "$@" > '${seen}'; ${LISTS}; while [ "$1" != --prompt-file ]; do shift; done; cat "$2" >> '${seen}'`);
+  expect(ran).toMatchObject({ status: 0, claudeRan: true });
+  const given = readFileSync(seen, "utf8");
+  expect(given).toContain("You are the feedback sweep");
+  expect(given).toContain("report spya-aaaaaa: no note");
+  expect(given.split("\n")[0]).not.toMatch(/--mcp|sentry/i);
 });

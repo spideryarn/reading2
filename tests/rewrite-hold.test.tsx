@@ -721,7 +721,7 @@ const ROWS: Row[] = [
     readAgain: "Try again",
   },
   {
-    name: "Debate",
+    name: "Reception",
     hook: "useReception.ts",
     step: "reception",
     path: "/api/reception/",
@@ -814,7 +814,7 @@ const ROWS: Row[] = [
      `?sources=claims` (`?debate=claims` until 2026-10-09), whose stale
      banner's *List again* is the forced verb. */
   {
-    name: "Debate's claims list",
+    name: "the claims list",
     hook: "useSourcesClaims.ts",
     step: "sources-claims",
     path: "/api/sources-claims/",

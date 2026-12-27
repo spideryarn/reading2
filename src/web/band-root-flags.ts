@@ -1,10 +1,10 @@
 /**
  * **What a drawn mode band says on `<html>`**: `band-covers` while a
  * `.mode-band` stands inside a `.reader.band-covers`, and `band-fitted` while
- * the band is Outline's or Structure's (root-flags.ts).
+ * the band is one of Structure's two faces (root-flags.ts).
  *
  * They were `:root:has(:where(.reader.band-covers) .mode-band)` and
- * `:root:has(:where(.reader) .mode-band:is(.outln, .struct))` in shell.css and
+ * `:root:has(:where(.reader) .mode-band:is(.strl, .struct))` in shell.css and
  * narrow-window.css until 2026-10-29 (plan 261029k § 1.2). Said by the
  * elements' own renderers — `ModeSurface` and `FeatureBoundary`'s hand-written
  * fallback, the only two places a band is drawn in the reader — so the flag is
@@ -22,12 +22,12 @@ import { useRootFlag } from "./root-flags.js";
 /** `true` where `Reader` writes `band-covers` on `.reader`; `false` inside a reader without it; `null` outside one. */
 export const BandCoversContext = createContext<boolean | null>(null);
 
-/** `feature` is the band's hook classes as `ModeSurface` takes them: `"struct"`, `"outln outln-expanded"`. */
+/** `feature` is the band's hook classes as `ModeSurface` takes them: `"struct"`, `"strl strl-expanded"`. */
 export function useBandRootFlags(feature: string | undefined): void {
   const covers = useContext(BandCoversContext);
   const classes = feature?.split(/\s+/) ?? [];
   useRootFlag("band-covers", covers === true);
-  useRootFlag("band-fitted", covers !== null && (classes.includes("outln") || classes.includes("struct")));
+  useRootFlag("band-fitted", covers !== null && (classes.includes("strl") || classes.includes("struct")));
 }
 
 /** The same, for a band drawn without `ModeSurface` (`FeatureBoundary`'s fallback). Renders nothing. */

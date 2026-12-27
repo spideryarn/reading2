@@ -276,7 +276,7 @@ const SKETCH_SOURCE_HASH = sketchFingerprint(BLOCKS, TREE, META);
    because the day the two stop agreeing is the day a shared constant would hide
    it. */
 const QUIZ_SOURCE_HASH = quizFingerprint(BLOCKS, TREE, META);
-/* `debate` uses the same `articleWithIdsFingerprint` again — pass B sends
+/* `reception` uses the same `articleWithIdsFingerprint` again — pass B sends
    `articleWithIds` — so this is the same number a fourth time, and computed
    through its own module for the same reason. */
 const RECEPTION_SOURCE_HASH = receptionFingerprint(BLOCKS, TREE, META);
@@ -290,7 +290,7 @@ const FAQ_SOURCE_HASH = faqFingerprint(BLOCKS, TREE, META);
 const RELATIONS_SOURCE_HASH = relationsFingerprint(BLOCKS, TREE, META);
 /* `explanations` fingerprints its exact dynamic request (plan 261028c). */
 const EXPLANATIONS_SOURCE_HASH = explanationsFingerprint(BLOCKS, TREE, META);
-/* `debate-claims` fingerprints the exact rendered body and cited head. */
+/* `sources-claims` fingerprints the exact rendered body and cited head. */
 const SOURCES_CLAIMS_SOURCE_HASH = sourcesClaimsFingerprint(BLOCKS, TREE, META);
 /* `crossrefs` fingerprints the exact article and skeleton strings it sends. */
 const CROSSREFS_SOURCE_HASH = crossrefsFingerprint(BLOCKS, TREE, META);

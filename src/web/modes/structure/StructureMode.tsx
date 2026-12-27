@@ -9,7 +9,7 @@
  *
  * **Two faces since 2026-09-10.** Where the band has room, Structure's own two
  * linked columns (`StructurePanel`); where it does not, the nested list that was
- * Outline mode (`OutlinePanel`), which stopped being a mode of its own the same
+ * Outline mode (`StructureListPanel`), which stopped being a mode of its own the same
  * day. Greg, 2026-09-08:
  *
  * > if the page is wide, show the current Structure 2-column mode. If it's
@@ -34,7 +34,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { figuresOf } from "../../../figures.js";
 import type { Article, BlockId, NodeId, TreeNode } from "../../../types.js";
 import { paragraphLabelsReady } from "../../nav-labels.js";
-import { OutlinePanel } from "../../OutlinePanel.js";
+import { StructureListPanel } from "../../StructureListPanel.js";
 import { STRUCTURE_VIEWS, type StructureView, structureParam } from "../../params.js";
 import { useRenderCount } from "../../perf.js";
 import { StructureNotice } from "../../StructureNotice.js";
@@ -71,7 +71,7 @@ import type { Section } from "../../position.js";
  * review, finding 1. It is also what keeps the columns off a phone.
  *
  * It is answered from the **border box**, whichever face is on screen. The two
- * faces pad the band differently (Structure 12px + 12px, Outline 12px + 8px), so
+ * faces pad the band differently (columns 12px + 12px, list 12px + 8px), so
  * reading the mounted face's content box would give one band two answers
  * depending on which face measured it, and flip between them for ever. The
  * border box is set by the layout — it is `--mode-w`, exactly the number
@@ -326,7 +326,7 @@ export function StructureBand({
    * layout would call the widest band on a phone the narrowest. Asking the
    * element is the only question with a true answer; it is the reason
    * Structure's columns were switched by a container query before this, and
-   * the reason `OutlinePanel` measures whether it covers.
+   * the reason `StructureListPanel` measures whether it covers.
    *
    * `offsetWidth` rather than `getBoundingClientRect`, so a transform on the
    * band (a slide-in) cannot report a width the layout does not have. A width of
@@ -380,7 +380,7 @@ export function StructureBand({
   const [view, setView] = useQueryState("structure", structureParam);
   /* **The stand-in line rides in the head row**, under the chips, so one place
      puts it in every view. Both faces measure their room from
-     where their rows actually start (OutlinePanel.tsx § `measure`,
+     where their rows actually start (StructureListPanel.tsx § `measure`,
      StructurePanel.tsx § `roomBelow`), so the columns, which never scroll,
      give up rows to it rather than overflowing.
 
@@ -415,7 +415,7 @@ export function StructureBand({
   }
   if (view === "expanded" || face === "list") {
     return (
-      <OutlinePanel
+      <StructureListPanel
         surfaceRef={setBand}
         root={root}
         figures={figures}

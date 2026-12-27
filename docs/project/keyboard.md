@@ -361,11 +361,11 @@ strict "previous section" is one line in `useArrowNav`.
 to step its rows and jump to each — a part or a section a press, so "focus on Structure" stepped
 differently from "focus on the text". It now leaves all four arrows to `useArrowNav` and only lets go
 of a row held by Home or End, so the mark follows the reader again; Home, End, Enter and Space are
-still the tree's (`OutlinePanel.tsx` § `onKeyDown`). **The spine keeps its part stride**: an aim the
+still the tree's (`StructureListPanel.tsx` § `onKeyDown`). **The spine keeps its part stride**: an aim the
 reader takes on purpose, which this report did not mention.
 
 `tests/keynav-horizontal.test.ts` § "with an across depth (Structure)" and
-`tests/outline-panel.test.tsx` § "leaves ↑ / ↓ to the article" pin it. The plan is
+`tests/structure-list-panel.test.tsx` § "leaves ↑ / ↓ to the article" pin it. The plan is
 [261001q](../plans/261001q-structure-fisheye-expanded-and-arrow-keys.md).
 
 ## The aim is visible before you press anything
@@ -901,7 +901,7 @@ which of these a surface is decides what it owes:
   focus back**, because it will unmount the element the reader is standing on.
 
 **Where each surface actually stands, 2026-09-07:** twelve are untrapped; ten of those have correct
-traversal for their class; and **two do not** — the prose and Debate hover cards are `role="dialog"`
+traversal for their class; and **two do not** — the prose and what were then Debate hover cards are `role="dialog"`
 holding a link and a button, portalled to the end of `<body>`, opened by keyboard focus and then
 skipped by Tab. That is a known defect awaiting a product decision, **not** an example of the rule
 above. Anything new should look like the ten, not the two.

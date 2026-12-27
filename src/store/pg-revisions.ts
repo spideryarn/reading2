@@ -2050,7 +2050,7 @@ async function reasonsNotToPublish(
    * **A publication is judged on the tree it changes, not the tree it carries.**
    *
    * `beginDraftIn` copies the base revision's tree into every draft verbatim, so
-   * a glossary or quotes or debate step — none of which looks at the tree —
+   * a glossary or quotes or reception step — none of which looks at the tree —
    * arrives here holding the tree the article is *already serving*. Refusing that
    * publication protects nobody: the tree in question is in front of readers
    * either way, and the only thing the refusal removes is the glossary.

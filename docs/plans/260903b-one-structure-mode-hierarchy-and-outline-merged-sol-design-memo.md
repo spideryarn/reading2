@@ -49,7 +49,7 @@ Each column should have a fixed focus line and fixed-height **focus well**. One-
 6. Paragraph `navLabel`s only when prose is beside the mode and there are at most eight.
 7. Leave the remainder blank.
 
-Measure candidate wells off-screen at the real width, as Outline already does, and choose the deepest candidate that fits; ties go to the lower honest rung ([OutlinePanel.tsx:100](../../src/web/OutlinePanel.tsx:100)). Never show half a child set—it falsely implies the node ends there.
+Measure candidate wells off-screen at the real width, as Outline already does, and choose the deepest candidate that fits; ties go to the lower honest rung ([OutlinePanel.tsx:100](../../src/web/StructureListPanel.tsx:100)). Never show half a child set—it falsely implies the node ends there.
 
 The difference from current Outline is that the well’s outer height stays fixed. Crossing a section changes its contents but does not push every later part down the panel. Sibling rows keep one font size and one line; no distance-based rewrapping. Change only at structural boundaries, with a small hysteresis around the reading line and no height animation.
 
@@ -87,7 +87,7 @@ Depth should be **uneven**. A short part should not receive invented subdivision
 
 What breaks:
 
-1. `outline.ts` explicitly finds `currentPart`, then `currentSection`, and emits levels 1/2/3 only ([outline.ts:190](../../src/web/outline.ts:190)).
+1. `outline.ts` explicitly finds `currentPart`, then `currentSection`, and emits levels 1/2/3 only ([outline.ts:190](../../src/web/structure-list.ts:190)).
 2. Position tracking defines a section as global `leafDepth − 1`; on an uneven tree, a shallow branch becomes continuation cells at that depth and may be stored as a blank or paragraph-like “section” ([position.ts:47](../../src/web/position.ts:47)).
 3. `App.tsx` builds the spine outline exactly three deep because it assumes the third level contains paragraph children ([App.tsx:1340](../../src/web/App.tsx:1340)).
 4. `columnLabel` calls absolute depths 1 and 2 “Parts” and “Sections” ([tree.ts:210](../../src/web/tree.ts:210)).

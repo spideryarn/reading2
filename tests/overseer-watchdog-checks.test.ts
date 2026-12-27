@@ -16,10 +16,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   MAX_DEPLOY_LAG_MS,
-  MAX_PACER_AGE_MS,
+  MAX_HEARTBEAT_AGE_MS,
   PACER_HEARTBEAT_FILE,
   assessDeployLag,
-  assessPacer,
+  assessOverseerSession,
+  heartbeatProblem,
   formatCheck,
   findOverseerSession,
   readPacerHeartbeat,
@@ -50,65 +51,27 @@ const WINDOW = 72 * HOUR;
 const readTrunk = (cwd: string): TrunkRead => measureTrunk(readTrunkLog(cwd), NOT_RELEASE_PATHS);
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-describe("assessPacer", () => {
-  const present = { kind: "present", name: "Overseer" } as const;
-
-  it("is ok when the heartbeat is fresh", () => {
-    const check = assessPacer({ kind: "text", text: `${iso(NOW - 20 * 60_000)}\n` }, present, NOW);
-    expect(check.state).toBe("ok");
+describe("assessOverseerSession", () => {
+  it("is ok only when a session holds the claim", () => {
+    expect(assessOverseerSession({ kind: "present", name: "Overseer" }).state).toBe("ok");
+    expect(assessOverseerSession({ kind: "absent" })).toMatchObject({ state: "unhealthy", detail: expect.stringContaining("no Overseer session") });
+    expect(assessOverseerSession({ kind: "cannot-tell", why: "permission denied" })).toMatchObject({ state: "unknown", detail: expect.stringContaining("permission denied") });
   });
+});
 
-  it("is ok after one missed hourly tick", () => {
-    // The pacer is hourly since 2026-10-12, so two hours is one tick missed, not an alarm.
-    expect(assessPacer({ kind: "text", text: iso(NOW - 2 * HOUR) }, present, NOW).state).toBe("ok");
+describe("heartbeatProblem", () => {
+  const at = (ms: number) => heartbeatProblem({ kind: "text", text: `${iso(ms)}\n` }, NOW);
+  it("is null up to 150 minutes, and a sentence after", () => {
+    expect(MAX_HEARTBEAT_AGE_MS).toBe(150 * 60_000);
+    expect(at(NOW - 10 * 60_000)).toBeNull();
+    expect(at(NOW - MAX_HEARTBEAT_AGE_MS)).toBeNull();
+    expect(at(NOW - 3 * HOUR)).toContain("180 minutes ago");
   });
-
-  it("is unhealthy when the heartbeat is older than 150 minutes, and says to recreate the jobs", () => {
-    expect(MAX_PACER_AGE_MS).toBe(150 * 60_000);
-    const check = assessPacer({ kind: "text", text: iso(NOW - 3 * HOUR) }, present, NOW);
-    expect(check.state).toBe("unhealthy");
-    expect(check.detail).toContain("standing-jobs.md");
-    expect(check.detail).toMatch(/180 min|3\.0 h/);
-  });
-
-  it("is unhealthy when the heartbeat is missing while the Overseer session exists", () => {
-    const check = assessPacer({ kind: "absent" }, present, NOW);
-    expect(check.state).toBe("unhealthy");
-    expect(check.detail).toContain("standing-jobs.md");
-  });
-
-  it("is unhealthy, not ok, when there is no heartbeat and no Overseer session either", () => {
-    // Nothing is pacing the queue. That is not a reason to be quiet.
-    const check = assessPacer({ kind: "absent" }, { kind: "absent" }, NOW);
-    expect(check.state).toBe("unhealthy");
-    expect(check.detail).toMatch(/no Overseer session/i);
-  });
-
-  it("is unknown, never ok, when the heartbeat will not parse", () => {
-    const check = assessPacer({ kind: "text", text: "not a time" }, present, NOW);
-    expect(check.state).toBe("unknown");
-  });
-
-  it("is unknown when the heartbeat file could not be read", () => {
-    const check = assessPacer({ kind: "unreadable", why: "EACCES" }, present, NOW);
-    expect(check.state).toBe("unknown");
-    expect(check.detail).toContain("EACCES");
-  });
-
-  it("is unknown when the heartbeat is missing and tmux could not be asked", () => {
-    const check = assessPacer({ kind: "absent" }, { kind: "cannot-tell", why: "tmux exploded" }, NOW);
-    expect(check.state).toBe("unknown");
-    expect(check.detail).toContain("tmux exploded");
-  });
-
-  it("is unknown when the heartbeat is in the future, rather than calling it fresh", () => {
-    const check = assessPacer({ kind: "text", text: iso(NOW + HOUR) }, present, NOW);
-    expect(check.state).toBe("unknown");
-  });
-
-  it("a stale heartbeat is unhealthy even when tmux cannot be asked", () => {
-    const check = assessPacer({ kind: "text", text: iso(NOW - 3 * HOUR) }, { kind: "cannot-tell", why: "x" }, NOW);
-    expect(check.state).toBe("unhealthy");
+  it("is a sentence for every heartbeat that cannot be read as fresh", () => {
+    expect(heartbeatProblem({ kind: "absent" }, NOW)).toContain("no heartbeat");
+    expect(heartbeatProblem({ kind: "unreadable", why: "EACCES" }, NOW)).toContain("EACCES");
+    expect(heartbeatProblem({ kind: "text", text: "not a time" }, NOW)).toContain("not a time");
+    expect(at(NOW + HOUR)).toContain("in the future");
   });
 });
 
@@ -140,9 +103,6 @@ describe("tmux uncertainty", () => {
     expect(findOverseerSession(ask([listed, { ok: true, out: "-GJD_ROLE\n" }])).kind).toBe("absent");
     expect(findOverseerSession(ask([{ ok: true, out: "$1\tRenamed\n" }, { ok: true, out: "GJD_ROLE=overseer\n" }]))).toEqual({ kind: "present", name: "Renamed" });
   });
-  it("does not call a fresh heartbeat healthy when tmux is unreadable", () => {
-    expect(assessPacer({ kind: "text", text: iso(NOW) }, { kind: "cannot-tell", why: "permission denied" }, NOW).state).toBe("unknown");
-  });
 });
 
 describe("readPacerHeartbeat", () => {
@@ -157,10 +117,9 @@ describe("readPacerHeartbeat", () => {
     expect(readPacerHeartbeat(other).kind).toBe("unreadable");
   });
 
-  it("parses the exact shape the pacer writes, `date -u +%FT%TZ`", () => {
+  it("takes the shape the old hourly job writes too, `date -u +%FT%TZ`", () => {
     const text = execFileSync("date", ["-u", "+%FT%TZ"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    const check = assessPacer({ kind: "text", text }, { kind: "present", name: "Overseer" }, Date.now());
-    expect(check.state).toBe("ok");
+    expect(heartbeatProblem({ kind: "text", text }, Date.now())).toBeNull();
   });
 });
 
@@ -399,11 +358,11 @@ describe("assessDeployLag", () => {
 
 describe("formatCheck", () => {
   it("prints the three states three different ways, each naming itself", () => {
-    const lines = (["ok", "unhealthy", "unknown"] as const).map((state): string => formatCheck({ name: "pacer", state, detail: "d" } satisfies SessionCheck));
+    const lines = (["ok", "unhealthy", "unknown"] as const).map((state): string => formatCheck({ name: "session", state, detail: "d" } satisfies SessionCheck));
     expect(new Set(lines).size).toBe(3);
-    expect(lines[0]).toMatch(/^✓ pacer ok/);
-    expect(lines[1]).toMatch(/^✗ pacer unhealthy/);
-    expect(lines[2]).toMatch(/^\? pacer unknown/);
+    expect(lines[0]).toMatch(/^✓ session ok/);
+    expect(lines[1]).toMatch(/^✗ session unhealthy/);
+    expect(lines[2]).toMatch(/^\? session unknown/);
   });
 });
 

@@ -13,7 +13,7 @@
  * both columns and every rung candidate are derived from that one answer. The
  * ladders decide *how much* is drawn; they never decide *what is current*.
  *
- * That is `outline.ts`'s rule and it is here for the same reason, made worse by
+ * That is `structure-list.ts`'s rule and it is here for the same reason, made worse by
  * there being two columns: when two copies of "which row is the reader in"
  * disagree, nothing errors — column A marks one part while column B lists
  * another part's sections, and it looks entirely plausible. The repo has already
@@ -48,10 +48,10 @@ import type { Voice } from "./voice.js";
  *  5  + a gist on every section
  *
  * **The paragraphs come before the neighbours' gists**, and the order is
- * Outline's argument transplanted: the expensive rung goes after the cheap
+ * The list face's argument transplanted: the expensive rung goes after the cheap
  * valuable ones, or it never gets drawn. Here it is third rather than last
  * because paragraphs are what column B is *for* — they are the level the reader
- * is actually in — where in Outline they restate prose already on screen.
+ * is actually in — where in the list they restate prose already on screen.
  */
 export type RungA = 1 | 2 | 3 | 4;
 export type RungB = 1 | 2 | 3 | 4 | 5;
@@ -62,7 +62,7 @@ export const RUNGS_B: readonly RungB[] = [1, 2, 3, 4, 5];
 /**
  * The most paragraphs rung 3 will draw.
  *
- * Outline's number and Outline's reasoning: Noema's "Brains Are Not Computers"
+ * The list face's number and its reasoning: Noema's "Brains Are Not Computers"
  * has 26 paragraph children where its neighbours have 3 to 5, so expanding it
  * inserts twenty-six rows on crossing one boundary. A section with more
  * paragraphs than this gets **none of them and an honest total instead** — never
@@ -81,7 +81,7 @@ export const PARAGRAPH_CAP = 8;
  * at the section level. So nothing on this page knows which paragraph inside
  * that item the reader is on.
  *
- * `outline.ts` § `PARAGRAPHS_ARE_NEVER_CURRENT` draws the consequence for the
+ * `structure-list.ts` § `PARAGRAPHS_ARE_NEVER_CURRENT` draws the consequence for the
  * *mark*. This is the consequence for the *window*: a centred paragraph window
  * with "12 earlier" and "9 later" beside it is that same false claim with two
  * numbers attached, and it would centre on the section's first paragraph every
@@ -260,7 +260,7 @@ export interface StructureProjection {
 /**
  * What a row says, and the one place the navLabel fallback is allowed.
  *
- * The same rule and the same reason as `outline.ts` § `rowText`: a `navLabel` is
+ * The same rule and the same reason as `structure-list.ts` § `rowText`: a `navLabel` is
  * a pointer to prose and must never stand *in place of* prose that could be
  * shown, and here it never does, because this is navigation chrome. The case is
  * real and came out of the corpus rather than the docs — `revistes-ub-30977` has
@@ -317,7 +317,7 @@ function makeRow(
      * **A supplement wears no number.** `buildSummaryTree` numbers every child
      * positionally, so the apparatus would come out as "8" beside seven parts of
      * argument — telling the reader there is an eighth thing to read when there
-     * are seven and then the endnotes. The same rule `outline.ts` and
+     * are seven and then the endnotes. The same rule `structure-list.ts` and
      * `buildArcColumn` keep: the apparatus is in the structure and outside the
      * numbering.
      *
@@ -548,7 +548,7 @@ export interface StructureInput {
    * whether the prose is beside the band rather than under it — the navLabel
    * fallback above is only defensible while the article is visible — and whether
    * stage 5's labels are ready (`paragraphLabelsReady` in nav-labels.ts).
-   * Outline withholds the whole layer for the second, rather than drawing blanks
+   * The list face withholds the whole layer for the second, rather than drawing blanks
    * that read as missing article structure, and so does this.
    */
   allowParagraphs: boolean;
@@ -816,7 +816,7 @@ export function structureProjection({
  *
  * Two rather than a tier ladder, and deliberately so: the "near" rung exists to
  * spend leftover height on the rows either side of the reader, which is a
- * *quantity* of extra detail, not a gradient of importance. Outline's tiers are
+ * *quantity* of extra detail, not a gradient of importance. The list face's tiers are
  * a gradient because its rows are one sequence and distance along it is the
  * thing being drawn; here the columns already say what belongs to what, so a
  * third visual dimension would be saying it twice.

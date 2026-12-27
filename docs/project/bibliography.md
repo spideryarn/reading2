@@ -100,7 +100,7 @@ What it takes:
   its button went on 2026-10-09; kept answers still show, the server half remains
 - [§ Ask in chat](#ask-in-chat-a-conversation-about-one-work) — opening Chat anchored on one work; the row's button, and the hover card's
 - [§ Already an article here](#already-an-article-here) — a cited work that is already on the shelf
-- [§ Chat can read it](#chat-can-read-it) — the `article_citations` tool
+- [§ Chat can read it](#chat-can-read-it) — the `article_bibliography` tool
 - [§ Making it again](#making-it-again) — the Metadata redo
 - [§ Who sees it](#who-sees-it) — owner, visitor, experimental switch
 - [§ Deferred](#deferred) — what was left out, and where each reason is written
@@ -157,7 +157,7 @@ deeper looks for it, for the owner or a visitor.
 [`citation-effective-influence.ts`](../../src/citation-effective-influence.ts): the web number when
 the row has a kept, current *Dig deeper* answer whose influence carries the current
 `INFLUENCE_VERSION`, else the list's own, else unknown. The bar, the threshold, the influence order,
-whether that order is offered, and chat's `article_citations` tool all read it. The web number
+whether that order is offered, and chat's `article_bibliography` tool all read it. The web number
 replaces the model's memory on that row, higher or lower, because it has a source and the memory
 has none. **The list's own `influence` is never overwritten**, so a visitor's row, which is built
 from the list alone, keeps the list's value.
@@ -544,7 +544,7 @@ too. A row with a DOI can still get its authors from the registry, marked *from 
 made before 2026-10-03 keeps what it has until it is made again.
 
 `why` is still written and stored: the quick check, the paper's passages and the *Dig deeper* answer
-are all aimed by it, and chat's `article_citations` tool returns it as *used for*. The plan, with
+are all aimed by it, and chat's `article_bibliography` tool returns it as *used for*. The plan, with
 what was passed over, is
 [261003j](../plans/261003j-citations-say-only-what-the-bibliography-supports.md).
 
@@ -713,7 +713,7 @@ What is not obvious:
 - **The id crosses between code's row and the model's** for one work (`authorYearAlias`), when
   surname and year are unique on both sides. A chat about Levine's row survives the list being made
   again with the model naming it.
-- **Readers of `why` say so.** Chat's `article_citations` tool and the lookup and investigate
+- **Readers of `why` say so.** Chat's `article_bibliography` tool and the lookup and investigate
   contexts write `WHY_NOT_DESCRIBED` rather than a blank. Sources › *Not cited* matches such a row
   by first author and year, since its title is only a label.
 - **The witness.** The step's log line carries `authorYear` (works the body cites author–year) and
@@ -1348,7 +1348,7 @@ says we have not read it. It is attached in the owner's `GET /api/bibliography` 
 ## Chat can read it
 
 Chat — typed, a passage question, and Live — can read the stored list through the
-`article_citations` tool, to answer a question about a work the piece leans on or to aim a web search
+`article_bibliography` tool, to answer a question about a work the piece leans on or to aim a web search
 at the right paper. It reads the list and never makes one: no list is an ordinary answer, a stale one
 shows no rows, and a capped one is counted as *the stored list*, never the article's total. The
 experimental switch never governed the reader's own derived data (and since 2026-10-09 it no longer
@@ -1411,7 +1411,7 @@ v1.
 ## Deferred
 
 **The web note's open edges** (plan 261018o stage 2): showing it to a visitor; giving it to chat's
-`article_citations`; accepting a publisher's or repository's page as `own` by a list of hosts the
+`article_bibliography`; accepting a publisher's or repository's page as `own` by a list of hosts the
 registry gives for the DOI (Crossref's `link`, a resolver redirect), so that such a page could
 drop the *may not be the work's own page* label on evidence code holds. Drawing it in
 Marginalia's opened *Cites* line (its hover card already does). Loosening to pages that look like

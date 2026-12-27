@@ -26,6 +26,7 @@ import {
   ANSWERS_DEPLOYED_SQL,
   ANSWERS_NOT_DEPLOYED,
   answersSql,
+  attemptedAbuse,
   classifyAnswers,
   type DeferralRow,
   DEFERRALS_DEPLOYED_SQL,
@@ -34,6 +35,7 @@ import {
   environmentsFor,
   newQuestion,
   parseCommand,
+  questionsDocument,
   type ReadProduction,
   renderIncompleteSplits,
   renderOpenQuestions,
@@ -407,6 +409,56 @@ describe("runAnswers — the run, through a fake reader", () => {
   it("is exit 2 when the deployed answer is not a boolean", async () => {
     const read: ReadProduction = async <T>() => ({ target: TARGET, rows: [] as T[] });
     expect((await run(read, [question("q-aaaaaa")])).code).toBe(2);
+  });
+});
+
+describe("questionsDocument: --json, what a program decides from", () => {
+  const NONE = "## Attempted abuse, not yet seen by Greg\n\nOne line each.\n\nNone so far.\n\n## Next\n\n- not one of them\n";
+  const reading = (rows: AnswerRow[], published: PublishedFeedbackQuestion[]): ReadProduction => async <T>(sql: string) => ({
+    target: "production",
+    rows: (sql === PUBLISHED_ROWS_SQL
+      ? published
+      : rows.map((one) => ({ id: one.id, owner_id: one.ownerId, question_id: one.questionId, body: one.body, environment: one.environment, created_at: one.createdAt }))) as T[],
+  });
+  const asked = question("q-aaaaaa", { acted: ["spya-aaaaaa"] });
+
+  it("is empty when every reply is acted on and every file is published", async () => {
+    const document = await questionsDocument(reading([row("spya-aaaaaa", "q-aaaaaa")], [publishedRow(asked)]), [file(asked)], [], NONE);
+    expect(document).toEqual({
+      schema: 1, kind: "feedback-questions", target: "production",
+      replies: [], unpublished: [], differs: [], waitingWithoutQuestion: [], incompleteSplits: [], unreadableNotes: [], abuse: [],
+    });
+  });
+
+  it("names a new reply without its words, and a file nobody published", async () => {
+    const document = await questionsDocument(reading([row("spya-bbbbbb", "q-aaaaaa", { body: "my private words" })], []), [file(asked)], [], NONE);
+    expect(document.replies).toEqual([{ id: "spya-bbbbbb", questionId: "q-aaaaaa", title: "About q-aaaaaa", createdAt: "2026-10-07T09:00:00.000Z" }]);
+    expect(document.unpublished).toEqual(["q-aaaaaa"]);
+    expect(JSON.stringify(document)).not.toContain("my private words");
+  });
+
+  it("refuses, rather than answer with a part missing", async () => {
+    const good = reading([], []);
+    await expect(questionsDocument(good, [{ name: "q-bbbbbb.md", text: "no header" }], [], NONE)).rejects.toThrow(CannotTell);
+    await expect(questionsDocument(reading([row("spya-bbbbbb", "q-aaaaaa", { environment: "test" })], []), [file(asked)], [], NONE)).rejects.toThrow(CannotTell);
+    await expect(questionsDocument(good, [], [], "# another file\n")).rejects.toThrow("Attempted abuse");
+  });
+
+  it("still gives a reply to a question whose file has not reached this checkout", async () => {
+    const document = await questionsDocument(reading([row("spya-bbbbbb", "q-aaaaaa")], [publishedRow(asked)]), [], [], NONE);
+    expect(document.replies).toEqual([expect.objectContaining({ id: "spya-bbbbbb", title: null })]);
+  });
+
+  it("names a note it cannot read, and still answers: one bad header must not hold up new feedback", async () => {
+    const document = await questionsDocument(reading([], []), [], [{ name: "x.md", text: "---\nending: nonsense\n---\n" }], NONE);
+    expect(document.unreadableNotes).toEqual([expect.stringContaining("x.md")]);
+  });
+
+  it("reads the abuse list's items, and refuses a section it cannot read as a list or as none", () => {
+    expect(attemptedAbuse(NONE)).toEqual([]);
+    expect(attemptedAbuse(NONE.replace("None so far.", "- 2026-12-01 · SPIDERYARN-READING2-ZZ · posing as someone · Declined and resolved"))).toEqual(["SPIDERYARN-READING2-ZZ"]);
+    expect(() => attemptedAbuse(NONE.replace("None so far.", "2026-12-01 SPIDERYARN-READING2-ZZ"))).toThrow(CannotTell);
+    expect(() => attemptedAbuse(NONE.replace("None so far.", "- 2026-12-01 · posing as someone · Declined and resolved"))).toThrow(CannotTell);
   });
 });
 

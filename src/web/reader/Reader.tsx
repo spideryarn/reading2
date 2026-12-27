@@ -727,7 +727,7 @@ export function Reader({
    * by the row each part starts on.
    *
    * **Structure's list face is the only thing that reads this now**, as its
-   * rung 4 (`OutlinePanel` § `row.arc`) — Outline mode's, until Outline became
+   * rung 4 (`StructureListPanel` § `row.arc`) — Outline mode's, until Outline became
    * that face on 2026-09-10. It used to draw Hierarchy's L0 column as
    * well, until that column went on 2026-09-05.
    *
@@ -2849,8 +2849,8 @@ export function Reader({
   /**
    * **Each block's position in the article** — Sources' Claims sub-mode puts
    * its claims in the order the piece makes them, and the artefact does not
-   * carry that; the blocks do. Built once here and handed to both debate
-   * bands. docs/plans/260929h-debate-mode-clearer-sources-and-orders.md F8.
+   * carry that; the blocks do. Built once here and handed to the owner's and
+   * visitor's Reception and Claims panel. docs/plans/260929h-debate-mode-clearer-sources-and-orders.md F8.
    */
   const blockOrder = useMemo(
     () => new Map(article.blocks.map((b, i) => [b.id, i])),
@@ -4596,7 +4596,7 @@ export function Reader({
             onOpenKey={setOpenTimelineKey}
           />
         ) : null;
-      /* **Sources, since 2026-10-09** — Bibliography's band and Debate's under
+      /* **Sources, since 2026-10-09** — Bibliography's band and Reception's and Claims' under
          one chip row (SourcesMode.tsx). **The owner/visitor pair**, each
          half since 2026-09-29: a visitor's rows arrive with every address
          re-judged by `publicCitationUrl` (src/public/dto.ts §

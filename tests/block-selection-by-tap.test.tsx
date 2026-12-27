@@ -313,7 +313,7 @@ describe("a tap that already means something else does not select the block", ()
     expect(props.onJump, "the disclosure moved ?at=").not.toHaveBeenCalled();
 
     const link = rowOf(block.id).querySelector(".marg-open a[href]");
-    if (!link) throw new Error("the open Debate note drew no source link");
+    if (!link) throw new Error("the open Reception note drew no source link");
     await tap(link);
     expect(selectedRows(), "the source link selected its row").toEqual([]);
     expect(props.onJump, "the source link moved ?at=").not.toHaveBeenCalled();

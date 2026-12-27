@@ -73,7 +73,7 @@
  *
  * `readable()` below strips `[hidden]`, `[aria-hidden="true"]` and screen-reader
  * copies before matching, and every match is scoped to the exact band.
- * `BAND_SAYS`' docblock records why: `OutlinePanel` draws five `aria-hidden`
+ * `BAND_SAYS`' docblock records why: `StructureListPanel` draws five `aria-hidden`
  * copies of its rows to measure them, so deleting the visible list left the
  * expected text on the page and the sweep green.
  */
@@ -165,7 +165,7 @@ if (!(globalThis as { CSS?: unknown }).CSS) {
 /* ------------------------------------------------------------- the article --
 
    Three blocks and a two-node tree, the same shape the other `<App/>` harnesses
-   use. The child node is what gives Outline any structure to draw at all. */
+   use. The child node is what gives Structure's list any structure to draw at all. */
 
 const SLUG = "a-piece";
 const PARAGRAPH =
@@ -185,7 +185,7 @@ const COLUMN_GIST = "Where the argument finally lands.";
  * one, different from every string in `DRAWS`.
  */
 const ROOT_GIST = "The piece says the instruments came first.";
-/** The child node's title — the one row Outline can draw on this fixture. */
+/** The child node's title — the one row Structure's list can draw on this fixture. */
 const OUTLINE_ROW = "The instrument came first";
 
 const BLOCKS: Article["blocks"] = [
@@ -1201,9 +1201,9 @@ const UNREADABLE = '[aria-hidden="true"], [hidden], [class*="sr-only"]';
 
 /**
  * **What a reader can actually read.** `aria-hidden` and `hidden` subtrees and
- * screen-reader copies come out first — `OutlinePanel` alone draws five
+ * screen-reader copies come out first — `StructureListPanel` alone draws five
  * `aria-hidden` copies of its rows to measure them, so raw `textContent` has
- * Outline's rows on the page whether or not the visible list rendered at all.
+ * the list's rows on the page whether or not the visible list rendered at all.
  */
 function readable(el: Element): string {
   /* **The element itself and everything above it, first.** Stripping hidden
@@ -1619,7 +1619,7 @@ const DRAWS: Record<Mode, Draws> = {
      plan, finding 8.
 
      Structure draws `aria-hidden` measuring copies of both its columns, exactly
-     as Outline does, so this row depends on `readable()` stripping them — the
+     as its list face does, so this row depends on `readable()` stripping them — the
      trap documented on `BAND_SAYS` in tests/public-network-trace.test.tsx. Read
      raw, a `textContent` assertion here would be satisfied by a panel whose
      visible columns rendered nothing at all. */

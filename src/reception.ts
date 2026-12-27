@@ -43,7 +43,7 @@
  *   docs/plans/261008i-debate-claims-picked-by-the-reader.md). The stored
  *   document says `claims: {pass: "not-run"}` rather than an empty group, which
  *   would read as a claims search that found nothing (src/types.ts §
- *   `ReceptionClaims`). Debates stored before then keep their claim rows.
+ *   `ReceptionClaims`). Searches stored before then keep their claim rows.
  *   `CLAIMS_SYSTEM`, `CLAIMS_PROMPT` and `readClaimGroup` stay, for those rows'
  *   tests and the eval's replay. The reader's own checks (§ the reader's
  *   claim checks, at the foot of this file) are pass B's call on the claims
@@ -186,7 +186,7 @@ import type {
 } from "./types.js";
 import { sameTarget, webLinks } from "./urls.js";
 /* **The two counting helpers live in `types.ts` and are re-exported here**, for
-   the reason the debate *types* do (types.ts § Why these are here and not in
+   the reason the Reception *types* do (types.ts § Why these are here and not in
    src/reception.ts): the panel has to draw the foot line these answer, and
    tests/client-imports.test.ts will not let `src/web/` import this file — it is
    a stage with a CLI and two model calls in it. Re-exported rather than
@@ -1908,7 +1908,7 @@ export async function generateReception(opts: {
   article: Article;
   onProgress?: (detail: string) => void;
   signal?: AbortSignal;
-  /** Which capable model debates it — the article's High-powered AI setting (plan 260930f). */
+  /** Which capable model searches for it — the article's High-powered AI setting (plan 260930f). */
   power: ModelPower;
   /**
    * **The capture journal, and production passes none.**
@@ -2134,7 +2134,7 @@ export const CHECK_PROMPT_VERSION = "debate-check/1";
 /**
  * **How long one check may run before it is abandoned.** 360 s, the budget the
  * Reception step gives its own comparable calls (src/jobs.ts § `STEP_BUDGET_MS`,
- * `debate`), because a check is one search call. A pass B took 602 s once in
+ * `reception`), because a check is one search call. A pass B took 602 s once in
  * the legacy two-search shape; the step's measured runs since have a p90 of
  * 115 s and a maximum of 162 s. A check that hits this is stored as an error,
  * and the reader may press again.
@@ -2148,7 +2148,7 @@ export const SOURCES_CLAIM_CHECK_TIMEOUT_MS = 360_000;
 /**
  * **The check's own allowance**: 10 an hour, two at once, 30 a day per reader,
  * and a global fuse of 100 a day across every reader. Its own bucket,
- * `debate-check`, rather than Dig deeper's, because Dig deeper's lease (170 s)
+ * `sources-claim-check`, rather than Dig deeper's, because Dig deeper's lease (170 s)
  * is sized for Dig deeper's calls: a check outliving its lease stops holding
  * its concurrency slot, and then `concurrency: 2` holds nothing (GPT Sol's E1).
  *

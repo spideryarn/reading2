@@ -49,7 +49,7 @@
  * analysing the survivors is how a subset exits 0 as clean.
  *
  * **4. What a reader must be able to reach depends on the mode.** A global
- * `["head", "composer"]` is wrong for Glossary and Outline, which legitimately
+ * `["head", "composer"]` is wrong for Glossary and Structure's list, which legitimately
  * have no composer, and `ModeSurface` permits no head. So the caller names a
  * `Profile`. The one the plan's recipe asks for is `CHAT`.
  *
@@ -361,7 +361,7 @@ export function hiddenFor(r: Reading, name: string, side: "below" | "above"): nu
 /**
  * **What a reader must be able to reach in the mode that was traced.**
  *
- * A global list was wrong in both directions: Glossary and Outline have no
+ * A global list was wrong in both directions: Glossary and Structure's list have no
  * composer and `ModeSurface` permits no head, so requiring both is a bug there;
  * and for the Chat trace the plan's recipe actually asks for, a *missing*
  * composer means the requested experiment was not captured, and must be
@@ -378,7 +378,7 @@ export interface Profile {
 /** The trace the plan's recipe asks for: `?mode=chat`, tapped into the composer. */
 export const CHAT: Profile = { name: "chat", reach: ["head", "composer"], needsEditor: true };
 
-/** A mode with no composer — Glossary, Outline. The band's head is still a control the reader needs. */
+/** A mode with no composer — Glossary, Structure. The band's head is still a control the reader needs. */
 export const NO_COMPOSER: Profile = { name: "no-composer", reach: ["head"], needsEditor: false };
 
 /** `form.chat-composer`, `textarea.fb-body` — does this signature name something a keyboard opens for? */

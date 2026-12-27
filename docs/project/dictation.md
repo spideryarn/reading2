@@ -210,7 +210,7 @@ needs to know where it came from — a string until 2026-09-07, when the terms m
 and joining them stopped being anybody's job. The plan, the measurements and the alternatives are in
 [260828l-dictation-vocabulary.md](../plans/260828l-dictation-vocabulary.md).
 
-1. **The app's own words** — `Spideryarn`, `Greg Detre`, `granularity zoom`, a block id. Small,
+1. **The app's own words** — `Spideryarn`, `Greg Detre`, `reading view`, a block id. Small,
    flat, always. Nothing in an article ever supplies them, and `Spideryarn` is the word a reader is
    most likely to say into this app. The name arrived on 2026-09-04, when Greg asked for it from
    inside the Feedback dialog: *"along with my name, the author of Spideryarn, Greg Detre"*.

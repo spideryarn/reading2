@@ -336,10 +336,9 @@ facts in these docs **are** rules, and the sentence stating a rule is the rule.
 
 These are queued by definition — they are documents, and the document is the authorisation.
 
-**The ones that wake this session are not the daemon's.** After any restart of the session, or if
-`CronList` is empty, open
-[`scripts/overseer-tools/standing-jobs.md`](../../scripts/overseer-tools/standing-jobs.md): without
-them nothing paces the queue or deploys, and nothing says so.
+**Nothing wakes this session on a schedule.** A script looks every ten minutes and types a message
+here only when something needs you: [§ What a needs message asks for](#what-a-needs-message-asks-for).
+So a restarted session has no jobs to recreate, and `CronList` should be empty.
 
 **Two of them are built and switched off.** `get-ready-to-deploy` and the feedback sweep are defined
 as data in [`tools/overseer/standing-jobs.ts`](../../tools/overseer/standing-jobs.ts) and dispatched
@@ -394,13 +393,11 @@ recurring form.
   (Greg, 2026-09-30, report 6F: *"I find myself suggesting it again because I can't remember
   whether I've already suggested it"*) — both are in [feedback-reports.md § The run](feedback-reports.md#the-run).
   Since 2026-10-10 `feedback-sweep.timer` runs one sweep six hours after the last one ended (three until 2026-10-12), with
-  its debriefs in `~/.overseer/scratch` (from 2026-09-10 until then a tmux loop,
-  `feedback-sweep-loop`, did it), as a `scripts/run-claude.ts --mcp` job under the box's default Claude login, while the
-  daemon's scheduler stays off; its first output is queue
+  its debriefs in `~/.overseer/scratch`, while the daemon's scheduler stays off; its first output is queue
   entries — [feedback-reports.md § Into the Overseer's queue](feedback-reports.md#into-the-overseers-queue).
-  The default login is the only one signed in to Sentry, and that is by decision: Greg, 2026-09-11,
-  *"we do not want to use the Mindstone account for Sentry or any other hosting/services"*, so pool
-  accounts run report sessions and never the sweep. **Since 2026-09-30 there are none:** Greg asked
+  **It starts Claude only when a script has found work** (`scripts/overseer-feedback-gate.ts`, since
+  2026-12-27). It runs under the box's default login: Greg, 2026-09-11,
+  *"we do not want to use the Mindstone account for Sentry or any other hosting/services"*. **Since 2026-09-30 there are none:** Greg asked
   for the Mindstone login to be removed from the box altogether (*"we shouldn't be using that account
   here"*), so it is out of `~/.claude-accounts/registry.json` and logged out, and every session runs
   on the default login.
@@ -443,9 +440,40 @@ recurring form.
   will not parse is now a `!` line and **exit 1** rather than a thrown command printing nothing, and
   `--json`'s `accounts` field is a `StoredAccountUsage` rather than an array.
 
+### What a needs message asks for
+
+> they should only notify you or inject stuff into your context if there's an action you need to
+> take.
+>
+> — Greg, 2026-12-27
+
+`scripts/overseer-needs.ts` runs inside `overseer-watchdog.service` every ten minutes, and sends one
+line from speaker `box` beginning *Needs you:*, naming each thing. It says a thing once, and again a
+day later if it is still so (a deploy after six hours, a release after one). **To see what is
+outstanding now: `npx tsx scripts/overseer-needs.ts`**, which sends nothing. What watches the script
+is in [261227a § 3](../plans/261227a-quiet-background-checks-scripts-check-models-act.md#3-what-notices-when-a-checker-stops).
+
+- **A session to look at.** Idle is not finished (*Things that will catch you*, below): read its last
+  message. Finished, with the debrief read and the work on `dev`: the close-out under *Dispatching
+  agents*. Asking something: answer it, or publish it as a question for Greg. At a usage limit:
+  resume it when the limit resets. Only sessions started with a brief are named; one Greg has since
+  taken over is his.
+- **A waiting session to release.** `scripts/overseer-tools/release.sh NAME`, by ease and value
+  (*The tick*, step 3), so a better one than the message names is fine. The script has checked that fewer
+  than six are working, 9 GB of memory is available, swap used is under 24 GB, load is under 20 and `/home` has
+  3 GB. Codex is a reason to hold only at 95% of its week, or once a session reports a Codex limit.
+- **A deploy.** [§ Deploying](#deploying), then tell Greg in plain words what went out.
+- **Readiness failed twice.** Send out the fix that hour: § Deploying, step 5.
+- **Production** unhealthy, or not on `origin/main`: [debugging.md](debugging.md).
+- **Greg's reply.** `npx tsx scripts/feedback-questions.ts --answers` prints it. Act on it, or queue
+  it with the reply's id in `--source`; after two hours of neither, the next feedback sweep takes it.
+- **A sweep's debrief.** Read it, and pass on to Greg whatever is his.
+- **Attempted abuse.** Tell Greg, and take the line off when he has seen it.
+- **A timer, box-health or a lookup.** The checking itself is broken, so fix it before trusting the quiet.
+
 ### The tick
 
-Every half hour or so (what wakes you for it: [§ The standing jobs](#the-standing-jobs)), in this order; the first two need no model, the last one spends:
+When something wakes you, or you are looking anyway, in this order; the first two need no model, the last one spends:
 
 1. **Usage and load first.** `npx tsx scripts/overseer.ts usage`, with the cache's age. The account is
    shared and exhaustion freezes you too, so pause **early enough that the five-hour window lasts until
@@ -577,7 +605,7 @@ The credentials are on the box: `~/code/spideryarn2/.env.prod`, copied from Greg
 Vercel CLI login in `~/.local/share/com.vercel.cli/auth.json`. Both are readable by every agent on the
 box, and Greg accepted that risk (2026-09-29).
 
-Every few hours, as a tmux loop like the feedback sweep's:
+When a needs message asks for one, which is once finished work has been on `dev` for six hours:
 
 1. In the primary `~/code/spideryarn2` on `dev` (a deploy refuses a worktree), pull. If
    `git log origin/main..HEAD` is empty, there is nothing to deploy.

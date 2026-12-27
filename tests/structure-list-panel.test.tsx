@@ -27,7 +27,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OutlinePanel } from "../src/web/OutlinePanel.js";
+import { StructureListPanel } from "../src/web/StructureListPanel.js";
 import { buildGeometry, buildSummaryTree } from "../src/web/tree.js";
 import type { Block, NodeId, Tree, TreeNode } from "../src/types.js";
 
@@ -143,7 +143,7 @@ function stubHeights(
      did, before this existed. */
   vi.spyOn(window, "getComputedStyle").mockImplementation(((el: Element) => {
     const base = REAL_COMPUTED(el as HTMLElement);
-    if ((el as HTMLElement).classList?.contains("outln")) {
+    if ((el as HTMLElement).classList?.contains("strl")) {
       return { ...base, paddingTop: `${padding}px`, paddingBottom: "0px" } as CSSStyleDeclaration;
     }
     return base;
@@ -156,12 +156,12 @@ function stubHeights(
     this: HTMLElement,
   ) {
     /* **The visible list starts below the padding**, which is where the fit
-       has measured its room from since 2026-10-01 (OutlinePanel.tsx §
+       has measured its room from since 2026-10-01 (StructureListPanel.tsx §
        `measure`): whatever sits above the list — the padding, and now the
        Fisheye / Expanded toggle — is room it cannot use. */
     const visibleList = this.tagName === "OL" && !this.dataset.rung;
     return (
-      this.classList.contains("outln")
+      this.classList.contains("strl")
         ? { left: 12, right: bandRight, width: bandRight - 12, top: 0, bottom: 0, height: 0 }
         : {
             left: 0,
@@ -176,7 +176,7 @@ function stubHeights(
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.classList.contains("outln") ? bandHeight : 0;
+    return this.classList.contains("strl") ? bandHeight : 0;
   });
   vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
     this: HTMLElement,
@@ -189,7 +189,7 @@ function stubHeights(
        would have stayed green. GPT Sol, 2026-08-28. */
     if (this.tagName === "OL" && this.dataset.rung) {
       const rows = this.querySelectorAll("li").length;
-      const sentences = this.querySelectorAll(".outln-gist, .outln-arc").length;
+      const sentences = this.querySelectorAll(".strl-gist, .strl-arc").length;
       const wholeTitleCost = this.classList.contains("clamp")
         ? 0
         : rows * wholeTitleExtraPerRow;
@@ -219,7 +219,7 @@ function render(
   stubHeights(bandHeight, 10, padding, bandRight, wholeTitleExtraPerRow, headHeight);
   act(() => {
     reactRoot.render(
-      <OutlinePanel
+      <StructureListPanel
         root={root}
         figures={[]}
         supplementOf={geometry.supplementOf}
@@ -234,7 +234,7 @@ function render(
       />,
     );
   });
-  return host.querySelector<HTMLElement>(".mode-band.outln")!;
+  return host.querySelector<HTMLElement>(".mode-band.strl")!;
 }
 
 beforeEach(() => {
@@ -266,8 +266,8 @@ describe("choosing a rung", () => {
     /* Rung 1 draws 1 row here (one part). Each later rung draws more. With
        plenty of room it should reach the top of the ladder. */
     const panel = render(10_000);
-    expect(panel.dataset.outlineRung).toBe("5");
-    expect(panel.querySelectorAll(".outln-list:not([data-rung]) .outln-row").length)
+    expect(panel.dataset.listRung).toBe("5");
+    expect(panel.querySelectorAll(".strl-list:not([data-rung]) .strl-row").length)
       .toBeGreaterThan(1);
   });
 
@@ -279,11 +279,11 @@ describe("choosing a rung", () => {
        to be visible … I'd also like to see the summary". So rung 3 is the
        floor, and a list that does not fit scrolls. Plan 261003k. */
     const panel = render(15);
-    expect(panel.dataset.outlineRung).toBe("3");
-    expect(panel.dataset.outlineScroll).toBe("1");
-    const visible = panel.querySelector(".outln-list:not([data-rung])")!;
+    expect(panel.dataset.listRung).toBe("3");
+    expect(panel.dataset.listScroll).toBe("1");
+    const visible = panel.querySelector(".strl-list:not([data-rung])")!;
     expect(visible.querySelectorAll(".lvl-2")).toHaveLength(4);
-    expect(visible.querySelector(".now .outln-gist")?.textContent).toBe(
+    expect(visible.querySelector(".now .strl-gist")?.textContent).toBe(
       "What section 0 establishes.",
     );
   });
@@ -291,18 +291,18 @@ describe("choosing a rung", () => {
   it("does not scroll a list that fits", () => {
     /* Rung 3 is exactly 70px. */
     const panel = render(70);
-    expect(panel.dataset.outlineRung).toBe("3");
-    expect(panel.dataset.outlineScroll).toBe("0");
+    expect(panel.dataset.listRung).toBe("3");
+    expect(panel.dataset.listScroll).toBe("0");
   });
 
   it("steps down rather than overflowing as the band shrinks", () => {
-    const tall = render(10_000).dataset.outlineRung;
+    const tall = render(10_000).dataset.listRung;
     act(() => reactRoot.unmount());
     host.remove();
     host = document.createElement("div");
     document.body.appendChild(host);
     reactRoot = createRoot(host);
-    const short = render(60).dataset.outlineRung;
+    const short = render(60).dataset.listRung;
     expect(Number(short)).toBeLessThan(Number(tall));
   });
 
@@ -317,7 +317,7 @@ describe("choosing a rung", () => {
       document.body.appendChild(host);
       reactRoot = createRoot(host);
       const panel = render(h);
-      const n = panel.querySelectorAll(".outln-list:not([data-rung]) .outln-row").length;
+      const n = panel.querySelectorAll(".strl-list:not([data-rung]) .strl-row").length;
       expect(n).toBeGreaterThanOrEqual(last);
       last = n;
     }
@@ -328,10 +328,10 @@ describe("choosing a rung", () => {
        candidates clamped to one line, because the panel could not scroll. It
        can now, so there is one set of candidates and no clamp. */
     const panel = render(30, 0, true, 0, 300, true, 30);
-    expect(panel.querySelectorAll(".outln-list.clamp")).toHaveLength(0);
-    expect(panel.querySelectorAll(".outln-measure > ol")).toHaveLength(5);
-    expect(panel.dataset.outlineRung).toBe("3");
-    expect(panel.dataset.outlineScroll).toBe("1");
+    expect(panel.querySelectorAll(".strl-list.clamp")).toHaveLength(0);
+    expect(panel.querySelectorAll(".strl-measure > ol")).toHaveLength(5);
+    expect(panel.dataset.listRung).toBe("3");
+    expect(panel.dataset.listScroll).toBe("1");
   });
 });
 
@@ -345,7 +345,7 @@ describe("what the list says", () => {
       reactRoot = createRoot(host);
       const panel = render(h);
       const parts = panel.querySelectorAll(
-        ".outln-list:not([data-rung]) .outln-row.lvl-1",
+        ".strl-list:not([data-rung]) .strl-row.lvl-1",
       );
       expect(parts).toHaveLength(1);
     }
@@ -354,16 +354,16 @@ describe("what the list says", () => {
   it("marks exactly one row as the reader's location", () => {
     const panel = render(10_000, 1);
     const now = panel.querySelectorAll(
-      '.outln-list:not([data-rung]) [aria-current="location"]',
+      '.strl-list:not([data-rung]) [aria-current="location"]',
     );
     expect(now).toHaveLength(1);
   });
 
   it("is one tab stop, not one per row", () => {
     const panel = render(10_000);
-    const list = panel.querySelector('.outln-list:not([data-rung])')!;
+    const list = panel.querySelector('.strl-list:not([data-rung])')!;
     expect(list.getAttribute("tabindex")).toBe("0");
-    expect(panel.querySelectorAll('.outln-row[tabindex]')).toHaveLength(0);
+    expect(panel.querySelectorAll('.strl-row[tabindex]')).toHaveLength(0);
     expect(list.getAttribute("role")).toBe("tree");
   });
 
@@ -385,7 +385,7 @@ describe("what the list says", () => {
     const draw = (focusRow: number) =>
       act(() => {
         reactRoot.render(
-          <OutlinePanel
+          <StructureListPanel
             root={root}
             figures={[]}
             supplementOf={geometry.supplementOf}
@@ -398,7 +398,7 @@ describe("what the list says", () => {
         );
       });
     const panel = render(10_000, 0);
-    const list = panel.querySelector<HTMLElement>('.outln-list:not([data-rung])')!;
+    const list = panel.querySelector<HTMLElement>('.strl-list:not([data-rung])')!;
     const press = (key: string) => {
       const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       act(() => {
@@ -406,7 +406,7 @@ describe("what the list says", () => {
       });
       return e;
     };
-    const nowId = () => panel.querySelector('.outln-list:not([data-rung]) .outln-row.now')?.id;
+    const nowId = () => panel.querySelector('.strl-list:not([data-rung]) .strl-row.now')?.id;
 
     for (const key of ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"]) {
       expect(press(key).defaultPrevented, key).toBe(false);
@@ -435,7 +435,7 @@ describe("what the list says", () => {
     const draw = (tree: typeof root, focusRow: number) =>
       act(() => {
         reactRoot.render(
-          <OutlinePanel
+          <StructureListPanel
             root={tree}
             figures={[]}
             supplementOf={geometry.supplementOf}
@@ -448,8 +448,8 @@ describe("what the list says", () => {
         );
       });
     const panel = render(10_000, 0);
-    const list = panel.querySelector<HTMLElement>('.outln-list:not([data-rung])')!;
-    const nowId = () => panel.querySelector('.outln-list:not([data-rung]) .outln-row.now')?.id;
+    const list = panel.querySelector<HTMLElement>('.strl-list:not([data-rung])')!;
+    const nowId = () => panel.querySelector('.strl-list:not([data-rung]) .strl-row.now')?.id;
     act(() => {
       list.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
     });
@@ -488,9 +488,9 @@ describe("what the list says", () => {
       document.body.appendChild(host);
       reactRoot = createRoot(host);
     };
-    const noPadding = render(130, 0, true, 0).dataset.outlineRung;
+    const noPadding = render(130, 0, true, 0).dataset.listRung;
     fresh();
-    const withPadding = render(130, 0, true, 40).dataset.outlineRung;
+    const withPadding = render(130, 0, true, 40).dataset.listRung;
     expect(Number(withPadding)).toBeLessThan(Number(noPadding));
   });
 
@@ -505,26 +505,26 @@ describe("what the list says", () => {
       document.body.appendChild(host);
       reactRoot = createRoot(host);
     };
-    const noHead = render(130).dataset.outlineRung;
+    const noHead = render(130).dataset.listRung;
     fresh();
-    const withHead = render(130, 0, true, 0, 300, true, 0, 40).dataset.outlineRung;
+    const withHead = render(130, 0, true, 0, 300, true, 0, 40).dataset.listRung;
     expect(Number(withHead)).toBeLessThan(Number(noHead));
   });
 
   it("reports the rung it actually drew, not the highest number that ties", () => {
     /* With paragraphs not permitted, candidate 5 is identical to candidate 4.
        Taking the highest fitting number would print `5` for a list with no
-       paragraphs in it, and `data-outline-rung` exists to be read as evidence
+       paragraphs in it, and `data-list-rung` exists to be read as evidence
        in a browser. */
     const panel = render(10_000, 0, false);
-    expect(panel.querySelectorAll(".outln-list:not([data-rung]) .lvl-3")).toHaveLength(0);
+    expect(panel.querySelectorAll(".strl-list:not([data-rung]) .lvl-3")).toHaveLength(0);
     /* **3, not 5 and not 4.** This fixture has no arc entries (`arcByRow` is
        null, as it is for any article that has not had `npm run arc` run), so
        rung 4 adds nothing either — candidates 3, 4 and 5 are the same list.
        The honest report of how far down the ladder the panel got is the lowest
        rung that produces it. My first version of this test expected 4 and was
        wrong for exactly the reason the tie-break exists. */
-    expect(panel.dataset.outlineRung).toBe("3");
+    expect(panel.dataset.listRung).toBe("3");
   });
 
   it("drops paragraph rows when the band covers the viewport, whatever the prop says", () => {
@@ -547,7 +547,7 @@ describe("what the list says", () => {
        fired and this test asserts against the right edge. */
     window.innerWidth = 843;
     const covering = render(10_000, 0, /* proseBeside, lying */ true, 0, /* right */ 843);
-    expect(covering.querySelectorAll(".outln-list:not([data-rung]) .lvl-3")).toHaveLength(0);
+    expect(covering.querySelectorAll(".strl-list:not([data-rung]) .lvl-3")).toHaveLength(0);
 
     act(() => reactRoot.unmount());
     host.remove();
@@ -560,13 +560,13 @@ describe("what the list says", () => {
     window.innerWidth = 844;
     const beside = render(10_000, 0, true, 0, /* right */ 300);
     expect(
-      beside.querySelectorAll(".outln-list:not([data-rung]) .lvl-3").length,
+      beside.querySelectorAll(".strl-list:not([data-rung]) .lvl-3").length,
     ).toBeGreaterThan(0);
   });
 
   it("hides the measured candidates from assistive tech", () => {
     const panel = render(10_000);
-    expect(panel.querySelector(".outln-measure")!.getAttribute("aria-hidden")).toBe("true");
+    expect(panel.querySelector(".strl-measure")!.getAttribute("aria-hidden")).toBe("true");
   });
 });
 
@@ -581,22 +581,22 @@ describe("follow-along in a list that scrolls", () => {
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
       this: HTMLElement,
     ) {
-      return this.classList.contains("outln-list") ? listHeight() : 300;
+      return this.classList.contains("strl-list") ? listHeight() : 300;
     });
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
       this: HTMLElement,
     ) {
-      return this.classList.contains("outln-row") ? 30 : 0;
+      return this.classList.contains("strl-row") ? 30 : 0;
     });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
       this: HTMLElement,
     ) {
-      if (this.classList.contains("outln-list")) {
+      if (this.classList.contains("strl-list")) {
         return { top: 0, bottom: listHeight(), height: listHeight() } as DOMRect;
       }
-      if (this.classList.contains("outln-row")) {
-        const list = this.closest<HTMLElement>(".outln-list")!;
-        const rows = Array.from(list.querySelectorAll(".outln-row"));
+      if (this.classList.contains("strl-row")) {
+        const list = this.closest<HTMLElement>(".strl-list")!;
+        const rows = Array.from(list.querySelectorAll(".strl-row"));
         const top = rows.indexOf(this) * 50 - list.scrollTop;
         return { top, bottom: top + 30, height: 30 } as DOMRect;
       }
@@ -607,7 +607,7 @@ describe("follow-along in a list that scrolls", () => {
   const draw = (focusRow: number, expanded = true) => {
     act(() => {
       reactRoot.render(
-        <OutlinePanel
+        <StructureListPanel
           root={root}
           figures={[]}
           supplementOf={geometry.supplementOf}
@@ -621,7 +621,7 @@ describe("follow-along in a list that scrolls", () => {
         />,
       );
     });
-    return host.querySelector<HTMLOListElement>(".outln-list")!;
+    return host.querySelector<HTMLOListElement>(".strl-list")!;
   };
 
   /** The fisheye's fit reads each hidden candidate's `scrollHeight`; make every
@@ -643,7 +643,7 @@ describe("follow-along in a list that scrolls", () => {
     nothingFits();
     layout(() => 240);
     const list = draw(0, false);
-    expect(host.querySelector<HTMLElement>(".mode-band.outln")!.dataset.outlineScroll).toBe("1");
+    expect(host.querySelector<HTMLElement>(".mode-band.strl")!.dataset.listScroll).toBe("1");
     list.scrollTop = 100;
     draw(7, false);
     expect(list.scrollTop).toBe(0);
@@ -668,7 +668,7 @@ describe("follow-along in a list that scrolls", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
       this: HTMLElement,
     ) {
-      if (!this.classList.contains("outln-row")) return 0;
+      if (!this.classList.contains("strl-row")) return 0;
       return this.classList.contains("now") ? 80 : 30;
     });
     const list = draw(0, expanded);
@@ -730,7 +730,7 @@ describe("follow-along in a list that scrolls", () => {
     expect(list.scrollTop).toBe(0);
     candidateHeight = 1000;
     act(() => observers[0]!([], {} as ResizeObserver));
-    expect(host.querySelector<HTMLElement>(".outln")!.dataset.outlineScroll).toBe("1");
+    expect(host.querySelector<HTMLElement>(".strl")!.dataset.listScroll).toBe("1");
     expect(list.scrollTop).toBe(170);
   });
 
@@ -738,7 +738,7 @@ describe("follow-along in a list that scrolls", () => {
     layout(() => 90);
     const list = draw(0, false);
     draw(9, false);
-    expect(host.querySelector<HTMLElement>(".mode-band.outln")!.dataset.outlineScroll).toBe("0");
+    expect(host.querySelector<HTMLElement>(".mode-band.strl")!.dataset.listScroll).toBe("0");
     expect(list.scrollTop).toBe(0);
   });
 
@@ -837,7 +837,7 @@ describe("a tap on a row", () => {
     });
   }
   const firstRow = (panel: HTMLElement) =>
-    panel.querySelector<HTMLElement>(".outln-list:not([data-rung]) .outln-row")!;
+    panel.querySelector<HTMLElement>(".strl-list:not([data-rung]) .strl-row")!;
   const card = () => document.querySelector('[role="tooltip"]');
 
   it("on a finger, the first tap opens the card and the second goes there", () => {

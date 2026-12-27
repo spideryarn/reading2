@@ -27,7 +27,7 @@ Up: [dev-and-deployment-overview.md](dev-and-deployment-overview.md)
 **Running the sweep itself:**
 
 - [§ Into the Overseer's queue](#into-the-overseers-queue) — priority bands, queue entries, the
-  Sentry status write
+  why Sentry's statuses are not kept up
 - [§ The run](#the-run) steps 1 and 2 — one `gjd-remote` session per report, three at a time, the
   brief and its heredoc
 - [§ A report dispatched is still `unresolved`](#a-report-dispatched-is-still-unresolved) — why
@@ -72,7 +72,10 @@ programs share the work, because the queue is the Overseer's and the database is
 `scripts/feedback-unswept.ts --json` prints what no note covers, and `overseer-feedback.ts` runs it
 and takes out what the queue covers. Run without `--json` or `--show`, `feedback-unswept.ts` runs
 `overseer-feedback.ts` for you, until the two are in separate repos. The box's sweep counts as a success only
-if `overseer-feedback.ts` read the list during it (`feedback-sweep-once.sh`).
+if `overseer-feedback.ts` read the list during it (`feedback-sweep-once.sh`). **Every six hours a script
+looks first, and Claude starts only if it found something** (`scripts/overseer-feedback-gate.ts`, since
+2026-12-27). It counts more than this list: a report, addendum or reply whose session has gone and left no record,
+an authorised queue item nobody has sent out, a question file that is not published.
 **That list is what needs doing**, whether or not Sentry has the report.
 Report ids are unique only per owner; if two owners share one, it lists both as ambiguous even when
 that id is covered, because the coverage record cannot say which row it meant.
@@ -119,9 +122,8 @@ that § Classifying an admin and proving provenance prints, not from Sentry.
 
 **The note's header is the bookkeeping, not `is:unresolved`.** A report is finished when a note in
 `docs/user-feedback/` names it in `reports:` with its ending — § Three ways a report ends. Skip the
-note and the next run lists the report again. The Sentry status write that goes with it keeps
-Sentry's own list tidy for whoever opens it; a report resolved in Sentry with no note is still
-listed.
+note and the next run lists the report again. Sentry's own list is not kept
+up by the sweep (§ Into the Overseer's queue); a report resolved in Sentry with no note is still listed.
 
 ### An addendum to a report already taken
 
@@ -356,20 +358,17 @@ three things may be three.
 
 **A report split into several entries stays `unresolved` until every one of them has ended.** The
 halves finish at different times and each writes its own note, so a note naming an ending settles
-*that entry*, not the report — and the sweep's status write (below) reads notes, which is exactly
-where the two can be confused. Report 41, 2026-09-16: the "back to where you were" half was built
+*that entry*, not the report. Report 41, 2026-09-16: the "back to where you were" half was built
 and its note said *shipped* while the reading-heat half had not yet started its session. Resolving
 on the first note would have taken the report out of the queue with half of it unbuilt.
 
 This doc is Greg's standing authorisation for that work, so the sweep
 runs `authorize --by greg` on each entry with this doc as the source — the four endings in § Who
 sent it still belong to the agent, and a suggestion from anyone but an admin that is not minor and
-clear-cut still ends *Awaiting Greg*. `done` when the report reaches one of its three endings. **The Sentry
-status write is the sweep's, not the report session's**, since 2026-09-11: report sessions run on a
-pool account, and Greg (2026-09-11) keeps Sentry and every other service sign-in off pool accounts,
-so a session writes only its note, naming the ending, and the next sweep marks the issue in Sentry
-from that note at the start of its run. "Mark it as resolved in Sentry if you can" above still
-holds for a session that can.
+clear-cut still ends *Awaiting Greg*. `done` when the report reaches one of its three endings. **No sweep writes
+Sentry's statuses**, since 2026-12-27: its sign-in had lapsed, nothing reads them, and loading the
+tools for it made each sweep several times dearer. A session writes its note, naming the ending, and
+that is the record. "Mark it as resolved in Sentry if you can" above still holds for a session that can.
 
 ## The run
 
@@ -442,9 +441,9 @@ It is [engineering-manager.md](../reusable/engineering-manager.md), with the rep
    session starts work, which is the whole of the period the claim needs to survive. Measured
    2026-09-06, on a session that came back as `upload-html-file-and-pdf-url-support`.
 
-   **Each session does its own bookkeeping** — its own note in `docs/user-feedback/` and its own
-   Sentry status write, per § Three ways a report ends. Nothing does it for them afterwards, and a
-   report whose agent forgot comes back in the next queue.
+   **Each session does its own bookkeeping** — its own note in `docs/user-feedback/`, per § Three ways
+   a report ends. Nothing does it for them afterwards, and a report whose agent forgot comes back in
+   the next queue.
 
 ### A report dispatched is still `unresolved`
 

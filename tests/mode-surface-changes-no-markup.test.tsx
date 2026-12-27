@@ -53,7 +53,7 @@
  * ## Stage 2's step 0: the other eleven bands, captured before they move
  *
  * The stage-2 block records `VisitorBand`, Summary, Glossary, Ideas, Quotes,
- * Timeline, Quiz, Reception, Diagram, Outline and Referee — the eleven the plan's
+ * Timeline, Quiz, Reception, Diagram, Structure's list and Referee — the eleven the plan's
  * § Stage 2 migrates — in twenty shapes. The order matters more than the
  * count: a literal read off a panel *after* it has been migrated is the
  * implementation agreeing with itself, which is the failure the section above
@@ -262,7 +262,7 @@ const { sourcesHead } = await import("./helpers/sources-head.js");
 const { DiagramPanel } = await import("../src/web/DiagramPanel.js");
 const { GlossaryPanel } = await import("../src/web/GlossaryPanel.js");
 const { IdeasPanel } = await import("../src/web/IdeasPanel.js");
-const { OutlinePanel } = await import("../src/web/OutlinePanel.js");
+const { StructureListPanel } = await import("../src/web/StructureListPanel.js");
 const { VisitorBand } = await import("../src/web/PublicChrome.js");
 const { QuizPanel } = await import("../src/web/QuizPanel.js");
 const { QuotesPanel } = await import("../src/web/QuotesPanel.js");
@@ -279,8 +279,8 @@ enableHistorySync();
 
 beforeEach(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  /* Outline installs two `ResizeObserver`s and Diagram one. A no-op stands in:
-     the first synchronous `measure()` is what puts `data-outline-rung` on the
+  /* Structure's list installs two `ResizeObserver`s and Diagram one. A no-op stands in:
+     the first synchronous `measure()` is what puts `data-list-rung` on the
      band, and nothing here depends on a later callback. */
   vi.stubGlobal(
     "ResizeObserver",
@@ -369,7 +369,7 @@ interface BandShape {
    * The band's own attribute names, sorted, when they are not just the two every
    * band has.
    *
-   * Stage 2 needs this: `OutlinePanel` legitimately carries `data-outline-rung`
+   * Stage 2 needs this: `StructureListPanel` legitimately carries `data-list-rung`
    * on the band, so a helper that hardcoded exactly `class` and `aria-label`
    * would have had to be rewritten the moment Outline migrated — or, worse,
    * relaxed for everyone. Shape-specific instead. GPT Sol F21, 2026-09-06.
@@ -911,7 +911,7 @@ describe("ModeSurface adds no DOM of its own", () => {
 
 /**
  * **The article every panel below is given** — two paragraphs under a heading,
- * and a two-node tree, which is the smallest shape that gives Outline a row to
+ * and a two-node tree, which is the smallest shape that gives Structure's list a row to
  * draw and Summary a child to fold.
  */
 const PARAGRAPH =
@@ -1634,7 +1634,7 @@ function mountReception(reception: Reception | null, over: Partial<ReceptionOwne
     head: sourcesHead({ view: "reception", onView: noop, ownerSlug: SLUG, reception }),
     access: { kind: "owner", owner: receptionOwner(reception, over), claimList: claimListOwner(), checks: checksOwner(), citers: { result: { kind: "no-doi" }, retry: () => {} }, claimChats: NO_CLAIM_CHATS },
     onJump: noop,
-    /* What a reader who has never touched `?debate=` sends: Reception. */
+    /* What a reader who has never chosen a sub-mode of the two sends: Reception. */
     view: "reception",
     onView: noop,
     articleTitle: null,
@@ -1693,8 +1693,8 @@ function mountDiagram(access: DiagramAccess): ReactNode {
   });
 }
 
-function mountOutline(): ReactNode {
-  return createElement(OutlinePanel, {
+function mountStructureList(): ReactNode {
+  return createElement(StructureListPanel, {
     root: ROOT,
     figures: [],
     supplementOf: GEOMETRY.supplementOf,
@@ -2034,7 +2034,7 @@ const DIAGRAM_VISITOR: BandShape = {
 /**
  * **The band `ModeSurface`'s attribute passthrough exists for.**
  *
- * `data-outline-rung` is written on the `<aside>` itself, so this is the one
+ * `data-list-rung` is written on the `<aside>` itself, so this is the one
  * shape whose `attrs` is more than two names — and the reason
  * `BandShape.attrs` is per-shape. Its *value* is a measurement and is
  * deliberately not pinned; `signature` and `attrs` both record names.
@@ -2043,19 +2043,19 @@ const DIAGRAM_VISITOR: BandShape = {
  * mode's narrow face (docs/plans/260910g-structure-mode-subsumes-outline.md):
  * the label is the mode's name, `Structure`, and `data-outline-clamp` joined
  * the rung as the second half of what the fit chose — whether titles had to
- * be cut to one line to fit (OutlinePanel.tsx § `fit`). On 2026-10-03 the
- * clamp went and `data-outline-scroll` took its place: whether the list
+ * be cut to one line to fit (StructureListPanel.tsx § `fit`). On 2026-10-03 the
+ * clamp went and a scroll flag (`data-list-scroll` today) took its place: whether the list
  * scrolls (plan 261003k).
  */
 const OUTLINE: BandShape = {
-  className: "mode-band outln has-about",
+  className: "mode-band strl has-about",
   label: "Structure",
   head: false,
-  attrs: ["aria-label", "class", "data-outline-rung", "data-outline-scroll"],
+  attrs: ["aria-label", "class", "data-list-rung", "data-list-scroll"],
   children: [
     "button.band-about[aria-expanded,aria-haspopup,aria-label,type]",
-    "ol.outln-list[aria-activedescendant,aria-label,role,tabindex]",
-    "div.outln-measure[aria-hidden]",
+    "ol.strl-list[aria-activedescendant,aria-label,role,tabindex]",
+    "div.strl-measure[aria-hidden]",
   ],
 };
 
@@ -2154,7 +2154,7 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
     const cases: [string, ReactNode, string][] = [
       ["Ideas", mountIdeas(IDEAS, { job: runningJob("ideas") }), "ideas-again"],
       ["Timeline", mountTimeline(TIMELINE, { job: runningJob("timeline") }), "tl-again"],
-      ["Debate", mountReception(RECEPTION, { job: runningJob("reception") }), "rcp-again"],
+      ["Reception", mountReception(RECEPTION, { job: runningJob("reception") }), "rcp-again"],
       ["Quiz", mountQuiz(QUIZ, { job: runningJob("quiz") }), "quiz-rewrite"],
     ];
 
@@ -2170,7 +2170,7 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
     const cases: [string, ReactNode][] = [
       ["Ideas", mountIdeas(IDEAS, { failed: VISIBLE_FAILURE })],
       ["Timeline", mountTimeline(TIMELINE, { failed: VISIBLE_FAILURE })],
-      ["Debate", mountReception(RECEPTION, { failed: VISIBLE_FAILURE })],
+      ["Reception", mountReception(RECEPTION, { failed: VISIBLE_FAILURE })],
       ["Quiz", mountQuiz(QUIZ, { failed: VISIBLE_FAILURE })],
     ];
 
@@ -2191,7 +2191,7 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
     const cases: [string, ReactNode, ReactNode][] = [
       ["Ideas", mountIdeas(IDEAS, { outdated: true }), mountIdeas(IDEAS, { stale: true })],
       ["Timeline", mountTimeline(TIMELINE, { outdated: true }), mountTimeline(TIMELINE, { stale: true })],
-      ["Debate", mountReception(RECEPTION, { outdated: true }), mountReception(RECEPTION, { stale: true })],
+      ["Reception", mountReception(RECEPTION, { outdated: true }), mountReception(RECEPTION, { stale: true })],
       ["Quiz", mountQuiz(QUIZ, { outdated: true }), mountQuiz(QUIZ, { stale: true })],
     ];
 
@@ -2213,7 +2213,7 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
     const cases: [string, ReactNode, string][] = [
       ["Ideas", mountIdeas(IDEAS, { stale: true, job: runningJob("ideas") }), "ideas-again"],
       ["Timeline", mountTimeline(TIMELINE, { stale: true, job: runningJob("timeline") }), "tl-again"],
-      ["Debate", mountReception(RECEPTION, { stale: true, job: runningJob("reception") }), "rcp-again"],
+      ["Reception", mountReception(RECEPTION, { stale: true, job: runningJob("reception") }), "rcp-again"],
     ];
 
     for (const [name, node, footClass] of cases) {
@@ -2235,7 +2235,7 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
     const cases: [string, ReactNode, string][] = [
       ["Ideas", mountIdeas(IDEAS, { outdated: true, job: runningJob("ideas") }), "ideas-again"],
       ["Timeline", mountTimeline(TIMELINE, { outdated: true, job: runningJob("timeline") }), "tl-again"],
-      ["Debate", mountReception(RECEPTION, { outdated: true, job: runningJob("reception") }), "rcp-again"],
+      ["Reception", mountReception(RECEPTION, { outdated: true, job: runningJob("reception") }), "rcp-again"],
       ["Quiz", mountQuiz(QUIZ, { outdated: true, job: runningJob("quiz") }), "quiz-rewrite"],
     ];
 
@@ -2281,8 +2281,8 @@ describe("the bands stage 2 migrated, as they stood before it", () => {
     expectShape(DIAGRAM_VISITOR);
   });
 
-  it("draws Structure's list face, carrying data-outline-rung on the aside itself", async () => {
-    await paint(mountOutline());
+  it("draws Structure's list face, carrying data-list-rung on the aside itself", async () => {
+    await paint(mountStructureList());
     expectShape(OUTLINE);
   });
 

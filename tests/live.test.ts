@@ -82,14 +82,14 @@ describe("the tools, in the shape realtime actually takes", () => {
     expect(LIVE_SERVER_TOOLS.has("reader_notes")).toBe(false);
   });
 
-  it("offers article_citations and lets the server run it — deliberately", () => {
+  it("offers article_bibliography and lets the server run it — deliberately", () => {
     /* `CHAT_TOOLS` is shared by typed Chat, Learn, Candidates and Live, and
        the citations tool reaches all four on purpose: read-only, article-local,
        the reader's own derived data. A per-kind tool list was weighed and was
        more machinery than that warrants. docs/plans/260913b-…-citations-list.md
        § Where it reaches (GPT Sol F9). */
-    expect(tools.map((t) => t.name)).toContain("article_citations");
-    expect(LIVE_SERVER_TOOLS.has("article_citations")).toBe(true);
+    expect(tools.map((t) => t.name)).toContain("article_bibliography");
+    expect(LIVE_SERVER_TOOLS.has("article_bibliography")).toBe(true);
   });
 
   it("puts show_passage first, because it is the only one that costs nothing", () => {

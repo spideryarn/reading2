@@ -220,7 +220,7 @@ export function JobProgress({
   runningLabel: string;
   /**
    * **What this band is about**, when the surrounding page has more than one of
-   * them — the mode's name, as a reader would say it: `"Debate"`.
+   * them — the mode's name, as a reader would say it: `"Reception"`.
    *
    * It exists for the **accessible name** of the two buttons below and for
    * nothing else. `label` and *Retry* are what the reader sees, and they are the
@@ -230,7 +230,7 @@ export function JobProgress({
    * indistinguishable *Run it again* controls. Found by a cross-family review of
    * the built code, 2026-09-07 (§ F11 of the plan).
    *
-   * The composed name **begins with the visible text** — `Run it again — Debate`
+   * The composed name **begins with the visible text** — `Run it again — Reception`
    * — so a speech-input user saying the words on the button still matches it.
    *
    * **Optional, because the nine other reader-facing callers draw one band per
@@ -244,7 +244,7 @@ export function JobProgress({
    * The id of a sentence on the page that says what a press costs, set as
    * `aria-describedby` on Run and Retry — a sibling `<span>` is not read to a
    * reader who reaches the button by keyboard or by button list. Metadata's
-   * rerun rows are the one caller, for the Sketch, Debate and Skim notes.
+   * rerun rows are the one caller, for the Sketch, Reception and Skim notes.
    */
   describedBy?: string | undefined;
 }) {

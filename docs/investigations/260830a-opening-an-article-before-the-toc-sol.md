@@ -41,7 +41,7 @@ So excerpt is a defensible fallback after an explicit product decision, not a ge
 Three details change the description:
 
 - The spine calls an unnamed top-level band `"Untitled section"`; nested ones get positional names. See [Spine.tsx:907](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/Spine.tsx:907).
-- The separate Outline mode drops a row with neither title nor `navLabel`; it does not draw a blank row. See [outline.ts:118](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/outline.ts:118) and [outline.ts:202](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/outline.ts:202).
+- The separate Outline mode drops a row with neither title nor `navLabel`; it does not draw a blank row. See [outline.ts:118](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/structure-list.ts:118) and [outline.ts:202](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/structure-list.ts:202).
 - If an explicit marker lets an internal node omit its gist, `TableView` falls through to `node.navLabel ?? node.title`; the root would show its title rather than an empty cell. See [TableView.tsx:797](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/TableView.tsx:797).
 
 The quoted Spine docstring is accurate but selectively applied. It discusses blank **child rows inside a depth-2 band card**, not the root children that become top-level bands in a flat tree. Those empty child rows are now filtered. See [Spine.tsx:865](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/Spine.tsx:865) and [Spine.tsx:938](/Users/greg/Dropbox/dev/experim/spideryarn2/src/web/Spine.tsx:938).

@@ -290,7 +290,7 @@ describe("the publication guard", () => {
      is not hypothetical: `c8e2cc7e` added the "no rung may restate its parent"
      rule to `checkTree` that morning, deployed it, and every article whose
      ALREADY-PUBLISHED tree had that shape stopped being able to publish
-     anything at all — glossary, quotes, debate, any mode — because
+     anything at all — glossary, quotes, Reception, any mode — because
      `beginDraftIn` copies the base tree forward verbatim and
      `reasonsNotToPublish` runs the whole of `checkTree` on it again.
 

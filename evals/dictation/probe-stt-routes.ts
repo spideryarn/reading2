@@ -51,6 +51,8 @@ const WEBM = fs.readFileSync(`${DIR}clips/site-terms.webm`);
  * request on `<`, `>`, CR or LF in any entry, so whatever builds this list in
  * the app will have to sanitise. Here they are hand-written and safe.
  */
+/* The two names retired from the app (plan 261227e dropped them from
+   `SITE_TERMS`) stay here: the recorded clip says them. */
 const KEYWORDS = [
   "Spideryarn",
   "granularity zoom",

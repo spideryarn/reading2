@@ -989,7 +989,7 @@ chosen, is written below when it lands.
 1. **Where it sits in the literature** — a web search for how this paper differs from earlier work,
    reusing chat's web tools ([chat-tools.md](chat-tools.md)), feeding the route for a reader who has
    said that is what they want. It costs a search per paper, the results are not in the article,
-   and [Debate](../plans/260905f-debate-mode-what-the-web-says-about-this-piece.md) already goes to
+   and [Reception](reception.md) already goes to
    the web for what others say about a piece — the two would want to share rather than duplicate.
    Until then, a reader whose stated purpose is "how is this different from X" gets a route that
    leans on what the paper itself says about earlier work, and no more.

@@ -290,7 +290,7 @@ const ARTICLE: PublicArticle = {
         gist: "What the piece says.",
       },
       /* **A child, and the tree had none until 2026-09-02.** A one-node tree is
-         a tree with no *structure*, and `outlineProjection` draws structure —
+         a tree with no *structure*, and `structureListProjection` draws structure —
          so Structure's list face rendered an empty band in every run of this file, and
          the sweep did not notice because it read the whole page and found the
          root's gist in the columns beside the prose. GPT Sol's review of stage

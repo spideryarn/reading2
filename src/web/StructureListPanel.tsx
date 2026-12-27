@@ -3,11 +3,11 @@
  * whose fisheye scrolls when its floor does not fit, and whose Expanded view
  * always scrolls. It was Outline mode, 2026-08-28 to 2026-09-10; it is now what
  * `StructureBand` draws when the band is too narrow for Structure's two columns
- * (src/web/modes/structure/StructureMode.tsx § `structureFace`), and the
- * names here — this file, `outline.ts`, `.outln-*` — are the ones it had.
+ * (src/web/modes/structure/StructureMode.tsx § `structureFace`), and this file,
+ * `structure-list.ts` and `.strl-*` were named after Outline until 2026-12-27.
  * docs/plans/260910g-structure-mode-subsumes-outline.md.
  *
- * The list is built by `outlineProjection` (src/web/outline.ts), which is pure
+ * The list is built by `structureListProjection` (src/web/structure-list.ts), which is pure
  * and decides both what is drawn and which row is current. This file does the
  * two things that need a DOM: **choosing which rung fits**, and the keyboard.
  *
@@ -21,11 +21,11 @@ import { jumpToRow } from "./fold.js";
 import type { MatterRange } from "./matter-view.js";
 import { MATTER_ROW_NOTE, MatterMark } from "./MatterMark.js";
 import {
-  outlineProjection,
+  structureListProjection,
   RUNGS,
-  type OutlineRow,
+  type StructureListRow,
   type Rung,
-} from "./outline.js";
+} from "./structure-list.js";
 import type { ArcCell, SummaryNode } from "./tree.js";
 import { Tooltip, TooltipGroup } from "./Tooltip.js";
 import type { NodeId, TreeNode } from "../types.js";
@@ -36,7 +36,7 @@ import { withVoice } from "./voice.js";
 
 /**
  * The least the fisheye list draws: every part, the current part's sections,
- * and the current section's summary (outline.ts § `Rung`). `fit` below.
+ * and the current section's summary (structure-list.ts § `Rung`). `fit` below.
  */
 const FLOOR: Rung = 3;
 
@@ -67,7 +67,7 @@ interface Props {
    * one exists and the old section-level row elsewhere (position.ts §
    * `structureFrontier`). It is still never an exact paragraph position, so a
    * paragraph detail row is never marked current — see
-   * `PARAGRAPHS_ARE_NEVER_CURRENT` in outline.ts.
+   * `PARAGRAPHS_ARE_NEVER_CURRENT` in structure-list.ts.
    */
   focusRow: number;
   /**
@@ -113,13 +113,13 @@ interface Props {
   expanded?: boolean;
   /** The Fisheye / Expanded toggle, drawn in the band's head row. */
   head?: ReactNode;
-  /** The stretches the prose folds, for the faint rows (outline.ts § `OutlineRow.matter`). */
+  /** The stretches the prose folds, for the faint rows (structure-list.ts § `StructureListRow.matter`). */
   matter?: readonly MatterRange[];
 }
 
 const NO_MATTER: readonly MatterRange[] = [];
 
-export function OutlinePanel({
+export function StructureListPanel({
   root,
   figures,
   supplementOf,
@@ -208,7 +208,7 @@ export function OutlinePanel({
       expanded
         ? []
         : RUNGS.map((r) =>
-            outlineProjection({
+            structureListProjection({
               root,
               supplementOf,
               arcByRow,
@@ -223,7 +223,7 @@ export function OutlinePanel({
   const everything = useMemo(
     () =>
       expanded
-        ? outlineProjection({
+        ? structureListProjection({
             root,
             supplementOf,
             arcByRow,
@@ -243,7 +243,7 @@ export function OutlinePanel({
    * inverts here and Sol's review of this plan said so. There it was five
    * hidden renders for each of three panels and a bad guess left a column
    * slightly blank. Here it is five for one panel, and a bad guess either
-   * scrolls a list that would have fitted or clips one that does not. An estimator's own `data-outline-rung`
+   * scrolls a list that would have fitted or clips one that does not. An estimator's own `data-list-rung`
    * can only ever prove what the estimator chose — the silent-success pattern
    * exactly (docs/reusable/silent-success.md).
    *
@@ -261,7 +261,7 @@ export function OutlinePanel({
          raw `clientHeight` is granted room it does not have and is clipped at
          the foot — a direct breach of the one promise this mode makes. Found
          by GPT Sol reviewing the built code, 2026-08-28. Read from the
-         computed style rather than from the `--outln-pad-*` values, so the two
+         computed style rather than from the `--strl-pad-*` values, so the two
          cannot drift. */
       /* **The RIGHT EDGE, not the width.** The first version of this asked
          whether the band was as wide as the viewport, and it could never have
@@ -304,7 +304,7 @@ export function OutlinePanel({
       /* **Ties go to the LOWER rung**, and that is not a detail. When the
          section is over the paragraph cap, or paragraphs are not permitted at
          all, candidate 5 is identical to candidate 4 — so taking the highest
-         fitting number would report `data-outline-rung="5"` for a list with no
+         fitting number would report `data-list-rung="5"` for a list with no
          paragraphs in it. The attribute exists to be read in a browser as
          evidence of what the fit chose; a diagnostic that overstates how far
          down the ladder it got is worse than none.
@@ -333,7 +333,7 @@ export function OutlinePanel({
        reflow-with-no-scroll case column-context.md had to add two observers
        for. */
     if (panelRef.current) ro.observe(panelRef.current);
-    /* **Each candidate list, NOT the `.outln-measure` box around them.** The
+    /* **Each candidate list, NOT the `.strl-measure` box around them.** The
        box is `height: 0` so that it takes no space, which means its own border
        box never changes size however tall its contents grow: observing it
        would report nothing, for ever, while looking like a working observer.
@@ -381,7 +381,7 @@ export function OutlinePanel({
    * **The list's own `scrollTop`, never `scrollIntoView`**, which scrolls
    * every scrollable ancestor too — the page included. The list is the
    * scroller rather than the band so the toggle above it stays put
-   * (outline-mode.css § Expanded). And a ResizeObserver re-runs it when the
+   * (structure-list.css § Expanded). And a ResizeObserver re-runs it when the
    * list comes back from nothing, because on a phone a band that has stepped
    * aside is `display: none` (narrow-window.css § `band-away`) and returns at
    * its old scroll with the reader somewhere else. GPT Sol's plan review,
@@ -393,7 +393,7 @@ export function OutlinePanel({
     if (!scrolls || !list) return;
     const follow = () => {
       if (nowId === null || list.clientHeight <= 0) return;
-      const row = list.querySelector<HTMLElement>(`#${CSS.escape(`outln-${nowId}`)}`);
+      const row = list.querySelector<HTMLElement>(`#${CSS.escape(`strl-${nowId}`)}`);
       if (!row) return;
       const listTop = list.getBoundingClientRect().top;
       const topOf = (el: HTMLElement) => el.getBoundingClientRect().top - listTop + list.scrollTop;
@@ -407,7 +407,7 @@ export function OutlinePanel({
          next part. If it is taller than the list, the current row is placed
          as Expanded places it. */
       if (!expanded) {
-        const all = Array.from(list.querySelectorAll<HTMLElement>(":scope > .outln-row"));
+        const all = Array.from(list.querySelectorAll<HTMLElement>(":scope > .strl-row"));
         const at = all.indexOf(row);
         let first = at;
         while (first > 0 && !all[first]?.classList.contains("lvl-1")) first--;
@@ -508,13 +508,13 @@ export function OutlinePanel({
   }, [root?.node]);
 
   const jump = useCallback(
-    (row: OutlineRow | undefined) => {
+    (row: StructureListRow | undefined) => {
       if (row) jumpToRow(row, onJump);
     },
     [onJump],
   );
 
-  const rowId = (r: OutlineRow) => `outln-${r.node.id}`;
+  const rowId = (r: StructureListRow) => `strl-${r.node.id}`;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (rows.length === 0) return;
@@ -571,9 +571,9 @@ export function OutlinePanel({
 
   return (
     <ModeSurface
-      /* What scrolls is keyed on `data-outline-scroll` below, not on this
-         class (outline-mode.css § a list that scrolls). */
-      feature={expanded ? "outln outln-expanded" : "outln"}
+      /* What scrolls is keyed on `data-list-scroll` below, not on this
+         class (structure-list.css § a list that scrolls). */
+      feature={expanded ? "strl strl-expanded" : "strl"}
       head={head}
       /* Structure's narrow face, so Structure's (i) (ModeSurface.tsx § `mode`). */
       mode="structure"
@@ -581,7 +581,7 @@ export function OutlinePanel({
          2026-09-10 this is Structure's narrow face, and "Outline" names a mode
          that is not on the Dock any more. */
       label="Structure"
-      /* **The band Outline measures**, so the ref goes to the surface's own
+      /* **The band the list measures**, so the ref goes to the surface's own
          `ref` prop and lands on the same `<aside>` it always did — merged with
          `StructureBand`'s, which measures the same element's width. */
       ref={bandRef}
@@ -593,17 +593,16 @@ export function OutlinePanel({
          that test file's own preamble. jsdom does no layout, so
          `scrollHeight <= clientHeight` reads `0 <= 0` there and passes on any
          code at all. It needs a browser. docs/project/browser-testing.md. */
-      /* The `data-outline-rung` name is Outline mode's, kept because Structure's list face is that list (see the header). */
-      data-outline-rung={expanded ? "expanded" : rung}
+      data-list-rung={expanded ? "expanded" : rung}
       /* And whether the list scrolls: Expanded always, the fisheye when its
          floor did not fit — `fit` above. The stylesheet keys the scroll on
-         this (outline-mode.css § a list that scrolls). */
-      data-outline-scroll={scrolls ? "1" : "0"}
+         this (structure-list.css § a list that scrolls). */
+      data-list-scroll={scrolls ? "1" : "0"}
     >
       <TooltipGroup delay={{ open: 150, close: 90 }} timeoutMs={400}>
         <ol
           ref={listRef}
-          className="outln-list"
+          className="strl-list"
           /* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: `role="tree"` on a real <ol> is the W3C tree-view pattern — the list IS the widget, owning the single tab stop and the arrow keys. Swapping in a <div> to satisfy the rule would throw away the list semantics for any AT that ignores the role. */
           role="tree"
           aria-label="The article's structure"
@@ -628,14 +627,14 @@ export function OutlinePanel({
           tab order, so a screen reader meets the list once.
 
           **Same element, same classes, same width as the non-scrolling list** — an
-          `<ol class="outln-list">` of `<li class="outln-row …">`, because a
+          `<ol class="strl-list">` of `<li class="strl-row …">`, because a
           measurement of different markup is a measurement of something else.
           That is the whole point of measuring rather than estimating, and it
           would be quietly undone by a measuring copy that merely looked alike. */}
       {expanded ? null : (
-        <div className="outln-measure" aria-hidden="true" ref={measureRef}>
+        <div className="strl-measure" aria-hidden="true" ref={measureRef}>
           {candidates.map((c) => (
-            <ol className="outln-list" key={c.rung} data-rung={c.rung}>
+            <ol className="strl-list" key={c.rung} data-rung={c.rung}>
               {c.rows.map((row) => (
                 <li key={row.node.id} className={rowClass(row, false)}>
                   <RowBody row={row} figures={figures} />
@@ -672,7 +671,7 @@ function Row({
   focused,
   onJump,
 }: {
-  row: OutlineRow;
+  row: StructureListRow;
   figures: readonly Figure[];
   id: string;
   focused: boolean;
@@ -689,10 +688,10 @@ function Row({
       open={reveal.open}
       onOpenChange={reveal.onOpenChange}
       content={
-        <div className="outln-card">
-          <div className="outln-card-crumb">{row.number}</div>
-          <div className={withVoice("outln-card-title", row.voice)}>{row.text}</div>
-          {row.node.gist ? <p className="outln-card-gist">{row.node.gist}</p> : null}
+        <div className="strl-card">
+          <div className="strl-card-crumb">{row.number}</div>
+          <div className={withVoice("strl-card-title", row.voice)}>{row.text}</div>
+          {row.node.gist ? <p className="strl-card-gist">{row.node.gist}</p> : null}
           {/* Why the row is faint (MatterMark.tsx). */}
           {row.matter ? <p className="tip-matter">{MATTER_ROW_NOTE}</p> : null}
           {/* The spine's words, and only for a finger (StructurePanel.tsx § RowCard). */}
@@ -726,12 +725,12 @@ function Row({
  * cannot drift. If these two ever disagree the panel measures one thing and
  * draws another, and nothing errors.
  */
-function rowClass(row: OutlineRow, focused: boolean): string {
+function rowClass(row: StructureListRow, focused: boolean): string {
   return [
-    "outln-row",
+    "strl-row",
     `lvl-${row.level}`,
     /* A paragraph is a flag, not a depth: a sub-section and a section's
-       paragraph are both level 3 (outline.ts § `OutlineRow.paragraph`). */
+       paragraph are both level 3 (structure-list.ts § `StructureListRow.paragraph`). */
     row.paragraph ? "paragraph" : "",
     `tier-${row.tier}`,
     row.here ? "here" : "",
@@ -746,19 +745,19 @@ function rowClass(row: OutlineRow, focused: boolean): string {
 }
 
 /** The row's content, shared with the hidden candidates so both measure alike. */
-function RowBody({ row, figures }: { row: OutlineRow; figures: readonly Figure[] }) {
+function RowBody({ row, figures }: { row: StructureListRow; figures: readonly Figure[] }) {
   return (
     <>
-      <span className="outln-num">{row.number}</span>
-      <span className={withVoice("outln-text", row.voice)}>
+      <span className="strl-num">{row.number}</span>
+      <span className={withVoice("strl-text", row.voice)}>
         {row.text}
         {/* Inside the title so it trails the last word; here so the hidden
             candidates carry it too (FigureMark.tsx). */}
         <FigureMark figures={figures} startRow={row.startRow} endRow={row.endRow} />
         {row.matter ? <MatterMark /> : null}
       </span>
-      {row.arc ? <p className="outln-arc">{row.arc}</p> : null}
-      {row.sentence ? <p className="outln-gist">{row.sentence}</p> : null}
+      {row.arc ? <p className="strl-arc">{row.arc}</p> : null}
+      {row.sentence ? <p className="strl-gist">{row.sentence}</p> : null}
     </>
   );
 }

@@ -168,7 +168,7 @@ describe("the level is the name of the strongest evidence", () => {
   });
 
   /**
-   * **The back-compatibility rule, and there is no migration.** Every debate
+   * **The back-compatibility rule, and there is no migration.** Every Reception
    * artefact written before 2026-09-06 has rows with no `identifies` at all, and
    * they were all kept by the title-or-link rule — so they read as `named` on
    * the witness they already carry, which is exactly what the field would have
@@ -191,7 +191,7 @@ describe("the level is the name of the strongest evidence", () => {
 
   it("does not make the field a condition of reading the artefact", () => {
     /* `isReceptionDocument` is what stands between the panel and a half-written
-       document. If it started asking for `identifies`, every stored debate would
+       document. If it started asking for `identifies`, every stored Reception would
        become a 404 and the reader would be told nobody had asked the web. */
     expect(isReceptionDocument({ direct: { rows: [row([])] }, claims: { rows: [] } })).toBe(true);
   });

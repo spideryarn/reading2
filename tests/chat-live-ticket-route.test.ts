@@ -290,6 +290,15 @@ describe("the tool a live session may ask us to run", () => {
     expect(typeof out.body.label).toBe("string");
   });
 
+  /* A voice session keeps the tool list it opened with, so one that was open
+     across the rename still asks by the old name (src/retired-tools.ts). */
+  it("runs a tool a session asks for by its old name", async () => {
+    const out = await tool({ name: "article_citations", args: {} });
+    expect(out.status).toBe(200);
+    expect(out.body.label).toBe("read this article's citations");
+    expect(out.body.detail).not.toBe("no such tool");
+  });
+
   it("refuses show_passage, which belongs in the browser", async () => {
     /* It is answered in the frame it arrives in, and that is the whole reason
        it exists — everything else makes a talking companion go quiet while it

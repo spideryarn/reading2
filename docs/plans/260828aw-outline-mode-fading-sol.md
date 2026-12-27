@@ -4,7 +4,7 @@ Verdict: **PROCEED-WITH-CHANGES.** The grid and rails are structurally sound, bu
 
 1. **Moderate — a current supplement remains faint.**
 
-[`here`](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:9061>) and [`supplement`](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:9083>) have equal specificity, and `supplement` comes later. A supplement can be `here now`: `outlineProjection` includes supplements when finding the current part and assigns `here` from containment ([outline.ts:190](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/outline.ts:190>), [outline.ts:228](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/outline.ts:228>)).
+[`here`](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:9061>) and [`supplement`](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/styles.css:9083>) have equal specificity, and `supplement` comes later. A supplement can be `here now`: `outlineProjection` includes supplements when finding the current part and assigns `here` from containment ([outline.ts:190](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/structure-list.ts:190>), [outline.ts:228](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/structure-list.ts:228>)).
 
 Therefore a current endnotes row gets:
 
@@ -57,7 +57,7 @@ Thus part `10` or section `10.10` can widen only its own first column and shift 
 
 I found no visible-versus-measured height mismatch introduced here:
 
-- Visible and measuring copies share `RowBody` and `rowClass` ([OutlinePanel.tsx:315](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/OutlinePanel.tsx:315>), [OutlinePanel.tsx:385](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/OutlinePanel.tsx:385>)).
+- Visible and measuring copies share `RowBody` and `rowClass` ([OutlinePanel.tsx:315](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/StructureListPanel.tsx:315>), [OutlinePanel.tsx:385](</Users/greg/Dropbox/dev/experim/spideryarn2/src/web/StructureListPanel.tsx:385>)).
 - The visible-only `focused` class adds an inset shadow, not geometry.
 - Level 3’s first track collapses to zero, its gap is zero, and the title remains explicitly in column 2.
 - Long titles shrink inside `minmax(0, 1fr)` and retain the clamp.

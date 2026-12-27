@@ -86,6 +86,8 @@ const AUDIO = fs.readFileSync(`${DIR}clips/site-terms.webm`).toString("base64");
    containing a comma comes back as two. Hand-written and short, because a
    keyword containing `<`, `>`, CR or LF is documented as getting the whole
    request refused. */
+/* The two names retired from the app (plan 261227e dropped them from
+   `SITE_TERMS`) stay here: the recorded clip says them. */
 const VOCABULARY = [
   "Spideryarn",
   "granularity zoom",

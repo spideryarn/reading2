@@ -33,7 +33,7 @@
  * the band's (i) says when it was searched — displayed provenance, not automatic
  * staleness. A visitor opening a year-old shared article must be able to see how
  * old the search is without the artefact declaring itself invalid.
- * src/types.ts § `Debate.searchedAt`.
+ * src/types.ts § `Reception.searchedAt`.
  *
  * See docs/plans/260905f-debate-mode-what-the-web-says-about-this-piece.md and
  * src/reception.ts.
@@ -87,7 +87,7 @@ export interface UseReception {
    */
   ensure(): Promise<void>;
   /**
-   * **Search it again** — forced, for the button offered beside a debate that
+   * **Search it again** — forced, for the button offered beside a list that
    * is current, where an unforced run would skip. Safe to force because this
    * step replaces rather than appends.
    */
@@ -240,7 +240,7 @@ export function useReception(slug: string, reception = true): UseReception {
   }, [queue]);
   /* **The forced verb holds the search it was pressed on** (rewrite-hold.ts),
      as useIdeas.ts § `regenerate` does. `searchedAt` is the identity because it
-     is this artefact's only clock (src/types.ts § `Debate.searchedAt`): a
+     is this artefact's only clock (src/types.ts § `Reception.searchedAt`): a
      forced run replaces the search and re-stamps it. */
   const hold = useRewriteHold({
     slug,

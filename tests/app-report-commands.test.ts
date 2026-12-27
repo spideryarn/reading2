@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { afterAll, expect, it } from "vitest";
 
-import { readinessReport } from "../scripts/readiness-report.js";
+import { readinessLastRuns, readinessReport } from "../scripts/readiness-report.js";
 import { openReadinessStore } from "../tools/readiness/readiness-store.js";
 import { resolveRecord, type FinishedRecord, type Reading, type RunRecord, type StartedRecord } from "../tools/readiness/readiness.js";
 import { git, pathWithTmuxStandIn, temporaryCheckout } from "./helpers/temporary-checkout.js";
@@ -47,6 +47,7 @@ it("reads no tmux session and no worktree but the ones it is pointed at", () => 
 it.each([
   [["scripts/readiness-report.ts", "snapshot"], { schema: 2, kind: "readiness-snapshot", store: { kind: "absent" } }],
   [["scripts/readiness-report.ts", "streak", "--dev-sha", "0".repeat(40)], { schema: 2, kind: "readiness-streak", devSha: "0".repeat(40) }],
+  [["scripts/readiness-report.ts", "last-runs"], { schema: 2, kind: "readiness-last-runs", runs: [] }],
   [["scripts/admission-report.ts"], { schema: 1, kind: "admission", journal: { kind: "directory-absent" } }],
 ])("%s prints one document at the schema its readers know, and writes nothing", (args, document) => {
   const run = ask({}, ...args);
@@ -130,3 +131,32 @@ it("calls dev ready on two whole, clean passes, and on nothing that falls short 
   expect(verdicts([run("test", { testOutcome: { kind: "unusable", why: "never finalised" }, testOutcomeVersion: 3 }), run("typecheck")]), "teardown never ended").toEqual(["unknown", "unknown", "null"]);
   expect(verdicts([run("test", { outcome: "fail", exit: 1 }), run("typecheck")]), "failed").toEqual(["not-ready", "not-ready", "null"]);
 }, 240_000);
+
+it("last-runs gives the loop's own last two full runs, newest first, with one that ended with no verdict", () => {
+  const at = (minute: number): string => new Date(Date.UTC(2026, 11, 20, 10, minute)).toISOString();
+  const loop = { by: "readiness-loop", version: 2, sha: "a".repeat(40), envLocalSha256: "b".repeat(64) } as const;
+  const reading = (runId: string, minute: number, outcome: "pass" | "fail" | "void", over: Partial<FinishedRecord> = {}): Reading => {
+    const tree = { kind: "known", sha: "a".repeat(40), branch: null, dirty: false } as const;
+    const record: FinishedRecord = {
+      schema: 1, runId, startedAt: at(minute), pid: 1, host: "box", procStartToken: null, cwd: "/x", check: "check", scope: "full", commandLine: null, treeAtStart: tree, source: "wrapper", preparation: loop,
+      state: "finished", at: at(minute), durationMs: 1, outcome, exit: 1, counts: { kind: "vitest", files: null, tests: null }, treeAtEnd: tree, logPath: null, why: null, failedTestFiles: null, ...over,
+    };
+    return { record, state: outcome, atMs: Date.parse(at(minute)), why: null };
+  };
+  const readings = [
+    reading("older", 1, "pass"),
+    reading("second", 2, "void"),
+    reading("newest", 3, "fail", { failedTestFiles: { files: ["tests/one.test.ts"], total: 1 } }),
+    reading("by-hand", 4, "pass", { preparation: null }),
+    reading("one-file", 5, "pass", { scope: "narrowed" }),
+    { ...reading("going", 6, "pass"), state: "running" as const },
+  ];
+  const open = (unreadable: { file: string; why: string }[]) => ({ kind: "open" as const, dir: "/s", read: () => ({ readings, unreadable, filesInWindow: 6 }) });
+  expect(readinessLastRuns(open([])).runs).toMatchObject([
+    { runId: "newest", state: "fail", failedFiles: ["tests/one.test.ts"] },
+    { runId: "second", state: "void" },
+  ]);
+  // The record that will not parse may be the newest, so there is no answer.
+  expect(() => readinessLastRuns(open([{ file: "x.json", why: "bad" }]))).toThrow("x.json");
+  expect(() => readinessLastRuns({ kind: "refused", why: "EACCES" })).toThrow("EACCES");
+});

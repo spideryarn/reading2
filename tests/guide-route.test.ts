@@ -212,7 +212,7 @@ describe("a guide turn", () => {
       "search_article_meaning",
       "article_links",
       "article_glossary",
-      "article_citations",
+      "article_bibliography",
       /* A web search whose results come back as a tool message (plan 261012g). */
       "search_web",
       /* One page a turn, with Chat's checks: Greg's reply B to q-g492eq

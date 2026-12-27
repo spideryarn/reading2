@@ -1,6 +1,6 @@
 /**
  * **What a cited work's note is, in words** — the band, the prose hover card
- * and chat's `article_citations` all say where a note came from, so the words
+ * and chat's `article_bibliography` all say where a note came from, so the words
  * are here, once. Plan 261017h stage 3c
  * (docs/plans/261017h-stage-3-design-citation-blurbs.md § 4, § 6).
  *

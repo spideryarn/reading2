@@ -1,7 +1,7 @@
 /**
  * Structure mode's list-face projection: the whole document as one nested list,
- * expanded around where the reader is standing. It keeps Outline's names after
- * that mode became this face on 2026-09-10.
+ * expanded around where the reader is standing. It was the Outline
+ * mode's until 2026-09-10.
  *
  * **One function decides what is drawn AND which row is current.** That is the
  * whole design constraint here, and it comes from a bug this repo has already
@@ -12,7 +12,7 @@
  * 261001p.) See docs/plans/260828aw-outline-mode.md § The code.
  *
  * Pure, and takes no DOM. The fit — which rung actually fits the band — is
- * decided by OutlinePanel measuring the candidates this builds.
+ * decided by StructureListPanel measuring the candidates this builds.
  */
 import type { BlockId, NodeId, TreeNode } from "../types.js";
 import type { Tier } from "./context.js";
@@ -38,9 +38,9 @@ import type { Voice } from "./voice.js";
  * 261003k deferred exactly this (§ Not in this change). A section with no
  * sub-sections draws as it always did. Plan 261029a § Stage 1, item 4.
  *
- * **Rungs 1 and 2 are built and never chosen, since 2026-10-03.** OutlinePanel
+ * **Rungs 1 and 2 are built and never chosen, since 2026-10-03.** StructureListPanel
  * draws rung 3 at the least and lets the list scroll when it does not fit
- * (OutlinePanel.tsx § `fit`; Greg, spya-s46j8f; plan 261003k). They stay
+ * (StructureListPanel.tsx § `fit`; Greg, spya-s46j8f; plan 261003k). They stay
  * because each rung is the one below plus one thing, and the walk reads that
  * way.
  *
@@ -85,7 +85,7 @@ export const PARAGRAPH_CAP = 8;
  */
 const PARAGRAPHS_ARE_NEVER_CURRENT = true;
 
-export interface OutlineRow {
+export interface StructureListRow {
   node: TreeNode;
   /** "3.2" — the reader's address for this row, and what sets its indent. */
   number: string;
@@ -103,7 +103,7 @@ export interface OutlineRow {
   endRow: number;
   /** The line itself. Never empty — a node with no text gets no row at all. */
   text: string;
-  /** Whose words `text` is — tree.ts § `nodeLabel`. OutlinePanel puts the face on it. */
+  /** Whose words `text` is — tree.ts § `nodeLabel`. StructureListPanel puts the face on it. */
   voice: Voice;
   /** The gist, on the current section only (rung 3). */
   sentence?: string;
@@ -126,8 +126,8 @@ export interface OutlineRow {
   tier: Tier;
 }
 
-export interface OutlineProjection {
-  rows: OutlineRow[];
+export interface StructureListProjection {
+  rows: StructureListRow[];
   /** The deepest drawn row the reader is in, or null above the first part. */
   currentId: NodeId | null;
   rung: Rung;
@@ -214,7 +214,7 @@ interface Input {
    * docs/plans/261001q-structure-fisheye-expanded-and-arrow-keys.md.
    */
   expanded?: boolean;
-  /** The stretches the prose folds (matter-view.ts § `matterStretches`), for `OutlineRow.matter`. */
+  /** The stretches the prose folds (matter-view.ts § `matterStretches`), for `StructureListRow.matter`. */
   matter?: readonly MatterRange[];
 }
 
@@ -236,7 +236,7 @@ const hasChildren = (n: SummaryNode) => n.children.length > 0;
  * *open only the branch containing the reader*. `deep: 1` draws no sections;
  * `deep: 2` draws every part's sections. Found by GPT Sol reviewing the plan.
  */
-export function outlineProjection({
+export function structureListProjection({
   root,
   supplementOf,
   arcByRow,
@@ -245,7 +245,7 @@ export function outlineProjection({
   allowParagraphs,
   expanded = false,
   matter = NO_MATTER,
-}: Input): OutlineProjection {
+}: Input): StructureListProjection {
   if (!root) return { rows: [], currentId: null, rung };
 
   const parts = root.children;
@@ -259,7 +259,7 @@ export function outlineProjection({
   /** The node the sentence and the paragraphs hang off: the sub-section the reader is in, else the section. */
   const deepest = currentSub ?? currentSection;
 
-  const rows: OutlineRow[] = [];
+  const rows: StructureListRow[] = [];
 
   const push = (
     entry: SummaryNode,
@@ -268,14 +268,14 @@ export function outlineProjection({
     /* A paragraph row, which is never marked current. Its own flag rather than
        `level === 3`, because Expanded draws a sub-section at level 3 too. */
     paragraph = false,
-  ): OutlineRow | null => {
+  ): StructureListRow | null => {
     const label = rowText(entry);
     /* No text of any kind — no row. Never a blank one: an empty line in a list
        whose whole promise is "this is the shape of the document" is a hole
        nothing reports. */
     if (label === null) return null;
     const supplement = supplementOf.has(entry.node.id);
-    const row: OutlineRow = {
+    const row: StructureListRow = {
       node: entry.node,
       /**
        * **A supplement wears no number.** `buildSummaryTree` numbers every
@@ -316,7 +316,7 @@ export function outlineProjection({
    * no row either, but its
    * children are still walked: a section with no title must not take its
    * sub-sections with it. A sub-section is level 3 and drawn as a section, not
-   * a paragraph (`OutlineRow.paragraph`); deeper than 4 is drawn at 4's indent,
+   * a paragraph (`StructureListRow.paragraph`); deeper than 4 is drawn at 4's indent,
    * which is as far as the stylesheet goes (plan 261029a, item 5).
    */
   const expand = (entry: SummaryNode, depth: number) => {

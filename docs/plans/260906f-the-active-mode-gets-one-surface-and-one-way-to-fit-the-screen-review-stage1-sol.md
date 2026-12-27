@@ -58,7 +58,7 @@ The spread order is otherwise correct. Keeping `{...rest}` before `ref`, `classN
 
 ### F19 — P3 — The Outline rationale describes code that does not exist
 
-**Established.** [ModeSurface.tsx:63](/home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/ModeSurface.tsx:63) says `OutlinePanel` writes padding and two custom properties onto the band. The actual band at [OutlinePanel.tsx:307](/home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/OutlinePanel.tsx:307) writes only its class, label, ref, and `data-outline-rung`. Padding and custom properties come from [outline-mode.css:31](/home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/styles/outline-mode.css:31).
+**Established.** [ModeSurface.tsx:63](/home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/ModeSurface.tsx:63) says `OutlinePanel` writes padding and two custom properties onto the band. The actual band at [OutlinePanel.tsx:307](/home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/StructureListPanel.tsx:307) writes only its class, label, ref, and `data-outline-rung`. Padding and custom properties come from [outline-mode.css:31](/home/greg/code/spideryarn2/.claude/worktrees/a5-mode-surface/src/web/styles/structure-list.css:31).
 
 The component can nevertheless carry everything Outline actually needs:
 

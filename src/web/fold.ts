@@ -491,7 +491,7 @@ export function openStretchesWithin(start: number, end: number): void {
 
 /**
  * **A Structure row's press**, in either face (StructurePanel.tsx,
- * OutlinePanel.tsx): open every stretch within the row, then jump to its first
+ * StructureListPanel.tsx): open every stretch within the row, then jump to its first
  * block. One function so the two faces cannot drift apart.
  */
 export function jumpToRow(

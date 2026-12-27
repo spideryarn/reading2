@@ -13,7 +13,7 @@
  * **Only one of the three was hot, and it is worth saying which.** `Spine`'s
  * effect re-runs on `layoutKey`, so it re-read the getter on *every* mode
  * switch, and GPT Sol attributed the whole 2,727ms node to it. `useDockFit`'s
- * effect depends on a `useCallback(…, [])` and runs once; `OutlinePanel` only
+ * effect depends on a `useCallback(…, [])` and runs once; `StructureListPanel` only
  * mounts as Structure's list face. Those two are changed for consistency and
  * for the coverage below, not because they cost anything measurable — an earlier draft of this
  * claimed all three re-ran per switch, and that was simply wrong.

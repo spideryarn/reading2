@@ -1243,8 +1243,9 @@ is now the rollback, after `sudo systemctl disable --now overseer`. Check which 
 `npx tsx scripts/overseer.ts diagnose` (its `daemon` line names the pid) and
 `systemctl is-active overseer`.
 
-**Not under systemd: the Overseer session's own pacing** — what to recreate after the session
-restarts is [`scripts/overseer-tools/standing-jobs.md`](../../scripts/overseer-tools/standing-jobs.md).
+**The Overseer session has no scheduled jobs of its own** since 2026-12-27: `overseer-watchdog.timer`
+runs the script that looks and messages it when something needs doing
+([overseer.md § What a needs message asks for](overseer.md#what-a-needs-message-asks-for)).
 
 **The switch is one command, and it is the Overseer's**:
 `sudo npx tsx scripts/overseer-activate.ts --disarm` to read the plan, then the same with
@@ -1329,10 +1330,10 @@ often?"* (the watchdog went from five minutes to ten, box-tidy from one hour to 
 
 | timer | when | job | heard by the Overseer |
 |---|---|---|---|
-| `box-health` | 20 min | the dashboard's own health verdict, and whether any of the box's units has `failed` | when its alarms change; daily while one lasts |
+| `box-health` | 20 min | the dashboard's own health verdict, whether any of the box's units has `failed`, and whether the needs check has stopped | when its alarms change; daily while one lasts |
 | `worktree-sweep` | 06:30 every other day | `worktree:sweep --remove` | only trees that need judging |
 | `dashboard-refresh` | 2 h | merge `origin/dev` into the primary; restart the dashboard if its inputs changed | through box-health, when it fails |
-| `feedback-sweep` | 6 h after the last | one Claude feedback sweep | through box-health, when it fails. Greg enabled it on 2026-10-10; provisioning installs it and never enables it |
+| `feedback-sweep` | 6 h after the last | a script looks for feedback work; one Claude sweep only if there is some | its debrief, when Claude ran; through box-health, when it fails. Greg enabled it on 2026-10-10; provisioning installs it and never enables it |
 
 Each exits nonzero when it could not do its work, so its unit shows `failed`; box-health reports
 those failures as a line from speaker `box`. The worktree sweep also sends its own successful

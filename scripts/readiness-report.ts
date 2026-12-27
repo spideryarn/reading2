@@ -9,6 +9,9 @@
  *       how long dev has been undeployable, and which files are not a release:
  *       the Overseer's watchdog. The caller fetches, then names the commit.
  *
+ *   npx tsx scripts/readiness-report.ts last-runs
+ *       how the readiness loop's last two full runs ended, however far apart: what needs the Overseer
+ *
  * This is the seam between the app and the control plane
  * (docs/plans/261223a-pull-the-overseer-fleet-dashboard-and-gjd-remote-into-their-own-repo.md,
  * D5). The dashboard and the watchdog run it and import nothing behind it.
@@ -24,7 +27,7 @@ import { parseArgs } from "node:util";
 
 import { isMain } from "../src/is-main.js";
 import { collectReadiness, WINDOW_HOURS, type ReadinessSnapshot } from "../tools/readiness/readiness-collect.js";
-import { openReadinessStoreForRead, storeStateOf, type ReadOnlyStore, type StoreState } from "../tools/readiness/readiness-store.js";
+import { openReadinessStoreForRead, RETENTION_MS, storeStateOf, type ReadOnlyStore, type StoreState } from "../tools/readiness/readiness-store.js";
 import { READINESS_WINDOW_MS, readReadinessStreak, type ReadinessStreak } from "../tools/readiness/readiness-streak.js";
 import { NOT_RELEASE_PATHS } from "./changelog/release-paths.js";
 
@@ -50,7 +53,40 @@ export type ReadinessStreakReport = {
   notReleasePaths: readonly string[];
 };
 
-const USAGE = "usage: readiness-report.ts snapshot | streak --dev-sha <40 hex>";
+/**
+ * The loop runs only when somebody asks, so its last two runs can be days apart, outside the
+ * snapshot's day. Runs still going are left out; one that ended with no verdict is not.
+ */
+export type ReadinessLastRunsReport = {
+  schema: typeof READINESS_REPORT_SCHEMA;
+  kind: "readiness-last-runs";
+  /** Newest first, at most two. */
+  runs: { runId: string; sha: string | null; at: string; state: "pass" | "fail" | "void"; failedFiles: string[] }[];
+};
+
+const USAGE = "usage: readiness-report.ts snapshot | streak --dev-sha <40 hex> | last-runs";
+
+export function readinessLastRuns(store: ReadOnlyStore = openReadinessStoreForRead(), nowMs: number = Date.now()): ReadinessLastRunsReport {
+  const report = (runs: ReadinessLastRunsReport["runs"]): ReadinessLastRunsReport => ({ schema: READINESS_REPORT_SCHEMA, kind: "readiness-last-runs", runs });
+  if (store.kind === "absent") return report([]);
+  if (store.kind !== "open") throw new Error(`the readiness store could not be read: ${store.why}`);
+  const { readings, unreadable } = store.read({ sinceMs: nowMs - RETENTION_MS, nowMs });
+  // One of them might be the newest run.
+  if (unreadable.length > 0) throw new Error(`${unreadable.length} readiness record(s) could not be read: ${unreadable.map((one) => one.file).join(", ")}`);
+  const runs: ReadinessLastRunsReport["runs"] = [];
+  for (const { record, state, atMs } of readings) {
+    if (state === "running" || record.scope !== "full" || record.check !== "check" || record.preparation?.by !== "readiness-loop") continue;
+    const failed = record.state === "finished" ? (record.failedTestFiles?.files ?? []) : [];
+    runs.push({
+      runId: record.runId,
+      sha: record.treeAtStart.kind === "known" ? record.treeAtStart.sha : null,
+      at: new Date(atMs).toISOString(),
+      state,
+      failedFiles: [...failed],
+    });
+  }
+  return report(runs.reverse().slice(0, 2));
+}
 
 /** The store is opened once and handed on, so the document cannot call it unreadable and quote it too. */
 export function readinessReport(
@@ -89,7 +125,9 @@ if (isMain(import.meta.url)) {
   try {
     const checkout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
     // Not process.exit(): a snapshot is bigger than a pipe holds, and exiting would cut it short.
-    process.stdout.write(`${JSON.stringify(readinessReport(process.argv.slice(2), checkout))}\n`);
+    const argv = process.argv.slice(2);
+    const report = argv.length === 1 && argv[0] === "last-runs" ? readinessLastRuns() : readinessReport(argv, checkout);
+    process.stdout.write(`${JSON.stringify(report)}\n`);
   } catch (cause) {
     console.error(`readiness-report: ${cause instanceof Error ? cause.message : String(cause)}`);
     process.exitCode = 1;

@@ -121,6 +121,19 @@ describe("a model turn that has not produced a word yet", () => {
     expect(spinners()).toBe(1);
   });
 
+  /* `article_citations` was `article_bibliography`'s name until 2026-12-27, and
+     conversations stored before then still say it (src/retired-tools.ts). */
+  it("draws a tool stored under its old name with the icon it has now", () => {
+    const icon = (name: string) => {
+      paint({ status: "done", text: "Yes.", tools: [{ ...done, name }] });
+      return host.querySelector(".chat-tool svg")?.getAttribute("class");
+    };
+    const now = icon("article_bibliography");
+    expect(now).toBeTruthy();
+    expect(now).not.toBe(icon("a tool nobody has heard of"));
+    expect(icon("article_citations")).toBe(now);
+  });
+
   it("has nothing spinning once the turn is finished", () => {
     paint({ status: "done", text: "", tools: [done] });
     expect(host.querySelector(".chat-thinking")).toBeNull();

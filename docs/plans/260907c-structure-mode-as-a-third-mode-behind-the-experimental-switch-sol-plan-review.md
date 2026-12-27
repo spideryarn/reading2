@@ -35,7 +35,7 @@ What I would do: restore a fixed-height detail/focus region per column, or other
 
 3. The proposed paragraph counters cannot truthfully say “12 earlier / 9 later” from the available position signal.
 
-The plan correctly says `focusRow` is section-granular. `useColumnContext` chooses the active section and returns its first row ([useColumnContext.ts:128](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/useColumnContext.ts:128)); Outline reads it as such ([OutlinePanel.tsx:30](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/OutlinePanel.tsx:30)). Outline deliberately never marks a current paragraph because doing so would plausibly—but usually incorrectly—mark the section’s first paragraph ([outline.ts:52](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/outline.ts:52)).
+The plan correctly says `focusRow` is section-granular. `useColumnContext` chooses the active section and returns its first row ([useColumnContext.ts:128](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/useColumnContext.ts:128)); Outline reads it as such ([OutlinePanel.tsx:30](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/StructureListPanel.tsx:30)). Outline deliberately never marks a current paragraph because doing so would plausibly—but usually incorrectly—mark the section’s first paragraph ([outline.ts:52](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/structure-list.ts:52)).
 
 Therefore a current-centred paragraph window and both edge counts cannot be derived honestly.
 
@@ -45,7 +45,7 @@ What I would do:
 - Otherwise show the section gist plus an honest total such as “26 paragraphs,” as the Sol memo proposed ([Sol memo:54](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/docs/plans/260903b-one-structure-mode-hierarchy-and-outline-merged-sol-design-memo.md:54)).
 - If centred paragraph windows are essential, add and test a genuinely paragraph-granular focus signal.
 
-Also apply `paragraphLabelsReady`; Outline withholds the entire layer rather than presenting missing labels as missing article structure ([OutlinePanel.tsx:49](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/OutlinePanel.tsx:49)).
+Also apply `paragraphLabelsReady`; Outline withholds the entire layer rather than presenting missing labels as missing article structure ([OutlinePanel.tsx:49](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/StructureListPanel.tsx:49)).
 
 4. The checklist claim is incomplete, and Stage 1 as written is neither compiling nor fully truthful.
 
@@ -93,7 +93,7 @@ But `.mode-band` has a 1px border and global `border-box` sizing ([mode-band.css
 - A 364px outer band provides 363 content pixels, or 175.5px tracks.
 - The exact outer threshold is 365px.
 
-There is no universal band padding, but any Structure-specific padding raises that threshold; copying Outline’s 20px horizontal padding would raise it to roughly 385px ([outline-mode.css:44](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/styles/outline-mode.css:44)).
+There is no universal band padding, but any Structure-specific padding raises that threshold; copying Outline’s 20px horizontal padding would raise it to roughly 385px ([outline-mode.css:44](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/styles/structure-list.css:44)).
 
 Also, when the band covers the prose, `fitMode` reports `modeW: 0` while CSS expands the actual band to viewport width ([layout.ts:764](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/layout.ts:764), [narrow-window.css:326](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/styles/narrow-window.css:326)). Do not choose stacked/two-column layout from `--mode-w`; use the actual grid content width.
 
@@ -120,7 +120,7 @@ However, the public test fixture has only a root and one part—no section child
 - At baseline, `App.tsx` was 462 lines and `src/web/modes/` had exactly the ten named controller directories. Structure is naturally the eleventh. This claim is correct.
 - `focusRow` is section-granular and Outline reads it. That claim is correct, but Structure must expand the currently Outline-only `buildSummaryTree` memo and `useColumnContext` enable gate ([Reader.tsx:443](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/reader/Reader.tsx:443), [Reader.tsx:505](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/reader/Reader.tsx:505)).
 - “The same object” is inaccurate. Hierarchy uses `buildGeometry`; Outline uses a separate `buildSummaryTree` projection ([Reader.tsx:243](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/reader/Reader.tsx:243), [tree.ts:508](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/tree.ts:508)). They share the same stored `article.tree`, which is the important contract; reword the claim that way.
-- Copying Outline’s measurement machinery into Structure is reasonable during the comparison, but make it one Structure-local hook called twice. Its hidden candidates must exactly match each real column’s width and padding, observe each candidate child, handle font changes, and break equal-height ties toward the lower rung—the silent failures documented in [OutlinePanel.tsx:145](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/OutlinePanel.tsx:145).
+- Copying Outline’s measurement machinery into Structure is reasonable during the comparison, but make it one Structure-local hook called twice. Its hidden candidates must exactly match each real column’s width and padding, observe each candidate child, handle font changes, and break equal-height ties toward the lower rung—the silent failures documented in [OutlinePanel.tsx:145](/home/greg/code/spideryarn2/.claude/worktrees/structure-third-mode/src/web/StructureListPanel.tsx:145).
 
 I could not verify browser-level position retention, 193.5px readability, or the connector’s effectiveness under the stated no-browser constraint. I also cannot verify “the whole corpus” beyond the five ignored local trees; the historical timing and primary-checkout state recorded in the plan are not independently recoverable from this worktree.
 

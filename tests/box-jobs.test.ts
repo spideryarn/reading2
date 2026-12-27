@@ -162,25 +162,31 @@ const NO_FAILED: UnitsReading = { kind: "read", failed: [] };
 
 describe("box-health: what counts as an alarm", () => {
   it("is silent on strained, which the box spends most of its time in", () => {
-    expect(alarmOf(report({ level: "strained", reasons: ["actively swapping"] }), NO_FAILED).keys).toEqual([]);
+    expect(alarmOf(report({ level: "strained", reasons: ["actively swapping"] }), NO_FAILED, null).keys).toEqual([]);
   });
 
   it("alarms on critical and unknown verdicts", () => {
-    expect(alarmOf(report({ level: "critical" }), NO_FAILED).keys).toEqual(["critical"]);
-    expect(alarmOf(report({ level: "unknown" }), NO_FAILED).keys).toEqual(["unknown"]);
+    expect(alarmOf(report({ level: "critical" }), NO_FAILED, null).keys).toEqual(["critical"]);
+    expect(alarmOf(report({ level: "unknown" }), NO_FAILED, null).keys).toEqual(["unknown"]);
   });
 
   it("alarms on either disk at the policy's strained cutoff, whatever the overall verdict", () => {
-    expect(alarmOf(report({ level: "strained", root: 90 }), NO_FAILED).keys).toEqual(["disk:/"]);
-    expect(alarmOf(report({ home: 89 }), NO_FAILED).keys).toEqual([]);
-    expect(alarmOf(report({ home: 92 }), NO_FAILED).keys).toEqual(["disk:/home"]);
+    expect(alarmOf(report({ level: "strained", root: 90 }), NO_FAILED, null).keys).toEqual(["disk:/"]);
+    expect(alarmOf(report({ home: 89 }), NO_FAILED, null).keys).toEqual([]);
+    expect(alarmOf(report({ home: 92 }), NO_FAILED, null).keys).toEqual(["disk:/home"]);
   });
 
   it("alarms on a failed box unit, and on not being able to tell", () => {
-    const a = alarmOf(report(), { kind: "read", failed: ["dashboard-refresh.service"] });
+    const a = alarmOf(report(), { kind: "read", failed: ["dashboard-refresh.service"] }, null);
     expect(a.keys).toEqual(["failed:dashboard-refresh.service"]);
     expect(a.reasons.join(" ")).toContain("journalctl -u dashboard-refresh.service");
-    expect(alarmOf(report(), { kind: "cannot-tell", why: "no systemctl" }).keys).toEqual(["units:cannot-tell"]);
+    expect(alarmOf(report(), { kind: "cannot-tell", why: "no systemctl" }, null).keys).toEqual(["units:cannot-tell"]);
+  });
+
+  it("alarms when the needs check has gone quiet, whatever the box's own health", () => {
+    const a = alarmOf(report(), NO_FAILED, "the needs check last finished 200 minutes ago");
+    expect(a.keys).toEqual(["needs-check"]);
+    expect(a.reasons).toContain("the needs check last finished 200 minutes ago");
   });
 
   it("reads systemctl is-failed by position, and a short answer as cannot-tell", () => {
@@ -240,7 +246,7 @@ describe("box-health: a run, end to end", () => {
   function deps(r: Report, fetch: FetchLike, lines: string[]) {
     const dir = mkdtempSync(path.join(tmpdir(), "box-health-"));
     dirs.push(dir);
-    return { collect: () => r, units: () => NO_FAILED, file: path.join(dir, "state.json"), now: () => NOW, notify: { fetch }, notifyEnabled: true, log: (l: string) => lines.push(l) };
+    return { collect: () => r, units: () => NO_FAILED, needsCheck: () => null, file: path.join(dir, "state.json"), now: () => NOW, notify: { fetch }, notifyEnabled: true, log: (l: string) => lines.push(l) };
   }
 
   it("is silent and exits 0 on a healthy box with nothing said", async () => {

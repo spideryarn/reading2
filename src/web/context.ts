@@ -8,7 +8,7 @@
  * and with them the lists, the panels and the landmark arithmetic that drew
  * them; docs/project/column-context.md keeps the design and its history.
  *
- * The tiers outlived them because Structure's list face (outline.ts) reads by
+ * The tiers outlived them because Structure's list face (structure-list.ts) reads by
  * the same rule: **discrete tiers, never a gradient.** Continuous fisheye
  * scaling puts prose in a just-legible dead zone, and eye-tracking says nobody
  * reads the shrunk periphery anyway — it is a landmark, so it only needs to be

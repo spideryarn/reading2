@@ -322,7 +322,7 @@ What it reuses, and what it deliberately does not:
 
   So Sol's second option is what is built: **the mark stops at the section.** Paragraph rows are
   listed, clickable and hoverable, and none of them ever says *you are here* — enforced in one place
-  (`PARAGRAPHS_ARE_NEVER_CURRENT` in [outline.ts](../../src/web/outline.ts)) and asserted in
+  (`PARAGRAPHS_ARE_NEVER_CURRENT` in [outline.ts](../../src/web/structure-list.ts)) and asserted in
   `tests/outline.test.ts`. `focusRow` is still the input, for the section and part it does know.
 - **`Tier`** (`cur` / `near` / `mid` / `far`) and the `before` (already read) flag are the existing
   vocabulary for distance and progress and the CSS exists. Computed over the *drawn rows*, so
@@ -694,7 +694,7 @@ specificity, no other rule uses those pseudo-elements, and `border-radius` canno
 
 - **A supplement the reader is inside stayed faint.** `.outln-row.supplement` sat after
   `.outln-row.here` at equal specificity, so a `.supplement.here.now` row — reachable, and
-  [`tests/outline.test.ts`](../../tests/outline.test.ts) already puts the reader in the endnotes and
+  [`tests/outline.test.ts`](../../tests/structure-list.test.ts) already puts the reader in the endnotes and
   proves `notes.here` — resolved to `--ink-faint`: **4.50:1** against `--ink`'s 14.45:1. The
   reader's own current row was the faintest semantic category in the panel. Now
   `.supplement:not(.here)`. Dimmed because it is outside the argument is right; dimmed while you are

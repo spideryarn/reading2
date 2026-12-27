@@ -38,8 +38,8 @@ describe("origin checked against the transaction's thread snapshot", () => {
     expect(third.thread.messages).toHaveLength(6);
   });
 
-  /* Plan 261005k, A: both shapes say `mode: "debate"`, so comparing modes is
-     not enough, and neither is comparing a block and a quote the lens lacks. */
+  /* Plan 261005k, A: both shapes said `mode: "debate"` until plan
+     261009w, so comparing modes was not enough, and neither is comparing a block and a quote the lens lacks. */
   const LENS: ThreadOrigin = { mode: "reception", lens: "how it relates to Smith 2019" };
 
   it.each<[string, ThreadOrigin, ThreadOrigin]>([

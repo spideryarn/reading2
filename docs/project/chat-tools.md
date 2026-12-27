@@ -47,7 +47,7 @@ contract come from.
 - [§ What Greg asked for, and what is here](#what-greg-asked-for-and-what-is-here) — intent and the tool loop in one picture
 - [§ The eleven, and the filter they had to pass](#the-eleven-and-the-filter-they-had-to-pass) — adding or judging a tool
 - [§ The links the prompt does not carry](#the-links-the-prompt-does-not-carry) — `article_links` and `read_web_page`
-- [§ The citations list: one more tool](#the-citations-list-one-more-tool) — `article_citations`
+- [§ The citations list: one more tool](#the-citations-list-one-more-tool) — `article_bibliography`
 - [§ Reading a cited paper](#reading-a-cited-paper-read_cited_work) — `read_cited_work`, the PDF of a work the article cites
 - [§ The reader's notes: the one tool not every conversation gets](#the-readers-notes-the-one-tool-not-every-conversation-gets) — `reader_notes`, `toolsFor(kind)`, [the other conversations with every question](#the-other-conversations-come-with-every-question) (each one's gist), and [an answer's mention of one, as a link](#an-answer-links-the-conversation-it-mentions)
 - [§ The loop, and the three things that are not obvious](#the-loop-and-the-three-things-that-are-not-obvious) — rounds, withheld tools
@@ -113,7 +113,7 @@ and this file does not change.
 | `read_web_page` | Fetch a page and read its main text | Web search gives snippets. This gives the piece. "What does the study he cites actually say?" |
 | `article_links` | The hyperlinks **this** article contains: which blocks each sits in, the author's words for it, where it goes | The address behind a link is the one thing about this article the prompt does not carry. Without it the model has a fetching tool and nothing to point it at — see [The links the prompt does not carry](#the-links-the-prompt-does-not-carry) |
 | `article_glossary` | This article's [glossary](glossary.md), if one has been generated | So an answer about a term agrees with what the app has already told the reader, rather than quietly contradicting it |
-| `article_citations` | The works **this** article cites, from its stored [citations](bibliography.md) list if one has been made: what the piece uses each for, where it cites it, and the link with where that link came from. An optional `query` narrows it | So a question about a work, author or study the piece leans on — or a web search about one — starts from the right paper rather than from a guess. Reads the list and never makes one. See [§ The citations list](#the-citations-list-one-more-tool) |
+| `article_bibliography` | The works **this** article cites, from its stored [citations](bibliography.md) list if one has been made: what the piece uses each for, where it cites it, and the link with where that link came from. An optional `query` narrows it | So a question about a work, author or study the piece leans on — or a web search about one — starts from the right paper rather than from a guess. Reads the list and never makes one. See [§ The citations list](#the-citations-list-one-more-tool) |
 | `reader_notes` | The reader's own comments, highlights and bookmarks on **this** article, and a list of their other conversations about it. Given a conversation's id as `thread`, that conversation | The reader's own thinking about the piece is the one thing about this article the prompt does not hold. **Typed Chat only**: it is not in `CHAT_TOOLS`. Since 2026-10-08 the list of other conversations, each with a line on what it covered, also comes with every Chat question, so the model knows when one is worth opening. See [§ The reader's notes](#the-readers-notes-the-one-tool-not-every-conversation-gets) |
 | `read_cited_work` | A paper **this** article cites, read from its PDF once code has confirmed it is the work, aimed at the claim the article makes with it | `read_web_page` cannot read a PDF and cannot say which paper it has. *Does the cited work say that?* needs the work's own words. **Chat and Explore only.** See [§ Reading a cited paper](#reading-a-cited-paper-read_cited_work) |
 | `search_web` | A web search run by a subagent: up to five results, each a title, an address and a sentence on what the page says | OpenRouter's own search lives inside one reply, and the guide's reply ended on a tool call and lost it. This one comes back as a tool result, which survives. **The typed guide only**, since 2026-10-12. See [§ The guide searches through a subagent](#the-guide-searches-through-a-subagent-search_web) |
@@ -303,7 +303,10 @@ twelve mutations across the two rounds ([silent-success.md](../reusable/silent-s
 >
 > — Greg, 2026-09-12
 
-`article_citations` reads the article's stored [citations](bibliography.md) list — never makes one —
+It was called `article_citations` until 2026-12-27; past conversations and open voice sessions still say that,
+and [`src/retired-tools.ts`](../../src/retired-tools.ts) reads it as this one.
+
+`article_bibliography` reads the article's stored [citations](bibliography.md) list — never makes one —
 so a question about a work the piece leans on, or a web search about its author, starts from the
 right paper. The optional `query` matches the title, authors, year and the *used for* line, which is
 Greg's *"search the citations … based on their summary"*. The code is `citationRows` and
@@ -350,7 +353,7 @@ on [q-fkq30v](../user-feedback/questions/q-fkq30v.md): *does the cited work say 
 citing sentence. `read_web_page` refuses a PDF, and most cited papers are PDFs, so until this chat
 answered that question from abstracts and snippets.
 
-It takes a work's **title** (as `article_citations` lists it, matched by title only, never the
+It takes a work's **title** (as `article_bibliography` lists it, matched by title only, never the
 *used for* line) and the **claim** the article makes with it, and reads the paper through
 [`paper-evidence.ts`](../../src/paper-evidence.ts), the half of Dig deeper that outlived its button:
 the row's DOI or arXiv link, or a page a current quick check matched, never a row's other links; a

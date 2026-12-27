@@ -290,7 +290,7 @@ right**, so the design changed:
 **`focusRow` is section-granular.** It is `sections[…].row` — the first row of the section under
 the focus line — so nothing on the page knows which *paragraph* the reader is on. This is the same
 fact that makes Outline refuse to mark a current paragraph
-([`outline.ts`](../../src/web/outline.ts) § `PARAGRAPHS_ARE_NEVER_CURRENT`): marking the deepest row
+([`outline.ts`](../../src/web/structure-list.ts) § `PARAGRAPHS_ARE_NEVER_CURRENT`): marking the deepest row
 containing the reader would light the section's **first** paragraph, every time, on every article,
 and look entirely plausible while being so. A centred paragraph *window* is that same false claim
 with two numbers attached to it — "12 earlier, 9 later" is a statement about where the reader is,
@@ -616,6 +616,6 @@ sit.
 - [mode.md](../project/mode.md) · [experimental-features.md](../project/experimental-features.md)
   · [granularity-zoom.md](../project/granularity-zoom.md) · [hierarchy.md](../project/structure-step.md)
   · [column-context.md](../project/column-context.md)
-- [`src/web/outline.ts`](../../src/web/outline.ts) · [`OutlinePanel.tsx`](../../src/web/OutlinePanel.tsx)
+- [`src/web/outline.ts`](../../src/web/structure-list.ts) · [`OutlinePanel.tsx`](../../src/web/StructureListPanel.tsx)
   · [`tree.ts`](../../src/web/tree.ts) · [`layout.ts`](../../src/web/layout.ts)
   · [`reader/Reader.tsx`](../../src/web/reader/Reader.tsx)

@@ -269,6 +269,12 @@ describe("SITE_TERMS", () => {
     expect(SITE_TERMS).toContain("Spideryarn");
   });
 
+  /* Retired from the app on 2026-09-29; no reader says them now (q-vs5rct). */
+  it("does not listen for the gist columns' names", () => {
+    expect(SITE_TERMS).not.toContain("granularity zoom");
+    expect(SITE_TERMS).not.toContain("gist column");
+  });
+
   /* It is paid for on every dictation, including ones about articles where
      none of it will be said, so its size is a real cost rather than a
      preference. Small enough to leave a 2,000-character budget mostly intact. */
