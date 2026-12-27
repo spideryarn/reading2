@@ -1432,7 +1432,8 @@ rather than blanked, and if none survives the key comes off entirely.
 ## Where the chat panel sits <a id="chat-dock"></a>
 
 A question asked from a block opens the chat panel (`ChatDialog`), fixed to the bottom-right corner
-of the window, over the prose. From the report that changed that:
+of the window, over the prose — except while Chat or Learn is open, where it is asked in Chat itself
+and no panel floats ([chat-from-a-mode.md](chat-from-a-mode.md)). From the report that changed that:
 
 > I think now that we have a right-hand column that we sometimes use for marginalia, why don't we
 > put the block-level chat comment in that right-hand column? … But at the moment, it kind of shows
