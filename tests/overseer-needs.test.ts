@@ -43,7 +43,7 @@ function box(over: Partial<NeedsDeps> = {}) {
     if (url.endsWith("/api/state")) {
       if (!world.dashboard) throw new Error("ECONNREFUSED");
       const at = new Date(world.now).toISOString();
-      const overseer = { id: "$1", name: "Overseer", paneId: "%1", panePid: 1, claudeSessionId: "5b0c7e21-3a4d-4f6e-9c8b-2d1e0f9a7b64", status: { kind: "idle" }, role: { kind: "overseer" } };
+      const overseer = { id: "$1", name: "Overseer", paneId: "%1", panePid: 1, claudeSessionId: "5296ba63-9b31-44a2-83ae-9b18e7962955", status: { kind: "idle" }, role: { kind: "overseer" } };
       return { status: 200, text: async () => JSON.stringify({ schema: 1, error: null, collectedAt: at, servedAt: at, rows: [overseer] }) };
     }
     posted.push(JSON.parse(init?.body ?? "{}"));
@@ -370,7 +370,7 @@ describe("composeMessage", () => {
 
 /* ------------------------------------------------------------------ */
 
-const ID = "11111111-2222-4333-8444-555555555555";
+const ID = "91067b78-e771-42ec-aeb1-bff024de2214";
 function row(name: string, status: FleetRow["status"], over: Partial<FleetRow> = {}): FleetRow {
   return { name, status, claudeSessionId: ID, role: { kind: "none" }, meta: { version: 1, kind: "claude", repo: "", dir: "/x" }, pause: { kind: "none" }, ...over } as FleetRow;
 }
