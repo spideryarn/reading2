@@ -14,7 +14,7 @@ Sources › Investigate, and under a comment that started a chat.
 
 One function, `idsInWords` beside `questionAsShown` (`src/chat-question.ts`), used twice:
 
-1. **On what the gist's model reads** (`gistInput`), so it has no id to copy.
+1. **On what the gist's model reads** (`gistInput`), so a paragraph is named in words.
 2. **On the line when it is shown**, for lines already saved. In one place, the server's
    `summarise`, which every screen's gist comes through. Nothing stored changes, and the model's own
    index and the export keep the line as written.
@@ -28,10 +28,10 @@ local chats, two runs an arm, the lines read as specific as before and are as lo
 **Which six characters are an id is asked of the conversation, not guessed.** *future*, *answer*,
 *number* and *system* all fit the id's shape, and are in the local gists. The gist model sees only
 the conversation, so an id it copied is in there too: after `spya-`, or in `About block …`. Only
-those, and the chat's own anchor, are hidden. One written with its `spya-` is always ours.
+those, and the chat's own anchor, are hidden. A complete id written with its `spya-` is always ours.
 
 **The words**: *block e68t9h* becomes *this passage*, the phrase 261227f chose, or *passage* after
-*the* or *Gwern's*. An id in brackets goes.
+*the* or *Gwern's*. An id-only citation in brackets goes; links keep their destinations.
 
 Passed over: a pattern alone (breaks real words); looking the ids up in the article (a load for
 every fetch, and it misses a block a re-extraction dropped).
@@ -40,3 +40,13 @@ every fetch, and it misses a block a re-extraction dropped).
 
 Tests red first, typecheck, the affected suites, old and new input on the same real chats, and GPT
 Sol's code review.
+
+## After the code review
+
+[GPT Sol](261227g-code-review-sol.md) found five faults and fixed them, all taken: a slow match on
+long runs of spaces, an id learnt from part of a longer name, damaged links, "Our this passage", and
+an id after a `#`. Measured again on the final code: 0 of 120, against 13 of 120.
+
+**Left as it is**: a real id that happens to spell a word (`spya-future`), cited in a chat whose line
+also uses that word, would turn the word into "this passage". Few ids spell a word, so it is not
+worth a rule.

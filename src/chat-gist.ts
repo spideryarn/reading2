@@ -35,7 +35,7 @@
  * index falls back to the latest question beside the title.
  */
 import { openRouterJson, type AiRequestBody } from "./ai-call.js";
-import { idsInWords } from "./chat-question.js";
+import { idsInWordsFor } from "./chat-question.js";
 import { withChatJsonSchema } from "./messages-structured-output.js";
 import { CHAT_GIST_MODEL } from "./models.js";
 import { answerAsSeen } from "./recall-hint.js";
@@ -103,10 +103,11 @@ export function gistInput(thread: Pick<ChatThread, "messages" | "kind" | "anchor
   /* A Recall answer **as the reader saw it** (`answerAsSeen`), the rule
      `threadTranscript` follows: a hint they never opened must not reach a gist
      that another conversation's model will read. */
-  /* **No block ids in it**: a model shown "About block e68t9h" opens its line
-     with "Paragraph e68t9h", and telling it not to changed nothing (9 leaks in
-     120 against 10; docs/plans/261227g-gist-never-shows-a-block-id.md). */
-  const shown = (text: string): string => idsInWords(text, thread);
+  /* **Block references in words** (links keep their destinations): a model
+     shown "About block e68t9h" opens its line with "Paragraph e68t9h", and
+     telling it not to changed nothing (9 leaks in 120 against 10;
+     docs/plans/261227g-gist-never-shows-a-block-id.md). */
+  const shown = idsInWordsFor(thread);
   const rows = settled.map(
     ({ question, answer }) =>
       `reader: ${clipped(shown(question.text), QUESTION_CHARS)}\nanswer: ${clipped(shown(answerAsSeen(answer, thread.kind)), ANSWER_CHARS)}`,

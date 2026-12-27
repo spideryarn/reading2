@@ -301,6 +301,60 @@ describe("idsInWords: a saved gist never shows a block id", () => {
     expect(idsInWords("In block e68t9h and number", about("e68t9h"))).toBe("In this passage and number");
     expect(idsInWords("xe68t9h and e68t9hx", about("e68t9h"))).toBe("xe68t9h and e68t9hx");
   });
+
+  it("does not learn an id from part of a longer name", () => {
+    const t = thread("t1", { messages: [msg("assistant", "spya-numbered and spya-futures")] });
+    const words = "The number and future matter.";
+    expect(idsInWords(words, t)).toBe(words);
+  });
+
+  it.each([
+    ["Our block e68t9h is weak", "Our passage is weak"],
+    ["Your paragraph e68t9h is weak", "Your passage is weak"],
+    ["A block e68t9h is weak", "A passage is weak"],
+    ["The e68t9h argument", "The passage argument"],
+  ])("keeps the determiner in %s", (input, expected) => {
+    expect(idsInWords(input, about("e68t9h"))).toBe(expected);
+  });
+
+  it("keeps complete URLs and Markdown links", () => {
+    const url = "https://www.e68t9h.com?q=e68t9h#spya-e68t9h";
+    expect(idsInWords(`See ${url}`, about("e68t9h"))).toBe(`See ${url}`);
+    expect(idsInWords("[spya-e68t9h](https://a.org)", about("e68t9h"))).toBe(
+      "[this passage](https://a.org)",
+    );
+    expect(idsInWords("[the argument](#spya-e68t9h)", about("e68t9h"))).toBe(
+      "[the argument](#spya-e68t9h)",
+    );
+  });
+
+  it("puts standalone hash references in words, too", () => {
+    expect(idsInWords("Compare #spya-e68t9h and #sctj6d", about("e68t9h", {
+      anchor: { blockId: "spya-sctj6d" } as NonNullable<ChatThread["anchor"]>,
+    }))).toBe("Compare these passages");
+  });
+
+  it("keeps a fragment link with a parenthesised title", () => {
+    const link = '[the argument](#spya-e68t9h "title (note)")';
+    expect(idsInWords(link, about("e68t9h"))).toBe(link);
+  });
+
+  it("handles a long whitespace run without rescanning each suffix", () => {
+    const input = `x${" ".repeat(40_000)}x`;
+    const started = performance.now();
+    expect(idsInWords(input, about("e68t9h"))).toBe(input);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
+
+it("discovers the conversation's ids once when building a gist", () => {
+  let reads = 0;
+  const messages = Array.from({ length: 60 }, (_, i) => {
+    const text = i % 2 === 0 ? "Why?" : "Because [spya-e68t9h].";
+    return { ...msg(i % 2 === 0 ? "user" : "assistant", text), get text() { reads++; return text; } };
+  });
+  expect(gistInput(thread("t1", { messages }))).toContain("answer: Because.");
+  expect(reads).toBeLessThanOrEqual(messages.length * 5);
 });
 
 it("never shows the gist model a block id to copy (plan 261227g)", () => {

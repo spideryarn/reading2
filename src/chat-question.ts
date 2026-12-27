@@ -93,16 +93,19 @@ export function questionAsShown(text: string): string {
   return text.replace(BLOCK_HEAD, "About this passage");
 }
 
-const PREFIXED_ID = new RegExp(`${ID_PREFIX}${ID_BODY}`, "g");
+const PREFIXED_ID = new RegExp(String.raw`(?<![\p{L}\p{N}_-])${ID_PREFIX}${ID_BODY}(?![\p{L}\p{N}_-])`, "gu");
 
 /** Words the noun already belongs to: "Gwern's block …", "the next block …". */
-const HAS_DETERMINER = /(?:['’]s|\b(?:the|this|that|these|those|his|her|its|their)(?:\s+[\p{L}-]+)?)\s+$/iu;
+const HAS_DETERMINER = /(?:['’]s|\b(?:a|the|this|that|these|those|his|her|its|our|your|their|some|any|each|every|another)(?:\s+[\p{L}-]+)?)\s+$/iu;
+/* A bare id can follow "that" as a conjunction: "argues that e68t9h …". */
+const HAS_OWNER = /(?:['’]s|\b(?:the|his|her|its|our|your|their))\s+$/iu;
 
 /**
  * **Text from a conversation with its block ids said in words**, as
  * `questionAsShown` says them. For the one-line gist (src/chat-gist.ts), twice:
- * on what its model reads, so it has no id to copy, and on the line as the
- * reader is shown it, which mends lines saved before that.
+ * on what its model reads, and on the line as the reader is shown it, which
+ * mends lines saved before that. Links keep their destinations; id labels
+ * are put in words.
  *
  * **Only an id the conversation itself holds is replaced**, or one written
  * with its prefix. *Future* and *number* fit an id's shape, and the gist's
@@ -110,29 +113,38 @@ const HAS_DETERMINER = /(?:['’]s|\b(?:the|this|that|these|those|his|her|its|th
  * docs/plans/261227g-gist-never-shows-a-block-id.md.
  */
 export function idsInWords(shown: string, thread: Pick<ChatThread, "messages" | "anchor">): string {
+  return idsInWordsFor(thread)(shown);
+}
+
+/** Prepare once per conversation, rather than scan every message for each row of a gist. */
+export function idsInWordsFor(thread: Pick<ChatThread, "messages" | "anchor">): (shown: string) => string {
   const known = new Set<string>();
   for (const text of [thread.anchor?.blockId ?? "", ...thread.messages.map((m) => m.text)]) {
     const head = BLOCK_HEAD.exec(text)?.[1];
     if (head) known.add(head);
     for (const [id] of text.matchAll(PREFIXED_ID)) known.add(id.slice(ID_PREFIX.length));
   }
-  /* Not inside a longer word, a link or a slug. */
-  const id = String.raw`(?<![\p{L}\p{N}_/#=-])(?:${[ID_PREFIX + ID_BODY, ...known].join("|")})(?![\p{L}\p{N}_-])`;
+  /* Not inside a longer word or slug. Whole links are kept below. */
+  const id = String.raw`(?<![\p{L}\p{N}_/#=-])#?(?:${[ID_PREFIX + ID_BODY, ...known].join("|")})(?![\p{L}\p{N}_-])`;
   const ids = String.raw`${id}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*[–&]\s*)${id})*`;
-  const aside = String.raw`[[(]\s*${ids}\s*[\])]`;
+  const aside = String.raw`[[(]\s*${ids}\s*[\])](?!\()`;
+  const link = String.raw`(?:https?://|www\.)[^\s<>"\]]+|\]\([^\s]*`;
   /* One id or a list of them: after its noun, alone in brackets, or bare. */
   const mention = new RegExp(
-    String.raw`\b(?:block|paragraph|passage)s?\s+(?<nouned>${ids}|${aside})|\s*${aside}|(?<bare>${ids})`,
+    /* Try the whitespace run only at its start, not again at every suffix. */
+    String.raw`(?<link>${link})|\b(?:block|paragraph|passage)s?\s+(?<nouned>${ids}|${aside})|(?<!\s)\s*${aside}|(?<bare>${ids})`,
     "giu",
   );
-  return shown.replace(mention, (...args: unknown[]) => {
-    const { nouned, bare } = args.at(-1) as { nouned?: string; bare?: string };
+  const countIds = new RegExp(id, "giu");
+  return (shown) => shown.replace(mention, (...args: unknown[]) => {
+    const { nouned, bare, link } = args.at(-1) as { nouned?: string; bare?: string; link?: string };
+    if (link !== undefined) return link;
     const named = nouned ?? bare;
     if (named === undefined) return "";
     const before = shown.slice(0, args.at(-3) as number);
-    const many = (named.match(new RegExp(id, "giu"))?.length ?? 1) > 1;
+    const many = (named.match(countIds)?.length ?? 1) > 1;
     const passage = many ? "passages" : "passage";
-    if (nouned && HAS_DETERMINER.test(before)) return passage;
+    if ((nouned ? HAS_DETERMINER : HAS_OWNER).test(before)) return passage;
     const start = /(?:^|[.?!]\s+)$/.test(before);
     return `${start ? "Th" : "th"}${many ? "ese" : "is"} ${passage}`;
   });
