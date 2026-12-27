@@ -181,7 +181,7 @@ describe("every environment read under src/ is literal", () => {
       expect(yields("src/vercel-health.ts", "value")).toEqual([]);
     });
 
-    it("leave src/models.ts's twenty-five overrides to MODEL_ENV_VAR's runtime values", () => {
+    it("leave src/models.ts's twenty-two overrides to MODEL_ENV_VAR's runtime values", () => {
       /* Sixteen entries since `citation-paper-passages` (plan 261001a), fifteen names: it
          shares SPIDERYARN_CITATION_FIND_MODEL with the quick check on purpose, so the two
          always run on one model (GPT Sol's stage 3 review, C-1). Seventeen since
@@ -195,11 +195,13 @@ describe("every environment read under src/ is literal", () => {
          since `web-search-subagent` (plan 261012g), likewise. Twenty-four since
          `situate-search` (plan 261024o), likewise. Twenty-five entries since
          `digest-search` (plan 261030b), which shares SPIDERYARN_SITUATE_SEARCH_MODEL:
-         the same request, so one model under both. */
+         the same request, so one model under both. Twenty-two since Bibliography's
+         *Dig deeper* went with its three jobs (plan 261227e): `citation-investigate`,
+         `citation-paper-passages` and `citation-influence`. */
       /* A different soundness question from the pin: the pin says `resolveModel`
          still indexes that record, this says what the record contains. */
       const fromRecord = sweep.names.filter((n) => n.file === "src/models.ts" && n.door === "pin");
-      expect(fromRecord).toHaveLength(25);
+      expect(fromRecord).toHaveLength(22);
       for (const n of fromRecord) expect(n.name).toMatch(/^SPIDERYARN_[A-Z_]+_MODEL$/);
     });
   });

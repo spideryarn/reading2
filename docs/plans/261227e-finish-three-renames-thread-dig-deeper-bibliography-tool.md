@@ -188,3 +188,10 @@ and Structure's list, owner and visitor.
   "in Structure's list". F5: about 230 replacements; what is left is history, aliases, version tags, the
   prompt's fence and ordinary English. F6: re-shot, with its alt text and the Help corpus.
 - **Follow-ups reviewed** ([answer](261227e-follow-ups-code-review-sol.md)): *land after fixes*, all wording. No class or attribute was renamed on one side only.
+- **Part 2 built** (removed, 2A). Two of this plan's facts were wrong: chat never used `readCitedPaper`, so it
+  went, and the exports read the table directly, so the row codec went whole. The survivors are
+  `cited-work-context.ts` and `cited-work-influence.ts`. `citation_finds` now has no writer in the app; its kept
+  quick checks are still shown.
+- **Part 2 reviewed** ([answer](261227e-part-2-code-review-sol.md), [audit](261227e-part-2-independent-review.md)):
+  *land after fixes*. The `citation_finds` writer, which only tests called, went too. A transfer clears
+  `citation_investigations` rather than moving it, as it does all reader state; the docs had said the opposite.

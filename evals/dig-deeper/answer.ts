@@ -21,9 +21,9 @@ import { DIG_ANSWER_TIMEOUT_MS, digSearchRequest } from "../../src/dig-deeper.js
 import { type Usage, whereSearchCountCameFrom } from "../../src/openrouter-stream.js";
 import { EXPLAIN_STALL_MS } from "../../src/explain.js";
 import { runStream } from "../../src/stream-run.js";
-import type { Block, Meta, SearchEvidence } from "../../src/types.js";
+import type { SearchEvidence } from "../../src/types.js";
 import { untrusted } from "../../src/untrusted-fence.js";
-import { acceptCitation, acceptExplain, type Delivery } from "./accept.js";
+import { acceptExplain, type Delivery } from "./accept.js";
 import {
   type Arm,
   articlePartText,
@@ -99,7 +99,6 @@ interface Streamed {
   requested: string;
   job: string;
   text: string;
-  deltas: string[];
   kind: StreamOutcome["kind"] | null;
   finishReason: string | null;
   evidence: SearchEvidence[];
@@ -111,7 +110,7 @@ interface Streamed {
 
 async function streamOnce(
   role: CallObs["role"],
-  job: "dig-deeper" | "eval" | "citation-investigate",
+  job: "dig-deeper" | "eval",
   request: AiRequestBody,
   collectEvidence: boolean,
 ): Promise<Streamed> {
@@ -121,7 +120,6 @@ async function streamOnce(
     requested: request.model,
     job,
     text: "",
-    deltas: [],
     kind: null,
     finishReason: null,
     evidence: [],
@@ -141,7 +139,6 @@ async function streamOnce(
     })) {
       if (ev.type === "delta") {
         out.ttftMs ??= Date.now() - started;
-        out.deltas.push(ev.text);
         out.text += ev.text;
       } else {
         out.kind = ev.outcome.kind;
@@ -191,8 +188,6 @@ export interface CellInputs {
   arm: Arm;
   ceiling: number;
   mode: "isolated" | "production";
-  /** The article, for the Citations guard. */
-  article: { meta: Meta; blocks: Block[] };
 }
 
 /** OpenRouter lists web search at $0.01 a call. `max_uses` is provider-specific
@@ -223,12 +218,12 @@ export function cellRequests(inp: CellInputs): { job: string; request: AiRequest
     return [{ job: capture.production.job, request: sized({ ...prod, model: arm.model, max_tool_calls: MAX_PRODUCTION_TOOL_CALLS }) }];
   }
   if (arm.kind === "single") {
-    return [{ job: jobFor(arm.model), request: sized(isolatedRequest(prod, capture.entry, arm.model)) }];
+    return [{ job: jobFor(arm.model), request: sized(isolatedRequest(prod, arm.model)) }];
   }
   return [
-    { job: jobFor(arm.draft), request: sized(isolatedRequest(prod, capture.entry, arm.draft)) },
+    { job: jobFor(arm.draft), request: sized(isolatedRequest(prod, arm.draft)) },
     /* The checker's base: the Opus arm's own request, so it reads Opus's cached prefix. */
-    { job: jobFor(arm.checker), request: sized(isolatedRequest(prod, capture.entry, arm.checker)) },
+    { job: jobFor(arm.checker), request: sized(isolatedRequest(prod, arm.checker)) },
   ];
 }
 
@@ -241,23 +236,6 @@ export function answerKey(inp: CellInputs, captureSha: string, source: string): 
     mode: inp.mode,
     source,
   });
-}
-
-function accept(inp: CellInputs, kind: StreamOutcome["kind"], deltas: string[], text: string, ownEvidence: SearchEvidence[]): Delivery {
-  const { capture } = inp;
-  if (capture.entry === "citation") {
-    const c = capture.citation;
-    if (!c) throw new Error(`${capture.exampleId}: a Citations capture without its citation inputs`);
-    return acceptCitation(kind, deltas, {
-      blocks: inp.article.blocks,
-      context: c.context,
-      matched: c.matched,
-      findings: capture.findings,
-      ownEvidence,
-      paperRead: c.paperRead,
-    });
-  }
-  return acceptExplain(capture.entry, kind, text);
 }
 
 /**
@@ -284,7 +262,7 @@ export async function answerCell(
     async (): Promise<Outcome> => {
       const first = requests[0];
       if (!first) throw new Error("no request");
-      const job = first.job as "dig-deeper" | "eval" | "citation-investigate";
+      const job = first.job as "dig-deeper" | "eval";
       const a = await streamOnce(inp.arm.kind === "check" ? "draft" : "answer", job, first.request, inp.mode === "production");
       if (a.error || a.kind === null) {
         return {
@@ -296,7 +274,7 @@ export async function answerCell(
         };
       }
       if (inp.arm.kind === "single") {
-        return { streams: [a], delivery: accept(inp, a.kind, a.deltas, a.text, a.evidence), raw: a.text, check: null, failure: null };
+        return { streams: [a], delivery: acceptExplain(inp.capture.entry, a.kind, a.text), raw: a.text, check: null, failure: null };
       }
 
       /* ---- Luna wrote; Opus checks ---- */
@@ -325,7 +303,7 @@ export async function answerCell(
       if (verdict.action === "keep") {
         return {
           streams: [a, c],
-          delivery: accept(inp, a.kind, a.deltas, a.text, []),
+          delivery: acceptExplain(inp.capture.entry, a.kind, a.text),
           raw: a.text,
           check: { verdict: "keep", draftEnding: a.kind },
           failure: null,
@@ -333,8 +311,8 @@ export async function answerCell(
       }
       return {
         streams: [a, c],
-        /* A replacement is not streamed: one chunk through the guard, its ending the check's. */
-        delivery: accept(inp, c.kind, [verdict.answer], verdict.answer, []),
+        /* A replacement's ending is the check's. */
+        delivery: acceptExplain(inp.capture.entry, c.kind, verdict.answer),
         raw: verdict.answer,
         check: { verdict: "replace", draftEnding: a.kind },
         failure: null,

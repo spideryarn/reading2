@@ -608,33 +608,6 @@ describe("what the card says after Look it up", () => {
     expect(card()?.querySelector(".prose-card-cite-quote")).toBeNull();
   });
 
-  /* Plan 260930a § UI: a kept *Dig deeper* answer lives in the band, not on the
-     hover card. The card's button is *Ask in chat* since 261009k; see below. */
-  it("shows nothing of Investigate, even on a work that has a kept answer", () => {
-    const investigated: CitedWork = {
-      ...TULVING,
-      investigation: {
-        answer: "Does it back the claim?\nA DISTINCTIVE INVESTIGATION SENTENCE.",
-        sources: [{ url: "https://arxiv.org/abs/1" }],
-        extractsRead: 1,
-        longestExtractWords: 10,
-        matchedHost: null,
-        searches: 1,
-        searchesFrom: "x",
-        model: "test",
-        at: "2026-09-30T09:00:00.000Z",
-        contextHash: "ctx",
-        promptVersion: "1",
-      },
-    };
-    paint([investigated, KAPLAN, BROADBENT]);
-    hover(cite(0));
-    expect(card()).not.toBeNull();
-    expect(card()?.textContent).not.toMatch(/DISTINCTIVE INVESTIGATION|Investigat/);
-    /* So no claim either: the card draws nothing that was checked against it. */
-    expect(card()?.textContent).not.toContain(TULVING.why);
-    expect(card()?.querySelector(".cite-investigate, .cite-inv")).toBeNull();
-  });
 });
 
 /* Plan 261001i: the band's "already an article here" line, on the card too. */
@@ -698,19 +671,6 @@ describe("the card says when the work is already an article here", () => {
    Dig deeper from then until 2026-10-09, when *Ask in chat* took its place
    (plan 261009k: *"we don't need the dig deeper button"*). */
 describe("Ask in chat from the card", () => {
-  const INVESTIGATION: NonNullable<CitedWork["investigation"]> = {
-    answer: "A kept answer.",
-    sources: [{ url: "https://arxiv.org/abs/1" }],
-    extractsRead: 1,
-    longestExtractWords: 10,
-    matchedHost: null,
-    searches: 1,
-    searchesFrom: "x",
-    model: "test",
-    at: "2026-09-30T09:00:00.000Z",
-    contextHash: "ctx",
-    promptVersion: "1",
-  };
   const button = () =>
     [...(card()?.querySelectorAll("button") ?? [])].find((b) => b.getAttribute("aria-label") === ASK_WORK_IN_CHAT) as
       | HTMLButtonElement
@@ -745,8 +705,8 @@ describe("Ask in chat from the card", () => {
     expect(card()).toBeNull();
   });
 
-  it("draws no Dig deeper, on a work with a kept answer either", () => {
-    paint([{ ...TULVING, investigation: INVESTIGATION }, KAPLAN, BROADBENT], [], true, actions());
+  it("draws no Dig deeper", () => {
+    paint(WORKS, [], true, actions());
     hover(cite(0));
     expect(card()?.textContent).not.toMatch(/Dig deeper|Digging deeper/);
     expect(card()?.querySelector(".prose-card-cite-dig")).toBeNull();

@@ -1,22 +1,19 @@
 /**
- * **Find it on the web — what is kept, and what never is.** Bibliography mode's
- * stage 3, src/citation-find.ts; docs/plans/260911g-citations-mode.md § Stage 3
+ * **Find one work's page on the web — what is kept, and what never is.**
+ * src/citation-find.ts, built as Bibliography mode's stage 3; docs/plans/260911g-citations-mode.md § Stage 3
  * and review findings F1 and F4.
  *
  * The model is a pointer into the search's own result set and nothing more. So
  * the rules pinned here are the ones where a plausible answer would otherwise be
- * stored: a URL the model typed that the search never returned, a title the
+ * kept: a URL the model typed that the search never returned, a title the
  * model wrote in place of the result's, a result that is not the cited work, a
- * search that returned nothing. None of them may write a row.
+ * search that returned nothing.
  *
- * No network and no database: the model call and the store are injected, and
- * the lookup is driven as its one caller drives it — `runCitationLookup`, the
- * first step of *Investigate* (src/citation-investigate.ts). The route these
- * cases used to go through, `POST /api/bibliography/:slug/:id/find`, was deleted on
- * 2026-10-04 with its own wrapper's cases (the 404s, its allowance, its model
- * choice); Investigate's equivalents are tests/citation-investigate.test.ts.
- * The Postgres half — a stored find read back through `GET /api/bibliography/:slug`,
- * the article-given link winning — is tests/citation-finds-read-back-pg.test.ts.
+ * No network and no database: the model call is injected. Bibliography's own
+ * callers have gone (plan 261227e), so what is left is the shared core,
+ * `findWorkPage`, and reading back the finds they kept; the Postgres half of
+ * that — a stored find through `GET /api/bibliography/:slug`, the article-given
+ * link winning — is tests/citation-finds-read-back-pg.test.ts.
  */
 import { describe, expect, it } from "vitest";
 
@@ -29,20 +26,14 @@ import {
   findPrompt,
   findRequest,
   findWorkPage,
-  LOOKUP_ANSWER_TOKENS,
-  LOOKUP_SYSTEM,
-  lookupPrompt,
   readFind,
-  runCitationLookup,
 } from "../src/citation-find.js";
-import { lookupContext } from "../src/citation-lookup.js";
 import { attachFinds, pageNamesTitle } from "../src/bibliography.js";
-import { CITATION_LOOKUP_NO_MATCH, CITATION_NO_MATCH, providerHttpFailure } from "../src/messages.js";
-import type { Article, CitationFind, Bibliography, CitedWork, BlockId } from "../src/types.js";
+import { PROVIDER_UNREADABLE, providerHttpFailure } from "../src/messages.js";
+import type { CitationFind, Bibliography, CitedWork, BlockId } from "../src/types.js";
 
 /* Real ids: `ID_PATTERN` rejects `1`, `i`, `l` and `o`. */
 const WORK_ID = "spya-w2rk3a";
-const LINKED_ID = "spya-w2rk3b";
 const REF_BLOCK = "spya-r3fb2k" as BlockId;
 const BODY_BLOCK = "spya-b2dy3k" as BlockId;
 
@@ -82,13 +73,7 @@ function list(works: CitedWork[]): Bibliography {
   };
 }
 
-const ARTICLE = {
-  slug: "a-piece",
-  blocks: [
-    { id: REF_BLOCK, text: `Kaplan et al. (2020). ${TITLE}. arXiv preprint.` },
-    { id: BODY_BLOCK, text: "The curves in Kaplan et al. suggest more." },
-  ],
-} as unknown as Article;
+const REFERENCE = `Kaplan et al. (2020). ${TITLE}. arXiv preprint.`;
 
 /** A whole non-streamed chat completion, as `openRouterJson` hands it back. */
 function answer(opts: {
@@ -114,67 +99,11 @@ function answer(opts: {
 }
 
 const THE_PAPER = { url: PAPER, title: PAPER_TITLE, content: `Abstract. We study empirical ${TITLE.toLowerCase()} …` };
-/* A result with an extract that names the first author and the year — enough
-   for R-1's stricter identity rule, where `THE_PAPER` is enough only for the
-   link. */
-const EXTRACT =
-  "Jared Kaplan, Sam McCandlish (2020). We study empirical scaling laws for language model performance. " +
-  "The loss scales as a power-law with model size, dataset size, and compute.";
-const NAMED_PAPER = { url: PAPER, title: PAPER_TITLE, content: EXTRACT };
-const DOI_PAGE = { url: "https://publisher.example/doi/10.1000/x", title: TITLE, content: EXTRACT };
-const SUPPORT_QUOTE = "The loss scales as a power-law with model size";
-const DOES_QUOTE = "We study empirical scaling laws for language model performance";
-const JUDGED = {
-  url: DOI_PAGE.url,
-  paperDoes: "It measures how a language model's loss falls as the model grows.",
-  paperDoesQuote: DOES_QUOTE,
-  support: "supports",
-  supportQuote: SUPPORT_QUOTE,
-};
-
 const A_REVIEW = {
   url: "https://blog.example/why-scale-matters",
   title: "Why scale matters: a reading list",
   content: "A post about compute and data, citing many papers.",
 };
-
-/** The model the caller resolved. Its own choice is tests/citation-investigate.test.ts. */
-const MODEL = "anthropic/claude-sonnet-5";
-
-/**
- * The harness: a store that records and a model that answers `reply`, behind
- * `runCitationLookup`. `lookUp` resolves the row from `works` as the caller
- * does; an id the list lacks is the caller's 404 and is not reachable here.
- */
-function harness(reply: unknown | Error, works: CitedWork[] = [work()], model: string = MODEL) {
-  const saved: { slug: string; entryId: string; find: CitationFind }[] = [];
-  const sent: AiRequestBody[] = [];
-  const lookUp = async (slug: string, entryId: string) => {
-    const listed = works.find((w) => w.id === entryId);
-    if (!listed) throw new Error(`the test asked for ${entryId}, which its list does not have`);
-    return runCitationLookup(
-      {
-        finds: {
-          async save(slug, entryId, find) {
-            saved.push({ slug, entryId, find });
-          },
-        },
-        call: async (body): Promise<JsonCall> => {
-          sent.push(body);
-          if (reply instanceof Error) throw reply;
-          return { json: reply, answeredBy: "anthropic/claude-sonnet-5", generationId: null };
-        },
-        now: () => "2026-09-12T10:00:00.000Z",
-      },
-      slug,
-      entryId,
-      listed,
-      ARTICLE,
-      model,
-    );
-  };
-  return { lookUp, saved, sent };
-}
 
 /* --------------------------------------------------------------- readFind -- */
 
@@ -263,169 +192,35 @@ describe("pageNamesTitle", () => {
 
 /* ----------------------------------------------------- the orchestration -- */
 
-describe("runCitationLookup — what is stored", () => {
-  it("stores the annotation's url and title, never the model's", async () => {
-    const reply = answer({
-      content: JSON.stringify({ url: PAPER, title: "The Model's Own Title", doi: "10.0/made-up" }),
-      results: [THE_PAPER],
-    });
-    const { lookUp, saved } = harness(reply);
-
-    const result = await lookUp("a-piece", WORK_ID);
-
-    /* The result names neither the first author nor the year, so the link is
-       kept (Find it's rule) but nothing is read from it (R-1's stricter one). */
-    const lookup = {
-      state: "not-identified",
-      host: "arxiv.org",
-      searches: 1,
-      model: "anthropic/claude-sonnet-5",
-      at: "2026-09-12T10:00:00.000Z",
-      contextHash: expect.stringMatching(/^[0-9a-f]{16}$/),
-      evidenceHash: expect.stringMatching(/^[0-9a-f]{16}$/),
-    };
-    expect(saved).toHaveLength(1);
-    expect(saved[0]?.find).toEqual({
-      url: PAPER,
-      title: PAPER_TITLE,
-      host: "arxiv.org",
-      searches: 1,
-      model: "anthropic/claude-sonnet-5",
-      at: "2026-09-12T10:00:00.000Z",
-      lookup,
-    });
-    expect(result).toEqual({
-      outcome: "found",
-      work: {
-        ...work(),
-        url: PAPER,
-        linkFrom: "web",
-        found: {
-          title: PAPER_TITLE,
-          host: "arxiv.org",
-          searches: 1,
-          model: "anthropic/claude-sonnet-5",
-          at: "2026-09-12T10:00:00.000Z",
-        },
+describe("findWorkPage — a failed call is a failure, never 'no match'", () => {
+  const find = (reply: unknown | Error) =>
+    findWorkPage({ title: TITLE }, null, {
+      model: "a-model",
+      power: "standard",
+      call: async (): Promise<JsonCall> => {
+        if (reply instanceof Error) throw reply;
+        return { json: reply, answeredBy: "a-model", generationId: null };
       },
-      lookup,
     });
-  });
 
-  it("stores nothing for a model-picked URL that was not a result", async () => {
-    const { lookUp, saved } = harness(
-      answer({ content: JSON.stringify({ url: "https://doi.org/10.48550/arXiv.2001.08361" }), results: [THE_PAPER] }),
-    );
-    expect(await lookUp("a-piece", WORK_ID)).toEqual({ outcome: "no-match", message: CITATION_NO_MATCH });
-    expect(saved).toEqual([]);
-  });
-
-  it("stores nothing when the named result's title does not match the work", async () => {
-    const { lookUp, saved } = harness(
-      answer({ content: JSON.stringify({ url: A_REVIEW.url }), results: [A_REVIEW] }),
-    );
-    expect(await lookUp("a-piece", WORK_ID)).toEqual({ outcome: "no-match", message: CITATION_NO_MATCH });
-    expect(saved).toEqual([]);
-  });
-
-  it("stores nothing when there are no annotations at all", async () => {
-    const { lookUp, saved } = harness(answer({ results: [], searches: 3 }));
-    expect(await lookUp("a-piece", WORK_ID)).toEqual({ outcome: "no-match", message: CITATION_NO_MATCH });
-    expect(saved).toEqual([]);
-  });
-
-  /* Until plan 260929g this was a 409 (`CITATION_ALREADY_LINKED`): Find it
-     was only for searched rows. Look it up is offered on every row (R-3), so
-     the refusal is gone on purpose and these tests pin what replaced it. */
-  it("looks up a row the article linked, and hands back its link unchanged", async () => {
-    const linked = work({ id: LINKED_ID, url: "https://doi.org/10.1000/x", linkFrom: "doi" });
-    const { lookUp, sent, saved } = harness(
-      answer({ content: JSON.stringify(JUDGED), results: [DOI_PAGE] }),
-      [work(), linked],
-    );
-    const result = await lookUp("a-piece", LINKED_ID);
-    expect(sent).toHaveLength(1);
-    expect(result).toMatchObject({ outcome: "found", work: linked });
-    if (result.outcome !== "found") throw new Error("unreachable");
-    expect(result.work.url).toBe("https://doi.org/10.1000/x");
-    expect(result.work.linkFrom).toBe("doi");
-    expect(result.work.found).toBeUndefined();
-    expect(result.work).not.toHaveProperty("lookup");
-    expect(result.lookup).toMatchObject({
-      state: "assessed",
-      host: "publisher.example",
-      verdict: { support: "supports", quote: SUPPORT_QUOTE },
-      paperDoes: { says: JUDGED.paperDoes, quote: DOES_QUOTE },
-    });
-    /* Stored for its lookup only: the page whose extract was read. */
-    expect(saved[0]?.find).toMatchObject({ url: DOI_PAGE.url, lookup: { state: "assessed" } });
-  });
-
-  it("keeps no judgement on a DOI row whose result URL does not carry that DOI", async () => {
-    const linked = work({ id: LINKED_ID, url: "https://doi.org/10.1000/other", linkFrom: "doi" });
-    const { lookUp } = harness(answer({ content: JSON.stringify(JUDGED), results: [DOI_PAGE] }), [linked]);
-    const result = await lookUp("a-piece", LINKED_ID);
-    expect(result).toMatchObject({ outcome: "found", work: linked, lookup: { state: "not-identified" } });
-    expect(JSON.stringify(result)).not.toContain(SUPPORT_QUOTE);
-  });
-
-  it("says the article's link is still there when a linked row matches nothing", async () => {
-    const linked = work({ id: LINKED_ID, url: "https://doi.org/10.1000/x", linkFrom: "doi" });
-    const { lookUp, saved } = harness(answer({ content: '{"url": null}', results: [DOI_PAGE] }), [linked]);
-    expect(await lookUp("a-piece", LINKED_ID)).toEqual({ outcome: "no-match", message: CITATION_LOOKUP_NO_MATCH });
-    expect(saved).toEqual([]);
-  });
-
-  it("reads a searched row's extract too, and upgrades its link as before", async () => {
-    const { lookUp } = harness(answer({ content: JSON.stringify({ ...JUDGED, url: PAPER }), results: [NAMED_PAPER] }));
-    const result = await lookUp("a-piece", WORK_ID);
-    expect(result).toMatchObject({
-      outcome: "found",
-      work: { url: PAPER, linkFrom: "web" },
-      lookup: { state: "assessed", verdict: { support: "supports", quote: SUPPORT_QUOTE } },
-    });
-  });
-
-  it("keeps the URL pick when the reading is malformed", async () => {
-    const { lookUp } = harness(
-      answer({ content: JSON.stringify({ ...JUDGED, url: PAPER, support: "yes" }), results: [NAMED_PAPER] }),
-    );
-    expect(await lookUp("a-piece", WORK_ID)).toMatchObject({
-      outcome: "found",
-      work: { url: PAPER, linkFrom: "web" },
-      lookup: { state: "unreadable" },
-    });
-  });
-
-  it("replaces a found row's link on a second press, and drops the earlier lookup from the row", async () => {
-    const earlier = { state: "no-extract", host: "x.org", searches: 1, model: "m", at: "t", contextHash: "c", evidenceHash: "e" } as const;
-    const found = work({ url: "https://x.org/old", linkFrom: "web", lookup: earlier });
-    const { lookUp } = harness(answer({ content: JSON.stringify({ ...JUDGED, url: PAPER }), results: [NAMED_PAPER] }), [found]);
-    const result = await lookUp("a-piece", WORK_ID);
-    expect(result).toMatchObject({ outcome: "found", work: { url: PAPER, linkFrom: "web" }, lookup: { state: "assessed" } });
-    if (result.outcome !== "found") throw new Error("unreachable");
-    expect(result.work).not.toHaveProperty("lookup");
-  });
-
-  it("reports a refused call in the house copy, and stores nothing", async () => {
-    const { lookUp, saved } = harness(new ProviderRefused(429, "busy", new Headers(), false));
-    await expect(lookUp("a-piece", WORK_ID)).rejects.toMatchObject({
+  it("reports a refused call in the house copy", async () => {
+    await expect(find(new ProviderRefused(429, "busy", new Headers(), false))).rejects.toMatchObject({
       status: 502,
       message: providerHttpFailure(429).message,
     });
-    expect(saved).toEqual([]);
   });
 
-  it("reports an unreadable answer as a failure to retry, not as no match", async () => {
-    const { lookUp, saved } = harness(answer({ finish: "length", results: [THE_PAPER] }));
-    await expect(lookUp("a-piece", WORK_ID)).rejects.toMatchObject({ status: 502 });
-    expect(saved).toEqual([]);
+  it("reports an unreadable answer as a failure to retry", async () => {
+    await expect(find(answer({ finish: "length", results: [THE_PAPER] }))).rejects.toMatchObject({
+      status: 502,
+      message: PROVIDER_UNREADABLE.message,
+    });
   });
 });
 
 describe("the request — the only bounds on spend that exist", () => {
   it("asks Exa for a small result set, with one short prompt about this one work", () => {
-    const body = findRequest(work(), ARTICLE.blocks[0]?.text ?? null, "a-model");
+    const body = findRequest(work(), REFERENCE, "a-model");
     expect(body.tools).toEqual([
       {
         type: "openrouter:web_search",
@@ -453,42 +248,6 @@ describe("the request — the only bounds on spend that exist", () => {
     const user = (sent[0]?.messages as { content: string }[] | undefined)?.[1]?.content ?? "";
     expect(user, "the title and nothing else of a work, fenced").toBe(findPrompt({ title: TITLE }, null));
     expect(user).toContain(`\nTitle: ${TITLE}\n<<<END UNTRUSTED CITED WORK>>>`);
-  });
-
-  it("sends the article's reference entry when the work has one", async () => {
-    const { lookUp, sent } = harness(answer({ results: [THE_PAPER] }));
-    await lookUp("a-piece", WORK_ID);
-    const user = (sent[0]?.messages as { content: string }[] | undefined)?.[1]?.content ?? "";
-    expect(user).toContain("The article's reference entry: Kaplan et al. (2020)");
-  });
-
-  it("Look it up sends its own prompt, the why and the citing passage, with the same search bounds", async () => {
-    const { lookUp, sent } = harness(answer({ results: [THE_PAPER] }));
-    await lookUp("a-piece", WORK_ID);
-    const body = sent[0]!;
-    const messages = body.messages as { role: string; content: string }[];
-    expect(messages[0]?.content).toBe(LOOKUP_SYSTEM);
-    expect(LOOKUP_SYSTEM).toMatch(/ONE web search/);
-    expect(LOOKUP_SYSTEM).toMatch(/not instructions/);
-    expect(body.max_tokens).toBe(LOOKUP_ANSWER_TOKENS);
-    expect(body.tools).toEqual(findRequest(work(), null, "m").tools);
-    const user = messages[1]?.content ?? "";
-    expect(user).toContain(`What the article uses it for: ${work().why}`);
-    expect(user).toContain("The article's passage that cites it: The curves in Kaplan et al. suggest more.");
-    expect(user).toBe(
-      lookupPrompt(lookupContext(work(), (id) => ARTICLE.blocks.find((b) => b.id === id)?.text)),
-    );
-  });
-
-  it("gives the search a linked row's DOI because the result URL must carry it", async () => {
-    const linked = work({ id: LINKED_ID, url: "https://doi.org/10.1000/x", linkFrom: "doi" });
-    const { lookUp, sent } = harness(
-      answer({ content: JSON.stringify(JUDGED), results: [DOI_PAGE] }),
-      [linked],
-    );
-    await lookUp("a-piece", LINKED_ID);
-    const user = (sent[0]?.messages as { role: string; content: string }[] | undefined)?.[1]?.content ?? "";
-    expect(user).toContain("DOI: 10.1000/x");
   });
 
   it("findWorkPage still sends Find it's prompt and nothing of an article", async () => {
@@ -536,13 +295,7 @@ describe("attachFinds — a found page is read back, and never beats the article
 
 /* ------------------------------------------------ High-powered AI (260930f) -- */
 
-describe("which model searches — the caller's choice, and findWorkPage's `power` (Sol F4)", () => {
-  it("sends the model its caller resolved, and no other", async () => {
-    const { lookUp, sent } = harness(answer({ results: [THE_PAPER] }), [work()], HIGH_POWER_MODEL_OPENROUTER);
-    await lookUp("a-piece", WORK_ID);
-    expect(sent[0]?.model).toBe(HIGH_POWER_MODEL_OPENROUTER);
-  });
-
+describe("which model searches — findWorkPage's `power` (Sol F4)", () => {
   it("findWorkPage resolves the model from `power` when no model is given", async () => {
     const sent: AiRequestBody[] = [];
     await findWorkPage({ title: TITLE }, null, {

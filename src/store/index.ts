@@ -64,7 +64,6 @@
    to sit at it again. */
 
 import { log } from "../log.js";
-import { type InvestigateCitationDeps, makeInvestigateCitation, readCitedPaper } from "../citation-investigate.js";
 import { makeCitationWebNote } from "../citation-web-note.js";
 import { citationEvidenceDeps } from "../citation-evidence.js";
 import { makeGuessSource } from "../source-guess-run.js";
@@ -74,7 +73,6 @@ import type {
   ArticleReader,
   ChatStore,
   CitationFindStore,
-  CitationInvestigationStore,
   CitationWebNoteStore,
   CommentStore,
   ReadingTimeStore,
@@ -120,7 +118,6 @@ import { pgLinkSummaryStore } from "./pg-link-summaries.js";
 import { pgFetchAllowanceStore } from "./pg-rate-limit.js";
 import { pgGlossaryLookupStore } from "./pg-lookups.js";
 import { pgCitationFindStore } from "./pg-citation-finds.js";
-import { pgCitationInvestigationStore } from "./pg-citation-investigations.js";
 import { pgCitationWebNoteStore } from "./pg-citation-web-notes.js";
 import { pgCitedInSpideryarnStore } from "./pg-cited-in-spideryarn.js";
 import { pgSourceGuessStore } from "./pg-source-guesses.js";
@@ -627,12 +624,6 @@ export const lookUpTerm = makeLookUpTerm({
   library: (query, limit, opts) => librarySearch.searchLibrary(query, limit, opts),
 });
 
-/** Where *Dig deeper* keeps an answer — one row per `(article, entry)`. */
-export const citationInvestigationStore: CitationInvestigationStore = guarded(
-  "citation-investigations",
-  pgCitationInvestigationStore,
-);
-
 /**
  * Where a web note for one cited work is kept — one row per `(article,
  * entry)`, a note or a completed *none* (plan 261018o stage 2, R4).
@@ -640,35 +631,9 @@ export const citationInvestigationStore: CitationInvestigationStore = guarded(
 export const citationWebNoteStore: CitationWebNoteStore = guarded("citation-web-notes", pgCitationWebNoteStore);
 
 /**
- * Bibliography's *Dig deeper*: one streamed, web-searching answer about one cited
- * work, kept. Built here out of the parts, as `lookUpTerm` is: the reader seam
- * decides ownership (a stranger's slug is a 404), the allowance bounds the
- * presses, the finds are both written (its first step, *Look it up* —
- * src/citation-find.ts § `runCitationLookup`) and read (the URL of the page a
- * current lookup read), and it has its own store —
- * src/citation-investigate.ts. **Below `fetchAllowanceStore`**, because it is
- * read when this line runs.
- */
-export const investigateCitationDeps = {
-  reader,
-  finds: citationFindStore,
-  investigations: citationInvestigationStore,
-  allowance: fetchAllowanceStore,
-  /* *Dig deeper*'s forced search looks in the reader's other articles too
-     (plan 261001p stage 2) — the glossary's seam, read when this line runs,
-     so below `librarySearch`. */
-  library: (query, limit, opts) => librarySearch.searchLibrary(query, limit, opts),
-  /* The cited paper itself, read through stage 2 with stage 1's registry
-     (plan 261001a stage 3). tests/citation-investigate-wiring.test.ts holds
-     this to the real function. */
-  readPaper: readCitedPaper,
-} satisfies InvestigateCitationDeps;
-export const investigateCitation = makeInvestigateCitation(investigateCitationDeps);
-
-/**
  * **A note on one cited work from one web search** — the owner's *Open in
- * Sources* on a row with no note (plan 261018o stage 2). `investigateCitation`'s
- * parts: the reader decides ownership, its own allowance bounds the presses,
+ * Sources* on a row with no note (plan 261018o stage 2). Built out of
+ * parts, as `lookUpTerm` is: the reader decides ownership, its own allowance bounds the presses,
  * and its own store keeps a note or a completed *none*. The registries are the
  * notes' own (`citationEvidenceDeps`), for a title-only row's identifier.
  * src/citation-web-note.ts. Below `fetchAllowanceStore` for the same reason.
@@ -685,7 +650,7 @@ export const sourceGuessStore: SourceGuessStore = guarded("source-guesses", pgSo
 
 /**
  * **Look for an uploaded paper on the web, once** — `POST /api/source-guess/:slug`,
- * src/source-guess-run.ts. `investigateCitation`'s parts: the reader decides ownership,
+ * src/source-guess-run.ts. Out of parts, as `lookUpTerm` is: the reader decides ownership,
  * the allowance bounds spend, and src/source-guess.ts decides what is kept.
  * Below `fetchAllowanceStore` for the same reason.
  */

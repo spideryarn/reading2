@@ -212,7 +212,8 @@ const ROWS = {
   },
   refused: {
     arrive: async () => {
-      post = async () => json({ error: REFUSAL }, 409);
+      /* 429, not 409: a web note answers a 409 quietly, on purpose. */
+      post = async () => json({ error: REFUSAL }, 429);
     },
     says: new RegExp(`^${REFUSAL}$`),
   },
@@ -363,11 +364,11 @@ const SITES = {
     ended: /\[ai-cut-off\]$/,
     refusesADone: true,
   }),
-  "Citations' Investigate": site({
+  "Bibliography's web note": site({
     use: () => useBibliography(SLUG, useBibliographyRead(SLUG)),
     ready: (h) => h.status === "ready",
-    press: (h) => h.investigate(WORK_ID),
-    failure: (h) => h.investigateFailed?.message,
+    press: (h) => h.findWebNote(WORK_ID),
+    failure: (h) => h.webNoteFailed?.message,
     ended: /\[ai-cut-off\]$/,
     refusesADone: true,
   }),

@@ -303,7 +303,7 @@ export carries them and deleting the article deletes them.
 
 `PROFILE_RULES` in [`src/profile.ts`](../../src/profile.ts) is appended to every profiled system prompt —
 `grep -n PROFILE_RULES src/*.ts` is the list: explain, converse, glossary, sketch, ideas, tweets,
-quotes, skim, link-summary, simple-summary and citation-investigate (the quiz carries its own rules,
+quotes, skim, link-summary and simple-summary (the quiz carries its own rules,
 below) —
 **whether or not the reader has a profile**. Two reasons, and the second decided it: `SYSTEM` sits
 ahead of the article in explain and converse, so a varying one would split the cache in two and

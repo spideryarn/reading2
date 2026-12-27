@@ -5,15 +5,14 @@
  *
  * `read_web_page` refuses a PDF, and most cited papers are PDFs, so until this
  * a chat asked *does the cited work say that?* answered from search snippets
- * and abstracts. This is Dig deeper's paper read (src/paper-evidence.ts), the
- * half that survived its button (plan 261009k, D5: *"reuse it as a chat
- * tool"*), handed to chat:
+ * and abstracts. The paper read (src/paper-evidence.ts) was built for
+ * Bibliography's *Dig deeper*, which has gone (plan 261227e), and handed to chat
+ * (plan 261009k, D5: *"reuse it as a chat tool"*):
  *
  * - **which work** is a row of the stored Bibliography, matched by its title
  *   and nothing else (Sol S3); the model never supplies an address;
  * - **which address** is the row's DOI or arXiv link, or the page a current
- *   quick check matched, never a row's other links (Sol S2), exactly as the
- *   Dig deeper press chose it;
+ *   quick check matched, never a row's other links (Sol S2);
  * - **whether it is the work** is code's: `confirmIdentity` on page one;
  * - **what is sent** is the title and abstract and the chunks that share the
  *   most words with the row's own context and the model's `claim`, within
@@ -29,7 +28,7 @@
  * (src/chat-tools.ts § rule 3).
  */
 import { lookupWork } from "./bibliographic.js";
-import { investigateContext, matchedPageOf } from "./citation-investigate-context.js";
+import { citedWorkContext, matchedPageUrlOf } from "./cited-work-context.js";
 import { errorFields, log, since } from "./log.js";
 import { paperUnreadableSentence } from "./messages.js";
 import {
@@ -44,8 +43,8 @@ import type { Block, BibliographyFound, CitationFind, CitedWork } from "./types.
 import { untrusted } from "./untrusted-fence.js";
 
 /**
- * **How much of the paper is sent.** Two-fifths of Dig deeper's 5,000: a chat
- * tool's output is appended to the conversation and re-sent on every later
+ * **How much of the paper is sent.** Two-fifths of
+ * `SENT_WORDS_BUDGET` (src/paper-evidence.ts): a chat tool's output is appended to the conversation and re-sent on every later
  * round (src/chat-tools.ts § rule 2). About `WEB_PAGE_CHARS`, so a paper read
  * here costs what a page read costs. Sol S7.
  */
@@ -63,7 +62,7 @@ const MAX_CANDIDATES = 8;
 
 export interface ReadCitedWorkDeps {
   loadBibliography(slug: string): Promise<BibliographyFound>;
-  /** The stored quick-check find for one row, for `matchedPageOf`. */
+  /** The stored quick-check find for one row, for `matchedPageUrlOf`. */
   loadFind(slug: string, entryId: string): Promise<CitationFind | null>;
   readPaper(input: PaperEvidenceInput, signal: AbortSignal): Promise<PaperEvidence>;
   deadlineMs?: number;
@@ -284,7 +283,7 @@ export async function readCitedWork(
   const work = matches[0]!;
 
   const text = new Map(ctx.blocks.map((b) => [b.id as string, b.text]));
-  const context = investigateContext(work, (id) => text.get(id));
+  const context = citedWorkContext(work, (id) => text.get(id));
   let find: CitationFind | null = null;
   if (work.lookup) {
     try {
@@ -294,7 +293,7 @@ export async function readCitedWork(
       log("model").warn({ tool: "read_cited_work", ...errorFields(err) }, "chat tool: could not load the quick check's find");
     }
   }
-  const matched = matchedPageOf(work, find);
+  const matchedPageUrl = matchedPageUrlOf(work, find);
 
   const deadline = AbortSignal.timeout(deps.deadlineMs ?? CITED_WORK_DEADLINE_MS);
   const signal = ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline;
@@ -308,7 +307,7 @@ export async function readCitedWork(
         deps.readPaper(
           {
             work: context,
-            matchedPageUrl: matched?.url ?? null,
+            matchedPageUrl,
             ...(claim ? { claim } : {}),
             budgetWords: CITED_WORK_WORDS,
           },

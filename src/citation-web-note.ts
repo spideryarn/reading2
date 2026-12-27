@@ -191,7 +191,7 @@ export const WEB_NOTE_RATE_POLICY: RatePolicy = {
 /* ------------------------------------------------------------ the prompt -- */
 
 /**
- * **The writer.** `LOOKUP_SYSTEM`'s one search and one URL (src/citation-find.ts),
+ * **The writer.** One search and one URL, as `FIND_SYSTEM` (src/citation-find.ts),
  * and the abstract notes' rules for the sentences (`CITATION_BLURBS_SYSTEM`),
  * over that one result's text. Short, and it says *one search*, because a
  * searching prompt is a cost control. Bump `CITATION_WEB_NOTE_PROMPT_VERSION`

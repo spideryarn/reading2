@@ -2385,8 +2385,6 @@ function clip(text: string, max: number): string {
  * - **The two score bars.** Glossary parity: the card says what a thing means,
  *   the band says what we scored it. A relevance bar in a hover panel is a
  *   number with nothing to compare it against.
- * - **A kept *Dig deeper* answer.** The verdict's short version is here
- *   (`CiteCardReading`); the long reading stays on the row, which has the room.
  * - **A selected row in Bibliography.** There is no `?cite=`. What the card
  *   has instead, since plan 261010e, is *Open in Sources*, which opens
  *   Bibliography and brings the work's row into view — a one-shot focus
@@ -2522,8 +2520,7 @@ export function CiteCard({
       {(why || readNote !== null) && (
         <div className="prose-card-part prose-card-part-why">
           {/* `why` only beside the verdict that was checked against it
-              (BibliographyPanel.tsx § showsWhy, plan 261003j). The lookup alone:
-              this card draws no *Dig deeper* answer. */}
+              (BibliographyPanel.tsx § showsWhy, plan 261003j). */}
           {why && (
             <>
               <p className="prose-card-label">{CITE_WHY_LABEL}</p>

@@ -102,11 +102,11 @@ const SHARED = new Set([
      the reader's, so the two cannot disagree. Imports `types.js` (types only)
      and nothing else. Plan 261012c. */
   "save-closeness.js",
-  /* Which influence a Bibliography row shows — the web one from a kept *Dig
-     deeper* answer, else the list's own — read by the band and by chat's
-     `article_bibliography` tool, so the two cannot disagree. Imports `types.js`
-     (types only) and nothing else. Plan 261003m, stage 2. */
-  "citation-effective-influence.js",
+  /* Which influence a Bibliography row shows — the list's own, when it is a
+     usable number — read by the band and by chat's `article_bibliography`
+     tool, so the two cannot disagree. Imports `types.js` (types only) and
+     nothing else. Plan 261003m, stage 2. */
+  "cited-work-influence.js",
   /* What a cited work's note is, in words — the band, the hover card and
      chat's `article_bibliography` say where a note came from in one voice.
      Imports `types.js` (types only) and nothing else. Plan 261017h stage 3c. */

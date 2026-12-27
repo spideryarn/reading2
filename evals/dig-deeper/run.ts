@@ -4,7 +4,7 @@
  *
  * ```
  * npm run eval:dig-deeper                                  # preflight: free, the full bill
- * npm run eval:dig-deeper -- capture --spend               # freeze the search step, all six
+ * npm run eval:dig-deeper -- capture --spend               # freeze the search step, all four
  * npm run eval:dig-deeper -- answers --spend               # every (example, arm, run)
  * npm run eval:dig-deeper -- judge --spend                 # every (example, run, judge, batch)
  * npm run eval:dig-deeper -- diagnose --spend              # length failures again at 8,000
@@ -69,8 +69,6 @@ const ANSWER_SOURCE = () =>
     "answer.ts",
     "../../src/explain.ts",
     "../../src/term-lookup.ts",
-    "../../src/citation-investigate.ts",
-    "../../src/investigate-quote-guard.ts",
   ]);
 const JUDGE_SOURCE = () => sourceHash(["judge.ts"]);
 
@@ -200,21 +198,17 @@ async function openStore(): Promise<Store> {
       loadArticle: (slug) => store.loadArticle(slug),
       loadGlossary: (slug) => store.loadGlossary(slug),
       library: (query, limit, opts) => store.librarySearch.searchLibrary(query, limit, opts),
-      investigateDeps: store.investigateCitationDeps,
-      loadBibliography: (slug) => store.loadBibliography(slug),
-      loadFind: (slug, id) => store.citationFindStore.load(slug, id),
       commit: commit(),
     },
   };
 }
 
-/** The article, refused if it has changed since the capture. */
-async function articleFor(store: Store, capture: Capture): Promise<{ meta: Meta; blocks: Block[] }> {
+/** Refuse an article that has changed since the capture. */
+async function refuseChangedArticle(store: Store, capture: Capture): Promise<void> {
   const a = await store.loadArticle(capture.slug);
   if (articleSha(a.meta, a.blocks) !== capture.articleSha256) {
     throw new Error(`${capture.exampleId}: the article changed since it was captured — capture again with --recapture on a fresh run`);
   }
-  return a;
 }
 
 function requireSpend(f: Flags, what: string): boolean {
@@ -277,7 +271,7 @@ async function capture(f: Flags): Promise<void> {
         const ex = exampleById(id);
         const { result, spent } = await paidStep(
           budget,
-          { id: `capture:${id}:${Date.now()}`, label: `capture ${id}`, boundUsd: ex.entry === "citation" ? 1 : 0.1 },
+          { id: `capture:${id}:${Date.now()}`, label: `capture ${id}`, boundUsd: 0.1 },
           store.ledger,
           () => captureExample(ex, store.captureDeps),
         );
@@ -295,11 +289,9 @@ async function capture(f: Flags): Promise<void> {
         const p = capturePath(f.run, id);
         fs.mkdirSync(path.dirname(p), { recursive: true });
         fs.writeFileSync(p, `${JSON.stringify(cap, null, 2)}\n`);
-        const c = cap.citation;
         console.log(
           `${id}: ${cap.findings.sources.length} sources, ${cap.findings.library.length} library passages` +
             (cap.explain ? `, anchored ${cap.explain.blockId}${cap.explain.chosenBlockId && cap.explain.chosenBlockId !== cap.explain.blockId ? ` (chosen ${cap.explain.chosenBlockId})` : ""}` : "") +
-            (c ? `, lookup ${c.lookupOutcome ?? "skipped"}, match ${c.matched ? "yes" : "no"}, paper ${c.paperState}${c.paperPassages !== null ? ` (${c.paperPassages} passages)` : ""}` : "") +
             `, $${spent.usd.toFixed(4)}, search ${(cap.timings.searchMs / 1000).toFixed(1)}s`,
         );
       }
@@ -312,19 +304,17 @@ async function capture(f: Flags): Promise<void> {
 
 /* -------------------------------------------------------------- answers -- */
 
-function answerInputs(slot: AnswerSlot, captures: Map<string, Capture>, article: CellInputs["article"], mode: CellInputs["mode"] = "isolated", ceiling = 4_000): CellInputs {
+function answerInputs(slot: AnswerSlot, captures: Map<string, Capture>, mode: CellInputs["mode"] = "isolated", ceiling = 4_000): CellInputs {
   const capture = captures.get(slot.example);
   if (!capture) throw new Error(`no capture for ${slot.example}`);
-  return { capture, arm: armById(slot.arm), ceiling, mode, article };
+  return { capture, arm: armById(slot.arm), ceiling, mode };
 }
-
-const EMPTY_ARTICLE = { meta: {} as Meta, blocks: [] as Block[] };
 
 /** An answer slot's current key — what `completeness` and the runner both use. */
 function answerKeyOf(m: Manifest, slot: AnswerSlot, captures: Map<string, Capture>, mode: CellInputs["mode"], ceiling = 4_000): string | null {
   const sha = m.captures.sha256[slot.example];
   if (!sha || !captures.has(slot.example)) return null;
-  return answerKey(answerInputs(slot, captures, EMPTY_ARTICLE, mode, ceiling), sha, ANSWER_SOURCE());
+  return answerKey(answerInputs(slot, captures, mode, ceiling), sha, ANSWER_SOURCE());
 }
 
 async function runAnswerSlots(
@@ -346,12 +336,12 @@ async function runAnswerSlots(
     if (mine.length === 0) continue;
     const capture = captures.get(exampleId);
     if (!capture) throw new Error(`no capture for ${exampleId}`);
-    const article = await articleFor(store, capture);
+    await refuseChangedArticle(store, capture);
     const one = async (slot: AnswerSlot) => {
       const key = answerKeyOf(m, slot, captures, mode, ceiling);
       if (!key) throw new Error(`${slot.slot}: no key`);
       if (currentCell<AnswerCell>(f.run, slot.slot, key)) return;
-      const cell = await answerCell(answerInputs(slot, captures, article, mode, ceiling), { slot: slot.slot, key, commit: m.commit, example: slot.example, run: slot.run }, budget, store.ledger);
+      const cell = await answerCell(answerInputs(slot, captures, mode, ceiling), { slot: slot.slot, key, commit: m.commit, example: slot.example, run: slot.run }, budget, store.ledger);
       writeCell(f.run, cell);
       const cost = cell.calls.reduce((n, c) => n + (c.usd ?? 0), 0);
       console.log(
@@ -426,7 +416,7 @@ function judgePlan(run: string, slot: JudgeSlot, captures: Map<string, Capture>,
   if (!keep.some((x) => x.arm === ANCHOR_ARM)) return { kind: "skip", key: JSON.stringify({ skip: "no anchor", answerKeys }), why: "the anchor's answer was not delivered" };
   if (keep.length < 2) return { kind: "skip", key: JSON.stringify({ skip: "alone", answerKeys }), why: "only the anchor was delivered" };
   const mode = slot.pass === "finalists" ? "production" : "isolated";
-  const req = cellRequests({ capture, arm: armById(ANCHOR_ARM), ceiling: 4_000, mode, article: EMPTY_ARTICLE })[0]?.request;
+  const req = cellRequests({ capture, arm: armById(ANCHOR_ARM), ceiling: 4_000, mode })[0]?.request;
   if (!req) return { kind: "waiting", why: "no request" };
   const order = keep.map((x) => x.arm);
   const labels = keep.map((x) => x.label);
@@ -700,8 +690,6 @@ async function preflight(f: Flags): Promise<void> {
 /** A capture-shaped stand-in for an example not yet captured: the real article, filler findings. Free. */
 async function standIn(example: Example, store: Store): Promise<Capture> {
   const { productionExplainRequest } = await import("./capture.js");
-  const { investigateRequest } = await import("../../src/citation-investigate.js");
-  const { DIG_DEEPER_MODEL } = await import("../../src/dig-deeper.js");
   const article = await store.loadArticle(example.slug);
   const filler = "x".repeat(1_400);
   const findings = {
@@ -711,20 +699,7 @@ async function standIn(example: Example, store: Store): Promise<Capture> {
     library: Array.from({ length: 2 }, () => ({ slug: "s", title: "t", blockId: "spya-aaaaaa", text: filler.slice(0, 700) })),
   };
   const first = article.blocks[0]?.id ?? "spya-aaaaaa";
-  const request =
-    example.entry === "citation"
-      ? investigateRequest({
-          meta: article.meta,
-          blocks: article.blocks,
-          context: { title: "a work", authors: null, year: null, reference: null, url: "https://example.org", linkFrom: "search", why: "stand-in", passages: ["x".repeat(1_200)] },
-          profile: null,
-          matched: null,
-          /* The paper's 5,000 words, as a stand-in for its evidence section. */
-          paper: null,
-          findings: { ...findings, sources: [...findings.sources, { url: "https://example.org/paper", title: "paper", excerpt: "x ".repeat(15_000) }] },
-          model: DIG_DEEPER_MODEL,
-        })
-      : productionExplainRequest(article.meta, article.blocks, first, example.entry === "comment" ? example.quote : example.term, findings);
+  const request = productionExplainRequest(article.meta, article.blocks, first, example.entry === "comment" ? example.quote : example.term, findings);
   return {
     version: 1,
     exampleId: example.id,
@@ -733,9 +708,9 @@ async function standIn(example: Example, store: Store): Promise<Capture> {
     capturedAt: "stand-in",
     commit: "stand-in",
     articleSha256: articleSha(article.meta, article.blocks),
-    production: { job: example.entry === "citation" ? "citation-investigate" : "dig-deeper", request },
+    production: { job: "dig-deeper", request },
     findings,
-    timings: { searchMs: 0, lookupMs: null, paperMs: null, passagesMs: null },
+    timings: { searchMs: 0 },
     shared: [],
   };
 }

@@ -168,7 +168,16 @@ export type JobDisposition =
   /** Ours. A dev CLI or an eval, and no path a reader can reach. */
   | "no product path";
 
-export const JOB_DISPOSITION: Record<AiJob, JobDisposition> = {
+/**
+ * **Jobs no code records any more, whose old ledger rows are still classified.**
+ * `ai_calls` is append-only, so it keeps the names for ever. These were
+ * Bibliography's *Dig deeper*, removed on 2026-12-27 (plan 261227e); it had no
+ * successor, so `RETIRED_JOBS` (src/step-order.ts), which is for renames, has
+ * nothing to map them to.
+ */
+type RetiredAiJob = "citation-investigate" | "citation-paper-passages" | "citation-influence";
+
+export const JOB_DISPOSITION: Record<AiJob | RetiredAiJob, JobDisposition> = {
   /* The pipeline tasks. `labels` runs inside the `structure` step, so the job
      and the step differ — which is why the classifier reads the step. */
   structure: "step-driven",
@@ -228,11 +237,9 @@ export const JOB_DISPOSITION: Record<AiJob, JobDisposition> = {
      an administrator for one article; run after the response in a collector
      of its own, attributed to the request's owner and the article. */
   "author-lookup": "interactive request work",
-  /* Bibliography's *Dig deeper* — src/citation-investigate.ts. A reader presses it. */
+  /* The three calls of Bibliography's *Dig deeper* — `RetiredAiJob`. */
   "citation-investigate": "interactive request work",
-  /* The paper's passages, inside the same *Dig deeper* press. */
   "citation-paper-passages": "interactive request work",
-  /* The work's influence from the search's pages, inside the same press. */
   "citation-influence": "interactive request work",
   /* *Dig deeper*'s forced search, before the answer a reader pressed for —
      src/dig-deeper.ts. Request scope, reader-triggered. */
@@ -353,7 +360,7 @@ export const JOB_DISPOSITION: Record<AiJob, JobDisposition> = {
  */
 function dispositionOf(job: string): JobDisposition | null {
   return Object.hasOwn(JOB_DISPOSITION, job)
-    ? JOB_DISPOSITION[job as AiJob]
+    ? JOB_DISPOSITION[job as AiJob | RetiredAiJob]
     : null;
 }
 

@@ -5,8 +5,7 @@
  *
  * A judge sees the article (cached), the exact last part every arm on that
  * example saw — the passage or term, the frozen search results and library
- * passages, and on Citations the matched page and the paper's evidence — the
- * gold note with its hints marked unverified, and three to five answers under
+ * passages — the gold note with its hints marked unverified, and three to five answers under
  * fresh letters. It returns, per letter, four 1–5 criteria, an overall 1–10,
  * and factual errors, each pointing at its evidence.
  *
@@ -40,16 +39,13 @@ const ENTRY_TASK: Record<Example["entry"], string> = {
     "The reader pressed Dig deeper on a glossary term: they want to know what the term means here and what they need to bring to it. The answer is shown as plain prose.",
   comment:
     "The reader selected a passage and pressed Dig deeper: they want it explained, with the context it assumes. The answer is shown as plain prose.",
-  citation:
-    "The reader pressed Dig deeper on a work the article cites: does it back what the article uses it for, and how else does it bear on the article. The answerer was told to use up to three short parts with fixed leads, to use no quotation marks at all, and never to claim it read the whole paper.",
 };
 
 export const JUDGE_SYSTEM = `You judge answers written by reading assistants for one reader of one article.
 The reader pressed Dig deeper on one thing in the article. Every answer you see
 was written from the same base material: the article, and the part shown to you
 under WHAT EVERY ANSWER WAS GIVEN, which holds the task, a web search that
-had already been run, passages from the reader's other saved articles and, for a
-cited work, what was found of the work itself. An isolated answer could not
+had already been run and passages from the reader's other saved articles. An isolated answer could not
 search again. A production-shaped answer may have searched again; results that
 answer alone saw are printed inside its labelled section. Treat those as that
 answer's evidence, never as evidence another answer saw.
@@ -116,7 +112,7 @@ const BLOCK = /^spya-[a-z0-9]{6}: /gm;
 
 function targetIds(example: Example): string[] {
   const own =
-    example.entry === "comment" ? [example.blockId] : example.entry === "glossary" ? [example.chosenBlockId] : [example.entryId];
+    example.entry === "comment" ? [example.blockId] : [example.chosenBlockId];
   return [...own, ...example.gold.grounded.flatMap((g) => g.blocks)];
 }
 

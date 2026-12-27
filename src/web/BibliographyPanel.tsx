@@ -72,7 +72,7 @@ import {
   webNoteQuotesLead,
 } from "../citation-blurb-words.js";
 import { citedByWords, readCitationRegistry, REGISTRY_NAME, registryAuthorsText } from "../registry-work.js";
-import { effectiveInfluence, type EffectiveInfluence } from "../citation-effective-influence.js";
+import { influenceOf } from "../cited-work-influence.js";
 import { Link } from "./Link.js";
 import { readHref } from "./router.js";
 import type { PublicBibliography, PublicCitedWork } from "../public-types.js";
@@ -90,7 +90,6 @@ import {
   OriginChatMark,
 } from "./OriginChat.js";
 import { threadForOrigin } from "./useChatAnchors.js";
-import { KeptInvestigation } from "./CitationInvestigation.js";
 import { JobProgress } from "./JobProgress.js";
 import { ModeSurface } from "./ModeSurface.js";
 import { MODE_LABEL } from "../title-text.js";
@@ -128,8 +127,6 @@ export type ShownWork = Omit<PublicCitedWork, "linkFrom" | "registry"> & {
   found?: CitedWork["found"];
   /** The owner's *Look it up* reading (plan 260929g). A public row cannot carry one. */
   lookup?: CitedWork["lookup"];
-  /** The owner's kept *Dig deeper* answer (plan 260930a). A public row cannot carry one. */
-  investigation?: CitedWork["investigation"];
   /** Already an article here, the reader's or a public one (plan 260930b). A public row cannot carry one. */
   inSpideryarn?: CitedWork["inSpideryarn"];
   /** The owner's note from one web search (plan 261018o stage 2). A public row cannot carry one. */
@@ -336,25 +333,6 @@ function alreadyQuoted(words: string): boolean {
 }
 
 /**
- * **The one place this panel reads a work's influence**: the bar, the two
- * orders, the row's bars and whether the influence order is offered all go
- * through it. It is `effectiveInfluence` (src/citation-effective-influence.ts,
- * plan 261003m stage 2), the read path chat shares: the number a kept *Dig
- * deeper* answer read from the web when there is a current one, else the
- * list's own, else nothing — the model said it does not know the work
- * (`citations/6`) or left no usable score.
- */
-function influenceOf(work: ShownWork): number | undefined {
-  return effectiveInfluence(work)?.value;
-}
-
-/** The web influence on this row and where it came from, or `undefined` when the influence is the list's or unknown. */
-function webInfluenceOf(work: ShownWork): Extract<EffectiveInfluence, { from: "web" }> | undefined {
-  const influence = effectiveInfluence(work);
-  return influence?.from === "web" ? influence : undefined;
-}
-
-/**
  * What the bar thresholds on (src/web/threshold.ts § survivesThreshold):
  *
  * - **no relevance**: nothing, so the work survives every position of the bar;
@@ -546,13 +524,9 @@ export function scoresOf(work: ShownWork): { key: string; label: string; value: 
   if (work.relevance !== undefined) {
     out.push({ key: "relevance", label: "relevance to this piece", value: work.relevance });
   }
-  const influence = effectiveInfluence(work);
+  const influence = influenceOf(work);
   if (influence !== undefined) {
-    out.push({
-      key: "influence",
-      label: influence.from === "web" ? INFLUENCE_LABEL_WEB : INFLUENCE_LABEL_LIST,
-      value: influence.value,
-    });
+    out.push({ key: "influence", label: INFLUENCE_LABEL, value: influence });
   }
   return out;
 }
@@ -648,30 +622,12 @@ export const CITE_FROM_TEXT_LABEL = "found in the text";
 export const CITE_FROM_TEXT =
   "Found in the article's text by code: the model that made this list left it out, so this row is the article's own words for the work, with no scores and nothing on what the article uses it for.";
 
-/** What the influence bar measures, by where the number came from — the bar's tooltip and its spoken label. */
-const INFLUENCE_LABEL_LIST = "influence in its field (the model's memory)";
-const INFLUENCE_LABEL_WEB = "influence in its field (an AI estimate from web evidence)";
+/** What the influence bar measures — the bar's tooltip and its spoken label. */
+const INFLUENCE_LABEL = "influence in its field (the model's memory)";
 
 /** Under every non-empty list: the weaker of the two scores, said plainly. */
 export const INFLUENCE_NOTE =
   "Influence is the model's own memory of how much a work mattered in its field, not a citation count. New lists give a score only when the model is confident it knows the work; older lists keep their scores. “influence unknown” means no usable influence score was saved. In prioritised order, a row with unknown influence is judged on its relevance alone when available.";
-
-/**
- * The owner's (i) adds this after `INFLUENCE_NOTE` (plan 261003m stage 2). Not
- * a visitor's: their rows never carry what a web search found. It began "Dig
- * deeper also looks for a work's influence on the web" until 2026-10-09, when
- * that button went (plan 261009k); rows it filled in keep their estimate.
- */
-export const INFLUENCE_WEB_NOTE =
-  "A row marked “from the web” shows an AI estimate of the work's influence, read from one page an earlier web search found, in place of the model's memory, and its card shows that page's words.";
-
-/** Beside the influence bar when the number came from *Dig deeper*'s web search, kept from before 2026-10-09. */
-const INFLUENCE_FROM_WEB = "from the web";
-
-/** The card on those words: our sentence, with the host and the day in it. The page's own words follow, marked as the page's. */
-function influenceFromWebNote(host: string, day: string): string {
-  return `This influence is an AI estimate from web evidence, not a citation count: it was read from a page on ${host} on ${day}. The estimate may be wrong, and the words may be about something else on that page. The page says:`;
-}
 
 /** The words on a row with no influence, in place of a bar. Never a bar at zero. */
 export const INFLUENCE_UNKNOWN = "influence unknown";
@@ -704,12 +660,7 @@ export function citedByNote(readAt: string): string {
 /** In the band's (i), after the influence sentences, for owner and visitor alike. */
 export const CITED_BY_NOTE = `A row that says “cited 357 times · ${REGISTRY_NAME.crossref}” shows ${REGISTRY_NAME.crossref}’s own count for a work the article gives a DOI for, as it stood on the day in its card. It is a real count, separate from influence, and it does not change the order or what the threshold hides.`;
 
-/**
- * The card on those words, for owner and visitor alike. The owner's added
- * "Dig deeper looks on the web for a page that says how well known the work
- * is" from plan 261003m stage 2 until 2026-10-09, when that button went (plan
- * 261009k): nothing on the row looks for it now.
- */
+/** The card on those words, for owner and visitor alike. */
 export const INFLUENCE_UNKNOWN_NOTE =
   "No usable influence score for this work: the model was not confident it knows it, or its score was missing. In prioritised order the bar goes by this row's relevance alone.";
 
@@ -747,12 +698,10 @@ export const CITE_WHY_LABEL = "what the article uses it for";
    about a paper beyond what's available in the bibliography"*. The sentence can
    only restate the citing paragraph, and on a row nothing has looked up it
    still reads as what the paper says, label or no label. Once a quick check
-   has a verdict (*supports what the article uses it for*) or a kept *Dig
-   deeper* answer is drawn, it is the claim under test, and the reader needs it
-   to read either. Each surface asks about what IT draws: the card shows no
-   *Dig deeper* answer, so it passes only the lookup. */
-export function showsWhy(work: Pick<ShownWork, "lookup">, keptAnswerShown = false): boolean {
-  return assessedOf(work) !== null || keptAnswerShown;
+   has a verdict (*supports what the article uses it for*), it is the claim
+   under test, and the reader needs it to read the verdict. */
+export function showsWhy(work: Pick<ShownWork, "lookup">): boolean {
+  return assessedOf(work) !== null;
 }
 
 /** Said once, in the band's (i): true of every row until something has read its work. */
@@ -778,15 +727,6 @@ export const CITE_PAGE_FOUND = "We found a web page matching its title, but have
 export function citeReadAssessed(words: number, host: string): string {
   return `We have not read the work itself, only a search engine's extract of a page matching it (${words} ${words === 1 ? "word" : "words"}, from ${host}).`;
 }
-/**
- * *Dig deeper* (was *Investigate*) read the paper's own text (plan 261001a): a
- * PDF code confirmed is this work. It ended "(Dig deeper)" until 2026-10-09,
- * when that button went (plan 261009k); the kept reading still says this.
- */
-export function citeReadPaper(words: number, host: string, readAt: string): string {
-  const day = new Date(readAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  return `We read the paper itself on ${day}: a PDF from ${host}, ${words.toLocaleString("en-GB")} ${words === 1 ? "word" : "words"}, confirmed by code to be this work.`;
-}
 /** `no-extract`: a page, and nothing of it to read. Never drawn as `not-in-extract`. */
 export function citeReadNoExtract(host: string): string {
   return `A page matching it was found (${host}), but the search gave no extract to read, so we have read nothing of the work.`;
@@ -807,12 +747,7 @@ export function citeReadUnreadable(host: string): string {
  * (`CITE_LIST_NOT_READ`) and the hover card leaves unsaid. Total over both
  * unions, as `sourceOf` is. The band and the hover card both call this.
  */
-export function readNoteOf(work: Pick<ShownWork, "linkFrom" | "lookup" | "investigation">): string | null {
-  /* *Dig deeper* read the paper itself (plan 261001a stage 3): the strongest
-     thing we have read, so it is what the row says, dated — a kept answer is a
-     snapshot. Any other paper state leaves the line to what it was before. */
-  const paper = work.investigation?.paper;
-  if (paper?.state === "read") return citeReadPaper(paper.words, paper.host, paper.readAt);
+export function readNoteOf(work: Pick<ShownWork, "linkFrom" | "lookup">): string | null {
   const lookup = work.lookup;
   if (lookup !== undefined) {
     switch (lookup.state) {
@@ -938,8 +873,7 @@ interface Props {
   /**
    * **One work to bring into view, once** — something outside the band has
    * just opened it for this work: a chat's way back since plan 261009k stage 2,
-   * and the prose card's *Open in Sources* since plan 261010e. (The card had
-   * *Dig deeper* from plan 261004b until 2026-10-09.) Not a selection: the row
+   * and the prose card's *Open in Sources* since plan 261010e. Not a selection: the row
    * has no selected state and there is no `?cite=`. `n` tells two presses on
    * the same work apart. The panel lowers the bar if it is hiding the row
    * (`barToReveal`), scrolls to the row once it is drawn, and calls
@@ -1057,7 +991,6 @@ export function BibliographyPanel({
           all.filter((w) => w.listedBy === "text").length,
         )}</p>}
         <p>{INFLUENCE_NOTE}</p>
-        {owner !== null && <p>{INFLUENCE_WEB_NOTE}</p>}
         <p>{CITED_BY_NOTE}</p>
         <p>
           {all.length} {all.length === 1 ? "work" : "works"} cited.
@@ -1231,7 +1164,7 @@ function orderOptions(works: readonly ShownWork[]): { key: CiteOrder; label: str
             key: "influence" as const,
             label: "influence",
             title:
-              "How influential each work is in its field — the model's memory, or an AI estimate from the web where an earlier search found one; not a citation count. Works with unknown influence come after, by relevance",
+              "How influential each work is in its field — the model's memory, not a citation count. Works with unknown influence come after, by relevance",
           },
         ]
       : []),
@@ -1325,8 +1258,8 @@ function WorkRow({
   work: ShownWork;
   unscored: boolean;
   /**
-   * The owner's row: *already an article here* and a kept *Dig deeper* answer
-   * are drawn. Owner-only even if malformed visitor JSON carries the optional
+   * The owner's row: *already an article here* and a web note are drawn.
+   * Owner-only even if malformed visitor JSON carries the optional
    * fields.
    */
   owned: boolean;
@@ -1349,17 +1282,12 @@ function WorkRow({
      `publicMeta` rule, since there is nothing a visitor could do differently. */
   const source = work.url === undefined ? null : sourceOf({ url: work.url, linkFrom: work.linkFrom });
   const scores = scoresOf(work);
-  const web = webInfluenceOf(work);
   const citedBy = citedByOf(work);
   const line = workByLine(work);
   const by = byLineOf(work);
   /* The found page's own title, in the tooltip: the search result's words,
      never the model's (src/citation-find.ts). */
   const foundAs = work.found?.title ? ` — “${work.found.title}”` : "";
-  /* **A kept *Dig deeper* answer is still drawn**, the owner's, with no *Dig
-     deeper again*: the button went on 2026-10-09 (plan 261009k), and what it
-     found stays on the row. Nothing new is written to it. */
-  const kept = owned ? work.investigation : undefined;
   const readNote = readNoteOf(work);
 
   return (
@@ -1377,8 +1305,8 @@ function WorkRow({
       {owned && !work.blurb && work.webNote && <CiteBlurb webNote={work.webNote} owned linked />}
       {owned && !work.blurb && !work.webNote && <WebNoteProgress work={work} webNote={webNote ?? null} />}
       {line.conflict &&<p className="cite-find-note cite-registry-conflict">{registryConflictNote(line.conflict)}</p>}
-      {/* The claim accompanies exactly the verdict or answer drawn below. */}
-      {work.why !== undefined && showsWhy(work, kept !== undefined) && (
+      {/* The claim accompanies exactly the verdict drawn below. */}
+      {work.why !== undefined && showsWhy(work) && (
         <p className="cite-why">
           <span className="cite-why-label">{CITE_WHY_LABEL}:</span> {work.why}
         </p>
@@ -1392,7 +1320,6 @@ function WorkRow({
           </span>
         )}
         {scores.length > 0 && <ScoreBars className="cite-scores" scores={scores} />}
-        {web !== undefined && <WebInfluence influence={web} />}
         {influenceIsUnknown(work) && <UnknownInfluence />}
         {citedBy !== null && <CitedBy citedBy={citedBy} />}
         {source === null ? null : source.kind === "address" ? (
@@ -1410,8 +1337,7 @@ function WorkRow({
             search Scholar ↗
           </a>
         )}
-        {/* **Where Dig deeper was** (plan 261009k; beside it from plan
-            261006d until then). The press sends the question (plan 261006j).
+        {/* **In place of Dig deeper** (plan 261009k). The press sends the question (plan 261006j).
             Only while the work has no chat: then the mark below stands in
             its place and opens that chat (plan 261010s, D2). */}
         {chats && !chat && (
@@ -1447,7 +1373,6 @@ function WorkRow({
       {/* The way back to the chat started from this row, on a line of its
           own under the controls. */}
       {chats && chat && <OriginChatMark chat={chat} label={OPEN_WORK_CHAT} onOpen={chats.onOpen} />}
-      {kept && <KeptInvestigation investigation={kept} lookup={work.lookup} />}
     </li>
   );
 }
@@ -1461,47 +1386,6 @@ function dayOf(iso: string): string {
 }
 
 /**
- * ***from the web*, beside the influence bar** (plan 261003m stage 2): the
- * number came from one page of *Dig deeper*'s web search (kept from before the
- * button went on 2026-10-09, plan 261009k), not from the model's memory. The card says so in our words, names the host and the day, and then
- * shows the page's own words, in a `<q>` so they read as the page's and not
- * ours. The quote stays in the app's face: third-party text is left UI
- * (docs/project/fonts.md § Whose voice is it). No link: the address is in the
- * answer's own sources below. Opens on hover, focus or tap, as
- * `UnknownInfluence` does.
- */
-function WebInfluence({ influence }: { influence: Extract<EffectiveInfluence, { from: "web" }> }) {
-  const reveal = useTapReveal(false);
-  return (
-    <Tooltip
-      content={
-        <>
-          {influenceFromWebNote(hostOf(influence.sourceUrl), dayOf(influence.at))}{" "}
-          <q className="cite-influence-quote">{influence.quote}</q>
-        </>
-      }
-      placement="left"
-      className="score-bars-card"
-      open={reveal.open}
-      onOpenChange={reveal.onOpenChange}
-    >
-      <button
-        type="button"
-        className="cite-influence-web"
-        aria-expanded={reveal.open}
-        onPointerDown={reveal.onPointerDown}
-        onPointerCancel={reveal.onPointerCancel}
-        onClick={(e) => {
-          if (reveal.commit(e)) reveal.onOpenChange(!reveal.open);
-        }}
-      >
-        {INFLUENCE_FROM_WEB}
-      </button>
-    </Tooltip>
-  );
-}
-
-/**
  * **A short note on the work, from its abstract alone** (plan 261017h stage 3c)
  * — under the row's by-line, and in the prose hover card, from this one
  * component, so the two cannot say different things about one note.
@@ -1509,7 +1393,7 @@ function WebInfluence({ influence }: { influence: Extract<EffectiveInfluence, { 
  * The sentences are the model's, so `.cite-blurb-text` is in its face
  * (voices.css). Under them a quiet label says where the words came from —
  * *From the abstract · arXiv* — and opens a card on hover, focus or tap
- * (`useTapReveal`, as `WebInfluence` does): what the note is and is not, which
+ * (`useTapReveal`, as `UnknownInfluence` does): what the note is and is not, which
  * catalogue and which day, and the words of the abstract code found each
  * sentence rests on, in `<q>`, left in the app's face as third-party text is
  * (docs/project/fonts.md § Whose voice is it). The link to the work is built by

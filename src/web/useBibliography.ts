@@ -13,14 +13,10 @@
  * the mode with nothing there starts it through src/web/useAutoRun.ts — so this
  * file is only the parse, the "none yet" branch and the verbs.
  *
- * The third verb is **`investigate`** (plan 260930a): one streamed, billed
- * press about one work, `POST /api/bibliography/:slug/:id/investigate`, SSE — the
- * glossary's *Check the web* shape. **Since plan 260930d it is also *Look it
- * up***, which had its own verb (`find`, `POST …/find`) until then: the press
- * looks the work up first when the row has no current reading, and that
- * step's answer arrives as a `lookup` frame, applied exactly as `/find`'s
- * answer was (`applyFound`, then a re-read). Its `done` crosses to the read
- * half by `applyInvestigation`, the second narrow write beside `applyFound`.
+ * The third verb is **`findWebNote`** (plan 261018o): one web search for a
+ * note on one work, `POST /api/bibliography/:slug/:id/web-note`, SSE. Until
+ * 2026-12-27 there was a fourth, `investigate` — Bibliography's *Dig deeper* —
+ * whose button had gone in plan 261009k (plan 261227e).
  *
  * ## Two hooks since 2026-09-16, not one
  *
@@ -28,9 +24,8 @@
  * the band reads the list (no marks in the prose in v1)"*. That parenthesis is
  * what changed: the citations are now marked in the prose in every mode
  * (SPIDERYARN-READING2-3M), so a reader who never opens the band needs the
- * list. `BibliographyRead` below carries the whole argument — what moved up, what
- * deliberately did not, and why the one write that crosses the seam is
- * `applyFound` rather than a refetch.
+ * list. `BibliographyRead` below carries the whole argument — what moved up, and what
+ * deliberately did not.
  *
  * The half that did *not* move is the half the old sentence was really about:
  * `useAutoRun`'s owner still dies with the band, so a press cannot be spent
@@ -43,16 +38,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  CitationInvestigation,
   Bibliography,
   BibliographyResponse,
-  CitationWebInfluence,
-  CitedWork,
-  FindCitationResponse,
-  InvestigatedPaper,
-  InvestigateStage,
   Job,
-  PaperPassage,
   CitedWorkWebNote,
   WebNoteDone,
   WebNoteRefusal,
@@ -71,79 +59,10 @@ import { readAnswerStream } from "./lib/sse.js";
 type BibliographyStatus = "loading" | "none" | "ready" | "error";
 
 /**
- * What the last press's lookup said, on the row it was pressed on, when it
- * found no page: a result, drawn quietly, above the reading that goes on
- * unconfirmed. A lookup that *failed* stops the press, so it is the press's
- * failure (`InvestigateFailure`), not a note.
- */
-export interface FindNote {
-  id: string;
-  kind: "no-match";
-  message: string;
-}
-
-/** The part of a *Dig deeper* answer that has arrived — never on the row. */
-export interface InvestigateDraft {
-  id: string;
-  text: string;
-}
-
-/**
- * Why the last *Dig deeper* stopped, on the row it was pressed on, and what
- * was stored there when it was pressed. No client surface reads this state
- * since the button went in plan 261009k; it remains with the dormant verb.
- */
-export interface InvestigateFailure {
-  id: string;
-  message: string;
-  previousAt: string | null;
-  /** The lookup attached when this press began, to recognise one attached by the failure re-read. */
-  previousLookupAt: string | null;
-  /**
-   * The press's first step found and stored a page before the failure (plan
-   * 260930d P-4): the row shows the new lookup, and says the quick check was
-   * kept.
-   */
-  lookupKept: boolean;
-}
-
-/**
- * ***Dig deeper*'s state and its one verb** — on the read since 2026-10-04, so
- * the prose's hover card can start one in any mode and say when one is running
- * (report `spya-c2qmbg`, plan 261004b). `useGlossaryRead` carries `look` for
- * the same reason (plan 261002c). The band's hook passes all six through.
- *
- * **Nothing on the client calls `investigate` since 2026-10-09**: the row's and
- * the card's buttons went with plan 261009k, and *Ask in chat* stands in their
- * place; a kept answer is still drawn. It stays, with the route, until Greg
- * decides whether he wants Dig deeper back (that plan's D5).
- */
-export interface CitationDig {
-  /** What the last press's lookup said when it found no page — and on which row. */
-  findNote: FindNote | null;
-  /** The work whose *Dig deeper* is running, or null. One at a time. */
-  investigating: string | null;
-  /** Which step that press is on: `finding` the work, then `reading`. Null before the first frame. */
-  investigateStage: InvestigateStage | null;
-  /** The words so far. **Never on the row**: only `done`, sent after the save, puts one there. */
-  investigateDraft: InvestigateDraft | null;
-  /** The last *Dig deeper* that did not end in a stored answer. */
-  investigateFailed: InvestigateFailure | null;
-  /**
-   * ***Dig deeper*** — plan 260930a, and *Look it up* as its first step since
-   * plan 260930d. The lookup's answer is patched onto the row as `/find`'s was
-   * (its link fields, only on a searched row, then a re-read attaches the
-   * lookup); the streamed answer is kept per row by the server and attached at
-   * read time while its context still matches. src/citation-investigate.ts.
-   */
-  investigate(id: string): Promise<void>;
-}
-
-/**
  * **A web note for one cited work** (plan 261018o stage 2) — the owner's
  * *Open in Sources* from a citation's card in the prose, on a row with no
- * note, looks for the work's page with one web search. On the read, as
- * `investigate` is, because the press starts from the prose in any mode and
+ * note, looks for the work's page with one web search. On the read,
+ * because the press starts from the prose in any mode and
  * the row it lands on is in the band. One at a time, as the server's
  * allowance is.
  */
@@ -181,7 +100,7 @@ export function openFromCiteCard(
   };
 }
 
-export interface UseBibliography extends CitationDig, CitationWebNoteSearch {
+export interface UseBibliography extends CitationWebNoteSearch {
   status: BibliographyStatus;
   bibliography: Bibliography | null;
   /** The article moved under this list — blocks, sections or the cited head. */
@@ -232,14 +151,13 @@ export interface UseBibliography extends CitationDig, CitationWebNoteSearch {
  *
  * The citations are marked in the prose in **every** mode since 2026-09-16
  * (docs/plans/260916b-…, SPIDERYARN-READING2-3M), so the list is needed by a
- * reader who never opens the band. What crosses that seam is the *read*, plus
- * the two narrow writes below (`applyFound`, and `applyInvestigation` since
- * plan 260930a), and nothing else:
+ * reader who never opens the band. What crosses that seam is the *read*, and
+ * `findWebNote`, whose press starts in the prose:
  *
  * | | mounted by | what it is |
  * |---|---|---|
  * | `useBibliographyRead` | `OwnedReader`, always | one `GET /api/bibliography/:slug` |
- * | `useBibliography` | `SourcesBand` (`BibliographyBand` until 2026-10-09), in Sources | the job poll, the auto-run, the verbs, `find` |
+ * | `useBibliography` | `SourcesBand` (`BibliographyBand` until 2026-10-09), in Sources | the job poll, the auto-run, the job's verbs |
  *
  * **Hoisting the whole hook instead would be two bugs**, and neither is
  * hypothetical — both were found on the quotes version of this move, by a GPT
@@ -286,7 +204,7 @@ export interface UseBibliography extends CitationDig, CitationWebNoteSearch {
  * read the same `BibliographyRead`, so they are stale together and can never show
  * different lists.
  */
-export interface BibliographyRead extends CitationDig, CitationWebNoteSearch {
+export interface BibliographyRead extends CitationWebNoteSearch {
   status: BibliographyStatus;
   bibliography: Bibliography | null;
   stale: boolean;
@@ -300,60 +218,6 @@ export interface BibliographyRead extends CitationDig, CitationWebNoteSearch {
   refresh(): Promise<void>;
   /** This read's bookkeeping for the forced verb's hold — rewrite-hold.ts § `FreshReads`. */
   fresh: FreshReads;
-  /**
-   * **The one write that crosses this seam**, and it exists because `find`
-   * cannot.
-   *
-   * *Find it on the web* POSTed (`POST …/find`, a route deleted on 2026-10-04;
-   * since plan 260930d the same answer arrives as Investigate's `lookup`
-   * frame), so it stayed in the band with the poller and the auto-run. But
-   * its answer patches the list, and the list now lives up here.
-   * The alternative GPT Sol offered — `refresh()` after every successful find —
-   * was refused for two reasons: it is a whole extra `GET` after a call the
-   * reader is already waiting on, and the F14 condition below would then live
-   * nowhere at all.
-   *
-   * **The link fields only**, never the whole work that came back: it is a
-   * snapshot taken before a model call, and a list replaced in the meantime must
-   * not have a stale row merged back into it — useGlossary.ts § `patchEntry` is
-   * the same lesson. **And only a row that is still a search**, which is the
-   * server's own rule (`attachFinds`): a re-run landing inside the find can give
-   * the same id a link the article gave, and that always wins. GPT Sol F14;
-   * tests/bibliography-find-late-reply.test.tsx.
-   *
-   * A read already in flight is the opposite ordering hazard: it may have read
-   * the old Scholar row before the POST stored this link, then land afterwards
-   * and erase the patch. The caller follows every successful POST with
-   * `refresh()`, which trails such a read.
-   *
-   * ## And the lookup, on its own rule (plan 260929g stage 2)
-   *
-   * *Look it up* answers with the link half and the `lookup` separately (R-3).
-   * Only the link is safe to patch from that reply. The server fingerprints the
-   * actual reference and citing-passage text, which `CitedWork` does not carry,
-   * so no client comparison can decide whether the lookup is still current.
-   * The caller therefore refreshes and lets `attachLookups` be the one authority
-   * for attaching it. A found frame first removes the old lookup and
-   * investigation, because the server has replaced the find they came from;
-   * only that read may put either back. tests/bibliography-find-late-reply.test.tsx.
-   */
-  applyFound(id: string, found: FoundPatch): void;
-  /** Hide lookup-derived fields while a replacement lookup is in flight. */
-  detachDerived(id: string): void;
-  /**
-   * **The second narrow write**, for *Dig deeper*'s `done` (plan 260930a):
-   * the stored investigation onto the row with that id, and nothing else of
-   * it. The caller follows it with `refresh()`, so the server's attach-at-read
-   * rule (the context hash) stays the authority, exactly as for *Look it up*;
-   * the patch only saves the reader a blank moment between the last word and
-   * the read coming back.
-   */
-  applyInvestigation(id: string, investigation: CitationInvestigation): void;
-}
-
-/** What one *Look it up* answer patches, split as the server split it. */
-export interface FoundPatch {
-  link: Pick<CitedWork, "url" | "linkFrom" | "found">;
 }
 
 export function useBibliographyRead(slug: string): BibliographyRead {
@@ -459,197 +323,10 @@ export function useBibliographyRead(slug: string): BibliographyRead {
     void reload();
   }, [reload]);
 
-  const applyFound = useCallback(
-    (id: string, found: FoundPatch) => {
-      setBibliography((current) =>
-        current
-          ? {
-              ...current,
-              citations: current.citations.map((w) => (w.id === id ? patchFound(w, found) : w)),
-            }
-          : current,
-      );
-    },
-    [],
-  );
-
-  const detachDerived = useCallback((id: string) => {
-    setBibliography((current) =>
-      current
-        ? {
-            ...current,
-            citations: current.citations.map((w) => {
-              if (w.id !== id) return w;
-              const { lookup: _lookup, investigation: _investigation, ...unattached } = w;
-              return unattached;
-            }),
-          }
-        : current,
-    );
-  }, []);
-
-  const applyInvestigation = useCallback((id: string, investigation: CitationInvestigation) => {
-    setBibliography((current) =>
-      current
-        ? {
-            ...current,
-            citations: current.citations.map((w) => (w.id === id ? { ...w, investigation } : w)),
-          }
-        : current,
-    );
-  }, []);
-
-  const [findNote, setFindNote] = useState<FindNote | null>(null);
-
-  /**
-   * ***Dig deeper*** on one work — plan 260930a, and the glossary's *Check the
-   * web* (useGlossary.ts § `look`) nearly line for line, because the server
-   * half is `streamTermLookup`'s shape and the promises are the same:
-   *
-   * - **`done` means stored.** Only the `done` frame, sent after the save,
-   *   puts an investigation on the row; the words before it are a draft.
-   * - **An `error` does not prove nothing was kept**: a save can succeed and
-   *   the frame after it be lost. So a failure after the stream opened reads
-   *   the list again, while this run still holds admission. Before the button
-   *   went in plan 261009k, the panel used that newer stored answer instead of
-   *   the failure; the re-read still preserves the stored result now.
-   * - **Leaving the article stops the reading, not the investigation.** The
-   *   server does not pass the socket's close to the model call, so it
-   *   finishes and stores anyway. Another article only aborts this fetch.
-   *   **Leaving the band stops nothing**, since 2026-10-04: this state lives on
-   *   the read, which outlives the band, so the row has the draft or the
-   *   answer when the reader comes back (plan 261004b).
-   * - **One at a time**, across the list: each is a paid call, and the
-   *   server's allowance runs one per reader at once anyway.
-   * - **The `lookup` frame is applied as `/find`'s answer was** (plan 260930d
-   *   P-3): a no-match is a quiet note on the row; a found page patches only
-   *   the link fields (`applyFound`, and only on a searched row), and a re-read
-   *   lets the server attach the lookup by its fingerprint, which the client
-   *   cannot check because the row carries block ids, not their text.
-   *   tests/bibliography-find-late-reply.test.tsx.
-   * - **A lookup that landed survives a failed reading** (P-4): the failure
-   *   records it, and the row says the quick check was kept.
-   */
-  const investigateLive = useRef<AbortController | null>(null);
-  const [investigating, setInvestigating] = useState<string | null>(null);
-  const [investigateStage, setInvestigateStage] = useState<InvestigateStage | null>(null);
-  const [investigateDraft, setInvestigateDraft] = useState<InvestigateDraft | null>(null);
-  const [investigateFailed, setInvestigateFailed] = useState<InvestigateFailure | null>(null);
-  /* A regeneration keeps work ids, but those ids must not carry a completed
-     press's local failure or no-match into the replacement list. Ordinary
-     revalidation keeps the generation and therefore keeps these results.
-     Let a live press finish before clearing its notes; never stop its stream. */
-  const resultGeneration = useRef(bibliography?.generatedAt);
-  const generation = bibliography?.generatedAt;
-  useEffect(() => {
-    if (investigating || resultGeneration.current === generation) return;
-    resultGeneration.current = generation;
-    setInvestigateFailed(null);
-    setFindNote(null);
-  }, [generation, investigating]);
   /* What is stored on each row at the moment of a press, read without making
-     `investigate` change identity every time the list does. */
+     `findWebNote` change identity every time the list does. */
   const bibliographyNow = useRef(bibliography);
   bibliographyNow.current = bibliography;
-
-  const investigate = useCallback(
-    async (id: string) => {
-      if (investigateLive.current) return;
-      const controller = new AbortController();
-      investigateLive.current = controller;
-      const mine = () => investigateLive.current === controller;
-      const previousWork = bibliographyNow.current?.citations.find((w) => w.id === id);
-      const previousAt = previousWork?.investigation?.at ?? null;
-      const previousLookupAt = previousWork?.lookup?.at ?? null;
-      setInvestigating(id);
-      setInvestigateStage(null);
-      setInvestigateFailed(null);
-      setInvestigateDraft(null);
-      setFindNote(null);
-      let opened = false;
-      let lookupKept = false;
-
-      const receiveStage = (data: unknown) => {
-        const stage = (data as { stage?: unknown } | null)?.stage;
-        if (stage !== "searching" && stage !== "finding" && stage !== "reading-paper" && stage !== "reading") return;
-        setInvestigateStage(stage);
-        /* This step may replace the row's lookup. Hide its verdict and
-           anything derived from it until a server re-read proves what still
-           attaches — even if the lookup frame itself is lost. */
-        if (stage === "finding") detachDerived(id);
-      };
-
-      const receiveLookup = (data: unknown) => {
-        const answer = data as FindCitationResponse | null;
-        if (answer?.outcome === "no-match") {
-          if (typeof answer.message === "string") setFindNote({ id, kind: "no-match", message: answer.message });
-          return;
-        }
-        if (answer?.outcome !== "found" || !answer.work) return;
-        /* Stored by the server before this frame was sent. Patch only the
-           link fields, then re-read: `applyFound` above has why. */
-        lookupKept = true;
-        const { url, linkFrom, found } = answer.work;
-        applyFound(id, { link: { url, linkFrom, ...(found ? { found } : {}) } });
-        void refresh();
-      };
-
-      try {
-        const res = await apiFetch(
-          `/api/bibliography/${encodeURIComponent(slug)}/${encodeURIComponent(id)}/investigate`,
-          { method: "POST", signal: controller.signal },
-        );
-        if (!res.ok || !res.body) {
-          /* The 404 and the allowance's 429/503 are decided before the
-             stream opens, so they are JSON and `readJson` throws their
-             sentence. Nothing was stored. */
-          await readJson(res);
-          throw new ReaderFacingError(`The server replied ${res.status}.`);
-        }
-        opened = true;
-        const investigation = await readAnswerStream(res.body, {
-          delta: (text) => {
-            if (mine()) setInvestigateDraft({ id, text });
-          },
-          done: (data) => {
-            const got = (data as { investigation?: unknown } | null)?.investigation;
-            return isInvestigation(got) ? got : undefined;
-          },
-          other: (name, data) => {
-            if (!mine()) return;
-            if (name === "stage") receiveStage(data);
-            if (name === "lookup") receiveLookup(data);
-          },
-        });
-        if (mine()) {
-          setInvestigateDraft(null);
-          applyInvestigation(id, investigation);
-          void refresh();
-        }
-      } catch (err) {
-        if (controller.signal.aborted || !mine()) return;
-        /* **The whole draft goes**, not just its tail: a cut-off answer left
-           on screen under an error reads as the answer (plan 260930a § No
-           quotes from sources — a stop replaces the whole streamed text). */
-        setInvestigateDraft(null);
-        setInvestigateFailed({
-          id,
-          message: describeFetchFailure(err as Error),
-          previousAt,
-          previousLookupAt,
-          lookupKept,
-        });
-        if (opened) await refresh();
-      } finally {
-        if (mine()) {
-          investigateLive.current = null;
-          setInvestigating(null);
-          setInvestigateStage(null);
-        }
-      }
-    },
-    [slug, applyFound, detachDerived, applyInvestigation, refresh],
-  );
 
   /**
    * ***Open in Sources* on a row with no note** — plan 261018o stage 2. The
@@ -731,19 +408,12 @@ export function useBibliographyRead(slug: string): BibliographyRead {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `slug` is the trigger — the cleanup must run when it changes
   useEffect(
     () => () => {
-      investigateLive.current?.abort();
-      investigateLive.current = null;
       webNoteLive.current?.abort();
       webNoteLive.current = null;
       setWebNoting(null);
       setWebNoteStage(null);
       setWebNoteNone(null);
       setWebNoteFailed(null);
-      setInvestigating(null);
-      setInvestigateStage(null);
-      setInvestigateDraft(null);
-      setInvestigateFailed(null);
-      setFindNote(null);
     },
     [slug],
   );
@@ -758,15 +428,6 @@ export function useBibliographyRead(slug: string): BibliographyRead {
     reload,
     refresh,
     fresh,
-    applyFound,
-    detachDerived,
-    applyInvestigation,
-    findNote,
-    investigating,
-    investigateStage,
-    investigateDraft,
-    investigateFailed,
-    investigate,
     webNoting,
     webNoteStage,
     webNoteNone,
@@ -775,17 +436,8 @@ export function useBibliographyRead(slug: string): BibliographyRead {
   };
 }
 
-/** Safe link fields now; derived attachments only after the fresh server read. */
-function patchFound(w: CitedWork, { link }: FoundPatch): CitedWork {
-  const { lookup: _lookup, investigation: _investigation, ...unattached } = w;
-  /* A link the article gave always wins; only our own rows move. */
-  const relink = (w.linkFrom === "search" || w.linkFrom === "web") && link.linkFrom === "web";
-  if (!relink) return unattached;
-  return { ...unattached, url: link.url, linkFrom: link.linkFrom, ...(link.found ? { found: link.found } : {}) };
-}
-
 /**
- * The band's half: the jobs, the verbs, and *Find it on the web*.
+ * The band's half: the job and its verbs.
  *
  * `enabled` is false while Sources shows Reception or Claims: the hook
  * stays mounted for Bibliography's count, and spends a press only when its own
@@ -803,12 +455,6 @@ export function useBibliography(slug: string, read: BibliographyRead, enabled = 
     error,
     reload,
     refresh,
-    findNote,
-    investigating,
-    investigateStage,
-    investigateDraft,
-    investigateFailed,
-    investigate,
     webNoting,
     webNoteStage,
     webNoteNone,
@@ -840,8 +486,7 @@ export function useBibliography(slug: string, read: BibliographyRead, enabled = 
   }, [queue]);
   /* **The forced verb holds the list it was pressed on** (rewrite-hold.ts), as
      useIdeas.ts § `regenerate` does. The list's clock is its identity, and it
-     is the server's: a *Look it up* answer patched onto a row here leaves it
-     alone, so only a run that rewrote the list reads as a replacement. */
+     is the server's, so only a run that rewrote the list reads as a replacement. */
   const hold = useRewriteHold({
     slug,
     step: "bibliography",
@@ -854,7 +499,6 @@ export function useBibliography(slug: string, read: BibliographyRead, enabled = 
   const regenerate = useCallback(async () => {
     await held(() => queue.start({ force: true }));
   }, [queue, held]);
-
 
   /* `reload` is the way out of a failed read — useAutoRun.ts § A failed read
      is not an answer. */
@@ -882,12 +526,6 @@ export function useBibliography(slug: string, read: BibliographyRead, enabled = 
     ensure,
     regenerate,
     cancel: queue.cancel,
-    findNote,
-    investigating,
-    investigateStage,
-    investigateDraft,
-    investigateFailed,
-    investigate,
     webNoting,
     webNoteStage,
     webNoteNone,
@@ -919,112 +557,4 @@ function isWebNoteDone(data: unknown): data is WebNoteDone {
   );
 }
 
-/**
- * A `done` frame's investigation, checked field by field — the one object that
- * becomes a kept answer on screen, so a malformed one is a failure, not an
- * answer with holes in it (useGlossary.ts § isGlossaryLookup).
- */
-function isInvestigation(data: unknown): data is CitationInvestigation {
-  const i = data as Partial<CitationInvestigation> | null | undefined;
-  return (
-    !!i &&
-    typeof i.answer === "string" &&
-    i.answer.trim() !== "" &&
-    Array.isArray(i.sources) &&
-    i.sources.every((s) => !!s && typeof (s as { url?: unknown }).url === "string") &&
-    typeof i.extractsRead === "number" &&
-    typeof i.longestExtractWords === "number" &&
-    (i.matchedHost === null || typeof i.matchedHost === "string") &&
-    typeof i.at === "string" &&
-    /* Absent on an answer from before plan 261001a stage 3; when present, whole. */
-    (i.paper === undefined || isInvestigatedPaper(i.paper)) &&
-    /* Absent when the press kept no influence (plan 261003m stage 2); when present, whole. */
-    (i.influence === undefined || isWebInfluence(i.influence))
-  );
-}
-
-/**
- * **A web influence, whole or not at all** — a number within 0–1, the page's
- * words, an http(s) address and a version. It feeds the bar, the threshold and
- * the order, so a malformed one fails the frame rather than drawing a bar from
- * a string or a link to anything but a web page.
- */
-function isWebInfluence(data: unknown): data is CitationWebInfluence {
-  const w = data as Record<string, unknown> | null | undefined;
-  return (
-    !!w &&
-    typeof w === "object" &&
-    typeof w.value === "number" &&
-    Number.isFinite(w.value) &&
-    w.value >= 0 &&
-    w.value <= 1 &&
-    isText(w.quote) &&
-    isText(w.sourceUrl) &&
-    /^https?:\/\//i.test(w.sourceUrl) &&
-    (w.sourceTitle === undefined || typeof w.sourceTitle === "string") &&
-    isText(w.version)
-  );
-}
-
-const PAPER_BEARS = new Set<unknown>(["supports", "partly", "context"]);
-const PAPER_MATCHED_BY = new Set<unknown>(["doi", "arxiv", "title-author"]);
-const PAPER_UNREADABLE_WHY = new Set<unknown>([
-  "invalid-url",
-  "blocked",
-  "refused",
-  "not-found",
-  "site-error",
-  "network",
-  "timeout",
-  "too-large",
-  "not-a-document",
-  "paywall-or-empty",
-  "scan",
-  "damaged",
-]);
-
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
-
-function isPaperPassage(data: unknown): data is PaperPassage {
-  const p = data as Partial<PaperPassage> | null | undefined;
-  return !!p && isText(p.chunk) && isCount(p.page) && isText(p.text) && PAPER_BEARS.has(p.bears);
-}
-
-/**
- * **The paper, checked by state** (plan 261001a stage 3) — each state with
- * exactly the fields it is drawn from, so a row never says *we read the paper*
- * over a missing word count, or *found no passage* over a malformed list.
- */
-export function isInvestigatedPaper(data: unknown): data is InvestigatedPaper {
-  const p = data as Record<string, unknown> | null | undefined;
-  if (!p || typeof p !== "object" || !isText(p.readAt)) return false;
-  switch (p.state) {
-    case "read":
-      return (
-        isText(p.requestedUrl) &&
-        isText(p.finalUrl) &&
-        isText(p.host) &&
-        isCount(p.words) &&
-        isCount(p.sentWords) &&
-        Array.isArray(p.chunks) &&
-        p.chunks.every(isText) &&
-        PAPER_MATCHED_BY.has(p.matchedBy) &&
-        isText(p.evidenceSha) &&
-        isText(p.selectionVersion) &&
-        (p.passages === null ||
-          (Array.isArray(p.passages) && p.passages.length <= 3 && p.passages.every(isPaperPassage)))
-      );
-    case "no-address":
-      return true;
-    case "unreadable":
-      return isText(p.requestedUrl) && isText(p.host) && PAPER_UNREADABLE_WHY.has(p.unreadableWhy);
-    case "not-the-full-text":
-    case "not-confirmed":
-      return isText(p.requestedUrl) && isText(p.finalUrl) && isText(p.host);
-    case "identity-conflict":
-      return isText(p.requestedUrl) && isText(p.host);
-    default:
-      return false;
-  }
-}

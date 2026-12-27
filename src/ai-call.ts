@@ -721,36 +721,6 @@ export const AI_JOB_ROUTE: Record<RoutedJob, Route> = {
     wire: "chat",
     provider: { order: ["anthropic"], require_parameters: true },
   },
-  /* **Bibliography's *Dig deeper*** (src/citation-investigate.ts) — explain's
-     route and both of its reasons: the article is a cached first part, so the
-     `order` pin keeps it landing on the prefix it wrote, and the request pins
-     Exa and `max_characters` on the search tool, which an upstream that
-     dropped them would answer without. */
-  "citation-investigate": {
-    path: "/v1/chat/completions",
-    wire: "chat",
-    provider: { order: ["anthropic"], require_parameters: true },
-  },
-  /* **A cited paper's passages, picked** (src/citation-paper-passages.ts) —
-     the press's own route, for consistency with the two calls around it. No
-     tools and no cache marker, so nothing here depends on `require_parameters`
-     beyond `max_tokens`; kept so an upstream that would drop a parameter is
-     refused rather than answering differently. */
-  "citation-paper-passages": {
-    path: "/v1/chat/completions",
-    wire: "chat",
-    provider: { order: ["anthropic"], require_parameters: true },
-  },
-  /* **A cited work's influence, from the press's own search results**
-     (src/citation-influence.ts) — the passages call's route for the passages
-     call's reason. `require_parameters` matters here: the answer is read
-     through a strict `response_format`, and an upstream that dropped it would
-     answer in prose. */
-  "citation-influence": {
-    path: "/v1/chat/completions",
-    wire: "chat",
-    provider: { order: ["anthropic"], require_parameters: true },
-  },
   /* **The one job with no `provider` block, and it used to be the one job whose
      `provider` block mattered most.**
 
@@ -1246,21 +1216,6 @@ export const CHAT_REASONING: Record<ChatJob, ReasoningDecision> = {
     providerDefault:
       "Not measured. An article's two ends and up to three web searches, a short JSON answer out; " +
       "its ceiling is src/author-lookup.ts § ANSWER_TOKENS.",
-  },
-  "citation-investigate": {
-    providerDefault:
-      "Not measured. Explain's shape over the whole article with a few web searches; " +
-      "its ceiling is src/citation-investigate.ts § ANSWER_TOKENS.",
-  },
-  "citation-paper-passages": {
-    providerDefault:
-      "Not measured. About 5,000 words of one paper and one claim, three short quotes out; " +
-      "its ceiling is src/citation-paper-passages.ts § PASSAGES_ANSWER_TOKENS.",
-  },
-  "citation-influence": {
-    providerDefault:
-      "Not measured. Up to five search extracts and one work's title, a number and a short quote out; " +
-      "its ceiling is src/citation-influence.ts § INFLUENCE_ANSWER_TOKENS.",
   },
   pdf: {
     providerDefault:

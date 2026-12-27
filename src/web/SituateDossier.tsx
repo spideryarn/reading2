@@ -478,8 +478,7 @@ export function SourceRow({ source }: { source: SituateSource }) {
   /* A generated row reaches storage only after the server's shared `isWebUrl`
      gate, but this is the active sink. Re-check it here so an older, imported
      or damaged row cannot turn `javascript:` (or another future scheme) into
-     a live link. Chat's citations and Citation Investigation keep the same
-     two-sided rule. */
+     a live link. Chat's citations keep the same two-sided rule. */
   const href = isWebUrl(source.url) ? source.url : null;
   const linkedTitle = (
     <>

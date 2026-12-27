@@ -13,6 +13,9 @@
  * - job ingress reads an old step name as its new one;
  * - the ledger's old names are classified, counted and labelled as the new.
  *
+ * And what Bibliography's *Dig deeper* left behind when it went (plan 261227e):
+ * its route is a 404, and its ledger rows are still classified.
+ *
  * The real dispatcher with the store's loads injected, as
  * tests/none-yet-catch-boundary.test.ts does: no database, no socket. A
  * sent `citations` origin, now refused, is tests/chat-origin-route.test.ts.
@@ -30,7 +33,6 @@ const stores = vi.hoisted(() => ({
   loadBibliography: vi.fn(),
   candidates: vi.fn(),
   profile: vi.fn(),
-  investigate: vi.fn(),
 }));
 
 vi.mock("../src/store/index.js", async (importOriginal) => {
@@ -42,7 +44,6 @@ vi.mock("../src/store/index.js", async (importOriginal) => {
     ...loads,
     readerStore: { ...actual.readerStore, readProfile: stores.profile },
     citedCandidates: stores.candidates,
-    investigateCitation: stores.investigate,
   };
 });
 
@@ -98,7 +99,17 @@ describe("Bibliography's paths", () => {
     expect((await call("GET", `/api/citations/${SLUG}`)).status).toBe(404);
     expect((await call("POST", `/api/citations/${SLUG}/${WORK}/investigate`, false)).status).toBe(404);
     expect(stores.loadBibliography).not.toHaveBeenCalled();
-    expect(stores.investigate).not.toHaveBeenCalled();
+  });
+
+  /* Dig deeper's route, gone with its whole server half (plan 261227e). It
+     returns a JSON failure that an old tab's `readJson` can still consume. */
+  it("no longer answers Dig deeper's POST", async () => {
+    const res = await call("POST", `/api/bibliography/${SLUG}/${WORK}/investigate`, false);
+    expect(res.status).toBe(404);
+    expect(JSON.parse(res.body)).toEqual({
+      error: `No API route for POST /api/bibliography/${SLUG}/${WORK}/investigate`,
+    });
+    expect(stores.loadBibliography).not.toHaveBeenCalled();
   });
 });
 
@@ -132,6 +143,12 @@ describe("the ledger's old names (F10)", () => {
     expect(costCategoryOf({ scopeKind: "job_step", job: "citations", stepName: "citations" })).toBe(
       costCategoryOf({ scopeKind: "job_step", job: "bibliography", stepName: "bibliography" }),
     );
+  });
+
+  it("still classifies the three calls of Bibliography's Dig deeper, which no code makes any more (261227e)", () => {
+    for (const job of ["citation-investigate", "citation-paper-passages", "citation-influence"]) {
+      expect(costCategoryOf({ scopeKind: "request", job, stepName: null }), job).toBe("interactive request work");
+    }
   });
 
   it("names an old row by its new name in the cost cube and the article's cost view", () => {

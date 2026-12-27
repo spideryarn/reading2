@@ -1,7 +1,7 @@
 /**
- * **A `CitationLookup` as `citation_finds` columns, and back** — the write
- * half is src/store/pg-citation-finds.ts, the read half `loadBibliography` in
- * src/store/pg.ts. One file so the two cannot disagree about a column.
+ * **Stored `citation_finds` columns as a `CitationLookup`** — for
+ * `loadBibliography` in src/store/pg.ts and chat's `read_cited_work` through
+ * src/store/pg-citation-finds.ts. The writer went with plan 261227e.
  *
  * The read is strict, as the CHECKs are: a row whose columns do not make a
  * whole lookup reads as none, rather than as a half-lookup the panel would
@@ -25,33 +25,6 @@ type LookupColumns = Pick<
 
 const STATES: readonly CitationLookupState[] = ["assessed", "no-extract", "not-identified", "unreadable"];
 const SUPPORTS: readonly CitationSupport[] = ["supports", "partly", "not-in-extract"];
-
-/** The columns for one lookup — every one of them, null when there is none, so an upsert clears an old reading. */
-export function lookupColumns(lookup: CitationLookup | undefined): LookupColumns {
-  if (!lookup) {
-    return {
-      lookupState: null,
-      lookupSupport: null,
-      lookupSupportQuote: null,
-      lookupPaperDoes: null,
-      lookupPaperDoesQuote: null,
-      lookupExcerptWords: null,
-      lookupContextHash: null,
-      lookupEvidenceHash: null,
-    };
-  }
-  const assessed = lookup.state === "assessed" ? lookup : null;
-  return {
-    lookupState: lookup.state,
-    lookupSupport: assessed?.verdict.support ?? null,
-    lookupSupportQuote: assessed && assessed.verdict.support !== "not-in-extract" ? assessed.verdict.quote : null,
-    lookupPaperDoes: assessed?.paperDoes?.says ?? null,
-    lookupPaperDoesQuote: assessed?.paperDoes?.quote ?? null,
-    lookupExcerptWords: assessed?.excerptWords ?? null,
-    lookupContextHash: lookup.contextHash,
-    lookupEvidenceHash: lookup.evidenceHash,
-  };
-}
 
 /** One stored row's lookup, or `undefined` for a find made before lookups, or a row that is not a whole one. */
 export function lookupFromRow(
@@ -90,7 +63,7 @@ export function lookupFromRow(
 
 /**
  * **One whole `citation_finds` row as a `CitationFind`** — `loadBibliography`
- * reads every row this way, and *Dig deeper* reads one (`load` in
+ * reads every row this way, and chat's `read_cited_work` reads one (`load` in
  * src/store/pg-citation-finds.ts). One function, so the two cannot disagree.
  */
 export function findFromRow(row: Row): CitationFind {

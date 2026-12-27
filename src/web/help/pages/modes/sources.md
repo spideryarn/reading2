@@ -158,8 +158,7 @@ for that.
 - The **chat icon** opens a new conversation in [Chat](/help/mode-chat) and asks a question about
   the work straight away, with the work named; if one exists, it reopens that instead. Chat can search the web and your library to answer,
   and you can go back and forth. It is on the row, and on the card you get by pointing at a
-  citation in the text. A longer reading kept on a row from before (once made by a button called
-  **Dig deeper**, which has gone) is still shown there. Once you have asked, the button becomes a
+  citation in the text. Once you have asked, the button becomes a
   line with the chat's short summary; press it to open that conversation again beside
   Bibliography. The conversation is also in Chat’s list, marked *Bibliography* beside Sources’ icon. Only
   whoever added the article has this.
