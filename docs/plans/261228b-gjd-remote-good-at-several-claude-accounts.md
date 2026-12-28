@@ -132,8 +132,8 @@ one opened; retention validated in one helper; display preferences and `worktree
   keystroke races that were the reason.
 - *Refuse when every account is reserved.* Then reserving the only extra account would stop every
   ordinary launch, since the dispatcher and the dashboard always pass `auto`.
-- *Refuse when messages are queued for the old id.* The queue already refuses to deliver to a
-  changed conversation and says why.
+- *Refuse when messages are queued for the old id.* The send itself is now refused once the move
+  begins (F1), and the queue then holds the message and says why.
 - *Leave `statusLine` out.* Sessions work to stopping lines they read from it.
 
 ## Astra's plan review, and what changed
@@ -142,7 +142,7 @@ Verdict: ship with fixes. All five were right.
 
 | Finding | What we did |
 |---|---|
-| F1: a queued message can land between the last check and the signal | The tmux session's conversation id is changed to the new one **before** the old Claude is ended. The dashboard re-reads that id before each send and refuses when the running Claude is not that conversation. Then a pause, and a second look |
+| F1: a queued message can land between the last check and the signal | The tmux session's conversation id is changed to the new one **before** the old Claude is ended, and `verifyTarget` in `tools/fleet/steer.ts` now reads that id before every send and refuses one that has changed. Then a pause, and a second look |
 | F2: what `--back` needs was recorded too late | Recorded at that same moment. `--back` also works with the copy absent, or stopped at a dialog |
 | F3: an idle session may have no saved conversation | `move` requires the saved file |
 | F4: an account nobody used today has an expired login, and would be refused | `move` has Claude Code refresh it first, with one very small message, before anything is ended |
@@ -159,6 +159,20 @@ Verdict: ship with fixes. All five were right.
   the account dialog still appears, will be seen on the first real move. `add-account` and the ssh half
   of `move` have not been run from the laptop, because the box runs them from its primary checkout,
   which does not have them yet.
+
+## Astra's code review, and what changed
+
+Its verdict was *rethink*, on R1 and R7. It fixed most of what it found; these are the outcomes.
+
+| Finding | Outcome |
+|---|---|
+| R1: the dashboard did **not** re-read the conversation id before a send. We had believed a comment | Fixed, in `steer.ts`, with a test. A send already past that check has three seconds to land, and then shows as `busy` |
+| R2: `--back` could end a copy that was working, if its first message had failed | Fixed. Only a copy stopped at a dialog before it was ever saved may be ended without being idle |
+| R3: two moves at once could put back each other's record | Fixed with a lock. We replaced Astra's, which a dropped connection would have left behind for ever, with the one the account ledger uses |
+| R4: the pane or the process could have been replaced meanwhile | Fixed by checking the pane and the process's start time. Astra signalled through a Python helper; we took that out, because it guarded only the microseconds after the check |
+| R5: several messages after the signal claimed more than was known | Fixed. If the old Claude never stops, `--back` sets the record straight |
+| R6, R8, R9: reused ids, names with apostrophes, retention when the owner uses the default | Fixed |
+| R7: somebody could start the same conversation by hand in the moment between the check and the launch | Accepted. The new id is minted for that move, so only `--back` is exposed, and only to a person typing that exact resume in the same second |
 
 ## Merging it
 

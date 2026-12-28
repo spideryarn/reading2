@@ -291,6 +291,7 @@ describe("nothing may come between the check and the send", () => {
       listPanes: () => "",
       processParents: () => "",
       claudeCandidates: () => "",
+      conversationOf: () => null,
       cmdline: () => null,
       capture: () => "",
       sendKeys: () => undefined,

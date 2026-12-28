@@ -6,17 +6,27 @@
  * starts from an empty environment. `fresh` checks what `claude` resolves to before going on.
  * See tests/gjd-remote-resume-overseer.test.ts for the day a test like this reached one.
  */
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync, execFileSync } from "node:child_process";
+import { readdirSync, openSync, closeSync, existsSync, readlinkSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { depsWith } from "../scripts/claude-accounts.js";
-import { MOVED_FROM_ENV, type MoveDeps, firstAnswer, main, parseMovedFrom } from "../scripts/claude-session-move.js";
-import { META, METADATA_VERSION, SESSION_ROLE_ENV } from "../scripts/gjd-remote-tmux.js";
+import { MOVED_FROM_ENV, type MoveDeps, firstMessage, firstAnswer, main, parseMovedFrom } from "../scripts/claude-session-move.js";
+import { ROW_COUNT, SESSION_SENTINEL, META, METADATA_VERSION, SESSION_ROLE_ENV, typeAtShellPromptCommand } from "../scripts/gjd-remote-tmux.js";
 import type { AccountEntry } from "../tools/overseer/accounts.js";
+
+// These mocks pass through outside the isolated state-machine tests below.
+vi.mock("node:child_process", async (original) => {
+  const real = await original<typeof import("node:child_process")>();
+  return { ...real, spawnSync: vi.fn(real.spawnSync) };
+});
+vi.mock("node:fs", async (original) => {
+  const real = await original<typeof import("node:fs")>();
+  return { ...real, existsSync: vi.fn(real.existsSync), readFileSync: vi.fn(real.readFileSync), readlinkSync: vi.fn(real.readlinkSync) };
+});
 
 const line = (o: unknown) => JSON.stringify(o);
 const asked = (text: string) => line({ type: "user", message: { content: text } });
@@ -49,6 +59,7 @@ describe("parseMovedFrom", () => {
 
 const usable = process.platform === "linux" && (() => {
   try {
+    execFileSync("bash", ["-c", "true"], { encoding: "utf8" });
     execFileSync("tmux", ["-V"], { stdio: "ignore" });
     return true;
   } catch {
@@ -255,7 +266,25 @@ describe.runIf(usable)("moving a session", { timeout: 60_000 }, () => {
     rmSync(flag(`stubborn-${s.old}`));
     expect(d.said()).toMatch(/did not force it/);
     expect(running()).toContain(s.old);
+    expect(env(s.id, "CLAUDE_SESSION_ID")).toBe(s.next);
+    expect(JSON.parse(env(s.id, MOVED_FROM_ENV) as string)).toMatchObject({ from: s.old, to: s.next });
+    const back = deps();
+    expect(await main(["--session", s.name, "--back", "--yes"], back.deps), back.said()).toBe(0);
+    expect(back.said()).toMatch(/never left its original conversation/);
+    expect(running()).toContain(s.old);
     expect(env(s.id, "CLAUDE_SESSION_ID")).toBe(s.old);
+    expect(env(s.id, MOVED_FROM_ENV)).toBeNull();
+  });
+
+  it("takes over a lock left by a move that died", async () => {
+    const s = await fresh();
+    const d = deps();
+    d.deps.ask = async () => "n";
+    mkdirSync(d.deps.jobsDir, { recursive: true });
+    const dead = spawnSync("true").pid;
+    writeFileSync(path.join(d.deps.jobsDir, ".move.lock"), JSON.stringify({ pid: dead, instanceId: "x", hostname: "x", startedAt: "2026-12-28T00:00:00.000Z" }));
+    expect(await main(["--session", s.name, "--account", "pool1", "--new-id", s.next], d.deps)).toBe(1);
+    expect(d.said()).toContain("Nothing was changed.");
   });
 
   it("refuses the Overseer, a second pane, an unsaved conversation, an unknown account, and no yes", async () => {
@@ -312,5 +341,174 @@ describe.runIf(usable)("moving a session", { timeout: 60_000 }, () => {
     const back = deps();
     expect(await main(["--session", s.name, "--back", "--yes"], back.deps), back.said()).toBe(0);
     expect(running()).toContain(s.old);
+  });
+});
+
+// No process or tmux server is started by these tests. Only transcripts/jobs under /tmp are real.
+describe("move failure boundaries", () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(spawnSync).mockReset();
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+  async function fixture(workLeaf = "work") {
+    const fs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const root = mkdtempSync(path.join(tmpdir(), "move-boundary-")); roots.push(root);
+    const work = path.join(root, workLeaf);
+    const poolDir = path.join(root, "pool");
+    const projects = path.join(root, ".claude/projects", work.replace(/[^a-zA-Z0-9]/g, "-"));
+    for (const dir of [work, poolDir, projects]) mkdirSync(dir, { recursive: true });
+    symlinkSync(path.dirname(projects), path.join(poolDir, "projects"));
+    const old = "10000000-0000-4000-8000-000000000001", next = "10000000-0000-4000-8000-000000000002";
+    writeFileSync(path.join(projects, old + ".jsonl"), asked("original") + "\n" + said("saved"));
+    const env = new Map<string, string>([["CLAUDE_SESSION_ID", old]]);
+    const state = { name: "O'Brien", id: old, status: "idle", killed: false, started: false, stubborn: false, pane: "%1 5000", typeStatus: 0, typeOutput: "GJD_TYPED", profileError: false, generation: "123" };
+    const b64 = (s: string) => Buffer.from(s).toString("base64");
+    vi.mocked(existsSync).mockImplementation((p) => String(p).startsWith("/proc/") ? !state.killed || state.stubborn || state.started : fs.existsSync(p));
+    vi.mocked(readFileSync).mockImplementation(((p: string, ...args: unknown[]) => {
+      if (String(p).endsWith("/environ")) return state.started && env.get("CLAUDE_ACCOUNT") !== "ambient" ? `CLAUDE_CONFIG_DIR=${poolDir}\0` : "";
+      if (String(p).endsWith("/stat")) {
+        if (state.killed && !state.stubborn && !state.started) throw Object.assign(new Error("gone"), { code: "ENOENT" });
+        return `5001 (fake) S ` + Array(18).fill("0").join(" ") + ` ${state.generation} 0`;
+      }
+      return fs.readFileSync(p, args[0] as Parameters<typeof readFileSync>[1]);
+    }) as typeof readFileSync);
+    vi.mocked(readlinkSync).mockImplementation((p) => String(p).startsWith("/proc/") ? work : fs.readlinkSync(p));
+    const kill = vi.fn(() => { state.killed = true; });
+    const realKill = process.kill.bind(process);
+    vi.spyOn(process, "kill").mockImplementation((pid, signal) => (pid === 5001 && signal === "SIGTERM" ? (kill(), true) : realKill(pid, signal)));
+    vi.mocked(spawnSync).mockImplementation(((file: string, args: string[]) => {
+      let stdout = "";
+      if (file === "ps") stdout = "5001 5000";
+      else if (file === "claude") stdout = JSON.stringify(state.killed && !state.started && !state.stubborn ? [] : [{ pid: 5001, sessionId: state.id, status: state.status, name: state.name }]);
+      else if (file === "tmux") {
+        if (args[0] === "list-panes") stdout = state.pane;
+        else if (args[0] === "show-environment") stdout = env.has(args[3]!) ? `${args[3]}=${env.get(args[3]!)}` : "";
+        else if (args[0] === "set-environment") { if (args[1] === "-u") env.delete(args[4]!); else env.set(args[3]!, args[4]!); }
+      } else if (file === "bash" && args[1]?.includes("GJD_TYPED")) {
+        state.started = true; state.id = env.get("CLAUDE_SESSION_ID")!;
+        writeFileSync(path.join(projects, state.id + ".jsonl"), asked("move " + state.id) + "\n" + said("ok"));
+        return { status: state.typeStatus, stdout: state.typeOutput, stderr: "" };
+      } else if (file === "bash" && args[1] !== "true") {
+        stdout = [`${ROW_COUNT} 1`, ["$1", "1757000000", "0", "1", "0", old, "claude", b64(state.name), b64(""), METADATA_VERSION, "claude", "o/r", b64(work), b64("")].join("|"), SESSION_SENTINEL].join("\n");
+      }
+      return { status: 0, stdout, stderr: "" };
+    }) as typeof spawnSync);
+    const lines: string[] = [];
+    const pool: AccountEntry = { name: "pool1", family: "claude", role: "pool", stateDir: poolDir, providerAccountId: "pool", providerTenantId: "org", addedAt: "t", familyData: {} };
+    const deps: MoveDeps = {
+      accounts: depsWith({ homeDir: root, registryPath: path.join(root, "registry.json"), readRegistry: async () => ({ kind: "value", schema: 1, accounts: [pool] }), authStatus: () => ({ kind: "value", loggedIn: true, email: null, authMethod: "claude.ai", apiProvider: "firstParty" }), profile: async (configDir) => {
+        if (state.started && state.profileError) throw new Error("profile disappeared");
+        return { kind: "value", configDir, takenAt: "t", accountUuid: configDir === poolDir ? "pool" : "usual", orgId: "org", email: "test@example.com" };
+      } }),
+      ask: null, out: (s) => lines.push(s), refresh: () => { throw new Error("no login allowed"); }, jobsDir: path.join(root, "jobs"), outcome: () => "true", waits: { settle: 0, prompt: 0, start: 0, answer: 0 },
+    };
+    const go = () => main(["--session", state.name, "--account", "pool1", "--new-id", next, "--yes"], deps);
+    const back = () => main(["--session", state.name, "--back", "--yes"], deps);
+    const record = { v: 1, from: old, to: next, account: "ambient", dir: work, at: "t" };
+    return { state, env, deps, old, next, projects, kill, go, back, record, said: () => lines.join("\n") };
+  }
+  it("can complete an ordinary move and preserves literal shell arguments", async () => {
+    const f = await fixture("work '$(printf wrong) `uname`");
+    f.state.name = "O'Brien $(printf surprise) `uname`";
+    expect(await f.go(), f.said()).toBe(0); expect(f.kill).toHaveBeenCalledOnce();
+    const script = path.join(f.deps.jobsDir, readdirSync(f.deps.jobsDir).find((s) => s.endsWith(".sh"))!);
+    const capture = path.join(f.deps.jobsDir, "args"), output = path.join(f.deps.jobsDir, "output");
+    const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
+    const fd = openSync(output, "w");
+    try {
+      // A function, not the CLI: the actual generated job is evaluated, but only records argv.
+      execFileSync("/bin/bash", ["-c", `claude() { printf '%s\\0' "$PWD" "$CLAUDE_CONFIG_DIR" "$@" > ${quote(capture)}; }; export -f claude; bash ${quote(script)}`], { stdio: ["ignore", fd, fd] });
+      const args = readFileSync(capture, "utf8").split("\0");
+      expect(args.slice(2, 11)).toEqual(["--resume", f.old, "--fork-session", "--session-id", f.next, "--permission-mode", "auto", "--name", f.state.name]);
+      expect(args[0]).toBe(f.record.dir);
+      expect(args.at(-2)).toBe(firstMessage(f.next, "pool1", null));
+    } finally { closeSync(fd); }
+  });
+  it("refuses a reused PID before signalling", async () => {
+    const f = await fixture(); f.deps.ask = async () => { f.state.generation = "999"; return "y"; };
+    expect(await main(["--session", f.state.name, "--account", "pool1", "--new-id", f.next], f.deps)).toBe(1);
+    expect(f.kill).not.toHaveBeenCalled();
+  });
+  it.each(["absent", "waiting"])("can go back from an unsaved copy that is %s", async (kind) => {
+    const f = await fixture();
+    f.env.set(MOVED_FROM_ENV, JSON.stringify(f.record)); f.env.set("CLAUDE_SESSION_ID", f.next);
+    f.state.id = f.next; f.state.status = kind === "waiting" ? "waiting" : "idle";
+    f.state.killed = kind === "absent";
+    // The stand-in's next launch returns to an idle prompt.
+    const out = f.deps.out;
+    f.deps.out = (text) => { if (text.startsWith("Starting it")) f.state.status = "idle"; out(text); };
+    expect(await f.back(), f.said()).toBe(0);
+    expect(f.kill).toHaveBeenCalledTimes(kind === "waiting" ? 1 : 0);
+    expect(f.env.get("CLAUDE_SESSION_ID")).toBe(f.old);
+    expect(f.env.has(MOVED_FROM_ENV)).toBe(false);
+  });
+  it("does not claim an unsaved copy was saved when going back fails", async () => {
+    const f = await fixture(); f.env.set(MOVED_FROM_ENV, JSON.stringify(f.record));
+    f.state.id = f.next; f.state.status = "waiting"; f.state.typeStatus = 4;
+    expect(await f.back(), f.said()).toBe(1);
+    expect(f.said()).toContain(`original conversation was verified saved: ${f.old}`);
+    expect(f.said()).not.toContain(`conversation is saved: ${f.next}`);
+  });
+  it("refuses a busy copy even when its first turn failed", async () => {
+    const f = await fixture();
+    f.env.set(MOVED_FROM_ENV, JSON.stringify(f.record)); f.state.id = f.next; f.state.status = "busy";
+    writeFileSync(path.join(f.projects, f.next + ".jsonl"), [asked(f.next), said("denied", { isApiErrorMessage: true }), asked("do work"), said("working")].join("\n"));
+    expect(await f.back(), f.said()).toBe(1);
+    expect(f.kill).not.toHaveBeenCalled();
+  });
+  it("keeps recovery evidence and reports uncertainty after a stop timeout", async () => {
+    const f = await fixture(); f.state.stubborn = true;
+    expect(await f.go(), f.said()).toBe(1);
+    expect(f.kill).toHaveBeenCalledOnce();
+    expect(JSON.parse(f.env.get(MOVED_FROM_ENV) ?? "{}")).toMatchObject({ from: f.old, to: f.next });
+    expect(f.env.get("CLAUDE_SESSION_ID")).toBe(f.next);
+    expect(f.said()).not.toContain("nothing else was changed");
+  });
+  it("refuses an already saved destination before signalling", async () => {
+    const f = await fixture(); writeFileSync(path.join(f.projects, f.next + ".jsonl"), asked("keep me"));
+    expect(await f.go(), f.said()).toBe(1); expect(f.kill).not.toHaveBeenCalled();
+  });
+  it("refuses a pane moved to another session during confirmation", async () => {
+    const f = await fixture(); f.deps.ask = async () => { f.state.pane = "%2 6000"; return "y"; };
+    expect(await main(["--session", f.state.name, "--account", "pool1", "--new-id", f.next], f.deps), f.said()).toBe(1);
+    expect(f.kill).not.toHaveBeenCalled();
+  });
+  it("serializes moves before either can change metadata", async () => {
+    const f = await fixture(); let other = -1;
+    f.deps.ask = async () => { other = await f.go(); return "n"; };
+    expect(await main(["--session", f.state.name, "--account", "pool1", "--new-id", f.next], f.deps)).toBe(1);
+    expect(other).toBe(1); expect(f.kill).not.toHaveBeenCalled();
+  });
+  it("reports an ambiguous typed launch honestly and quotes recovery commands", async () => {
+    const f = await fixture(); f.state.typeStatus = 4; f.state.typeOutput = "GJDERR send-keys failed part-way";
+    expect(await f.go(), f.said()).toBe(1);
+    expect(f.said()).not.toContain("The new Claude was not started");
+    expect(f.said()).toContain("'O'\\''Brien' --back");
+  });
+  it("includes recovery guidance for unexpected errors after termination", async () => {
+    const f = await fixture(); f.state.profileError = true;
+    expect(await f.go(), f.said()).toBe(1);
+    expect(f.said()).toContain("profile disappeared"); expect(f.said()).toContain("--back");
+  });
+});
+
+// Pipe creation is denied in some review sandboxes. File descriptors still let us execute the
+// generated Bash guard, with a shell function that cannot contact any tmux server.
+describe("the typed launch guard", () => {
+  it("refuses a replaced pane before any capture or keystrokes", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "move-shell-"));
+    const output = path.join(root, "output");
+    const fd = openSync(output, "w");
+    const command = typeAtShellPromptCommand({ id: "$1", pane: { pane: "%1", pid: 5000 }, line: "echo must-not-run", expect: [], stale: "changed" });
+    const stub = `tmux() { case "$1" in list-panes) printf '%s\\n' '%2 6000';; *) echo 'UNEXPECTED TMUX CALL'; return 99;; esac; }`;
+    try {
+      let status = 0;
+      try { execFileSync("/bin/bash", ["-c", stub + "\n" + command], { stdio: ["ignore", fd, fd] }); }
+      catch (error) { status = (error as { status: number }).status; }
+      expect(status).toBe(5);
+      expect(readFileSync(output, "utf8")).toBe("GJDERR the session pane changed; nothing was typed\n");
+    } finally { closeSync(fd); rmSync(root, { recursive: true, force: true }); }
   });
 });

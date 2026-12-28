@@ -29,7 +29,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 /** The code that moves to the control plane's own repo in Stage 2 of plan 261223a. */
 const CONTROL_PLANE_CODE =
-  /^(tools\/(fleet|overseer)\/|infra\/hetzner\/|vite\.fleet\.config\.ts$|vitest\.control-plane\.config\.ts$|scripts\/(gjd-remote|overseer|fleet-|box-|remote-smoke-|run-claude|run-codex|subagent-cli|claude-accounts|tmux-job|launch-dir|check-cloud-init|cloud-init-config|attention-eval))/;
+  /^(tools\/(fleet|overseer)\/|infra\/hetzner\/|vite\.fleet\.config\.ts$|vitest\.control-plane\.config\.ts$|scripts\/(gjd-remote|overseer|fleet-|box-|remote-smoke-|run-claude|run-codex|subagent-cli|claude-accounts|claude-session-move|tmux-job|launch-dir|check-cloud-init|cloud-init-config|attention-eval))/;
 
 /**
  * **Every file under `tests/` that reaches across, what it reaches, and why it
@@ -216,6 +216,7 @@ const CODE_CROSSINGS: Record<string, { reaches: readonly string[]; why: string; 
   "infra/hetzner/provision.sh": { reaches: ["scripts/prune-old-screenshots.ts", "scripts/worktree-sweep-daily.ts"], why: "it writes box-tidy's advice and the worktree sweep's unit", stage2: "the unit runs in the app's checkout; the advice names it" },
   "infra/hetzner/systemd/worktree-sweep.service": { reaches: ["scripts/worktree-sweep-daily.ts"], why: "the sweep is the app's, on the box's timer", stage2: "the unit runs in the app's checkout" },
   "scripts/claude-accounts.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
+  "scripts/claude-session-move.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
   "scripts/gjd-remote-env.ts": { reaches: ["src/db/ssl.ts"], why: "whether a database URL is this machine's", stage2: "copy isLocalDatabaseUrl" },
   "scripts/run-claude.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },
   "scripts/run-codex.ts": { reaches: ["src/is-main.ts"], ...IS_MAIN },

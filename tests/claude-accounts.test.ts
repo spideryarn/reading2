@@ -395,6 +395,8 @@ describe("Claude config seeding", () => {
     ["an invalid one is replaced", 0, 3650, 3650],
     ["a longer one is left", 9999, 3650, 9999],
     ["the owner on the default leaves an unset one unset", undefined, undefined, undefined],
+    ["the owner's default raises a shorter one", 7, undefined, 30],
+    ["the owner's default replaces an invalid one", 0, undefined, 30],
     ["the owner below the default leaves an unset one unset", undefined, 10, undefined],
   ])("seeded retention: %s", (_name, mine, owners, expected) => {
     const { source, target } = seedFixture(tempRoot());

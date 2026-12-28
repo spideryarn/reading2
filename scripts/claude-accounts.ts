@@ -658,8 +658,8 @@ function seededSettings(source: Record<string, unknown>, target: Record<string, 
     if (source[key] !== undefined) result[key] = defaultsUnder(source[key], target[key]);
   }
   // The one setting where the account's own value does not win.
-  if (source.cleanupPeriodDays !== undefined && retentionFailure(target, source) !== null) {
-    result.cleanupPeriodDays = source.cleanupPeriodDays;
+  if (retentionFailure(target, source) !== null) {
+    result.cleanupPeriodDays = source.cleanupPeriodDays ?? DEFAULT_RETENTION_DAYS;
   }
   const sourceEnv = object(source.env);
   const targetEnv = object(target.env) ?? {};
@@ -1384,14 +1384,14 @@ export async function resolveForLaunch(
   const reading = await deps.readRegistry(deps.registryPath);
   if (reading.kind === "error") return { ok: false, why: reading.why };
   const defaultStateDir = path.resolve(deps.homeDir, ".claude");
-  const useAmbient = (reason: string): Promise<LaunchResolution> => {
+  const resolveAmbient = (reason: string): Promise<LaunchResolution> => {
     const dir = path.dirname(deps.registryPath);
     return withLaunchLock(dir, deps.now, async () => {
       appendReservation(dir, reservation(null, sessionUuid, launchName, deps.now(), waitSeconds));
       return { ok: true, account: null, resolvedName: "ambient", reason };
     });
   };
-  if (requested === "ambient") return useAmbient("explicitly requested the usual Claude login");
+  if (requested === "ambient") return resolveAmbient("explicitly requested the usual Claude login");
   if (requested !== "auto") {
     const resolved = resolveAccount(reading, requested);
     if (resolved.kind === "refused") return { ok: false, why: resolved.why };
@@ -1428,7 +1428,7 @@ export async function resolveForLaunch(
   }
   if (accounts.length === 0) {
     const reserved = reading.accounts.some((account) => account.family === "claude" && account.reserved === true);
-    return useAmbient(
+    return resolveAmbient(
       reading.kind === "ambient"
         ? "no account registry is configured; using the ambient Claude account"
         : reserved

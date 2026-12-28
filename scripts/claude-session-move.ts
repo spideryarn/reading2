@@ -15,9 +15,10 @@
  * THE ORDER IS THE DESIGN.
  *  1. Everything that can refuse, refuses before anything changes.
  *  2. The tmux session is told its new conversation id BEFORE the old Claude is ended. That is what
- *     stops a queued message landing in between: `tools/fleet/steer.ts` re-reads that id before every
- *     send, and refuses when the running Claude is not that conversation. It also means the record
- *     `--back` needs exists before there is anything to go back from.
+ *     stops a message landing in between: `verifyTarget` in `tools/fleet/steer.ts` reads that id
+ *     from tmux before every send and refuses one that has changed. A send already past that check
+ *     gets the settling pause to land, and shows as `busy`. It also means the record `--back` needs
+ *     exists before there is anything to go back from.
  *  3. The old Claude is ended with SIGTERM to its one pid, never by typing `/exit`: keystrokes could
  *     land in a half-written message or a dialog. Never SIGKILL.
  *  4. Anything unexpected after that stops and says where things stand. It never retries, never
@@ -28,13 +29,15 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
-import { type AccountEntry } from "../tools/overseer/accounts.js";
+import type { AccountEntry } from "../tools/overseer/accounts.js";
+import { releaseLock, takeLock } from "../tools/overseer/lock.js";
 import { type ClaudeAccountsDeps, resolveForLaunch, verifyForLaunch, depsWith } from "./claude-accounts.js";
 import { type ResolvedLaunchAccount, accountClaudeCommand, accountMetadata, accountOutcomeCommand, shq } from "./gjd-remote-account.js";
 import {
@@ -121,6 +124,7 @@ function getEnv(tmuxId: string, key: string): string | null {
 
 interface LiveClaude {
   pid: number;
+  startTime: string;
   sessionId: string;
   status: string;
   name: string | null;
@@ -140,7 +144,7 @@ function agentsList(): { pid: number; sessionId: string; status: string; name: s
   if (r.status !== 0 || !Array.isArray(raw)) return stop("`claude agents --json` could not be read, so what the session is doing is unknown");
   return raw.map((item: Record<string, unknown>) => {
     const { pid, sessionId, status, name } = item ?? {};
-    if (typeof pid !== "number" || typeof sessionId !== "string" || !UUID.test(sessionId) || typeof status !== "string") {
+    if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid <= 0 || typeof sessionId !== "string" || !UUID.test(sessionId) || typeof status !== "string") {
       return stop("`claude agents --json` has a record this cannot read, so what the session is doing is unknown");
     }
     return { pid, sessionId, status, name: typeof name === "string" && name !== "" ? name : null };
@@ -174,7 +178,19 @@ function descendants(root: number): Set<number> {
   return found;
 }
 
-const alive = (pid: number): boolean => existsSync(`/proc/${pid}`);
+/** Linux stat field 22, after the parenthesised name (which can itself contain spaces or `)`). */
+function processStartTime(pid: number): string | null {
+  let stat: string;
+  try {
+    stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  } catch (error) {
+    if (["ENOENT", "ESRCH"].includes((error as NodeJS.ErrnoException).code ?? "")) return null;
+    throw error;
+  }
+  const start = stat.slice(stat.lastIndexOf(")") + 1).trim().split(/\s+/)[19];
+  if (stat.lastIndexOf(")") < 0 || start === undefined || !/^\d+$/.test(start)) return stop(`process ${pid}'s generation could not be read`);
+  return start;
+}
 
 /** The one Claude in this pane, as Claude Code describes it: its id is the process's own answer, not
  *  the command line's, which goes stale at `/clear` and after a copy made from the account dialog. */
@@ -185,17 +201,22 @@ function claudeInPane(panePid: number): LiveClaude | null {
   if (mine.length > 1) return stop("there is more than one Claude in that pane");
   const agent = mine[0];
   if (agent === undefined) return null;
+  const startTime = processStartTime(agent.pid);
+  if (startTime === null) return null;
   const env = new Map(
     readFileSync(`/proc/${agent.pid}/environ`, "utf8").split("\0").map((entry): [string, string] => {
       const at = entry.indexOf("=");
       return [entry.slice(0, at), entry.slice(at + 1)];
     }),
   );
+  const cwd = readlinkSync(`/proc/${agent.pid}/cwd`);
+  if (processStartTime(agent.pid) !== startTime) stop("the Claude process changed while it was being read; nothing was ended");
   return {
     ...agent,
+    startTime,
     configDir: env.get("CLAUDE_CONFIG_DIR") || null,
     competing: COMPETING.filter((key) => env.get(key)),
-    cwd: readlinkSync(`/proc/${agent.pid}/cwd`),
+    cwd,
   };
 }
 
@@ -319,8 +340,8 @@ interface Plan {
   /** The tmux record while it happens; `null` values are cleared. */
   record: MovedFrom;
   back: boolean;
-  /** May the running Claude be ended in any state? Only a copy that has never answered. */
-  anyState: boolean;
+  /** Only an unsaved startup dialog may bypass the idle requirement. */
+  startupDialog: boolean;
   marker: string | null;
 }
 
@@ -351,6 +372,9 @@ async function planMove(session: Session, live: LiveClaude | null, to: string, n
   const target = accounts.find((account) => account.name === to);
   if (target === undefined) return stop(`no Claude account called ${JSON.stringify(to)}; there is ${accounts.map((a) => a.name).join(", ")}`);
   if (target.name === from.name) return stop(`${name} is already on ${to}`);
+  if (newId === live.sessionId || transcriptOf(deps, newId) !== null || agentsList().some((a) => a.sessionId === newId)) {
+    stop(`the destination conversation ${newId} already exists; choose a fresh id`);
+  }
   const transcript = transcriptOf(deps, live.sessionId);
   if (transcript === null) return stop(`${name} has no saved conversation yet, so there is nothing to move. Start a new session with --account ${to} instead.`);
   const dir = resumeDir(transcript, [session.meta.version === 1 ? session.meta.dir : null, live.cwd]);
@@ -368,7 +392,7 @@ async function planMove(session: Session, live: LiveClaude | null, to: string, n
         `-- ${shq(firstMessage(newId, target.name, live.cwd === dir ? null : live.cwd))}`,
       record: { v: 1, from: live.sessionId, to: newId, account: from.name, dir, at: deps.accounts.now().toISOString() },
       back: false,
-      anyState: false,
+      startupDialog: false,
       marker: newId,
     },
   };
@@ -377,7 +401,6 @@ async function planMove(session: Session, live: LiveClaude | null, to: string, n
 async function planBack(session: Session, live: LiveClaude | null, deps: MoveDeps): Promise<Plan> {
   const name = printableName(session.name);
   const record = parseMovedFrom(getEnv(session.id, MOVED_FROM_ENV)) ?? stop(`${name} has no record of a move, so there is nothing to go back to`);
-  if (live?.sessionId === record.from) stop(`${name} is already running the original conversation`);
   if (live !== null && live.sessionId !== record.to) stop(`${name} is running conversation ${live.sessionId}, which is not the copy the move made`);
   const elsewhere = agentsList().find((agent) => agent.sessionId === record.from);
   if (elsewhere) stop(`the original conversation is already running, as process ${elsewhere.pid}`);
@@ -385,8 +408,8 @@ async function planBack(session: Session, live: LiveClaude | null, deps: MoveDep
   const target = (await claudeAccounts(deps)).find((account) => account.name === record.account);
   if (target === undefined) return stop(`the account it came from, ${record.account}, is not registered any more`);
   const copy = transcriptOf(deps, record.to);
-  const neverAnswered = copy === null || firstAnswer(readFileSync(copy, "utf8"), record.to).kind !== "answered";
-  if (live !== null && !neverAnswered) refuseUnlessIdle(live, name);
+  const startupDialog = copy === null;
+  if (live !== null && !(startupDialog && live.status === "waiting")) refuseUnlessIdle(live, name);
   return {
     session,
     live,
@@ -396,36 +419,43 @@ async function planBack(session: Session, live: LiveClaude | null, deps: MoveDep
     claudeArgs: `--resume ${record.from} --permission-mode auto --name ${shq(live?.name ?? session.name)}`,
     record,
     back: true,
-    anyState: neverAnswered,
+    startupDialog,
     marker: null,
   };
 }
 
 /** What to add to any failure after the old Claude was ended. */
 function whereThingsStand(plan: Plan): string {
-  const name = printableName(plan.session.name);
+  const name = shq(plan.session.name);
   return (
-    `  The old Claude has been ended, and its conversation is saved: ${plan.live?.sessionId ?? plan.record.to}.\n` +
+    `  The original conversation was verified saved: ${plan.record.from}. The pane may need recovery.\n` +
     `  Look at the pane first:  gjd-remote resume ${name}\n` +
     `  ${plan.back ? "Then try again:        " : "Then, to go back:      "}  gjd-remote move ${name} --back`
   );
 }
 
-async function endOldClaude(plan: Plan, panePid: number, deps: MoveDeps): Promise<void> {
+function checkPane(plan: Plan, expected: { pane: string; pid: number }): void {
+  const current = onlyPane(plan.session.id);
+  if (current.pane !== expected.pane || current.pid !== expected.pid) stop("the session's pane changed; nothing further was done");
+}
+
+async function endOldClaude(plan: Plan, pane: { pane: string; pid: number }, deps: MoveDeps): Promise<void> {
   const live = plan.live;
   if (live === null) return;
-  // Longer than one message takes to be typed: anything on its way shows as `busy` by now.
+  // For a message that was already being typed when the id changed: once it lands, this reads busy.
   await sleep(deps.waits.settle);
-  const now = claudeInPane(panePid);
-  if (now?.pid !== live.pid || now.sessionId !== live.sessionId) stop("the session changed while I was looking at it; nothing was ended");
-  if (!plan.anyState) refuseUnlessIdle(now as LiveClaude, printableName(plan.session.name));
+  checkPane(plan, pane);
+  const now = claudeInPane(pane.pid);
+  if (now === null || now.pid !== live.pid || now.sessionId !== live.sessionId || now.startTime !== live.startTime) return stop("the session changed while I was looking at it; nothing was ended");
+  if (!(plan.startupDialog && now.status === "waiting")) refuseUnlessIdle(now, printableName(plan.session.name));
   process.kill(live.pid, "SIGTERM");
 }
 
-async function typeWhenReady(plan: Plan, script: string, deps: MoveDeps): Promise<void> {
+async function typeWhenReady(plan: Plan, script: string, pane: { pane: string; pid: number }, deps: MoveDeps): Promise<void> {
   const command = typeAtShellPromptCommand({
     id: plan.session.id,
     line: `bash ${script}`,
+    pane,
     expect: [["CLAUDE_SESSION_ID", plan.runs]],
     stale: "the session was changed by something else",
   });
@@ -434,7 +464,7 @@ async function typeWhenReady(plan: Plan, script: string, deps: MoveDeps): Promis
     const r = run("bash", ["-c", command]);
     if (r.status === 0 && r.stdout.trim() === "GJD_TYPED") return;
     // Only 3 is "not yet, and nothing was typed". Anything else may have typed part of the line.
-    if (r.status !== 3 || Date.now() >= deadline) stop(`The new Claude was not started: ${r.stdout.replace(/^GJDERR /, "").trim() || r.stderr.trim()}`);
+    if (r.status !== 3 || Date.now() >= deadline) stop(`${r.status === 3 ? "The new Claude was not started" : "The launch result is uncertain; it may already be running"}: ${r.stdout.replace(/^GJDERR /, "").trim() || r.stderr.trim()}`);
     await sleep(250);
   }
 }
@@ -465,7 +495,7 @@ async function carryOut(plan: Plan, pane: { pane: string; pid: number }, deps: M
   const before = Object.fromEntries(keys.map((key) => [key, getEnv(session.id, key)]));
 
   mkdirSync(deps.jobsDir, { recursive: true });
-  const script = path.join(deps.jobsDir, `move-${plan.runs}.sh`);
+  const script = path.join(deps.jobsDir, `move-${plan.runs}-${randomUUID()}.sh`);
   if (!/^[a-zA-Z0-9_./-]+$/.test(script)) stop(`the job path has characters I will not type into a shell: ${script}`);
   writeFileSync(
     script,
@@ -490,27 +520,25 @@ async function carryOut(plan: Plan, pane: { pane: string; pid: number }, deps: M
       CLAUDE_ACCOUNT_META: accountMetadata(target),
       CLAUDE_SESSION_ID: plan.runs,
     });
-    await endOldClaude(plan, pane.pid, deps);
+    await endOldClaude(plan, pane, deps);
   } catch (error) {
     // Nothing has been ended, so nothing has moved: put the session's own account of itself back.
     setEnv(session.id, before);
     throw error;
   }
 
-  if (plan.live !== null) {
-    const { pid } = plan.live;
-    for (const deadline = Date.now() + deps.waits.prompt; alive(pid); await sleep(100)) {
-      if (Date.now() < deadline) continue;
-      setEnv(session.id, before);
-      stop(`the old Claude (process ${pid}) was asked to stop and has not. I did not force it, and nothing else was changed.`);
-    }
-    deps.out(`Ended the old Claude.`);
-  }
   try {
+    if (plan.live !== null) {
+      const { pid, startTime } = plan.live;
+      for (const deadline = Date.now() + deps.waits.prompt; processStartTime(pid) === startTime; await sleep(100)) {
+        if (Date.now() < deadline) continue;
+        stop(`the old Claude (process ${pid}) was asked to stop, but its exit is unconfirmed. It may still stop later. I did not force it; the recovery record is kept.`);
+      }
+      deps.out(`Ended the old Claude.`);
+    }
     await startNewClaude(plan, script, pane, deps);
   } catch (error) {
-    if (error instanceof Stop) stop(`${error.message}\n${whereThingsStand(plan)}`);
-    throw error;
+    stop(`${error instanceof Error ? error.message : String(error)}\n${whereThingsStand(plan)}`);
   }
 }
 
@@ -520,7 +548,9 @@ async function startNewClaude(plan: Plan, script: string, pane: { pane: string; 
   // The launch ledger is how a later recovery finds which account a conversation is on.
   const reserved = await resolveForLaunch(target.name, plan.runs, deps.accounts, session.name);
   if (!reserved.ok) stop(`The new Claude was not started: ${reserved.why}`);
-  await typeWhenReady(plan, script, deps);
+  checkPane(plan, pane);
+  if (agentsList().some((a) => a.sessionId === plan.runs)) stop(`conversation ${plan.runs} is already running; nothing was typed`);
+  await typeWhenReady(plan, script, pane, deps);
   deps.out(`Starting it on ${target.name}…`);
 
   const live = await waitForNew(plan, pane, deps);
@@ -540,7 +570,7 @@ async function startNewClaude(plan: Plan, script: string, pane: { pane: string; 
     setEnv(session.id, { [MOVED_FROM_ENV]: null });
     deps.out(`${name} is back on its original conversation. Anything said in the copy stays in the copy: ${plan.record.to}`);
   } else {
-    deps.out(`To undo it:  gjd-remote move ${name} --back`);
+    deps.out(`To undo it:  gjd-remote move ${shq(session.name)} --back`);
   }
 }
 
@@ -559,6 +589,7 @@ async function reportFirstAnswer(plan: Plan, marker: string, deps: MoveDeps): Pr
 }
 
 export async function main(argv: readonly string[], deps: MoveDeps): Promise<number> {
+  let release = (): void => {};
   try {
     const { values } = parseArgs({
       args: [...argv],
@@ -575,6 +606,13 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     const newId = values["new-id"] ?? "";
     if (!back && !UUID.test(newId)) return stop("--account needs --new-id, a uuid");
 
+    // One move at a time on the box, the question included: two at once would each put back the
+    // other's record. A lock whose owner has died, say at a dropped connection, is taken over.
+    mkdirSync(deps.jobsDir, { recursive: true });
+    const lockPath = path.join(deps.jobsDir, ".move.lock");
+    const taken = takeLock(lockPath, deps.accounts.now);
+    if (!taken.ok) return stop("holder" in taken.refusal ? `another move is going on, as process ${taken.refusal.holder?.pid ?? "unknown"}` : `the move lock could not be taken: ${taken.refusal.detail}`);
+    release = () => releaseLock(taken.lock, lockPath);
     const listing = parseSessions(run("bash", ["-c", buildSessionScript()]).stdout);
     if (listing.failure !== null) return stop(listing.failure);
     const found = resolveSession(listing.sessions, wanted);
@@ -587,6 +625,13 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     const live = claudeInPane(pane.pid);
     if (live?.pid === pane.pid) return stop("Claude is the pane's own process, so ending it would close the session");
 
+    if (back && live !== null && parseMovedFrom(getEnv(session.id, MOVED_FROM_ENV))?.from === live.sessionId) {
+      // A move that asked the old Claude to stop, and it never did.
+      const on = (await claudeAccounts(deps)).find((account) => configDirOf(account, deps) === real(live.configDir ?? usualDir(deps))) ?? AMBIENT;
+      setEnv(session.id, { CLAUDE_SESSION_ID: live.sessionId, CLAUDE_ACCOUNT: on.name, CLAUDE_ACCOUNT_META: accountMetadata(on), [MOVED_FROM_ENV]: null });
+      deps.out(`${name} never left its original conversation. Its record now says so; nothing was ended.`);
+      return 0;
+    }
     if (back) {
       const plan = await planBack(session, live, deps);
       const who = await readyAccount(plan.target, plan.dir, deps);
@@ -613,6 +658,8 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     if (!(error instanceof Stop)) throw error;
     deps.out(`✗ ${error.message}`);
     return 1;
+  } finally {
+    release();
   }
 }
 

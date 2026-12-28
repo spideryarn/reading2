@@ -1489,6 +1489,7 @@ export function resumeOverseerCommand(t: { id: string; conversationId: string; d
  *  the tmux environment the caller acted on; a value that has changed is exit 5. */
 export function typeAtShellPromptCommand(t: {
   id: string;
+  pane?: { pane: string; pid: number };
   line: string;
   expect: readonly (readonly [string, string])[];
   stale: string;
@@ -1509,6 +1510,7 @@ export function typeAtShellPromptCommand(t: {
     `panes=$(tmux list-panes -s -t '${t.id}' -F '#{pane_id} #{pane_pid}') || ${refuse("the session is gone")}`,
     `[ "$(printf '%s\\n' "$panes" | grep -c .)" -eq 1 ] || ${refuse("the session has more than one pane, and I will not guess which")}`,
     `pane=\${panes%% *}; ppid=\${panes##* }`,
+    ...(t.pane === undefined ? [] : [`[ "$pane $ppid" = ${shq(`${t.pane.pane} ${t.pane.pid}`)} ] || ${refuse("the session pane changed", 5)}`]),
     `info=$(tmux display-message -p -t "$pane" '#{pane_dead} #{pane_in_mode} #{cursor_x} #{cursor_y} #{pane_current_command} #{pane_width} #{pane_height}') || ${refuse("the pane could not be read")}`,
     `set -- $info`,
     `[ "$1" = 0 ] && [ "$2" = 0 ] && [ "$5" = bash ] || ${refuse("the pane is not sitting at its bash shell (dead, in copy mode, or running something)")}`,

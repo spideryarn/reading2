@@ -560,6 +560,8 @@ export type SteerIo = {
    * arguments. `cmdline` below is what decides. See `isClaudeForSession`.
    */
   claudeCandidates(claudeSessionId: string): string;
+  /** The conversation tmux says this session is on NOW, or null when it says none. */
+  conversationOf(tmuxSessionId: string): string | null;
   /** `ps -eo pid=,ppid=`. */
   processParents(): string;
   /**
@@ -611,6 +613,12 @@ export function realIo(): SteerIo {
         if (status === 1) return "";
         throw e;
       }
+    },
+    conversationOf: (tmuxSessionId) => {
+      // The whole environment, because asking for one missing variable is an error like any other.
+      const prefix = "CLAUDE_SESSION_ID=";
+      const line = run(["show-environment", "-t", tmuxSessionId]).split("\n").find((l) => l.startsWith(prefix));
+      return line === undefined ? null : line.slice(prefix.length);
     },
     processParents: () => run(["-eo", "pid=,ppid="], "ps"),
     cmdline: (pid) => {
@@ -1105,6 +1113,19 @@ export function verifyTarget(target: SteerTarget, io: SteerIo): { ok: true; veri
       "wrong-pane",
       `pane ${target.paneId} is running pid ${pane.panePid} now, not ${target.panePid} — it was respawned`,
     );
+  }
+
+  // THE CALLER'S ID CAME FROM A LISTING THAT MAY BE A MINUTE OLD. `gjd-remote move` changes this
+  // before it ends the Claude, while the process still answers to the old id, so that a message
+  // cannot start work in a session that is about to stop.
+  let conversation: string | null;
+  try {
+    conversation = io.conversationOf(pane.sessionId);
+  } catch (e) {
+    return no("box-unreadable", `the session's conversation could not be read: ${(e as Error).message}`);
+  }
+  if (conversation !== target.claudeSessionId) {
+    return no("no-claude-in-pane", `session ${target.sessionId} is on conversation ${conversation ?? "(none)"} now, not ${target.claudeSessionId}`);
   }
 
   const tree = parents;

@@ -119,6 +119,8 @@ type Box = {
   panes?: string;
   parents?: string;
   pgrep?: string;
+  /** What tmux says the session's conversation is now; the target's when unset. */
+  conversation?: string | null;
   capture?: string;
   /** argv per pid, overriding what the pgrep line would flatten to. `null` = gone. */
   cmdlines?: Record<number, string[] | null>;
@@ -141,6 +143,7 @@ function fakeBox(box: Box = {}): { io: SteerIo; sent: string[][]; captured: Capt
     listPanes: () => (box.throwOn === "panes" ? boom("tmux") : (box.panes ?? PANES)),
     processParents: () => (box.throwOn === "parents" ? boom("ps") : (box.parents ?? PARENTS)),
     claudeCandidates: () => (box.throwOn === "pgrep" ? boom("pgrep") : (box.pgrep ?? PGREP)),
+    conversationOf: () => (box.conversation === undefined ? TARGET.claudeSessionId : box.conversation),
     capture: (_paneId, form) => {
       captured.push(form);
       return box.throwOn === "capture" ? boom("capture-pane") : (box.capture ?? fixture(AT_PROMPT));
@@ -270,6 +273,13 @@ describe("sendMessage refuses anything that is not the session it was promised",
   });
 
   /** `join-pane` and `move-pane` both keep the pane id and change the session. */
+  it.each([["another conversation", "99999999-9999-4999-8999-999999999999"], ["none", null]])(
+    "refuses when tmux now names %s, though the old Claude is still running", (_what, conversation) => {
+      const { io, sent } = fakeBox({ conversation });
+      refused(sendMessage(TARGET, "keep going", WORKING, io), sent, "no-claude-in-pane");
+    },
+  );
+
   it("refuses a pane that has moved to another tmux session", () => {
     const { io, sent } = fakeBox({ panes: "%10|$99|100|0|0\n" });
     refused(sendMessage(TARGET, "keep going", WORKING, io), sent, "wrong-pane");
@@ -1259,6 +1269,7 @@ describe("answerQuestion re-reads the dialog before it answers it", () => {
       listPanes: () => note("panes", () => io.listPanes()),
       processParents: () => note("parents", () => io.processParents()),
       claudeCandidates: (id) => note("pgrep", () => io.claudeCandidates(id)),
+      conversationOf: (id) => io.conversationOf(id),
       cmdline: (pid) => note("cmdline", () => io.cmdline(pid)),
       capture: (id, form) => note("capture", () => io.capture(id, form)),
       sendKeys: (args) => note("send", () => io.sendKeys(args)),
