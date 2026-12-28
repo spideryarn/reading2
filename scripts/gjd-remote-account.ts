@@ -12,9 +12,10 @@ const BOX_ACCOUNTS_CHECKOUT = "/home/greg/code/spideryarn2";
 
 const shq = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
-/** Shell text that runs `claude-accounts <args>` on the box; `args` arrives already quoted. */
-const boxAccountsCommand = (args: string): string =>
-  `cd ${shq(BOX_ACCOUNTS_CHECKOUT)} && ${shq("node_modules/.bin/tsx")} scripts/claude-accounts.ts ${args}`;
+/** Shell text that runs one of the box's account scripts; `args` arrives already quoted. */
+export const boxScriptCommand = (script: "claude-accounts" | "claude-session-move", args: string): string =>
+  `cd ${shq(BOX_ACCOUNTS_CHECKOUT)} && ${shq("node_modules/.bin/tsx")} scripts/${script}.ts ${args}`;
+const boxAccountsCommand = (args: string): string => boxScriptCommand("claude-accounts", args);
 
 export function requestedClaudeAccount(requested: string | undefined): string {
   return requested ?? "auto";
@@ -198,11 +199,15 @@ export function accountTmuxFlag(account: ResolvedLaunchAccount | undefined): str
 export function accountTmuxPrefix(account: ResolvedLaunchAccount | undefined): string {
   const flag = accountTmuxFlag(account);
   if (flag === "" || account === undefined) return "";
-  const metadata = JSON.stringify({
+  return `${flag} -e CLAUDE_ACCOUNT_META=${shq(accountMetadata(account))} `;
+}
+
+/** The value of `CLAUDE_ACCOUNT_META` in a session's tmux environment. */
+export function accountMetadata(account: Pick<ResolvedLaunchAccount, "family" | "name" | "providerAccountId">): string {
+  return JSON.stringify({
     v: 2,
     family: account.family,
     name: account.name,
     providerAccountId: account.providerAccountId,
   });
-  return `${flag} -e CLAUDE_ACCOUNT_META=${shq(metadata)} `;
 }

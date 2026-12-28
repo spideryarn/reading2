@@ -1473,8 +1473,28 @@ export function overseerResumeSucceeded(r: { status: number | null; stdout: stri
  * Throws on a value that did not come from a parsed listing.
  */
 export function resumeOverseerCommand(t: { id: string; conversationId: string; dir: string }): string {
+  return typeAtShellPromptCommand({
+    id: t.id,
+    line: overseerResumeLine(t),
+    expect: [
+      [SESSION_ROLE_ENV, OVERSEER_ROLE],
+      ["CLAUDE_SESSION_ID", t.conversationId],
+      [META.dir, t.dir],
+    ],
+    stale: "the claim or launch metadata changed or could not be read; run resume-overseer again for a fresh listing",
+  });
+}
+
+/** The guarded typing itself, for any line that belongs at a session's own shell prompt. `expect` is
+ *  the tmux environment the caller acted on; a value that has changed is exit 5. */
+export function typeAtShellPromptCommand(t: {
+  id: string;
+  line: string;
+  expect: readonly (readonly [string, string])[];
+  stale: string;
+}): string {
   if (!TMUX_ID.test(t.id)) throw new Error(`not a tmux session id: ${t.id}`);
-  const line = overseerResumeLine(t);
+  const line = t.line;
   const refuse = (why: string, status = 3) => {
     // Inside single quotes: an apostrophe here once ended the quote and broke the whole script.
     if (why.includes("'")) throw new Error(`refusal text may not contain an apostrophe: ${why}`);
@@ -1483,12 +1503,8 @@ export function resumeOverseerCommand(t: { id: string; conversationId: string; d
   return [
     // Only these bytes may be sliced by tmux's display-column cursor offset.
     `export LC_ALL=C`,
-    ...[
-      [SESSION_ROLE_ENV, OVERSEER_ROLE],
-      ["CLAUDE_SESSION_ID", t.conversationId],
-      [META.dir, t.dir],
-    ].map(([key, value]) =>
-      `actual=$(tmux show-environment -t '${t.id}' ${key}) && [ "$actual" = ${shq(`${key}=${value}`)} ] || ${refuse("the claim or launch metadata changed or could not be read; run resume-overseer again for a fresh listing", 5)}`,
+    ...t.expect.map(([key, value]) =>
+      `actual=$(tmux show-environment -t '${t.id}' ${key}) && [ "$actual" = ${shq(`${key}=${value}`)} ] || ${refuse(t.stale, 5)}`,
     ),
     `panes=$(tmux list-panes -s -t '${t.id}' -F '#{pane_id} #{pane_pid}') || ${refuse("the session is gone")}`,
     `[ "$(printf '%s\\n' "$panes" | grep -c .)" -eq 1 ] || ${refuse("the session has more than one pane, and I will not guess which")}`,

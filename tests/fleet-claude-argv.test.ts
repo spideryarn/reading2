@@ -603,7 +603,7 @@ describe("`--resume <uuid>` names the conversation, and nothing else about `--re
     // and its pair: each selector alone still names its conversation
     expect(read(["claude", "--session-id", ID_A])).toEqual(resumed(ID_A));
     expect(read(["claude", "--resume", ID_A])).toEqual(resumed(ID_A));
-    // `--fork-session` mints a new id nothing could match, and it is no flag this repo produces.
+    // `--fork-session` on its own mints a new id that nothing could match.
     expect(read(["claude", "--resume", ID_A, "--fork-session"]).kind).toBe("unreadable");
     // headless resume is still headless, which is what the spike ran
     expect(read(["claude", "-p", "--resume", ID_A, "Reply"])).toEqual({
@@ -611,6 +611,17 @@ describe("`--resume <uuid>` names the conversation, and nothing else about `--re
       headless: true,
       sessionIds: [ID_A],
     });
+  });
+
+  it("reads a fork with a chosen id as the NEW conversation, in any order, and nothing less than that", () => {
+    const moved = ["claude", "--resume", ID_A, "--fork-session", "--session-id", ID_B, "--permission-mode", "auto", "--name", "x", "--", "a note"];
+    expect(read(moved)).toEqual(resumed(ID_B));
+    expect(read(["claude", "--session-id", ID_B, "--resume", ID_A, "--fork-session"])).toEqual(resumed(ID_B));
+    expect(read(["claude", "--fork-session", "--session-id", ID_B]).kind).toBe("unreadable");
+    expect(read(["claude", "--resume", ID_A, "--resume", ID_A, "--fork-session", "--session-id", ID_B]).kind).toBe("unreadable");
+    // Only in the option region: a prompt that says the words forks nothing.
+    expect(read(["claude", "--resume", ID_A, "--", "--fork-session"])).toEqual(resumed(ID_A));
+    expect(readClaudeCommandLine(fromPsArgs(moved.join(" "))).kind).toBe("unreadable");
   });
 
   it("reads a resume after a prompt on faithful argv, because claude permutes, and not off `ps`", () => {

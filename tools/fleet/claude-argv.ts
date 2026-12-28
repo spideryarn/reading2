@@ -141,6 +141,9 @@
  *    enters no conversation at all. That is a fact about `claude`, not a caller's duplicate policy,
  *    which is why the reader decides it: reported as `[A, A]`, `steer.ts`'s set of distinct ids
  *    collapsed it to one and answered "yes" for a process that never started a conversation.
+ *  - **`--resume A --fork-session --session-id B` is conversation B**, and only B: what
+ *    `gjd-remote move` runs. Measured on 2.1.358, 2026-12-28: `claude agents --json` lists B, the
+ *    transcript is written to B, and A's file does not change (plan 261228b).
  *
  * **ON A `ps`-FLATTENED LINE, `--resume` IN ANY FORM IS `unreadable`** — exactly as it was before
  * Stage 3a (GPT Sol's G21, 2026-09-10). Flattening erases argument boundaries, and for this flag the
@@ -303,6 +306,8 @@ const FLAGS: ReadonlyMap<string, Arity> = new Map<string, Arity>([
   // extra words are positionals like any other prose.
   ["--name", "one"],
   ["-n", "one"],
+  // claude-session-move, always as `--resume A --fork-session --session-id B`: see conversationsNamed
+  ["--fork-session", "none"],
   // run-claude buildClaudeArgs
   ["--print", "none"],
   ["-p", "none"],
@@ -665,28 +670,30 @@ function readFlagToken(args: {
 }
 
 /**
- * Record the conversation one flag named — or, when the second KIND of selector flag arrives, the
- * refusal (the header's G22). Either order, and whatever the two ids are: equal ids are the dangerous
- * case, because a caller's set of distinct ids would collapse `[A, A]` to one conversation that the
- * CLI never started.
+ * Which conversations the selector flags named, once every one has been read — or the header's G22
+ * refusal. Decided at the end because `--fork-session`, which changes the answer, may come last.
+ *
+ * Without a fork, `--resume` beside `--session-id` is a line the CLI refuses, in either order and
+ * whatever the two ids are: equal ids are the dangerous case, because a caller's set of distinct ids
+ * would collapse `[A, A]` to one conversation that the CLI never started. With one, the process
+ * writes the NEW id only, so exactly one of each is wanted and anything else names nothing.
  */
-function recordSelector(
-  selector: Selector | undefined,
-  flags: Set<Selector["flag"]>,
-  ids: string[],
-): ClaudeReading | undefined {
-  if (selector === undefined) return undefined;
-  flags.add(selector.flag);
-  if (flags.size > 1) {
+function conversationsNamed(selectors: readonly Selector[], fork: boolean): { ids: string[] } | { why: string } {
+  const resumed = selectors.filter((s) => s.flag === "--resume").map((s) => s.id);
+  const started = selectors.filter((s) => s.flag === "--session-id").map((s) => s.id);
+  if (fork) {
+    return resumed.length === 1 && started.length === 1
+      ? { ids: started }
+      : { why: "`--fork-session` is read only beside one `--resume <uuid>` and one `--session-id <uuid>`; without the second, the new conversation's id is nowhere on the command line" };
+  }
+  if (resumed.length > 0 && started.length > 0) {
     return {
-      kind: "unreadable",
       why:
         "`--resume` and `--session-id` are both given, which `claude` refuses without" +
         " `--fork-session`, so this process enters no conversation that can be named",
     };
   }
-  ids.push(selector.id);
-  return undefined;
+  return { ids: selectors.map((s) => s.id) };
 }
 
 /** Read a command line. See the module header; the rules live there. */
@@ -703,9 +710,8 @@ export function readClaudeCommandLine(line: ClaudeCommandLine): ClaudeReading {
   // flag or as a value.
   const hasSeparator = rest.includes("--");
 
-  const sessionIds: string[] = [];
-  // Which selector flags have named a conversation. Both together is a line the CLI refuses (G22).
-  const selectorFlags = new Set<Selector["flag"]>();
+  const selectors: Selector[] = [];
+  let fork = false;
   let headless = false;
   // Has a bare word appeared that no flag claimed? On the faithful arm that is only the prompt or a
   // command word, and it changes nothing. On the flattened arm it is the moment we stop being able
@@ -748,9 +754,10 @@ export function readClaudeCommandLine(line: ClaudeCommandLine): ClaudeReading {
     if (step.step === "command") return { kind: "subcommand", name: step.name };
     i = step.next;
     if (step.headless) headless = true;
-    const refused = recordSelector(step.selector, selectorFlags, sessionIds);
-    if (refused !== undefined) return refused;
+    if (step.selector !== undefined) selectors.push(step.selector);
+    if (token === "--fork-session") fork = true;
   }
 
-  return { kind: "session", headless, sessionIds };
+  const named = conversationsNamed(selectors, fork);
+  return "why" in named ? { kind: "unreadable", why: named.why } : { kind: "session", headless, sessionIds: named.ids };
 }
