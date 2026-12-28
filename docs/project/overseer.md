@@ -399,8 +399,13 @@ recurring form.
   2026-12-27). It runs under the box's default login: Greg, 2026-09-11,
   *"we do not want to use the Mindstone account for Sentry or any other hosting/services"*. **Since 2026-09-30 there are none:** Greg asked
   for the Mindstone login to be removed from the box altogether (*"we shouldn't be using that account
-  here"*), so it is out of `~/.claude-accounts/registry.json` and logged out, and every session runs
-  on the default login.
+  here"*), so it is out of `~/.claude-accounts/registry.json` and logged out.
+  **Since 2026-12-28 there is one extra account**, `faerest` (greg@gregdetre.co.uk), beside the default
+  login (greg@gregdetre.com). Greg, 2026-12-28: *"mainly use greg@gregdetre.co.uk for Faerest (though
+  that's not a hard rule. That said, I don't want to [go] too much past 80% of the weekly limits of
+  greg@gregdetre.com account, because I use that for lots of things over the week."* So near 80% on the
+  default login, start nothing new there. Until the several-accounts branch is merged (`qi-22r6rd2t`),
+  `gjd-remote new-claude` puts every session on `faerest`, named or not.
 - **[changelog.md](changelog.md)**, before every deploy, since 2026-10-01 (after every deploy from
   2026-09-30, every six hours from 2026-09-12 until then) — Greg: *"run a changelog.md at some point
   in the next few hours if you haven't recently - make sure that's part of your regularly scheduled
