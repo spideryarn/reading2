@@ -467,7 +467,10 @@ is in [261227a § 3](../plans/261227a-quiet-background-checks-scripts-check-mode
   files or that session's own output. Greg, 2026-12-28: *"can you use tmux to lean in and say that it
   can? The Faerest server should be able to read anything that's Faerest related."* The same day Greg
   also said yes to its uploading pictures, animations and sound clips to the "Faerest clearing" board,
-  and to that prompt being answered for it. Choose the plain *Yes*, never one that also allows later requests. Only sessions started with a brief are named; one
+  and to that prompt being answered for it. That evening, about the Overseer itself uploading the
+  sound trials there: *"I really don't want to have to give permission for this stuff. You have
+  permission for it all going forward."* So look at each file, upload it to that board, and don't ask;
+  files put in `~/faerest-jobs/board-films` can be attached. Choose the plain *Yes*, never one that also allows later requests. Only sessions started with a brief are named; one
   Greg has since taken over is his. The brief is matched by conversation id, so a session moved to
   another account needs its file in `~/gjd-remote/prompts/` copied under the new id.
 - **A waiting session to release.** `scripts/overseer-tools/release.sh NAME`, by ease and value
