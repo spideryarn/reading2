@@ -150,6 +150,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
     "The remote-box CLI. Names a credential only in help text and in the error it prints when the box lacks one. No transport of any kind.",
   "scripts/claude-session-move.ts":
     "gjd-remote move. It names ANTHROPIC_API_KEY and its siblings only to refuse a session that runs on one, and strips them from what it starts. What it does start is the Claude CLI on a subscription login: the moved session, whose first message is part of that session, and one tiny message when an account's login has expired and the CLI has to refresh it. No metered API call.",
+  "docs/investigations/261228d-extra-account-stops-at-its-own-saved-output-harness.mjs":
+    "A kept experiment. It starts the Claude CLI in a scratch home with an environment of its own, a made-up key and ANTHROPIC_BASE_URL set to a mock server on loopback that it runs itself, so nothing it starts can reach a provider or a real login.",
   "scripts/run-claude.ts":
     "The Claude subagent wrapper. It names ANTHROPIC_API_KEY and its two siblings to decide whether they cross into the child process at all — the credential list *is* the mechanism, and every other ANTHROPIC_* variable is dropped by prefix because an inherited endpoint or provider override re-points the run at another bill. It makes no request itself: it spawns `claude -p`, which is why it also has a line in UNMETERED_SPEND. Unlike scripts/run-codex.ts, this scan can see it, so it needs both.",
   "scripts/ai-cost.ts":
