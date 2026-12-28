@@ -34,7 +34,7 @@ and tmux refused the second one; on a box meant to hold many parallel sessions t
   `new-shell`, `resume`, `resume-all`, `kill`, `claim-overseer`, `release-overseer`, `resume-overseer`,
   `move`, `add-account`,
   `tell-overseer`, `tell`, `log`,
-  `doctor`, `provision`, `clone`, `setup`, `push-env`, `upload`, `resolve`, `ssh`, `tunnel`,
+  `doctor`, `provision`, `clone`, `setup`, `push-env`, `upload`, `download`, `look`, `resolve`, `ssh`, `tunnel`,
   `forget-key`. `--help` is long on purpose.
 - [`scripts/gjd-remote-repo.ts`](../../scripts/gjd-remote-repo.ts) — which repo you are standing in,
   and which directory on the box is that same repo. The box-side inventory script and its
@@ -287,25 +287,40 @@ The plan is
 
 ### Getting a file onto the box
 
-`gjd-remote upload <file>` copies one file from this machine into **`uploads/` under that repo's
+```bash
+gjd-remote upload shot.png                          # into uploads/ under this repo's checkout
+gjd-remote upload notes.md --to docs/research/      # a folder: ends in /
+gjd-remote upload dump.bin --to '~/scratch/x.bin'   # anywhere on the box; quote the ~
+gjd-remote download uploads/report.pdf              # back again, into this folder
+gjd-remote download /var/tmp/x.tgz --to ~/Desktop/
+```
+
+`upload` copies one file from this machine, by default into **`uploads/` under that repo's
 checkout on the box** — a screenshot, a log, a PDF, whatever an agent over there needs and cannot
 fetch for itself. Run it from anywhere inside the repo, so you never have to know or type the box
 path; the destination is resolved by origin like every other per-repo command, and printed before
-anything happens.
+anything happens. `download` is the same thing the other way, with the same path rules.
 
+- **A relative box path is inside the checkout, and stays there**: `..` out of it is refused, and so
+  is a link inside it that leads out, which the box checks before making any folder. **A path that
+  starts with `/` or `~/` is its own address** and needs no repo, so the check in the next line does
+  not apply to it. Only `uploads/` is ignored by git; a file sent elsewhere in a checkout can be
+  committed.
 - **It requires an identity**, and a `--dir` must be verified as this repo's checkout, exactly as for
   `push-env`. Here the repo *is* the address, and an upload is as likely to be a credential dump as
   `.env.local` is — a file meant for one repo's agent landing in another repo's tree is the thing to
   design out, not to notice afterwards.
-- **It never replaces a file already there**, and the guarantee is `link(2)`'s rather than ours.
+- **Neither replaces a file already there**, and the guarantee is `link(2)`'s rather than ours.
   Two uploads a week apart called `screenshot.png` are the ordinary case, and the second one quietly
   winning is how the first goes missing with nobody told. `--force` to mean it.
-- **The bytes go down the ssh command's own stdin**, not over scp, and the staging, the size check
-  and the publish are all one remote command:
-  [`remoteWriteScript`](../../scripts/gjd-remote-upload.ts), which is the recipe behind *every*
-  `writeRemote` in the tool and carries the reason for each of its steps. A `Buffer` goes through
-  unconverted — re-encoding a PNG as UTF-8 gives a file of about the right size that nothing will
-  open, and the byte count would then agree with itself about the mangled bytes.
+- **✓ means the sha256 matched on arrival**, and nothing takes the file's name before that. The bytes
+  go down the ssh command's own stdin, and the staging, the checksum and the publish are all one
+  remote command: [`remoteWriteScript`](../../scripts/gjd-remote-upload.ts), which is the recipe
+  behind *every* `writeRemote` in the tool and carries the reason for each of its steps. scp has no
+  checksum and no "do not replace"; rsync's exit status does not say that it skipped a file.
+- **Any size**: the file itself is ssh's stdin, or stdout for `download`, so it is never held in memory.
+- **One file, not a folder.** The refusal prints the `tar` line to use. It does not pack a folder for
+  you, because a folder's `.env.local` would go along unseen.
 - **A symlink is followed** — what you meant is the bytes at the end of it — and the real path is
   printed, because which file you actually sent is not a thing to find out later.
 - **The file lands 0600**, and an `uploads/` this creates lands 0700. The reason this command
@@ -632,9 +647,12 @@ gjd-remote tell-overseer "deploy when the readiness check is green"
 gjd-remote tell <session> "rebase is banned here — merge instead"
 gjd-remote tell -p "hello" -- -dash-leading-session
 gjd-remote tell-overseer -p - <<'EOF'
-anything, `backticked` or $(quoted) — but still ONE line
+anything, `backticked` or $(quoted) — but still ONE line, unless you add --join
 EOF
 ```
+
+**Several lines** are refused unless you say `--join`, which sends them as one, joined with spaces. To
+keep the lines, `upload` them as a file and `tell` the session where it is.
 
 `tell-overseer` finds whoever holds the claim with `claimFromSnapshot`; `tell` takes a session's
 **exact** name, and refuses one that matches only when case is ignored, naming the session it
@@ -674,7 +692,13 @@ pane before anything else, and do not send it again. **"Sent" means the keys wer
 pressed, not that the session read it**: this dashboard has no check after Enter that the text
 became a turn (mindstone's has; see below).
 
-Two refusals that are not bugs in `tell`, and are the dashboard's own:
+To see for yourself, `gjd-remote look <session> [-n 100]` prints the end of its pane. It only reads:
+no client attaches, so nothing resizes, and nothing is typed. A full-screen program has no scrollback
+to show, so there it prints the screen. There is no receipt saying the session *read* a message: two
+identical messages, one of them still queued, cannot be told apart from here
+([261228c](../plans/261228c-gjd-remote-look-files-both-ways-and-a-tell-that-explains-itself.md)).
+
+Three refusals that are not bugs in `tell`, and are the dashboard's own:
 
 - **A session started a moment ago is not in the list yet.** The dashboard refreshes about once a
   minute; `tell` says so and stops, rather than waiting.
@@ -683,6 +707,9 @@ Two refusals that are not bugs in `tell`, and are the dashboard's own:
   or `--resume <uuid>`), and a name is not one. That was how the Overseer was running on 2026-10-09,
   so `tell-overseer` and the dashboard's own box were both refused until it is restarted by uuid —
   which is what [`resume-overseer`](#bringing-the-overseer-back-by-uuid) does.
+- **A Claude running as another conversation than tmux says** is refused `no-claude-in-pane` too, and
+  the refusal names what is there and what to do. It comes of copying a conversation by hand;
+  `gjd-remote move` leaves both agreeing.
 
 Until 2026-10-10 there was a third: a box holding only Claude Code's dim ghost suggestion (`carry
 on`) or its first-run hint (`Try "create a util…"`) was refused `input-not-empty`, because the route
@@ -733,8 +760,8 @@ exits. **Not borrowed, each for a stated reason** — candidates if a need shows
 - **Delivered vs queued vs uncertain** (mindstone's `steer.ts` checks after Enter that the text
   became a turn). The most valuable of these, and a port into this dashboard's `tools/fleet/steer.ts`,
   not the CLI — its own plan.
-- **Long messages handed off as a file** on the box, with a pointer typed instead. Could be done from
-  the CLI alone; nobody has needed it yet.
+- **Long messages handed off as a file** on the box, with a pointer typed instead. `upload` and then
+  `tell` is the same thing in two commands.
 - **Waiting up to 75 s for a just-started session** to appear in the dashboard's list. Polling plus a
   tmux-server pin to be safe; the refusal sentence says what to do instead.
 - **A box-health gate on `new-claude`**, **pre-answering launch dialogs** for unattended runs,
@@ -964,6 +991,17 @@ copy stays in the copy.
   that is, and whether its first message was answered. A provider can refuse another account's
   conversation, and that shows only in the third.
 - If the new Claude stops at a dialog, `move` shows it and leaves the answer to you.
+- The session's brief is copied under the new id, because `overseer-needs` watches only conversations
+  that have one.
+
+### A session on an extra account can stop at its own saved output
+
+Claude Code saves long command output under `projects/`, and lets a session read its own back without
+asking. On an extra account `projects/` is a link into `~/.claude`, and that breaks: some commands,
+a `sed 's/…/…/'` above all, stop at a permission prompt that auto mode cannot answer. What was tried,
+and the proposal waiting for Greg:
+[261228d](../investigations/261228d-extra-account-stops-at-its-own-saved-output.md). Until then, on
+such an account, use the Read tool on those files, or write long output to a file of your own.
 
 ## `gjd-remote ssh` takes a command
 

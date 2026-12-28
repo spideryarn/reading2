@@ -7,7 +7,7 @@ import { parseMessageBody } from "../tools/fleet/routes-steer.js";
 import { steerMessageBody } from "../tools/fleet/web/src/steer-client.js";
 import { parseRow } from "../tools/fleet/web/src/types.js";
 
-import { overseerTarget, ownSessionQuery, readTellAnswer, sessionTarget, splitStatus, tellPostCommand, voiceFor } from "../scripts/gjd-remote-tell.js";
+import { joinLines, overseerTarget, ownSessionQuery, readTellAnswer, sessionTarget, splitStatus, tellPostCommand, voiceFor } from "../scripts/gjd-remote-tell.js";
 
 const NOW = "2026-10-09T22:43:28.580Z";
 
@@ -319,6 +319,17 @@ describe("tell-overseer arguments", () => {
     } finally {
       rmSync(logDir, { recursive: true, force: true });
     }
+  });
+
+  it("refuses several lines before reaching for the box, and says how to send them", () => {
+    const result = run("secret-message\nmore");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/more than one line[\s\S]*--join/);
+    expect(result.stderr).not.toContain("secret-message");
+  });
+
+  it("joins lines with one space, dropping blank lines and indents", () => {
+    expect(joinLines("one\r\n\n  - two\n\tthree \n")).toBe("one - two three");
   });
 
   it("escapes an invalid port before printing it", () => {

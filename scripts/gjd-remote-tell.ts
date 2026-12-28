@@ -162,6 +162,11 @@ export function describeVoice(voice: TellVoice): string {
   }
 }
 
+/** `--join`: several lines as the one line the route takes. Blank lines and indents go. */
+export function joinLines(text: string): string {
+  return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").join(" ");
+}
+
 export type TellTarget = { ok: true; name: string; body: TellBody } | { ok: false; why: string };
 
 function isRecord(v: unknown): v is Record<string, unknown> {

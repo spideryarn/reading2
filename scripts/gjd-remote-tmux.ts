@@ -1776,6 +1776,28 @@ export function resolveSession(
 }
 
 /**
+ * `gjd-remote look`: the shell that reads the end of a session's active pane.
+ *
+ * `capture-pane` only reads. No client attaches, so no window is resized, and nothing is typed. A
+ * full-screen program draws on tmux's alternate screen, whose history is whatever the shell printed
+ * BEFORE it started, so history is asked for only when the pane is not on that screen.
+ */
+export function lookCommand(id: string, lines: number): string {
+  if (!TMUX_ID.test(id) || !Number.isSafeInteger(lines) || lines < 1) throw new Error("lookCommand wants a tmux id and a positive number of lines");
+  const at = shq(`${id}:`);
+  return (
+    `pane=$(tmux display-message -p -t ${at} '#{pane_id} #{alternate_on}') || exit 1; ` +
+    `case "$pane" in *' 1') from=0 ;; *) from=-${lines} ;; esac; ` +
+    `tmux capture-pane -p -t "\${pane%% *}" -S "$from"`
+  );
+}
+
+/** The last `n` lines of a capture, without the blank ones below the text, safe to print. */
+export function lastLines(capture: string, n: number): string[] {
+  return capture.trimEnd().split("\n").slice(-n).map((line) => escapeName(line.trimEnd()));
+}
+
+/**
  * A session name, safe to put in a terminal.
  *
  * Shell quoting is not the whole of it. A tmux session name may contain control

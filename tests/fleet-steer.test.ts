@@ -323,6 +323,43 @@ describe("sendMessage refuses anything that is not the session it was promised",
   });
 
   /**
+   * 2026-12-28: a session copied to another account by hand. tmux held the new id and the process's
+   * command line the old one, so a search for the new id found nothing, and the refusal said no
+   * Claude was there while one was running.
+   */
+  it("names a live Claude under the pane that a search for our id cannot find, and says what to do", () => {
+    const { io, sent } = fakeBox({ pgrep: "", cmdlines: { 100: ["bash"], 200: ["claude", "--resume", OTHER_UUID] } });
+    const result = sendMessage(TARGET, "keep going", WORKING, io);
+    refused(result, sent, "no-claude-in-pane");
+    if (result.ok) return;
+    expect(result.reason.why).toContain("pid 200");
+    expect(result.reason.why).toContain(OTHER_UUID);
+    expect(result.reason.why).toContain(`claude --resume ${UUID}`);
+    expect(result.reason.why.length).toBeLessThan(500);
+  });
+
+  it("names a Claude it cannot read, and still refuses with the same code", () => {
+    const { io, sent } = fakeBox({ pgrep: "", cmdlines: { 200: ["claude", "--resume", "Overseer"] } });
+    const result = sendMessage(TARGET, "keep going", WORKING, io);
+    refused(result, sent, "no-claude-in-pane");
+    if (!result.ok) expect(result.reason.why).toMatch(/pid 200.*Overseer/);
+  });
+
+  it("does not call a shell, or another pane's Claude, a Claude under this pane", () => {
+    const { io, sent } = fakeBox({ pgrep: "", cmdlines: { 100: ["bash"], 200: ["vim"], 400: ["claude", "--resume", OTHER_UUID] } });
+    const result = sendMessage(TARGET, "keep going", WORKING, io);
+    refused(result, sent, "no-claude-in-pane");
+    if (!result.ok) expect(result.reason.why).not.toMatch(/pid \d/);
+  });
+
+  it("says the list may be behind when tmux names another conversation", () => {
+    const { io, sent } = fakeBox({ conversation: OTHER_UUID });
+    const result = sendMessage(TARGET, "keep going", WORKING, io);
+    refused(result, sent, "no-claude-in-pane");
+    if (!result.ok) expect(result.reason.why).toMatch(/try again in a minute/);
+  });
+
+  /**
    * SOL'S F3, END TO END, and the one substitution the module could not see.
    *
    * The pane is right, the tmux session is right, the pid is right, the process

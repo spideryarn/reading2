@@ -1002,7 +1002,7 @@ function contendedPane(target: SteerTarget, found: PaneCandidates): SteerFailure
  * because it is three branches that answer one question and the caller has
  * fifteen of its own.
  */
-function noUsableClaude(target: SteerTarget, found: PaneCandidates): SteerFailure {
+function noUsableClaude(target: SteerTarget, found: PaneCandidates, instead: string | null): SteerFailure {
   const headlessPid = found.headless;
   const unreadable = found.unreadable?.why;
   if (headlessPid !== undefined) {
@@ -1022,20 +1022,45 @@ function noUsableClaude(target: SteerTarget, found: PaneCandidates): SteerFailur
   }
   // STILL `no-claude-in-pane` WHEN THE ONLY CLAUDE THERE IS SOMEBODY ELSE'S,
   // and only the sentence got better. The code answers "can this row be
-  // steered", and the answer is the same no it always was — a pane resumed into
-  // another conversation has no claude for OURS in it. `competing-claude` is
-  // for the strictly worse case above, where ours is there too and the choice
-  // between them cannot be made. Naming what we did find is the addition:
-  // "no live claude for session X" reads as *your session has died*, and
-  // "and this is what is in that pane instead" is the thing a person can act on.
-  const instead =
-    found.competitor === undefined
-      ? ""
-      : `; what is under it is pid ${found.competitor.pid}, ${found.competitor.why}`;
+  // steered", and the answer is the same no it always was. `competing-claude`
+  // is for the strictly worse case above, where ours is there too and the
+  // choice between them cannot be made.
+  const missing = `no live claude for session ${target.claudeSessionId} is running under pane ${target.paneId}`;
+  if (instead === null) return no("no-claude-in-pane", missing);
   return no(
     "no-claude-in-pane",
-    `no live claude for session ${target.claudeSessionId} is running under pane ${target.paneId}${instead}`,
+    `${missing}; what is there is ${instead}. \`claude agents --json\` on the box says which conversation` +
+      ` that pid is on. If it is ours, /exit it and run \`claude --resume ${target.claudeSessionId}\` there;` +
+      ` if not, tmux's CLAUDE_SESSION_ID for ${target.sessionId} is out of date`,
   );
+}
+
+/**
+ * The live Claude under this pane, whatever conversation it is on, as words for a refusal.
+ *
+ * `claudeCandidates` searches for the id we EXPECT, so a Claude whose command line names another one
+ * is invisible to it, and the refusal used to say nothing was there (2026-12-28: a session copied to
+ * another account by hand). This looks at everything under the pane instead. It only ever feeds a
+ * sentence: the refusal is already decided, so nothing here can let a key out, and a process that
+ * cannot be read is skipped rather than changing the answer.
+ */
+function claudeUnderPane(panePid: number, parents: ReadonlyMap<number, number>, io: SteerIo): string | null {
+  for (const pid of [panePid, ...parents.keys()]) {
+    if (!descendsFrom(pid, panePid, parents)) continue;
+    let raw: string | null;
+    try {
+      raw = io.cmdline(pid);
+    } catch {
+      continue;
+    }
+    if (raw === null) continue;
+    const reading = readClaudeCommandLine(fromProcCmdline(raw));
+    if (reading.kind === "unreadable") return `pid ${pid}, a claude whose command line names no conversation this can read (${reading.why.slice(0, 120)})`;
+    if (reading.kind !== "session" || reading.headless) continue;
+    const ids = [...new Set(reading.sessionIds)];
+    return `pid ${pid}, a live claude started ${ids.length === 0 ? "with no conversation id" : `as ${ids.join(", ")}`}`;
+  }
+  return null;
 }
 
 /**
@@ -1125,7 +1150,7 @@ export function verifyTarget(target: SteerTarget, io: SteerIo): { ok: true; veri
     return no("box-unreadable", `the session's conversation could not be read: ${(e as Error).message}`);
   }
   if (conversation !== target.claudeSessionId) {
-    return no("no-claude-in-pane", `session ${target.sessionId} is on conversation ${conversation ?? "(none)"} now, not ${target.claudeSessionId}`);
+    return no("no-claude-in-pane", `session ${target.sessionId} is on conversation ${conversation ?? "(none)"} now, not ${target.claudeSessionId}; the list this came from may be behind, so try again in a minute`);
   }
 
   const tree = parents;
@@ -1139,7 +1164,7 @@ export function verifyTarget(target: SteerTarget, io: SteerIo): { ok: true; veri
   }
 
   const claudePid = found.ours;
-  if (claudePid === undefined) return noUsableClaude(target, found);
+  if (claudePid === undefined) return noUsableClaude(target, found, claudeUnderPane(pane.panePid, tree, io));
   const contended = contendedPane(target, found);
   if (contended) return contended;
 

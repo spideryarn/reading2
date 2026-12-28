@@ -178,6 +178,7 @@
   "tests/gjd-remote-host.test.ts",
   "tests/gjd-remote-launch-id.test.ts",
   "tests/gjd-remote-log.test.ts",
+  "tests/gjd-remote-look.test.ts",
   "tests/gjd-remote-mcp.test.ts",
   "tests/gjd-remote-overseer-claim.test.ts",
   "tests/gjd-remote-prompt.test.ts",

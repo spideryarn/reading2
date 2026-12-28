@@ -30,7 +30,7 @@
 
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -489,12 +489,31 @@ async function waitForNew(plan: Plan, pane: { pane: string; pid: number }, deps:
   }
 }
 
+/**
+ * Give the conversation about to run its session's brief, under its own id.
+ *
+ * The brief is `~/gjd-remote/prompts/<name>-<uuid>.md`, and the uuid in that file name is how
+ * scripts/overseer-needs.ts knows a session is the Overseer's to watch. Without this a moved session
+ * could stop and nobody would be told (2026-12-28, 70 minutes). No brief means somebody's own
+ * session, which has nothing to carry.
+ */
+function carryBrief(plan: Plan, deps: MoveDeps): void {
+  const dir = path.join(path.dirname(deps.jobsDir), "prompts");
+  if (!existsSync(dir)) return;
+  const other = plan.back ? plan.record.to : plan.record.from;
+  const files = readdirSync(dir);
+  if (files.some((file) => file.endsWith(`-${plan.runs}.md`))) return;
+  const brief = files.find((file) => file.endsWith(`-${other}.md`));
+  if (brief !== undefined) copyFileSync(path.join(dir, brief), path.join(dir, brief.replace(other, plan.runs)));
+}
+
 async function carryOut(plan: Plan, pane: { pane: string; pid: number }, lock: { holds: () => boolean; owned: () => void }, deps: MoveDeps): Promise<void> {
   const { session, target } = plan;
   const name = printableName(session.name);
   const keys = ["CLAUDE_SESSION_ID", "CLAUDE_ACCOUNT", "CLAUDE_ACCOUNT_META", MOVED_FROM_ENV];
   const before = Object.fromEntries(keys.map((key) => [key, getEnv(session.id, key)]));
 
+  carryBrief(plan, deps);
   mkdirSync(deps.jobsDir, { recursive: true });
   const script = path.join(deps.jobsDir, `move-${plan.runs}-${randomUUID()}.sh`);
   if (!/^[a-zA-Z0-9_./-]+$/.test(script)) stop(`the job path has characters I will not type into a shell: ${script}`);

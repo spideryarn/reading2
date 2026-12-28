@@ -22,14 +22,17 @@
  * test below asserting the gate is open whenever we are on Linux.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { chmodSync, readdirSync, writeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   UPLOADS_DIR,
   WRITE_EXISTS_STATUS,
+  boxPath,
   escapeForDisplay,
+  receiveFile,
   remoteWriteScript,
   stagingPath,
   uploadDestination,
@@ -43,7 +46,6 @@ describe("uploadDestination", () => {
     expect(d).toEqual({
       ok: true,
       name: "failing-page.png",
-      dir: `${REPO}/${UPLOADS_DIR}`,
       dest: `${REPO}/${UPLOADS_DIR}/failing-page.png`,
     });
   });
@@ -158,17 +160,19 @@ it("runs the behavioural suite wherever GNU coreutils are, which includes Linux"
 /** Run the generated script the way ssh does — with the bytes on stdin — and
  *  hand back where it would have staged them, so a test can check it is gone.
  *  A fresh id each time, as writeRemote mints one per invocation. */
+const sha = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
 let n = 0;
 function run(
   dest: string,
   content: string,
-  opts: { exec?: boolean; clobber?: boolean; bytes?: number } = {},
+  opts: { exec?: boolean; clobber?: boolean; promised?: string; within?: string } = {},
 ): { status: number | null; part: string; stderr: string } {
   const partId = `${++n}-0000-0000`;
   const script = remoteWriteScript({
     dest,
     partId,
-    bytes: opts.bytes ?? Buffer.byteLength(content),
+    sha256: sha(opts.promised ?? content),
+    within: opts.within ?? null,
     exec: opts.exec === true,
     clobber: opts.clobber !== false,
   });
@@ -202,11 +206,12 @@ onGnu("remoteWriteScript", () => {
   });
 
   // The failure this whole recipe exists for: `cat > f` exits 0 on a stdin that
-  // ended early, so the size the box counted is the only thing that catches it.
-  it("refuses, and leaves nothing behind, when fewer bytes arrive than promised", () => {
+  // ended early. The second is what a byte count would have let through.
+  it.each(["only this much, and more", "only this MUCH"])("refuses, and leaves nothing behind, when %j was promised", (promised) => {
     const dest = join(box, "short/truncated.txt");
-    const { status, part } = run(dest, "only this much", { bytes: 9999 });
+    const { status, part, stderr } = run(dest, "only this much", { promised });
     expect(status).not.toBe(0);
+    expect(stderr).toMatch(/does not match its checksum/);
     expect(existsSync(dest)).toBe(false);
     expect(existsSync(part)).toBe(false);
   });
@@ -240,6 +245,23 @@ onGnu("remoteWriteScript", () => {
     expect(status).not.toBe(0);
     expect(existsSync(join(elsewhere, "x.txt"))).toBe(false);
     expect(existsSync(part)).toBe(false);
+  });
+
+  it("stays inside the checkout when a link in it leads out, however deep, and makes nothing there", () => {
+    const root = join(box, "checkout");
+    const outside = join(box, "outside");
+    mkdirSync(join(root, "real"), { recursive: true });
+    mkdirSync(outside);
+    symlinkSync(outside, join(root, "link"));
+    symlinkSync(join(root, "real"), join(root, "inner"));
+    const out = run(join(root, "link/sub/x.txt"), "bytes", { within: root });
+    expect(out.status).not.toBe(0);
+    expect(out.stderr).toMatch(/leads out of the checkout/);
+    expect(existsSync(join(outside, "sub"))).toBe(false);
+    expect(run(join(root, "new/deep/x.txt"), "bytes", { within: root }).status).toBe(0);
+    expect(run(join(root, "inner/sub/x.txt"), "bytes", { within: root }).status).toBe(0);
+    // A folder whose name merely starts with the checkout's is not inside it.
+    expect(run(`${root}-two/x.txt`, "bytes", { within: root }).status).not.toBe(0);
   });
 
   describe("with clobber: false", () => {
@@ -310,7 +332,7 @@ onGnu("remoteWriteScript", () => {
 
   it("keeps two writers to one destination on separate staging files", () => {
     const dest = join(box, "staging/x.txt");
-    const spec = { dest, bytes: 1, exec: false, clobber: true } as const;
+    const spec = { dest, sha256: sha("a"), exec: false, clobber: true } as const;
     expect(remoteWriteScript({ ...spec, partId: "a" })).not.toBe(remoteWriteScript({ ...spec, partId: "b" }));
   });
 });
@@ -330,5 +352,108 @@ describe("stagingPath", () => {
 
   it("gives different ids different files", () => {
     expect(stagingPath("/a/b/x", "one")).not.toBe(stagingPath("/a/b/x", "two"));
+  });
+});
+
+describe("a path on the box", () => {
+  it.each([
+    ["docs/a.png", `${REPO}/docs/a.png`],
+    ["./docs//a.png", `${REPO}/docs/a.png`],
+    ["docs/../a.png", `${REPO}/a.png`],
+    ["/srv/a.png", "/srv/a.png"],
+    ["~/a.png", "/home/greg/a.png"],
+  ])("%s is %s", (given, dest) => expect(boxPath(REPO, given)).toMatchObject({ ok: true, dest }));
+
+  it.each(["../a.png", "docs/../../a.png", "../spideryarn2-other/a.png", "..", "", "docs/", "a\x1b.png", "a\x1b/b.png"])("refuses %j", (given) =>
+    expect(boxPath(REPO, given)).toMatchObject({ ok: false }));
+
+  it("--to keeps the file's name after a slash, and is the whole name without one", () => {
+    expect(uploadDestination(REPO, "/l/a.png", "docs/")).toMatchObject({ ok: true, dest: `${REPO}/docs/a.png` });
+    expect(uploadDestination(REPO, "/l/a.png", "docs")).toMatchObject({ ok: true, dest: `${REPO}/docs` });
+    expect(uploadDestination(null, "/l/a.png", "/srv/")).toMatchObject({ ok: true, dest: "/srv/a.png" });
+  });
+});
+
+describe("receiveFile", () => {
+  const bytes = Buffer.from([0, 255, 10, 13, 128]);
+  const give = (b: Buffer) => (fd: number) => { writeSync(fd, b); return null; };
+  const folder = () => mkdtempSync(join(box, "receive-"));
+
+  it("lands the bytes 0600 and leaves nothing beside them", () => {
+    const dir = folder();
+    expect(receiveFile({ dest: join(dir, "x"), sha256: sha(bytes), force: false, fetch: give(bytes) })).toEqual({ ok: true, bytes: 5 });
+    expect(readFileSync(join(dir, "x"))).toEqual(bytes);
+    expect(lstatSync(join(dir, "x")).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(["x"]);
+  });
+
+  it("keeps nothing that was cut short, or whose copy failed", () => {
+    const dir = folder();
+    expect(receiveFile({ dest: join(dir, "x"), sha256: sha(bytes), force: true, fetch: give(bytes.subarray(1)) })).toMatchObject({ ok: false });
+    expect(receiveFile({ dest: join(dir, "x"), sha256: sha(bytes), force: true, fetch: (fd) => { give(bytes)(fd); return "dropped"; } })).toEqual({ ok: false, why: "dropped" });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("does not replace a file that appeared meanwhile, unless told to", () => {
+    const dir = folder();
+    const dest = join(dir, "x");
+    const fetch = (fd: number) => { writeFileSync(dest, "theirs"); return give(bytes)(fd); };
+    expect(receiveFile({ dest, sha256: sha(bytes), force: false, fetch })).toMatchObject({ ok: false, why: expect.stringContaining("already exists") });
+    expect(readFileSync(dest, "utf8")).toBe("theirs");
+    expect(receiveFile({ dest, sha256: sha(bytes), force: true, fetch })).toMatchObject({ ok: true });
+    expect(readFileSync(dest)).toEqual(bytes);
+    expect(readdirSync(dir)).toEqual(["x"]);
+  });
+});
+
+/** The real command, with an `ssh` that runs its last argument here instead of on the box. */
+onGnu("upload and download, end to end", () => {
+  function setUp() {
+    const dir = mkdtempSync(join(box, "cli-"));
+    mkdirSync(join(dir, "bin"));
+    writeFileSync(join(dir, "bin/ssh"), '#!/bin/sh\ncase " $* " in *" -M "*) exit 1 ;; esac\nfor last; do :; done\necho "$last" >> "$SSH_SAID"\nexec sh -c "$last"\n');
+    chmodSync(join(dir, "bin/ssh"), 0o755);
+    const go = (...args: string[]) =>
+      spawnSync(process.execPath, ["--import", "tsx", "scripts/gjd-remote.ts", ...args], {
+        encoding: "utf8",
+        env: { ...process.env, NO_COLOR: "1", PATH: `${dir}/bin:${process.env["PATH"]}`, GJD_REMOTE_HOST: "greg@nowhere.invalid", GJD_REMOTE_LOG_DIR: dir, SSH_SAID: join(dir, "said") },
+      });
+    return { dir, go, said: () => readFileSync(join(dir, "said"), "utf8") };
+  }
+
+  it("carries a file of several megabytes there and back unchanged, and refuses to replace either", () => {
+    const { dir, go, said } = setUp();
+    const big = randomBytes(5 * 1024 * 1024 + 7);
+    const here = join(dir, "it's big.bin");
+    const there = join(dir, "box/kept here/x.bin");
+    writeFileSync(here, big);
+    const up = go("upload", here, "--to", there);
+    expect(up.stderr).toBe("");
+    expect(up.stdout).toMatch(/✓ uploaded x\.bin.*checksum matched/);
+    expect(readFileSync(there).equals(big)).toBe(true);
+    expect(lstatSync(there).mode & 0o777).toBe(0o600);
+
+    writeFileSync(here, "changed");
+    const again = go("upload", here, "--to", there);
+    expect(again.status).toBe(1);
+    expect(again.stderr).toMatch(/already exists/);
+    expect(said().match(/cat > /g)).toHaveLength(1); // refused before a byte was sent
+    expect(readFileSync(there).equals(big)).toBe(true);
+
+    const back = join(dir, "back.bin");
+    expect(go("download", there, "--to", back).stdout).toMatch(/✓ downloaded.*checksum matched/);
+    expect(readFileSync(back).equals(big)).toBe(true);
+    const twice = go("download", there, "--to", back);
+    expect(twice.status).toBe(1);
+    expect(twice.stderr).toMatch(/already exists/);
+    expect(go("upload", here, "--to", there, "--force").status).toBe(0);
+    expect(readFileSync(there, "utf8")).toBe("changed");
+  });
+
+  it("refuses a folder either way, and two files", () => {
+    const { dir, go } = setUp();
+    expect(go("upload", dir, "--to", "/tmp/x").stderr).toMatch(/is a folder[\s\S]*tar czf/);
+    expect(go("download", dir).stderr).toMatch(/is not a file on the box/);
+    expect(go("upload", "a", "b").stderr).toMatch(/takes one file/);
   });
 });

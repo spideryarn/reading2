@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { depsWith } from "../scripts/claude-accounts.js";
 import { MOVED_FROM_ENV, type MoveDeps, firstMessage, firstAnswer, main, parseMovedFrom } from "../scripts/claude-session-move.js";
 import { ROW_COUNT, SESSION_SENTINEL, META, METADATA_VERSION, SESSION_ROLE_ENV, typeAtShellPromptCommand } from "../scripts/gjd-remote-tmux.js";
+import { realIo, verifyTarget } from "../tools/fleet/steer.js";
 import type { AccountEntry } from "../tools/overseer/accounts.js";
 
 // These mocks pass through outside the isolated state-machine tests below.
@@ -177,6 +178,14 @@ describe.runIf(usable)("moving a session", { timeout: 60_000 }, () => {
     return { id, name, old, next: uuid(made * 2 + 1) };
   }
   const move = (s: { name: string; next: string }, d: MoveDeps, to = "pool1") => main(["--session", s.name, "--account", to, "--new-id", s.next, "--yes"], d);
+  /** The steer route's own check, with its real tmux, ps, pgrep and /proc. The stand-in is a script,
+   *  so its interpreter comes off the front of its command line; the real Claude is a binary. */
+  const reachable = (s: { id: string }) => {
+    const io = realIo();
+    const [paneId, panePid] = tmux("display-message", "-p", "-t", `${s.id}:`, "#{pane_id} #{pane_pid}").trim().split(" ");
+    const target = { paneId: paneId as string, sessionId: s.id, panePid: Number(panePid), claudeSessionId: env(s.id, "CLAUDE_SESSION_ID") as string };
+    return verifyTarget(target, { ...io, cmdline: (pid) => io.cmdline(pid)?.replace(`${process.execPath}\0`, "") ?? null });
+  };
   const running = () => (JSON.parse(execFileSync("claude", ["agents", "--json"], { encoding: "utf8" })) as { sessionId: string }[]).map((r) => r.sessionId);
 
   beforeAll(() => {
@@ -212,6 +221,7 @@ describe.runIf(usable)("moving a session", { timeout: 60_000 }, () => {
     expect(env(s.id, "CLAUDE_SESSION_ID")).toBe(s.next);
     expect(env(s.id, "CLAUDE_ACCOUNT")).toBe("pool1");
     expect(JSON.parse(env(s.id, "CLAUDE_ACCOUNT_META") as string)).toMatchObject({ name: "pool1", providerAccountId: "uuid-pool" });
+    expect(reachable(s)).toMatchObject({ ok: true });
     expect(there.said()).toMatch(/from {2}ambient \(usual@example.com\)[\s\S]*to {4}pool1 \(pool@example.com\)/);
     expect(there.said()).toContain("✓ it answered its first message there");
     expect(readFileSync(path.join(home, ".claude-accounts", "reservations.ndjson"), "utf8")).toContain(`"accountName":"pool1","providerAccountId":"uuid-pool","sessionUuid":"${s.next}"`);
@@ -229,7 +239,29 @@ describe.runIf(usable)("moving a session", { timeout: 60_000 }, () => {
     expect(env(s.id, "CLAUDE_SESSION_ID")).toBe(s.old);
     expect(env(s.id, "CLAUDE_ACCOUNT")).toBe("ambient");
     expect(env(s.id, MOVED_FROM_ENV)).toBeNull();
+    expect(reachable(s)).toMatchObject({ ok: true });
     expect(readFileSync(path.join(projects, `${s.old}.jsonl`), "utf8")).toBe(original);
+
+    // The move done by hand: tmux told of a new id, the process left as it was.
+    tmux("set-environment", "-t", s.id, "CLAUDE_SESSION_ID", s.next);
+    expect(reachable(s)).toMatchObject({ ok: false, reason: { code: "no-claude-in-pane", why: expect.stringContaining(s.old) } });
+  });
+
+  // scripts/overseer-needs.ts watches the conversations named in these file names, and no others.
+  it("carries the session's brief to the new conversation, and back to one that has lost its own", async () => {
+    const s = await fresh();
+    const briefs = path.join(home, "prompts");
+    const brief = (id: string) => path.join(briefs, `launch-name-${id}.md`);
+    mkdirSync(briefs, { recursive: true });
+    writeFileSync(brief(s.old), "do the thing", { mode: 0o600 });
+    const there = deps();
+    expect(await move(s, there.deps), there.said()).toBe(0);
+    expect(readFileSync(brief(s.next), "utf8")).toBe("do the thing");
+    expect(readFileSync(brief(s.old), "utf8")).toBe("do the thing");
+    rmSync(brief(s.old));
+    const back = deps();
+    expect(await main(["--session", s.name, "--back", "--yes"], back.deps), back.said()).toBe(0);
+    expect(readFileSync(brief(s.old), "utf8")).toBe("do the thing");
   });
 
   it.each([

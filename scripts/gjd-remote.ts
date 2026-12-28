@@ -69,6 +69,8 @@ import {
   parseSessions,
   releaseSucceeded,
   printableName,
+  lastLines,
+  lookCommand,
   resolveSession,
   resumeOverseerCommand,
   sessionRepo,
@@ -80,6 +82,7 @@ import {
   describeVoice,
   overseerTarget,
   ownSessionQuery,
+  joinLines,
   parseOwnSession,
   readTellAnswer,
   runByAgent,
@@ -91,9 +94,15 @@ import {
 import { bootstrapProbeScript, buildProvisionRunner, cloudInitGate, provisionVerdict } from "./gjd-remote-provision.js";
 import { declaredServers, mcpVerdict } from "./gjd-remote-mcp.js";
 import {
+  NOT_A_FILE_STATUS,
   UPLOADS_DIR,
   WRITE_EXISTS_STATUS,
+  boxPath,
+  downloadProbe,
+  needsCheckout,
+  receiveFile,
   remoteWriteScript,
+  sha256OfFd,
   stagingPath,
   uploadDestination,
 } from "./gjd-remote-upload.js";
@@ -538,38 +547,39 @@ function lastWords(stderr: string): string {
  * that did not happen is the end of the run.
  */
 function writeRemote(
-  content: string | Buffer,
+  content: string | OpenFile,
   remotePath: string,
-  opts: { exec?: boolean; clobber?: boolean } = {},
+  opts: { exec?: boolean; clobber?: boolean; within?: string | null } = {},
 ): "written" | "exists" {
-  // A Buffer goes through untouched. `upload` sends arbitrary files — a PNG, a
-  // PDF — and re-encoding one as UTF-8 replaces every byte that is not valid
-  // UTF-8 with U+FFFD, which arrives as a file of the right sort of size that
-  // no viewer will open. The byte count then agrees with itself, because both
-  // ends are counting the mangled bytes.
-  const buf = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
-  const bytes = buf.byteLength;
+  const text = typeof content === "string" ? Buffer.from(content, "utf8") : null;
+  const sha256 = typeof content === "string" ? createHash("sha256").update(text ?? "").digest("hex") : content.sha256;
   // Unpredictable, and unique to this invocation. See stagingPath.
   const partId = randomUUID();
   const part = stagingPath(remotePath, partId);
   const cmd = remoteWriteScript({
     dest: remotePath,
     partId,
-    bytes,
+    sha256,
+    within: opts.within ?? null,
     exec: opts.exec === true,
     clobber: opts.clobber !== false,
   });
+  // A file is ssh's own stdin, so its bytes never pass through here: no size limit, and nothing to
+  // re-encode a PNG.
   const r = spawnSync("ssh", [...SSH_OPTS, ...sshMasterOpts(), HOST(), cmd], {
-    input: buf,
+    ...(typeof content === "string" ? { input: text ?? "" } : { stdio: [content.fd, "pipe", "pipe"] as const }),
     encoding: "utf8",
   });
   if (r.status === WRITE_EXISTS_STATUS && opts.clobber === false) return "exists";
   if (r.status !== 0) {
     spawnSync("ssh", [...SSH_OPTS, ...sshMasterOpts(), HOST(), `rm -f ${shq(part)}`], { stdio: "ignore" });
-    die(`writing ${remotePath} failed (${r.status}): ${(r.stderr || "").trim() || `${bytes} bytes did not arrive intact`}`);
+    die(`writing ${remotePath} failed (${r.status}): ${(r.stderr || "").trim() || "the connection ended early"}`);
   }
   return "written";
 }
+
+/** A local file, open, with what it held when it was hashed. */
+type OpenFile = { fd: number; sha256: string; bytes: number };
 
 /** Copy one file to the box. Dies on failure — a silent scp is how you get a
  *  box running yesterday's script and a green check that means nothing. */
@@ -5441,11 +5451,12 @@ function runBrowserSmoke(script: string, timeoutMs = 120_000): { ok: boolean; de
 type UploadOptions = {
   repo?: string | undefined;
   dir?: string | undefined;
+  to?: string | undefined;
   force: boolean;
 };
 
 function cmdUpload(file: string | undefined, opts: UploadOptions): void {
-  if (file === undefined) die(`gjd-remote upload <file>  — a path to a file on this machine`);
+  if (file === undefined) die(`gjd-remote upload <file> [--to PATH]  — a path to a file on this machine`);
 
   // The local file is checked BEFORE the box is asked anything: a mistyped path
   // should cost a sentence, not a round trip. `statSync` follows a symlink,
@@ -5455,47 +5466,96 @@ function cmdUpload(file: string | undefined, opts: UploadOptions): void {
   const local = path.resolve(file);
   const st = statSync(local, { throwIfNoEntry: false });
   if (!st) die(`no such file: ${local}`);
-  if (st.isDirectory()) die(`${local} is a directory, and this sends one file. Make an archive of it first.`);
+  if (st.isDirectory()) {
+    // Not packed for you: a folder's `.env.local` would go along unseen.
+    const name = path.basename(local);
+    die(
+      `${local} is a folder, and this sends one file. Check it for secrets, then pack it and send that:\n` +
+        `  tar czf ${shq(`/tmp/${name}.tgz`)} -C ${shq(path.dirname(local))} -- ${shq(name)} && gjd-remote upload ${shq(`/tmp/${name}.tgz`)}`,
+    );
+  }
   if (!st.isFile()) die(`${local} is not a regular file.`);
 
-  const target = resolveTarget({ repo: opts.repo, dir: opts.dir, requireIdentity: true });
-  const d = uploadDestination(target.dir, local);
+  const root = needsCheckout(opts.to) ? resolveTarget({ repo: opts.repo, dir: opts.dir, requireIdentity: true }).dir : null;
+  const d = uploadDestination(root, local, opts.to);
   if (!d.ok) die(d.why);
 
   const real = realpathSync(local);
   if (real !== local) console.log(dim(`file: ${local} → ${real}`));
 
-  // Read before asking about the destination, so a file that cannot be read is
-  // a refusal with nothing created on the box.
-  let bytes: Buffer;
+  let fd: number;
   try {
-    bytes = readFileSync(local);
+    fd = openSync(local, "r");
   } catch (err) {
     die(`could not read ${local}: ${(err as Error).message}`);
   }
+  const source: OpenFile = { fd, ...sha256OfFd(fd) };
 
-  // `uploads/` itself is made by writeRemote's own `mkdir -p`. The checkout
+  // The folder itself is made by writeRemote's own `mkdir -p`. The checkout
   // above it is never created here: resolveTarget proved it exists, either by
   // asking the box which directory carries this origin or by verifying the
   // --dir, so a missing one is already a refusal by this point.
   //
-  // "Is it already there?" is not asked as a question of its own. Two round
-  // trips leave a gap that this box in particular will land in — a dozen agents
-  // work on it at once — and `ln` closes it in the kernel: it refuses if ANY
-  // name is at the destination, a dangling symlink included, so the answer and
-  // the write cannot disagree. GPT Sol's finding 3.
-  const wrote = writeRemote(bytes, d.dest, { clobber: opts.force });
-  if (wrote === "exists") {
-    // Not "nothing was sent": the whole file HAS been sent and staged by the
-    // time `ln` discovers the name is taken, and saying otherwise would be
-    // wrong about the only thing that matters here — what is on the box now.
+  // Asked first only so that 50 MB is not sent to be refused. It decides
+  // nothing: a dozen agents work on this box at once, and `ln` closes the gap in
+  // the kernel, refusing if ANY name is at the destination, a dangling symlink
+  // included. GPT Sol's finding 3.
+  const taken = !opts.force && sshRun(`[ -e ${shq(d.dest)} ] || [ -L ${shq(d.dest)} ]`).status === 0;
+  if (taken || writeRemote(source, d.dest, { clobber: opts.force, within: root }) === "exists") {
     die(
       `${d.dest} already exists on the box, and was left exactly as it was.\n` +
-        `  --force to replace it, or rename the file here first.`,
+        `  --force to replace it, or --to for another name. If it is a folder, end the path with a /`,
     );
   }
-  console.log(green(`✓ uploaded ${d.name} — ${bytes.byteLength.toLocaleString()} bytes`));
+  console.log(green(`✓ uploaded ${d.name} — ${source.bytes.toLocaleString()} bytes, checksum matched on the box`));
   console.log(dim(`  ${d.dest}`));
+}
+
+/** One file from the box to here. The same path rules as `upload --to`, read the other way. */
+function cmdDownload(file: string | undefined, opts: UploadOptions): void {
+  if (file === undefined) die(`gjd-remote download <path on the box> [--to PATH]`);
+  const root = needsCheckout(file) ? resolveTarget({ repo: opts.repo, dir: opts.dir, requireIdentity: true }).dir : null;
+  const from = boxPath(root, file);
+  if (!from.ok) die(from.why);
+  const to = path.resolve(opts.to ?? ".");
+  const dest = opts.to?.endsWith("/") || statSync(to, { throwIfNoEntry: false })?.isDirectory() ? path.join(to, from.name) : to;
+  if (!opts.force && lstatSync(dest, { throwIfNoEntry: false })) die(`${dest} already exists, and was left as it was. --force to replace it`);
+
+  const asked = sshRun(downloadProbe(from.dest, root));
+  if (asked.status === NOT_A_FILE_STATUS) {
+    die(`${from.dest} is not a file on the box. For a folder, pack it there first:  gjd-remote ssh 'tar czf /tmp/NAME.tgz -C PARENT NAME'`);
+  }
+  const sha256 = /^([0-9a-f]{64}) {2}-$/m.exec(asked.stdout)?.[1];
+  if (asked.status !== 0 || sha256 === undefined) die(`could not read ${from.dest}: ${escapeName(lastWords(asked.stderr))}`);
+
+  // An empty handler, so that Ctrl-C ends the ssh and not this, and the half-written file is removed.
+  // See handOverToTheBox.
+  const swallowInterrupt = () => {};
+  process.on("SIGINT", swallowInterrupt);
+  const got = receiveFile({
+    dest,
+    sha256,
+    force: opts.force,
+    fetch: (fd) => {
+      const r = spawnSync("ssh", [...SSH_OPTS, ...sshMasterOpts(), HOST(), `cat < ${shq(from.dest)}`], { stdio: ["ignore", fd, "pipe"], encoding: "utf8" });
+      return r.status === 0 ? null : `the copy stopped (${r.status ?? r.signal}): ${escapeName(lastWords(r.stderr || ""))}`;
+    },
+  });
+  process.off("SIGINT", swallowInterrupt);
+  if (!got.ok) die(got.why);
+  console.log(green(`✓ downloaded ${from.name} — ${got.bytes.toLocaleString()} bytes, checksum matched`));
+  console.log(dim(`  ${dest}`));
+}
+
+// ---------------------------------------------------------------- look
+
+/** Print the end of a session's pane, attaching nothing and sending nothing. */
+function cmdLook(name: string, lines: number): void {
+  const found = resolveSession(sessions(), name);
+  if (!found.ok) die(found.why);
+  const shown = lastLines(ssh(lookCommand(found.session.id, lines), { raw: true }), lines);
+  console.error(dim(`— ${printableName(found.session.name)}, the last ${shown.length} line${shown.length === 1 ? "" : "s"} of its pane`));
+  for (const line of shown) console.log(line);
 }
 
 // ---------------------------------------------------------------- main
@@ -5520,6 +5580,9 @@ ${bold("SESSIONS")}
   resume-all              one new iTerm tab per session, each attached to its own
       --include-attached    take over sessions something else is already in
   kill <name>             end a session ${dim("— any name ls shows, made by this tool or not")}
+  look <name>             print the end of a session's pane, without attaching. It only
+                          reads: nothing is typed and nothing resizes
+      -n, --lines N         how many lines ${dim("(default 40)")}
   move <name>             copy a session's conversation to another Claude account and
                           carry on there, in the same pane and folder. The original
                           is kept. Refuses a session that is working, has a
@@ -5563,6 +5626,7 @@ ${bold("SESSIONS")}
                           success line says which.
       -p, --prompt TEXT     the text, instead of after the command (-p - reads stdin,
                             so backticks and $() need no quoting)
+          --join            send several lines as one, joined with spaces
           --port N          the dashboard's port on the box (default 8787)
   tell <name> <text…>     the same, to any Claude session by its exact name
                           The dashboard's list refreshes about once a minute, so a
@@ -5643,10 +5707,18 @@ ${bold("THE BOX")}
                           so you never have to know the box path: run it from
                           anywhere in the repo and the agent working on that repo
                           finds it in the same place. Refuses rather than
-                          replacing a file already there.
+                          replacing a file already there, lands it 0600, and says ✓
+                          only once its checksum matches on the box
+          --to PATH         somewhere else: under the checkout, or anywhere on the
+                            box if it starts with / or '~/' ${dim("(quote the ~)")}. End it
+                            with a / to keep the file's name
       -d, --dir DIR         a box path, which must be this repo's checkout
           --repo OWNER/NAME which repo, when you are not standing in it
           --force           replace a file of that name that is already there
+  download <path>         copy a file from the box into this folder, by the same path
+                          rules and with the same checks
+          --to PATH         another folder or name here
+          --dir, --repo, --force   as for upload
   ssh [command]           a throwaway connection — no tmux, dies with the terminal
                           with a command, runs it and prints what it said
                           ${dim("gjd-remote ssh 'free -g; uptime'")}
@@ -6038,6 +6110,15 @@ async function main(): Promise<void> {
       return cmdResumeOverseer({ attach: !values["no-attach"], transport: values.ssh ? "ssh" : undefined });
     }
 
+    case "look": {
+      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { lines: { type: "string", short: "n" } } });
+      const [name, ...extra] = positionals;
+      if (name === undefined || extra.length > 0) die("which session? gjd-remote look <name> [-n LINES]");
+      const lines = values.lines ?? "40";
+      if (!/^[1-9]\d{0,4}$/.test(lines)) die(`-n wants a number of lines, not ${printableName(lines)}`);
+      return cmdLook(name, Number(lines));
+    }
+
     case "move": {
       const { values, positionals } = parseArgs({
         args: rest,
@@ -6061,14 +6142,14 @@ async function main(): Promise<void> {
     case "tell": {
       const usage =
         cmd === "tell"
-          ? 'usage: gjd-remote tell <session> [--port N] [--] "<one line of text>"   or   -p - <<\'EOF\' … EOF'
-          : 'usage: gjd-remote tell-overseer [--port N] [--] "<one line of text>"   or   -p - <<\'EOF\' … EOF';
+          ? 'usage: gjd-remote tell <session> [--port N] [--join] [--] "<one line of text>"   or   -p - <<\'EOF\' … EOF'
+          : 'usage: gjd-remote tell-overseer [--port N] [--join] [--] "<one line of text>"   or   -p - <<\'EOF\' … EOF';
       const { values, positionals } = (() => {
         try {
           return parseArgs({
             args: rest,
             allowPositionals: true,
-            options: { port: { type: "string" }, prompt: { type: "string", short: "p" } },
+            options: { port: { type: "string" }, prompt: { type: "string", short: "p" }, join: { type: "boolean", default: false } },
           });
         } catch {
           // parseArgs quotes unknown options in its error, and an option here
@@ -6084,8 +6165,15 @@ async function main(): Promise<void> {
       // heredoc carries backticks and `$()` that shell quoting would eat. Its
       // final newline is the heredoc's, not the message's — left on, the route
       // would refuse the text as two lines.
-      const text = values.prompt === undefined ? positionals.join(" ") : (resolvePrompt(values.prompt) ?? "").replace(/\r?\n$/, "");
+      const given = values.prompt === undefined ? positionals.join(" ") : (resolvePrompt(values.prompt) ?? "").replace(/\r?\n$/, "");
+      const text = values.join ? joinLines(given) : given;
       if (text.trim() === "") die(usage);
+      if (/[\r\n]/.test(text)) {
+        die(
+          "that is more than one line, and each newline would send it early. Nothing was sent.\n" +
+            "  --join sends it as one line. To keep the lines, gjd-remote upload it as a file and tell the session where it is.",
+        );
+      }
       const port = values.port === undefined ? DEFAULT_FLEET_PORT : Number(values.port);
       if (!Number.isInteger(port) || port < 1 || port > 65535) die(`--port wants a port number, not ${printableName(values.port ?? "")}`);
       return cmdTell(name === undefined ? { kind: "overseer" } : { kind: "session", name }, text, port);
@@ -6205,6 +6293,7 @@ async function main(): Promise<void> {
       });
     }
 
+    case "download":
     case "upload": {
       const { values, positionals } = parseArgs({
         args: rest,
@@ -6212,6 +6301,7 @@ async function main(): Promise<void> {
         options: {
           repo: { type: "string" },
           dir: { type: "string", short: "d" },
+          to: { type: "string" },
           force: { type: "boolean", default: false },
         },
       });
@@ -6219,11 +6309,12 @@ async function main(): Promise<void> {
       // send `a` and drop `b` on the floor, which is the silent success this
       // repo keeps being bitten by wearing a green tick.
       if (positionals.length > 1) {
-        die(`gjd-remote upload takes one file; you gave ${positionals.length}. Nothing was sent.`);
+        die(`gjd-remote ${cmd} takes one file; you gave ${positionals.length}. Nothing was sent. Where it goes is --to.`);
       }
-      return cmdUpload(positionals[0], {
+      return (cmd === "upload" ? cmdUpload : cmdDownload)(positionals[0], {
         repo: values.repo,
         dir: values.dir,
+        to: values.to,
         force: values.force,
       });
     }
@@ -6322,7 +6413,7 @@ async function main(): Promise<void> {
       return console.log(HELP);
 
     default: {
-      const known = ["ls", "log", "new-claude", "new-shell", "resume", "kill", "doctor", "provision", "clone", "setup", "push-env", "upload", "resolve", "ssh", "tunnel", "forget-key", "resume-all", "claim-overseer", "release-overseer", "resume-overseer", "tell-overseer", "tell", "move", "add-account"];
+      const known = ["ls", "log", "new-claude", "new-shell", "resume", "kill", "doctor", "provision", "clone", "setup", "push-env", "upload", "download", "look", "resolve", "ssh", "tunnel", "forget-key", "resume-all", "claim-overseer", "release-overseer", "resume-overseer", "tell-overseer", "tell", "move", "add-account"];
       // The containment clause is not decoration: `new` and `shell` were the
       // names of these two commands until 2026-08-31 and there are no aliases,
       // so the typo path is the whole migration. Two-char prefixes get `new`

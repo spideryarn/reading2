@@ -1,6 +1,6 @@
 /**
- * Putting a file on the box: where `gjd-remote upload` sends it, and the shell
- * that lands it there.
+ * Files both ways: where `gjd-remote upload` and `download` point, the shell that
+ * lands a file on the box, and the code that lands one here.
  *
  * Split out for the reason every other `gjd-remote-*.ts` is split out:
  * [`scripts/gjd-remote.ts`](gjd-remote.ts) calls `main()` on import, so nothing
@@ -16,11 +16,16 @@
  *
  * See docs/project/hetzner-remote-server-box.md § Getting a file onto the box.
  */
+import { createHash, randomUUID } from "node:crypto";
+import { closeSync, linkSync, openSync, readSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 
 /** The folder, under the repo's checkout on the box. Named once, because the
  *  command, the help text and the doc must all mean the same directory. */
 export const UPLOADS_DIR = "uploads";
+
+/** What `~` means in a path on the box. The laptop's shell expands an unquoted one to its own home. */
+const BOX_HOME = "/home/greg";
 
 /**
  * The exit status the script uses for "something is already at the destination
@@ -33,10 +38,10 @@ export const UPLOADS_DIR = "uploads";
  */
 export const WRITE_EXISTS_STATUS = 17;
 
-export type UploadDestination = { ok: true; name: string; dir: string; dest: string } | { ok: false; why: string };
+export type UploadDestination = { ok: true; name: string; dest: string } | { ok: false; why: string };
 
 /**
- * `<repo checkout>/uploads/<basename>`, or a refusal.
+ * `<repo checkout>/uploads/<basename>`, or `to` when one was given, or a refusal.
  *
  * THE BASENAME IS CHECKED RATHER THAN TRUSTED, and that is the whole of this
  * function. `path.basename` answers `..` for `../`, `..` for `a/..`, and the
@@ -57,21 +62,74 @@ export type UploadDestination = { ok: true; name: string; dir: string; dest: str
  * is not an allowlist of file types; it is a guard on where the write goes and
  * on what gets printed afterwards.
  */
-export function uploadDestination(repoDir: string, localPath: string): UploadDestination {
-  if (!repoDir.startsWith("/")) return { ok: false, why: `'${repoDir}' is not an absolute path on the box` };
-  const name = path.basename(localPath);
+export function uploadDestination(repoDir: string | null, localPath: string, to?: string): UploadDestination {
+  const file = fileName(localPath);
+  if (!file.ok) return file;
+  if (to === undefined) return boxPath(repoDir, `${UPLOADS_DIR}/${file.name}`);
+  // A trailing slash means "in this folder", as in cp. Without one it is the whole name, so a folder
+  // of that name on the box is a refusal and never a file put quietly inside it.
+  return boxPath(repoDir, to.endsWith("/") ? `${to}${file.name}` : to);
+}
+
+/** The last part of a path, when it is one I will use as a file's name and print. */
+export function fileName(p: string): { ok: true; name: string } | { ok: false; why: string } {
+  const name = path.basename(p);
   if (name === "" || name === "." || name === "..") {
-    return { ok: false, why: `'${localPath}' does not name a file — I would have nothing to call it on the box` };
+    return { ok: false, why: `'${escapeForDisplay(p)}' does not name a file` };
   }
   if (name.includes("/") || name.includes("\\")) {
     return { ok: false, why: `'${name}' is not a filename I will write on the box` };
   }
   // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing them is the point
-  if (/[\x00-\x1f\x7f]/.test(name)) {
-    return { ok: false, why: `'${escapeForDisplay(name)}' has a control character in it, and I will not print that back at you` };
+  if (/[\x00-\x1f\x7f]/.test(p)) {
+    return { ok: false, why: `'${escapeForDisplay(p)}' has a control character in it, and I will not print that back at you` };
   }
-  const dir = path.posix.join(repoDir, UPLOADS_DIR);
-  return { ok: true, name, dir, dest: path.posix.join(dir, name) };
+  return { ok: true, name };
+}
+
+/** Whether a path on the box is one inside the repo's checkout, so the checkout has to be found and
+ *  verified first. An absolute or `~/` path is its own address. */
+export function needsCheckout(boxFile: string | undefined): boolean {
+  return boxFile === undefined || !/^(\/|~\/)/.test(boxFile);
+}
+
+/**
+ * A file on the box, from what somebody typed. Relative is under the checkout, and may not climb out
+ * of it with `..`. The other way out is a link inside the checkout, which only the box can see:
+ * `insideCheck`.
+ */
+export function boxPath(repoDir: string | null, given: string): UploadDestination {
+  const file = fileName(given);
+  if (!file.ok) return file;
+  if (given.endsWith("/")) return { ok: false, why: `'${given}' names a folder, not a file` };
+  if (!needsCheckout(given)) {
+    return { ok: true, name: file.name, dest: path.posix.normalize(given.replace(/^~(?=\/)/, BOX_HOME)) };
+  }
+  if (repoDir === null || !repoDir.startsWith("/")) return { ok: false, why: `'${repoDir}' is not an absolute path on the box` };
+  const dest = path.posix.join(repoDir, given);
+  if (!dest.startsWith(path.posix.join(repoDir, "/"))) {
+    return { ok: false, why: `'${given}' climbs out of the checkout. Give an absolute path if you mean it.` };
+  }
+  return { ok: true, name: file.name, dest };
+}
+
+/**
+ * Shell that succeeds only when `target` really is under `root` once links are followed, and says so
+ * when not. `-m` because the folder may not exist yet: this runs BEFORE `mkdir -p`, which would
+ * otherwise make folders at the far end of the link.
+ */
+export function insideCheck(root: string, target: string): string {
+  return (
+    `case "$(realpath -m -- ${shq(target)})/" in "$(realpath -- ${shq(root)})"/*) ;; ` +
+    `*) echo ${shq(`${target} leads out of the checkout through a link`)} >&2; false ;; esac`
+  );
+}
+
+/** `download`'s first question: the file's sha256, or a status that says why not. */
+export const NOT_A_FILE_STATUS = 18;
+export function downloadProbe(file: string, within: string | null): string {
+  const check = within === null ? "" : `{ ${insideCheck(within, file)}; } || exit 1; `;
+  return `${check}[ -f ${shq(file)} ] || exit ${NOT_A_FILE_STATUS}; sha256sum < ${shq(file)}`;
 }
 
 /** Control characters as `\x1b`, for a refusal that has to name the thing it is
@@ -102,8 +160,10 @@ export type RemoteWriteSpec = {
   dest: string;
   /** A value unique to this invocation — see `stagingPath`. */
   partId: string;
-  /** How many bytes the box must find staged before anything is published. */
-  bytes: number;
+  /** What the box must find staged before anything is published. */
+  sha256: string;
+  /** The checkout this must stay inside, links followed; null for a path that is its own address. */
+  within?: string | null;
   /** `chmod +x` before publishing, for a job script. */
   exec: boolean;
   /** Replace a file already at `dest`, or exit `WRITE_EXISTS_STATUS`. */
@@ -126,11 +186,12 @@ export type RemoteWriteSpec = {
  *                   for verifying which repo an upload belongs to is that it may
  *                   well be a credential dump, and `cat >` makes 0644 by
  *                   default. Sol's finding 5.
- *  BYTE COUNT       `cat > f` exits 0 on a stdin that ended early, so a
+ *  CHECKSUM         `cat > f` exits 0 on a stdin that ended early, so a
  *                   connection that dies mid-write leaves a TRUNCATED file that
- *                   still parses and still starts a session. Comparing the size
- *                   on the box costs nothing inside the same command, and turns
- *                   a silent half-write into a refusal.
+ *                   still parses and still starts a session. Comparing the
+ *                   sha256 on the box costs nothing inside the same command,
+ *                   and turns a silent half-write into a refusal. It was a byte
+ *                   count until 2026-12-28, which a changed byte gets past.
  *  ATOMIC PUBLISH   `ln -T` when we must not clobber: it fails if ANY name is
  *                   already there, a dangling symlink included, and it fails
  *                   inside the kernel rather than between two of our round
@@ -178,12 +239,13 @@ export function remoteWriteScript(s: RemoteWriteSpec): string {
       `else rm -f ${part} || exit 1; ` +
       `if [ -e ${dest} ] || [ -L ${dest} ]; then exit ${WRITE_EXISTS_STATUS}; fi; ` +
       `exit 1; fi`;
+  const orSay = (test: string, why: string) => `{ ${test} || { echo ${shq(why)} >&2; false; }; }`;
   const chain = [
+    ...(s.within == null ? [] : [`{ ${insideCheck(s.within, dir)}; }`]),
     `mkdir -p ${shq(dir)}`,
-    `[ ! -L ${shq(dir)} ]`,
-    `[ -d ${shq(dir)} ]`,
+    orSay(`{ [ ! -L ${shq(dir)} ] && [ -d ${shq(dir)} ]; }`, `${dir} is a link or not a folder`),
     `cat > ${part}`,
-    `[ "$(wc -c < ${part})" -eq ${s.bytes} ]`,
+    orSay(`[ "$(sha256sum < ${part})" = "${s.sha256}  -" ]`, "what arrived does not match its checksum"),
     ...(s.exec ? [`chmod +x ${part}`] : []),
     publish,
   ].join(" && ");
@@ -199,4 +261,52 @@ export function remoteWriteScript(s: RemoteWriteSpec): string {
  *  builds a remote command. */
 function shq(v: string): string {
   return `'${v.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The sha256 of an open file, a chunk at a time. Reads by position, so the descriptor is still at the
+ *  start for whoever is handed it next: the file hashed and the file sent are the same open file. */
+export function sha256OfFd(fd: number): { sha256: string; bytes: number } {
+  const hash = createHash("sha256");
+  const chunk = Buffer.allocUnsafe(1024 * 1024);
+  let bytes = 0;
+  for (;;) {
+    const n = readSync(fd, chunk, 0, chunk.length, bytes);
+    if (n === 0) return { sha256: hash.digest("hex"), bytes };
+    hash.update(chunk.subarray(0, n));
+    bytes += n;
+  }
+}
+
+/**
+ * The laptop's half of `download`: stage, check, publish, as `remoteWriteScript` does on the box and
+ * for the same reasons. Node's own calls and not that script, because `ln -T` is GNU and this runs on
+ * a Mac. `fetch` writes the file's bytes to the descriptor, and says why if it could not.
+ */
+export function receiveFile(o: {
+  dest: string;
+  sha256: string;
+  force: boolean;
+  fetch: (fd: number) => string | null;
+}): { ok: true; bytes: number } | { ok: false; why: string } {
+  const part = stagingPath(o.dest, randomUUID());
+  let fd: number | null = null;
+  try {
+    fd = openSync(part, "wx+", 0o600);
+    const failed = o.fetch(fd);
+    if (failed !== null) return { ok: false, why: failed };
+    const got = sha256OfFd(fd);
+    if (got.sha256 !== o.sha256) {
+      return { ok: false, why: `what arrived does not match the box's checksum (${got.bytes.toLocaleString()} bytes came). It was cut short, or the file is being written to; nothing was kept` };
+    }
+    if (o.force) renameSync(part, o.dest);
+    // `link` refuses any name already there, a dangling symlink included, inside the kernel.
+    else linkSync(part, o.dest);
+    return { ok: true, bytes: got.bytes };
+  } catch (err) {
+    const e = err as NodeJS.ErrnoException;
+    return { ok: false, why: e.code === "EEXIST" ? `${o.dest} already exists, and was left as it was. --force to replace it` : e.message };
+  } finally {
+    if (fd !== null) closeSync(fd);
+    rmSync(part, { force: true });
+  }
 }
