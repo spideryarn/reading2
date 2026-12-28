@@ -484,6 +484,32 @@ describe("move failure boundaries", () => {
     expect(f.kill).not.toHaveBeenCalled();
     expect(f.env).toEqual(before);
   });
+  it("ends nothing, and leaves the winner's metadata alone, when its lock is lost just before the signal", async () => {
+    // Two --backs carry the same record, so only the lock can say whose metadata this is.
+    const f = await fixture();
+    f.env.set(MOVED_FROM_ENV, JSON.stringify(f.record)); f.env.set("CLAUDE_SESSION_ID", f.next); f.env.set("CLAUDE_ACCOUNT", "pool1");
+    f.state.id = f.next; f.state.started = true;
+    writeFileSync(path.join(f.projects, f.next + ".jsonl"), asked(f.next) + "\n" + said("ok"));
+    f.deps.waits.settle = 200;
+    f.deps.ask = async () => {
+      setTimeout(() => { rmSync(path.join(f.deps.jobsDir, ".move.lock")); f.env.set("CLAUDE_ACCOUNT", "winner"); }, 50);
+      return "y";
+    };
+    expect(await main(["--session", f.state.name, "--back"], f.deps), f.said()).toBe(1);
+    expect(f.said()).toContain("another move started");
+    expect(f.kill).not.toHaveBeenCalled();
+    expect(f.env.get("CLAUDE_ACCOUNT")).toBe("winner");
+    expect(f.env.get("CLAUDE_SESSION_ID")).toBe(f.old);
+  });
+  it("does not put the record straight for a session that never left, once its lock is lost", async () => {
+    const f = await fixture();
+    f.env.set(MOVED_FROM_ENV, JSON.stringify(f.record)); f.env.set("CLAUDE_SESSION_ID", f.next); f.env.set("CLAUDE_ACCOUNT", "winner");
+    const read = f.deps.accounts.readRegistry;
+    f.deps.accounts.readRegistry = async (file) => { rmSync(path.join(f.deps.jobsDir, ".move.lock")); return read(file); };
+    expect(await f.back(), f.said()).toBe(1);
+    expect(f.said()).toContain("another move started");
+    expect(f.env.get("CLAUDE_ACCOUNT")).toBe("winner");
+  });
   it("will not guess the account of a session that never left, once it is unregistered", async () => {
     const f = await fixture();
     f.env.set(MOVED_FROM_ENV, JSON.stringify({ ...f.record, from: f.next }));

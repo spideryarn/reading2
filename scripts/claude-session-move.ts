@@ -489,7 +489,7 @@ async function waitForNew(plan: Plan, pane: { pane: string; pid: number }, deps:
   }
 }
 
-async function carryOut(plan: Plan, pane: { pane: string; pid: number }, owned: () => void, deps: MoveDeps): Promise<void> {
+async function carryOut(plan: Plan, pane: { pane: string; pid: number }, lock: { holds: () => boolean; owned: () => void }, deps: MoveDeps): Promise<void> {
   const { session, target } = plan;
   const name = printableName(session.name);
   const keys = ["CLAUDE_SESSION_ID", "CLAUDE_ACCOUNT", "CLAUDE_ACCOUNT_META", MOVED_FROM_ENV];
@@ -513,7 +513,7 @@ async function carryOut(plan: Plan, pane: { pane: string; pid: number }, owned: 
     { mode: 0o700 },
   );
 
-  owned();
+  lock.owned();
   try {
     // BEFORE the old Claude ends: see the header, 2.
     setEnv(session.id, {
@@ -522,11 +522,11 @@ async function carryOut(plan: Plan, pane: { pane: string; pid: number }, owned: 
       CLAUDE_ACCOUNT_META: accountMetadata(target),
       CLAUDE_SESSION_ID: plan.runs,
     });
-    await endOldClaude(plan, pane, owned, deps);
+    await endOldClaude(plan, pane, lock.owned, deps);
   } catch (error) {
     // Nothing has been ended, so nothing has moved: put the session's own account of itself back,
-    // unless another move has taken over and the record is now its own.
-    if (getEnv(session.id, MOVED_FROM_ENV) === JSON.stringify(plan.record)) setEnv(session.id, before);
+    // unless another move holds the lock now, and what is there is its own.
+    if (lock.holds()) setEnv(session.id, before);
     throw error;
   }
 
@@ -617,8 +617,9 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     if (!taken.ok) return stop("holder" in taken.refusal ? `another move is going on, as process ${taken.refusal.holder?.pid ?? "unknown"}` : `the move lock could not be taken: ${taken.refusal.detail}`);
     release = () => releaseLock(taken.lock, lockPath);
     // Two moves can both take over one dead owner's lock (see lock.ts), so ask again before acting.
+    const holds = (): boolean => stillOurs(taken.lock, lockPath);
     const owned = (): void => {
-      if (!stillOurs(taken.lock, lockPath)) stop("another move started at the same moment; this one stopped, and changed nothing further");
+      if (!holds()) stop("another move started at the same moment; this one stopped, and changed nothing further");
     };
     const listing = parseSessions(run("bash", ["-c", buildSessionScript()]).stdout);
     if (listing.failure !== null) return stop(listing.failure);
@@ -636,6 +637,7 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
       // A move that asked the old Claude to stop, and it never did.
       const on = (await claudeAccounts(deps)).find((account) => configDirOf(account, deps) === real(live.configDir ?? usualDir(deps)));
       if (on === undefined) return stop(`${name} is still on its original conversation, but it uses ${live.configDir}, which is not a registered account any more`);
+      owned();
       // The record of the move stays: that Claude was asked to stop, and may yet.
       setEnv(session.id, { CLAUDE_SESSION_ID: live.sessionId, CLAUDE_ACCOUNT: on.name, CLAUDE_ACCOUNT_META: accountMetadata(on) });
       deps.out(`${name} never left its original conversation, and its record now says so. Nothing was ended. If that Claude stops later, run this again.`);
@@ -647,7 +649,7 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
       deps.out(`Take ${name} back to its original conversation, on ${who}.`);
       deps.out(`Anything said since the move stays in the copy and will not be in the original.`);
       if (!(await agreed(values.yes, deps))) return 1;
-      await carryOut(plan, pane, owned, deps);
+      await carryOut(plan, pane, { holds, owned }, deps);
       return 0;
     }
     const { plan, from } = await planMove(session, live, account as string, newId, deps);
@@ -661,7 +663,7 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     deps.out(`Lost: any unsent text in its input box, Remote Control, approvals given for this session, and rewind.`);
     deps.out(`Its first message there rereads the whole conversation, which uses some of that account's week.`);
     if (!(await agreed(values.yes, deps))) return 1;
-    await carryOut(plan, pane, owned, deps);
+    await carryOut(plan, pane, { holds, owned }, deps);
     return 0;
   } catch (error) {
     if (!(error instanceof Stop)) throw error;

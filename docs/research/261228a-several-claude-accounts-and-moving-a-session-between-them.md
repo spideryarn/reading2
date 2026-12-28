@@ -133,3 +133,7 @@ A move done by hand on the box, and a spike with made-up accounts and a mock API
 [the plan § What we measured first](../plans/261228b-gjd-remote-good-at-several-claude-accounts.md#what-we-measured-first).
 In one line: the explicit fork keeps the id you choose and the name you give, the original keeps every
 message, and SIGTERM ends an idle Claude cleanly.
+
+The hand move was between two real accounts. Anthropic accepted the copied history, and the
+conversation was still working on the new account half an hour later. So the 403 above is possible, not
+usual, on a sample of one.

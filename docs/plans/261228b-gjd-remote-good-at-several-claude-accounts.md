@@ -155,8 +155,12 @@ Verdict: ship with fixes. All five were right.
   stop, a dialog, a 403, an expired login. Three deliberate breakages were each caught.
 - The same program moved the **real** Claude Code 2.1.358 there and back, with made-up accounts and a
   mock API.
-- **Not tested: two real accounts.** Whether Anthropic's servers accept the copied history, and whether
-  the account dialog still appears, will be seen on the first real move. `add-account` and the ssh half
+- **Seen between two real accounts, in the move done by hand** (reported by the Overseer): Anthropic
+  accepted the copied history. The conversation answered on the new account at once and was still
+  working half an hour later; its `wk` went from 78% on the old account to 0%, then 1%. A plain resume
+  did bring up the account dialog, in two steps.
+- **Not tested: `gjd-remote move` itself between two real accounts.** It asks for the copy outright,
+  so whether the dialog still appears there will be seen on its first real run. `add-account` and the ssh half
   of `move` have not been run from the laptop, because the box runs them from its primary checkout,
   which does not have them yet.
 
@@ -176,7 +180,9 @@ Its verdict was *rethink*, on R1 and R7. It fixed most of what it found; these a
 
 A second round said *ship with fixes*. All three are in: a move checks it still holds its lock before
 it changes or ends anything; `--back` on a session that never left keeps the record, since that Claude
-may stop later; and it refuses an account it cannot name instead of calling it `ambient`.
+may stop later; and it refuses an account it cannot name instead of calling it `ambient`. A third, narrow look at
+those three found two places where a move that had lost its lock could still write its metadata. Both
+now ask the lock first.
 
 ## Merging it
 
