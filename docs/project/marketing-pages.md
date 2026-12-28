@@ -221,6 +221,6 @@ page said "six diagrams" for a day, having been written from a doc, when there w
 
 ## Before you call it done
 
-`npm test` and `npm run typecheck`; `tests/landing-assets.test.ts` specifically if any picture
+`npm run test:which -- --run` and `npm run typecheck`; `tests/landing-assets.test.ts` specifically if any picture
 changed. Then look at all three pages at 1440 and at 390 wide, a viewport at a time, and ask of every
 screen: *what is this screen for, and is that the thing the eye lands on?*

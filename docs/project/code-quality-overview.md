@@ -6,9 +6,12 @@ right, and what does it cost.
 
 Two rules an agent will otherwise break:
 
-- **Run `npm test` and `npm run typecheck` when you finish a change, not at commit time.** Both are
-  deterministic and take seconds. Finding out at commit time that a change from half an hour ago was
-  wrong is the expensive way to find out.
+- **Run `npm run test:which -- --run` and `npm run typecheck` when you finish a change, not at commit
+  time.** At the end of the whole job, once it's pushed, ask for one full run with
+  `npm run readiness:request` ([readiness.md](readiness.md)). The full suite takes an hour or two when
+  several agents run it at once, so it runs once for a batch of jobs. What the smaller run misses is
+  found after the push, and before a deploy. Greg, 2026-12-28
+  ([q-kvsa0d](../user-feedback/questions/q-kvsa0d.md)).
 - **Lint's baseline is not clean.** `npm run lint` is advice, not a gate. Read the findings on the
   files you touched; don't try to get it to zero.
 

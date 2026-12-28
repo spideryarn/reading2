@@ -385,8 +385,10 @@ nothing else has a copy of.
 
 ### Before you call it finished
 
-- **Run `npm test` and `npm run typecheck` when you finish a change**, not at commit time — both are
-  deterministic and take seconds, and finding out an hour later is the expensive way to find out.
+- **Run `npm run test:which -- --run` and `npm run typecheck` when you finish a change**, not at commit
+  time. At the end of the whole job, once it's pushed, ask for one full run with
+  `npm run readiness:request`. The first runs only the tests a change can affect; the full suite then
+  runs once for a batch of jobs, not once per agent.
   `npm run lint` on the files you touched; its baseline isn't clean, so it's advice, not a gate.
   [code-quality-overview.md](docs/project/code-quality-overview.md).
 - **Reproduce a bug with a failing test before you fix it.** Write the test first and watch it go

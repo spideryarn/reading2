@@ -8,8 +8,8 @@ npm run lint:fix     # the same, applying the fixes Biome considers safe
 ```
 
 Fast enough not to think about — about 20 seconds for the whole tree (measured 2026-10-07, 3,900 files) — so run it alongside
-`npm test` and `npm run typecheck` before you commit. Or run
-[`npm run check`](static-analysis.md), which is those three plus the build and the
+`npm run test:which -- --run` and `npm run typecheck` before you commit. Or run
+[`npm run check`](static-analysis.md), which is the full suite, the typecheck and this, plus the build and the
 project-wide analysis, with an honest split between what gates and what only advises.
 
 The config is [`biome.jsonc`](../../biome.jsonc), and every rule turned off in it says there why.

@@ -1,7 +1,8 @@
 ---
 id: q-z75gu9
 report: none
-status: open
+status: answered
+acted: spya-kvug3d
 asked: 2026-12-27
 title: May the old Dig deeper answers and the old thread column be deleted?
 refs: session finish-renames · docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md · q-vs5rct
@@ -23,3 +24,11 @@ Details
 1: you asked on 27 December to finish the three half-done renames, which included removing what was left of Bibliography's Dig deeper. The unused code has been removed. The stored answers were left alone because they are a reader's data, even though that reader is you.
 
 2: the release goes live a few minutes after its database change, so for that short time the old version of the app has to work with the new database. Keeping both names makes that safe. After that the old copy has no use.
+
+Greg, 2026-12-28 (`spya-kvug3d`):
+
+> 1A
+>
+> 2A
+
+Both go ahead in one job (qi-k24phqrh): the four answers are saved to a file and checked against the database, then they and their table are deleted, and the old "tweets" copies with them. The thread rename has been live since 27 December, 21:19 UTC.

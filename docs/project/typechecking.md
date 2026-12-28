@@ -19,7 +19,7 @@ npm run typecheck             # every project, that the checking happened, and n
 npm run typecheck:committed   # ...but against what is in git, which is what the build reads
 ```
 
-Run the first before you commit, alongside `npm test` — see [testing.md](testing.md). It takes under
+Run the first before you commit, alongside `npm run test:which -- --run` — see [testing.md](testing.md). It takes under
 a minute (45 s on the box, 2026-12-27) and needs nothing running.
 
 **Run the second before you commit anything another file depends on.** It answers a different

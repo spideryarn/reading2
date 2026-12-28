@@ -1,7 +1,8 @@
 ---
 id: q-kvsa0d
 report: none
-status: open
+status: answered
+acted: spya-ktz66c
 asked: 2026-12-27
 title: How agents should run the tests when they finish
 refs: session cycles-in-typecheck · docs/plans/261227c-typecheck-refuses-import-loops.md · docs/project/readiness.md
@@ -23,3 +24,9 @@ Both commands in option A already exist. Readiness is the check that a commit ha
 What prompted this: on 27 December four agents had full suites running side by side, some for well over an hour. One saw a test time out only because the server was so busy, which costs time to tell apart from a real fault.
 
 Pick B if you would rather have every fault caught before the work is pushed, and don't mind jobs taking longer.
+
+Greg, 2026-12-28 (`spya-ktz66c`):
+
+> A
+
+AGENTS.md now has the wording in A, and the other docs that gave the same instruction match it.

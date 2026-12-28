@@ -1,7 +1,8 @@
 ---
 id: q-nu87gx
 report: none
-status: open
+status: answered
+acted: spya-v7up92
 asked: 2026-12-27
 title: Two small things about newly added articles and Chat on a phone
 refs: session first-open-line-and-ask-in-chat · docs/plans/261227d-new-here-line-and-question-mark-asks-in-chat.md
@@ -23,3 +24,11 @@ Details
 1: you asked on 27 December for new readers to get one small line at the top at every width, with the guide no longer opening by itself. On wide screens the guide used to ask why you were reading as part of itself. With the guide gone, the separate box that phones already had now appears there too.
 
 2: you also chose that the "?" beside a paragraph should ask inside Chat when Chat is open. That works at phone, tablet and desktop widths. The gap is only about reaching a paragraph on a phone while an empty conversation is on screen.
+
+Greg, 2026-12-28 (`spya-v7up92`):
+
+> 1A
+>
+> 2A
+
+Both stay as they are: the "Why are you reading this?" box on wide screens, and Chat covering the article on a phone.

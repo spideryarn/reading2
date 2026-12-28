@@ -384,8 +384,9 @@ landed, not against the file.
 # from a worktree, when a piece of work is done
 git fetch origin dev
 git merge origin/dev           # NOT rebase — see below. Commit your own edits first
-npm test && npm run typecheck
+npm run test:which -- --run && npm run typecheck
 git push origin HEAD:dev       # commits land on dev; no worktree-* ref on origin
+npm run readiness:request -- --by <session> --why "…"   # once, when the whole job is pushed
 
 # and to see just your own branch's changes — for a review, or a scoped diff:
 git diff origin/dev...HEAD     # THREE dots. Two is a trap; see below.
