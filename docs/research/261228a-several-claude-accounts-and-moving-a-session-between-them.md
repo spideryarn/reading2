@@ -105,7 +105,8 @@ and wanted a command that moves a running session from one to another.
   ([agent view](https://code.claude.com/docs/en/agent-view)). It has no field for background work, but
   an idle session with a background shell is listed as `busy` (seen on the box: its
   `sessions/<pid>.json` says `shell`).
-- Ending one: `/exit`. We found no promise that SIGTERM saves an interactive transcript.
+- Ending one: `/exit`. We found no promise that SIGTERM saves an interactive
+  transcript; in our spike it did (below).
 
 ## How other tools do it
 
@@ -125,3 +126,10 @@ and wanted a command that moves a running session from one to another.
 
 A docs page for the account dialog; how often the 403 happens; whether two accounts in one
 organisation trigger the dialog; any official word on sharing `projects/` by symlink.
+
+## What we saw ourselves, 2026-12-28, on 2.1.358
+
+A move done by hand on the box, and a spike with made-up accounts and a mock API, are written up in
+[the plan § What we measured first](../plans/261228b-gjd-remote-good-at-several-claude-accounts.md#what-we-measured-first).
+In one line: the explicit fork keeps the id you choose and the name you give, the original keeps every
+message, and SIGTERM ends an idle Claude cleanly.

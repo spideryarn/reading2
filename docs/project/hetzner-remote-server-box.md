@@ -32,6 +32,7 @@ and tmux refused the second one; on a box meant to hold many parallel sessions t
 
 - [`scripts/gjd-remote.ts`](../../scripts/gjd-remote.ts) — all of it: `ls`, `new-claude`,
   `new-shell`, `resume`, `resume-all`, `kill`, `claim-overseer`, `release-overseer`, `resume-overseer`,
+  `move`, `add-account`,
   `tell-overseer`, `tell`, `log`,
   `doctor`, `provision`, `clone`, `setup`, `push-env`, `upload`, `resolve`, `ssh`, `tunnel`,
   `forget-key`. `--help` is long on purpose.
@@ -915,6 +916,54 @@ be true to build them, is in
 The pane and the laptop print the deadline in **different time zones**, each naming its own: the box
 is Europe/London, and the laptop is wherever Greg is. Both are right. The sleep is a duration, so no
 clock can affect how long it actually waits.
+
+## Several Claude accounts
+
+The box has one usual Claude login (`~/.claude`) and can hold extra ones, each in a config directory
+of its own and all sharing one conversation history. The registry is `~/.claude-accounts/registry.json`,
+written only by [`scripts/claude-accounts.ts`](../../scripts/claude-accounts.ts). Why it is built this
+way: [260909g](../plans/260909g-several-claude-subscriptions-on-the-box-and-a-fleet-that-spreads-across-them.md);
+the commands below:
+[261228b](../plans/261228b-gjd-remote-good-at-several-claude-accounts.md).
+
+```bash
+gjd-remote add-account                              # from the laptop, sign-in included
+gjd-remote new-claude --account faerest …           # or auto, or ambient (the usual login)
+gjd-remote move <session> --account faerest         # carry a session on under another account
+gjd-remote move <session> --back
+```
+
+**No `--account` means `auto`**: the pool account with the most room, and the usual login only when
+there is no pool account to use. So the first extra account takes every new session, unless it is
+**reserved** (`--reserved yes`), which means it is used only when named.
+
+**These run from the box's primary checkout**, not from your worktree. Before marking an account
+reserved, everything that picks accounts has to be new enough to know the word: pull the primary and
+restart the dashboard first. Older code ignores the mark and would use the account, and an older `add`
+would erase it.
+
+**An extra account must keep history at least as long as the usual one does.** Every Claude deletes old
+conversations on *its own* setting (`cleanupPeriodDays`, 30 days when unset), and the history is
+shared. `add` copies the setting across; `claude-accounts check` and every launch on the account
+refuse when it is shorter.
+
+### Moving a session
+
+A conversation belongs to the account that made it, so `move` **copies** it and carries on in the copy,
+in the same pane and folder. The original is kept, and `--back` returns to it; what was said in the
+copy stays in the copy.
+
+- It refuses a session that is working, has a background job, or has a question open, and never moves
+  the Overseer. It asks first, naming both accounts, because the second account receives everything
+  in the conversation, every file Claude read included.
+- Lost: unsent text in the input box, Remote Control, approvals given for that session, rewind, and
+  messages queued for it on the dashboard, which are held and not sent to the copy.
+- The copy's first message rereads the whole conversation, so a long one costs the new account a
+  noticeable slice of its week.
+- It ends with three separate facts: which config directory the new Claude is running on, whose login
+  that is, and whether its first message was answered. A provider can refuse another account's
+  conversation, and that shows only in the third.
+- If the new Claude stops at a dialog, `move` shows it and leaves the answer to you.
 
 ## `gjd-remote ssh` takes a command
 

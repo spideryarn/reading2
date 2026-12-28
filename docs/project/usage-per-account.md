@@ -77,6 +77,9 @@ against.** The two are believed on different evidence, and the page says which i
 
 ### The ambient login cannot be registered, and still needs a section
 
+(A launch can still ask for it, as `--account ambient`:
+[hetzner-remote-server-box.md § Several Claude accounts](hetzner-remote-server-box.md#several-claude-accounts).)
+
 The account a process gets when nothing sets `CLAUDE_CONFIG_DIR` / `CODEX_HOME` cannot go in the
 registry ([260909g](../plans/260909g-several-claude-subscriptions-on-the-box-and-a-fleet-that-spreads-across-them.md)).
 It is also the account the Overseer itself runs on — so a page silent about it is silent about every

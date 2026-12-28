@@ -2,7 +2,7 @@
 
 Queue item `qi-ke3qxfrv`, dispatched by the Overseer, 2026-12-28. Branch
 `worktree-gjd-remote-several-accounts`. **Nothing here lands on `dev` until the server move is
-finished and the freeze is lifted.** Status: plan settled after Astra's ideas; in review.
+finished and the freeze is lifted.** Status: built on its branch, not on `dev` (the freeze).
 
 > If there's any way in which you can do this for me, that would be great. Maybe we need a command
 > for it in gjd-remote if we don't already have one.
@@ -135,6 +135,39 @@ one opened; retention validated in one helper; display preferences and `worktree
 - *Refuse when messages are queued for the old id.* The queue already refuses to deliver to a
   changed conversation and says why.
 - *Leave `statusLine` out.* Sessions work to stopping lines they read from it.
+
+## Astra's plan review, and what changed
+
+Verdict: ship with fixes. All five were right.
+
+| Finding | What we did |
+|---|---|
+| F1: a queued message can land between the last check and the signal | The tmux session's conversation id is changed to the new one **before** the old Claude is ended. The dashboard re-reads that id before each send and refuses when the running Claude is not that conversation. Then a pause, and a second look |
+| F2: what `--back` needs was recorded too late | Recorded at that same moment. `--back` also works with the copy absent, or stopped at a dialog |
+| F3: an idle session may have no saved conversation | `move` requires the saved file |
+| F4: an account nobody used today has an expired login, and would be refused | `move` has Claude Code refresh it first, with one very small message, before anything is ended |
+| F5: older code ignores or erases `reserved` | Merge order below, and in the owning doc |
+
+## What was tested, and what was not
+
+- `tests/claude-session-move.test.ts` drives the real program on a private tmux server with a stand-in
+  Claude: there and back, every refusal, work arriving after the question, a Claude that will not
+  stop, a dialog, a 403, an expired login. Three deliberate breakages were each caught.
+- The same program moved the **real** Claude Code 2.1.358 there and back, with made-up accounts and a
+  mock API.
+- **Not tested: two real accounts.** Whether Anthropic's servers accept the copied history, and whether
+  the account dialog still appears, will be seen on the first real move. `add-account` and the ssh half
+  of `move` have not been run from the laptop, because the box runs them from its primary checkout,
+  which does not have them yet.
+
+## Merging it
+
+1. Merge the branch to `dev` once the freeze lifts, and pull it in the box's primary checkout.
+2. Restart the fleet dashboard, which holds its own copy of the account code.
+3. `claude-accounts check`. It should pass; it now also fails on short retention.
+4. Only then, if Greg chooses it:
+   `claude-accounts add --name faerest --reserved yes` with the account's usual flags.
+5. First real `move` on a session nobody would miss.
 
 ## Not worth building
 

@@ -290,7 +290,8 @@ Two things you cannot do:
 claude auth status --json
 ```
 
-No session, no paid call, and it names the account:
+No session, no paid call, and it names the account. It exits 1 when nobody is signed in, and still
+prints the JSON, so read the answer from the JSON:
 
 ```json
 { "loggedIn": true, "authMethod": "claude.ai", "email": "…",
@@ -415,7 +416,15 @@ the alternative, and it costs a subprocess per refresh.
   false negative fails *every* new routed launch across the tree, children of running sessions
   included, so a bounded retry is worth having — availability loss, never mis-billing.
 - **`rehash` after arming.** zsh caches command paths, so the shell you armed from keeps resolving
-  the old binary until you `rehash` (or open a new shell). Already-running sessions never move.
+  the old binary until you `rehash` (or open a new shell). Already-running sessions never move by
+  themselves; see the next point.
+- **A conversation can be continued under another account, as a copy.** Since 2.1.339 a plain
+  `--resume` there stops to ask. `claude --resume <old> --fork-session --session-id <new>` makes the
+  copy outright, leaving the original. It sends the whole history to the second account, and the
+  provider may refuse it. Seen on 2.1.358, 2026-12-28.
+- **Sharing one `projects/` between accounts shares the clean-up too.** Each account deletes old
+  conversations by its own `cleanupPeriodDays`, 30 days when unset, so the shortest setting wins for
+  everybody. Copy the setting before you make the link.
 - **Assert the exit code, not the message.** `claude --version | head` reports `head`'s status, so a
   wrapper refusal reads as a success in a pipeline. Check for `78` directly.
 - **`forceLoginOrgUUID` is not the companion knob it looks like.** Measured on 2.1.265: it is an
