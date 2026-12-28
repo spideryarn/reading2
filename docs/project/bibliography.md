@@ -991,16 +991,16 @@ answers drawn on their rows, went later. How it worked is in its plans:
 
 **What stayed, and why:**
 
-- **The table, `citation_investigations`**, because the answers in it are readers'. No page shows
-  them and nothing writes a new one, but the article export and bundle carry them. A transfer still
-  clears them as the old owner's reader state ([admin.md](admin.md#adminarticles-moving-an-article-to-another-account)). Dropping
-  it is a separate decision, and takes the `citation-investigate` rate bucket with it
-  ([`schema.ts`](../../src/db/schema.ts)).
 - **The ledger's names**: `ai_calls` rows say `citation-investigate`, `citation-paper-passages` and
   `citation-influence` for ever, so [`cost-categories.ts`](../../src/cost-categories.ts) still
   classifies them (`RetiredAiJob`).
 - **The paper reader**, now chat's `read_cited_work`
   ([chat-tools.md § Reading a cited paper](chat-tools.md#reading-a-cited-paper-read_cited_work)).
+
+**The table went too**, `citation_investigations`, with its rate bucket (Greg, 2026-12-28,
+[q-z75gu9](../user-feedback/questions/q-z75gu9.md); plan
+[261228a](../plans/261228a-drop-the-old-thread-column-and-the-old-dig-deeper-table.md)). It held four answers,
+all Greg's, which are in a file on the box, in `~/archive/dig-deeper-answers/`, not in the repo.
 
 **How code decides a PDF is the cited work**, in [`paper-evidence.ts`](../../src/paper-evidence.ts).
 Greg asked for the paper itself to be read:

@@ -559,9 +559,7 @@ describe("a re-extraction, through beginRevision and publishRevision", () => {
        paragraphs; without the step runs the metadata page reports a stage that
        never ran while the column beside it holds a thread. */
     expect(begun.blocksCopied).toBe(3);
-    /* Nine steps, and the thread's run twice: under `tweets` too until plan
-       261227e's contract migration deletes that spelling. */
-    expect(begun.stepRunsCopied).toBe(10);
+    expect(begun.stepRunsCopied).toBe(9);
 
     const draft = await revisionRow(secondRevision);
     expect(draft?.status).toBe("draft");

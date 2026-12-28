@@ -49,13 +49,10 @@ import { RETIRED_STEPS } from "../src/step-order.js";
  *
  * Plan 261009w's three (`citations`, `debate`, `debate-claims`) went with its
  * contract migration, plan
- * docs/plans/261227b-finish-the-sources-rename-drop-the-old-columns.md.
+ * docs/plans/261227b-finish-the-sources-rename-drop-the-old-columns.md; the
+ * thread's `tweets` with plan 261228a. None today.
  */
-const ADMITTED_DURING_EXPAND: Readonly<Record<string, string>> = {
-  tweets:
-    "`thread` since plan 261227e. Goes with that plan's contract migration, which can only " +
-    "ship once the expand (drizzle/20261227124947_thread_expand.sql) has been deployed.",
-};
+const ADMITTED_DURING_EXPAND: Readonly<Record<string, string>> = {};
 
 const DRIZZLE = path.resolve(import.meta.dirname, "..", "drizzle");
 const CONSTRAINT = "revision_step_runs_step";

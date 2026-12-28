@@ -3504,8 +3504,8 @@ export type PreviewClaim =
 
 /**
  * The allowances a caller can spend. A closed set, and every member is in the
- * table's CHECK; the CHECK also still allows the retired `citation-find` and
- * `citation-investigate`, for rows already written (src/db/schema.ts § `rate_limit_events_bucket`).
+ * table's CHECK; the CHECK also still allows the retired `citation-find`,
+ * for rows already written (src/db/schema.ts § `rate_limit_events_bucket`).
  *
  * They are separate buckets rather than one, because they bound different
  * things: `link-preview-fetch` bounds how much of somebody else's server a

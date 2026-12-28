@@ -283,7 +283,6 @@ describe("declaredTables", () => {
       "citation_finds",
       "citation_index_citers",
       "citation_index_lookups",
-      "citation_investigations",
       "citation_web_notes",
       "command_suggestion_dismissals",
       "comments",
@@ -436,8 +435,9 @@ describe("against a real database", () => {
          since `article_revision_parts`, the same day (plan 261024p);
          seventy-one since `read_so_far_words`, 2026-10-25 (plan 261025l); seventy-two
          since `skim_briefs`, 2026-10-27 (plan 261027d); seventy-three since
-         `reading_place`, 2026-10-29 (plan 261029f). */
-      expect(report.declaredTables).toBe(73);
+         `reading_place`, 2026-10-29 (plan 261029f); seventy-two again when
+         `citation_investigations` was dropped, 2026-12-28 (plan 261228a). */
+      expect(report.declaredTables).toBe(72);
       expect(driftWarnings(report)).toEqual([]);
     });
   });

@@ -99,7 +99,6 @@ export const READER_STATE = [
   { table: "glossary_hidden_entries", label: "hidden glossary entries", ownWords: true },
   { table: "glossary_lookups", label: "glossary lookups", ownWords: true },
   { table: "citation_finds", label: "citation finds", ownWords: true },
-  { table: "citation_investigations", label: "citation investigations", ownWords: true },
   { table: "citation_web_notes", label: "citation web notes", ownWords: true },
   { table: "reading_time", label: "passages with reading time", ownWords: false },
   { table: "reading_place", label: "place in the article", ownWords: false },

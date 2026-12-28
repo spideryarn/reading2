@@ -1646,6 +1646,13 @@
       "when": 1798375787061,
       "tag": "20261227124947_thread_expand",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1798417688415,
+      "tag": "20261228002808_thread_contract",
+      "breakpoints": true
     }
   ]
 }

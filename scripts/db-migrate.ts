@@ -43,6 +43,7 @@ import {
   postflightProblems,
   readJournal,
   reconcileLedger,
+  targetSettingSql,
   type LedgerRow,
 } from "./migration-ledger.js";
 import { HISTORICAL, readSnapshots, snapshotProblems } from "./migration-snapshots.js";
@@ -162,6 +163,7 @@ const pool = new Pool({
   // Unlike the connect event, onConnect awaits setup and destroys the client on failure.
   onConnect: async (client) => {
     await client.query("set lock_timeout = '15s'; set statement_timeout = '10min'");
+    await client.query(targetSettingSql(isLocal));
   },
 });
 

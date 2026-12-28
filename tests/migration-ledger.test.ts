@@ -23,6 +23,7 @@ import {
   postflightProblems,
   readJournal,
   reconcileLedger,
+  targetSettingSql,
   type JournalEntry,
   type LedgerRow,
 } from "../scripts/migration-ledger.js";
@@ -357,5 +358,18 @@ describe("the state this laptop was actually in, 2026-08-31", () => {
   it("is exactly what drizzle's watermark calls healthy", () => {
     const pending = migrationState(realJournal, 1788200000000, brokenLedger.length).pending;
     expect(pending.map((e) => e.tag)).not.toContain("0036_drop_summary_column");
+  });
+});
+
+describe("targetSettingSql — what a migration is told about where it is", () => {
+  it("says local only for a local target, and says no aloud for any other", () => {
+    expect(targetSettingSql(true)).toBe("set spideryarn.local_database = 'yes'");
+    expect(targetSettingSql(false)).toBe("set spideryarn.local_database = 'no'");
+  });
+
+  it("is asked by the migrator with the same answer that guards a remote run, on every connection", () => {
+    const migrator = readFileSync(path.resolve(import.meta.dirname, "../scripts/db-migrate.ts"), "utf8");
+    expect(migrator).toContain("const isLocal = isLocalDatabaseUrl(url);");
+    expect(migrator).toMatch(/onConnect: async \(client\) => \{[^}]*await client\.query\(targetSettingSql\(isLocal\)\);/);
   });
 });

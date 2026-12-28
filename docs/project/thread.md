@@ -103,12 +103,14 @@ stored and address words are bare `thread`.
 - **the word a thread job is hashed as** (`workKeyFor`), so a job queued before the deploy and the
   same request after it are one job;
 - **the old addresses**, `/read/<slug>/tweets` and `?mode=tweets`, and the words readers type;
-- **the reads of what is already stored**: `RETIRED_STEPS`, `RETIRED_STALE_NOTICE_MODES`, and a shelf
-  saved on a device (`withRenamedFields`, `src/web/lib/cached-shelf.ts`).
+- **the reads of an old word that can still arrive**: `RETIRED_STEPS` (old jobs and the ledger),
+  `RETIRED_STALE_NOTICE_MODES` (a tab open since before the rename), and a shelf saved on a device
+  (`withRenamedFields`, `src/web/lib/cached-shelf.ts`).
 
-**Until the plan's contract migration**, `article_revisions` has both columns and `revision_step_runs`
-both spellings, kept equal by triggers
-([`drizzle/20261227124947_thread_expand.sql`](../../drizzle/20261227124947_thread_expand.sql)).
+The database held every thread under both names until
+[`drizzle/20261228002808_thread_contract.sql`](../../drizzle/20261228002808_thread_contract.sql) dropped
+the old one (plan
+[261228a](../plans/261228a-drop-the-old-thread-column-and-the-old-dig-deeper-table.md)).
 
 ## Where the code is
 

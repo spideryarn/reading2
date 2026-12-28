@@ -234,12 +234,6 @@ async function seedReaderState(a: Seeded, owner: string): Promise<Set<ReaderStat
     [a.id, mintId(), owner],
   );
   await q(
-    `insert into spideryarn.citation_investigations
-       (article_id, entry_id, owner_id, answer, extracts_read, longest_extract_words, searches_from, model, context_hash, prompt_version, at)
-     values ($1, $2, $3, 'an answer', 1, 10, 'title', 'm', 'h', 'v1', now())`,
-    [a.id, mintId(), owner],
-  );
-  await q(
     `insert into spideryarn.citation_web_notes
        (article_id, entry_id, owner_id, identity, state, why, checked_at, model, prompt_version, validation_version)
      values ($1, $2, $3, 'i', 'none', 'none-picked', now(), 'm', 'p', 'v')`,
@@ -265,7 +259,7 @@ async function seedReaderState(a: Seeded, owner: string): Promise<Set<ReaderStat
   return new Set<ReaderStateTable>([
     "referee_criteria", "comments", "chat_threads", "skim_briefs", "chat_mentions", "chat_messages", "quiz_attempts", "referee_promises",
     "referee_hidden_checks", "sources_claim_checks", "search_runs", "article_tags", "glossary_hidden_entries",
-    "glossary_lookups", "citation_finds", "citation_investigations", "citation_web_notes", "reading_time", "reading_place", "stale_notice_dismissals",
+    "glossary_lookups", "citation_finds", "citation_web_notes", "reading_time", "reading_place", "stale_notice_dismissals",
     "command_suggestion_dismissals", "link_summaries",
   ]);
 }

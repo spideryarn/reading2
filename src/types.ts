@@ -5722,22 +5722,6 @@ export interface CitedInSpideryarn {
   archived?: true;
 }
 
-/**
- * **One passage of a cited paper, as a retired *Dig deeper* answer kept it.**
- * Only the `paper_passages` column of `citation_investigations` (src/db/schema.ts)
- * is this shape, and it goes with that table (plan 261227e).
- */
-export interface PaperPassage {
-  /** The chunk it was found in, `c1`… */
-  chunk: string;
-  /** The page that chunk starts on, 1-based. */
-  page: number;
-  /** The chunk's own characters. */
-  text: string;
-  /** The AI's reading of how it bears on what the article cites the work for. */
-  bears: "supports" | "partly" | "context";
-}
-
 /** What *Find it on the web* kept for one work. src/citation-find.ts. */
 export interface CitationFound {
   /** The search result's own title, if it gave one. */

@@ -54,9 +54,10 @@ export function isStaleNoticeMode(x: unknown): x is StaleNoticeMode {
  * renamed by expand and contract: the `mode` column's check admits both until
  * that plan's contract narrows it, rows the old code wrote keep the old word
  * until then, and they, and a request from a tab open across the deploy, are
- * read through here. The thread's was `tweets` until 2026-12-27, the same way
- * (plan
- * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md).
+ * read through here. The thread's was `tweets` until 2026-12-27 (plan
+ * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md);
+ * its rows were rewritten and the check narrowed by plan 261228a, so only a
+ * request from a tab older than that still says it.
  * Nothing writes an old word. (Plan 261009w's three words
  * went with its contract, plan 261227b.) `RETIRED_STEPS` (src/step-order.ts)
  * is the sibling.

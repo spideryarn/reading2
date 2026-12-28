@@ -481,8 +481,8 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
   "tests/citation-web-note-route.test.ts": "private-postgres",
   /* Plan 261227b: the migration that finishes the Sources rename, replayed against history. */
   "tests/sources-contract-migration.test.ts": "private-postgres",
-  /* Plan 261227e: the migration that starts the Thread rename, replayed against history. */
-  "tests/thread-expand-migration.test.ts": "private-postgres",
+  /* Plan 261227e: the migration that finishes the Thread rename and drops the old Dig deeper table (plan 261228a), replayed against history. */
+  "tests/thread-contract-migration.test.ts": "private-postgres",
   /* Plan 261227e: a job queued as `tweets`, and the key it shares with a new one. */
   "tests/thread-old-names.test.ts": "private-postgres",
   /* Plan 261011g: the old Referee Claims store's statements through the `referee_claims` view. */

@@ -107,7 +107,6 @@ import type {
   JobReset,
   JobStep,
   NavLabelStatus,
-  PaperPassage,
   Quiz,
   QuizVerdict,
   Quotes,
@@ -1116,23 +1115,6 @@ export const articleRevisions = spideryarn.table(
      * `chars` was counted against. Not a tidy-up: a functional break.
      */
     thread: jsonb("thread").$type<ArticleThread>(),
-    /**
-     * **Retired: nothing reads or writes this.** The thread's column before plan
-     * docs/plans/261227e-finish-three-renames-thread-dig-deeper-bibliography-tool.md
-     * renamed it to `thread` above, by expand and contract. The migration
-     * `drizzle/20261227124947_thread_expand.sql` added the new column, copied this one
-     * into it, and put a trigger (`article_revisions_mirror_renamed`) on the table
-     * that keeps the two equal whichever one a write names, so the code deployed
-     * before the rename can run against the new schema for the minutes of the deploy.
-     * **Equal but for one key**: the posts are `tweets` inside this one and `posts`
-     * inside `thread`, and the trigger renames it each way.
-     *
-     * Declared only so `drizzle-kit generate` does not propose dropping it before
-     * its time. Excluded from whole-row reads (`ACTIVE_REVISION_COLUMNS`), the
-     * export bundle and the revision carry (the trigger fills it). **Dropped by the
-     * plan's contract migration**, with this declaration.
-     */
-    legacyTweets: jsonb("tweets").$type<unknown>(),
     /**
      * The WHOLE `Glossary`, for the same reason as the two above, plus one of
      * its own: `passes` and `elapsedMs` accumulate across calls, so a column
@@ -3719,14 +3701,8 @@ export const revisionStepRuns = spideryarn.table(
          literal is still a second copy kept by hand.
          `tests/db-step-constraint.test.ts` compares the last `ADD CONSTRAINT`
          in the migrations against `STEP_ORDER` in both directions, which is
-         what makes there not be a third drift.
-
-         **`'tweets'` is not a step any more** and is still listed, on purpose:
-         plan 261227e renamed it `thread` by expand and contract, so through the
-         deploy both spellings' rows exist, a trigger mirroring each write onto
-         the other. The contract migration deletes the old rows and narrows
-         this; the test names the allowance. */
-      sql`${t.stepName} in ('fetch','metadata','extract','blocks','matter','structure','labels','assets','arc','tweets','thread','glossary','quotes','skim','ideas','timeline','quiz','faq','relations','explanations','sketch','illustrated','reception','sources-claims','bibliography','citation-blurbs','situate','sources-digest','crossrefs','simple')`,
+         what makes there not be a third drift. */
+      sql`${t.stepName} in ('fetch','metadata','extract','blocks','matter','structure','labels','assets','arc','thread','glossary','quotes','skim','ideas','timeline','quiz','faq','relations','explanations','sketch','illustrated','reception','sources-claims','bibliography','citation-blurbs','situate','sources-digest','crossrefs','simple')`,
     ),
     check(
       "revision_step_runs_status",
@@ -5643,184 +5619,6 @@ export const citationFinds = spideryarn.table(
 );
 
 /**
- * **What Bibliography's *Dig deeper* wrote about one cited work** — one row per
- * `(article, entry)`. **Nothing writes or shows a row since 2026-12-27** (plan
- * 261227e, which removed the action; docs/plans/260930a-citations-investigate-one-work-on-demand.md
- * built it, under the name `investigate`). The table stays because the answers
- * belong to readers: the article export and bundle carry them, /admin counts
- * them, and a transfer still clears them as the old owner's reader state.
- * Dropping it is a separate decision that plan
- * 261227e hands on, and takes the `citation-investigate` rate bucket with it.
- *
- * So the names below that no longer exist in the code are the ones the rows
- * were written under. Only an answer that passed every check was stored:
- * `sources` are search results with a non-empty extract, and `extracts_read`,
- * `longest_extract_words` and `matched_host` are code's account of what was
- * read, never the model's.
- */
-export const citationInvestigations = spideryarn.table(
-  "citation_investigations",
-  {
-    articleId: uuid("article_id")
-      .notNull()
-      .references(() => articles.id, { onDelete: "cascade" }),
-    /** A `CitedWork.id`, inherited across re-runs by dedupe key. */
-    entryId: text("entry_id").notNull(),
-    /** `auth.users(id)`. FK in the custom migration, as `citation_finds`. */
-    ownerId: uuid("owner_id").notNull(),
-    /** The streamed prose, as it passed the quote guard. */
-    answer: text("answer").notNull(),
-    /** The results with a non-empty extract, every URL through `safeUrl`. */
-    sources: jsonb("sources").$type<Citation[]>().notNull().default([]),
-    /** How many results came back with a non-empty extract. At least one unless `paperState` is `read`. */
-    extractsRead: integer("extracts_read").notNull(),
-    /** Words in the longest of those extracts — *the longest about W words*. */
-    longestExtractWords: integer("longest_extract_words").notNull(),
-    /**
-     * The host of *Look it up*'s matched page, **only when that page's URL was
-     * among this answer's own extracts**; null otherwise — the provenance then
-     * says no result was confirmed to be the work.
-     */
-    matchedHost: text("matched_host"),
-    /** Billed searches the call reported — nullable, and null is not zero. */
-    searches: integer("searches"),
-    /** Which usage field `searches` came from (`SearchUsagePath`). */
-    searchesFrom: text("searches_from").notNull(),
-    model: text("model").notNull(),
-    /** Of what the call was sent; the row was shown only while it matched. */
-    contextHash: text("context_hash").notNull(),
-    /** The prompt's version when it was written. Inside the hash too. */
-    promptVersion: text("prompt_version").notNull(),
-    at: timestamp("at", { withTimezone: true }).notNull(),
-    /*
-     * **The paper itself, as this press found it** — plan 261001a stage 3,
-     * src/paper-evidence.ts. **All null is an answer from before that stage**. The CHECKs
-     * below tie each field to the states that have it, so no writer can store
-     * a `read` without what was sent or a refusal with a word count.
-     */
-    /** `read`, `no-address`, `unreadable`, `not-the-full-text`, `not-confirmed`, `identity-conflict`. */
-    paperState: text("paper_state"),
-    /** The address we asked for: the row's DOI or arXiv link, or the quick check's page. */
-    paperRequestedUrl: text("paper_requested_url"),
-    /** After redirects — the PDF's own address. */
-    paperFinalUrl: text("paper_final_url"),
-    paperHost: text("paper_host"),
-    /** Words in the paper's text as read, up to its references. `read` only. */
-    paperWords: integer("paper_words"),
-    /** Words of it the AI was shown. `read` only. */
-    paperSentWords: integer("paper_sent_words"),
-    /** The chunk ids the AI was shown, in document order. `read` only. */
-    paperChunks: text("paper_chunks").array(),
-    /** `doi`, `arxiv` or `title-author`. `read` only. */
-    paperMatchedBy: text("paper_matched_by"),
-    /** `PaperUnreadableReason`. `unreadable` only. */
-    paperUnreadableWhy: text("paper_unreadable_why"),
-    /** sha256 hex of exactly the text the AI was shown. `read` only. */
-    paperEvidenceSha: text("paper_evidence_sha"),
-    /** `PAPER_SELECTION_VERSION` the chunks were chosen under. `read` only. */
-    paperSelectionVersion: text("paper_selection_version"),
-    /** When the paper was fetched — a dated snapshot, never re-fetched on read (Sol P-10). */
-    paperReadAt: timestamp("paper_read_at", { withTimezone: true }),
-    /**
-     * At most three `{ chunk, page, text, bears }`, each the chunk's own
-     * characters as code found them. One display value, read and
-     * written whole (sql.md's allowance for an opaque value). `read` only;
-     * null on a `read` means the call for passages failed, `[]` that none
-     * survived the check.
-     */
-    paperPassages: jsonb("paper_passages").$type<PaperPassage[]>(),
-    /*
-     * **How influential the work is, as one page of this press's web search
-     * says** — plan 261003m stage 2. **All null** is a press that found nothing
-     * code could keep, or an answer from before that stage. Columns, not JSON
-     * (sql.md): the number was ordered and thresholded on. When it happened is
-     * this row's own `at`.
-     */
-    /** 0–1 on the list's rubric: the model's number, kept only with a checked quote. */
-    influence: doublePrecision("influence"),
-    /** The page's own words the number rests on, as code found them in its extract. */
-    influenceQuote: text("influence_quote"),
-    /** The search result's address, through `safeUrl`. Copied by code, never the model's. */
-    influenceSourceUrl: text("influence_source_url"),
-    /** The search result's own title. Copied by code; outside the presence CHECK (Sol F5). */
-    influenceSourceTitle: text("influence_source_title"),
-    /** The influence prompt's version when it was written. */
-    influenceVersion: text("influence_version"),
-    /**
-     * **When this row was first written** — the first press of *Dig deeper* on
-     * this work. A later press re-stamped `at` but preserved this time: the
-     * retired upsert never named it. Filled by the database default,
-     * so every writer is covered. **Null means before 2026-10-03, when we
-     * started keeping it** — nullable on purpose, since no row is given an
-     * invented time. AGENTS.md § Writing code, "Store when it happened".
-     */
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.articleId, t.entryId] }),
-    check(
-      "citation_investigations_paper_state",
-      sql`${t.paperState} is null or ${t.paperState} in ('read', 'no-address', 'unreadable', 'not-the-full-text', 'not-confirmed', 'identity-conflict')`,
-    ),
-    /* No state, no paper fields: an answer from before stage 3. A state always has its date. */
-    check(
-      "citation_investigations_paper_dated",
-      sql`(${t.paperState} is null) = (${t.paperReadAt} is null)`,
-    ),
-    /* Every state but `no-address` names where it looked. */
-    check(
-      "citation_investigations_paper_address",
-      sql`(${t.paperState} is not null and ${t.paperState} <> 'no-address') = (${t.paperRequestedUrl} is not null) and (${t.paperRequestedUrl} is not null) = (${t.paperHost} is not null)`,
-    ),
-    /* A final address exactly when a document came back. */
-    check(
-      "citation_investigations_paper_final_url",
-      sql`coalesce(${t.paperState} in ('read', 'not-the-full-text', 'not-confirmed'), false) = (${t.paperFinalUrl} is not null)`,
-    ),
-    /* What was read and sent, exactly on a `read`. */
-    check(
-      "citation_investigations_paper_read",
-      sql`coalesce(${t.paperState} = 'read', false) = (${t.paperWords} is not null) and coalesce(${t.paperState} = 'read', false) = (${t.paperSentWords} is not null) and coalesce(${t.paperState} = 'read', false) = (${t.paperChunks} is not null) and coalesce(${t.paperState} = 'read', false) = (${t.paperMatchedBy} is not null) and coalesce(${t.paperState} = 'read', false) = (${t.paperEvidenceSha} is not null) and coalesce(${t.paperState} = 'read', false) = (${t.paperSelectionVersion} is not null) and (${t.paperPassages} is null or coalesce(${t.paperState} = 'read', false))`,
-    ),
-    check(
-      "citation_investigations_paper_read_values",
-      sql`(${t.paperMatchedBy} is null or ${t.paperMatchedBy} in ('doi', 'arxiv', 'title-author')) and (${t.paperWords} is null or (${t.paperWords} >= 0 and ${t.paperSentWords} >= 0 and ${t.paperSentWords} <= ${t.paperWords})) and (${t.paperEvidenceSha} is null or ${t.paperEvidenceSha} ~ '^[0-9a-f]{64}$') and (${t.paperPassages} is null or (case when jsonb_typeof(${t.paperPassages}) = 'array' then jsonb_array_length(${t.paperPassages}) <= 3 else false end))`,
-    ),
-    /* The reason exactly when unreadable, and only a reason the reader has a sentence for. */
-    check(
-      "citation_investigations_paper_unreadable",
-      sql`coalesce(${t.paperState} = 'unreadable', false) = (${t.paperUnreadableWhy} is not null) and (${t.paperUnreadableWhy} is null or ${t.paperUnreadableWhy} in ('invalid-url', 'blocked', 'refused', 'not-found', 'site-error', 'network', 'timeout', 'too-large', 'not-a-document', 'paywall-or-empty', 'scan', 'damaged'))`,
-    ),
-    check(
-      "citation_investigations_entry_id_format",
-      sql`${t.entryId} ~ ${sql.raw(`'${SPIDERYARN_ID_REGEX}'`)}`,
-    ),
-    /* At least one extract — unless the paper itself was read, when the model
-       may answer from it alone and search nothing (the P0 of 2026-10-01).
-       `coalesce`, because a CHECK that evaluates to NULL passes: a bare
-       `paper_state = 'read'` would let a pre-stage-3 row (state NULL) through
-       with no extract. */
-    check(
-      "citation_investigations_counts",
-      sql`${t.extractsRead} >= 0 and (${t.extractsRead} >= 1 or coalesce(${t.paperState} = 'read', false)) and ${t.longestExtractWords} >= 0 and (${t.searches} is null or ${t.searches} >= 0)`,
-    ),
-    check("citation_investigations_answer", sql`char_length(${t.answer}) > 0`),
-    /* The number, its quote, its source and its version: all four or none
-       (plan 261003m stage 2). The title follows the address and may be null
-       beside it, but never stands alone. */
-    check(
-      "citation_investigations_influence_whole",
-      sql`(${t.influence} is null) = (${t.influenceQuote} is null) and (${t.influence} is null) = (${t.influenceSourceUrl} is null) and (${t.influence} is null) = (${t.influenceVersion} is null) and (${t.influenceSourceTitle} is null or ${t.influenceSourceUrl} is not null)`,
-    ),
-    /* `NaN` is greater than every number in Postgres, so the upper bound refuses it too. */
-    check(
-      "citation_investigations_influence_range",
-      sql`${t.influence} is null or (${t.influence} >= 0 and ${t.influence} <= 1)`,
-    ),
-  ],
-);
-
-/**
  * **A short note on one cited work, from one web search** — the owner's press
  * of *Open in Sources* on a row with no abstract note,
  * docs/plans/261018o-citation-notes-web-search-for-the-clicked-work-and-registry-keys.md
@@ -6254,11 +6052,10 @@ export const STALE_NOTICE_TABLE = {
    * `RETIRED_STALE_NOTICE_MODES`. `claims` was Referee's Promises' until plan
    * 261011g, whose `…_referee_promises.sql` widened the check to both, because
    * the code deployed before it writes the old word; that plan's contract drops
-   * it from this list. `tweets` was the thread's until plan 261227e, whose
-   * `20261227124947_thread_expand.sql` did the same; its contract rewrites any such row, then
-   * drops the word.
+   * it from this list. The thread's `tweets` went that way (plans 261227e and
+   * 261228a).
    */
-  retiredModes: ["claims", "tweets"],
+  retiredModes: ["claims"],
   maxIdentities: 50,
   maxIdentityLength: 120,
 } as const;
@@ -8874,13 +8671,11 @@ export const rateLimitEvents = spideryarn.table(
   (t) => [
     /* `citation-find` is not in `RateBucket` (src/store/contracts.ts): its only
        spender went with POST …/find on 2026-10-04. It stays here for the rows
-       already written. `citation-investigate` is the same: its spender went on
-       2026-12-27 (plan 261227e), and the name can go with
-       `citation_investigations`. Removing either needs a migration that first proves no such
-       rows remain; the per-bucket sweep no longer reaches them (plan 261004h). */
+       already written. Removing it needs a migration that deletes those rows
+       first; the per-bucket sweep no longer reaches them (plan 261004h). */
     check(
       "rate_limit_events_bucket",
-      sql`${t.bucket} in ('link-preview-fetch', 'link-summary-fill', 'citation-find', 'shelf-topics', 'upload-source-guess', 'citation-investigate', 'dig-deeper', 'feedback-notice', 'help-chat', 'sources-claim-check', 'related-work-search', 'citation-web-note', 'situate', 'cite-check', 'sources-digest')`,
+      sql`${t.bucket} in ('link-preview-fetch', 'link-summary-fill', 'citation-find', 'shelf-topics', 'upload-source-guess', 'dig-deeper', 'feedback-notice', 'help-chat', 'sources-claim-check', 'related-work-search', 'citation-web-note', 'situate', 'cite-check', 'sources-digest')`,
     ),
     /** Both counting queries, and the sweep, run over exactly this. */
     index("rate_limit_events_owner_bucket_started").on(t.ownerId, t.bucket, t.startedAt),

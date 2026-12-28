@@ -34,7 +34,6 @@ import {
   chatMessages,
   chatThreads,
   citationFinds,
-  citationInvestigations,
   citationWebNotes,
   comments as commentsTable,
   glossaryLookups,
@@ -247,15 +246,6 @@ export const ARTICLE_TABLE_COVERAGE = {
   citation_finds: {
     rollback: { exported: true, into: "citation-finds.json" },
     bundle: { exported: true, into: "augmentations/citation-finds.json" },
-  },
-  /* Bibliography's *Dig deeper* — one kept answer per cited work, reader state
-     beside the `bibliography` artefact exactly as `citation_finds` is. The
-     action went on 2026-12-27 and nothing shows a row now, so these exports are
-     how a reader's answers still reach them (plan 261227e).
-     docs/plans/260930a-citations-investigate-one-work-on-demand.md. */
-  citation_investigations: {
-    rollback: { exported: true, into: "citation-investigations.json" },
-    bundle: { exported: true, into: "augmentations/citation-investigations.json" },
   },
   /* A web note on one cited work, or a completed *none* — reader state beside
      the `bibliography` artefact exactly as `citation_finds` is.
@@ -889,7 +879,6 @@ export interface ArticleRows {
   readonly refereeHiddenChecks: readonly (typeof refereeHiddenChecks.$inferSelect)[];
   readonly glossaryLookups: readonly (typeof glossaryLookups.$inferSelect)[];
   readonly citationFinds: readonly (typeof citationFinds.$inferSelect)[];
-  readonly citationInvestigations: readonly (typeof citationInvestigations.$inferSelect)[];
   /** One per cited work pressed: a web note or a completed *none*. Plan 261018o stage 2. */
   readonly citationWebNotes: readonly (typeof citationWebNotes.$inferSelect)[];
   readonly readingTime: readonly (typeof readingTime.$inferSelect)[];
@@ -1126,11 +1115,6 @@ async function walk(tx: Tx, slug: string): Promise<ArticleRows> {
     .from(citationFinds)
     .where(eq(citationFinds.articleId, article.id))
     .orderBy(asc(citationFinds.entryId));
-  const investigations = await tx
-    .select()
-    .from(citationInvestigations)
-    .where(eq(citationInvestigations.articleId, article.id))
-    .orderBy(asc(citationInvestigations.entryId));
   const webNotes = await tx
     .select()
     .from(citationWebNotes)
@@ -1192,7 +1176,6 @@ async function walk(tx: Tx, slug: string): Promise<ArticleRows> {
     refereeHiddenChecks: hiddenChecks,
     glossaryLookups: lookups,
     citationFinds: finds,
-    citationInvestigations: investigations,
     citationWebNotes: webNotes,
     readingTime: secondsRead,
     readingPlace: place,

@@ -646,46 +646,6 @@ function fixtures(): Record<RollbackTable | BundledTable, Fixture> {
         lookupEvidenceHash: "fedcba9876543210",
       });
     },
-    /* Bibliography's *Dig deeper* (plan 260930a): the sentinel is the answer. */
-    citation_investigations: async () => {
-      await db.insert(schema.citationInvestigations).values({
-        articleId: ARTICLE_ID,
-        entryId: "spya-nvg234",
-        ownerId: owner(),
-        answer: sentinel("citation_investigations"),
-        sources: [{ url: "https://example.org/a-cited-paper", title: "A cited paper" }],
-        extractsRead: 1,
-        longestExtractWords: 310,
-        matchedHost: null,
-        searches: 1,
-        searchesFrom: "server_tool_use_details",
-        model: "test",
-        contextHash: "0123456789abcdef",
-        promptVersion: "citation-investigate/1",
-        at: new Date(),
-        /* Plan 261001a stage 3: a read paper, so every paper column is filled
-           and the column-level check below sees each one leave in the zip. */
-        paperState: "read",
-        paperRequestedUrl: "https://arxiv.org/pdf/2001.08361",
-        paperFinalUrl: "https://arxiv.org/pdf/2001.08361",
-        paperHost: "arxiv.org",
-        paperWords: 900,
-        paperSentWords: 800,
-        paperChunks: ["c1", "c2"],
-        paperMatchedBy: "arxiv",
-        paperEvidenceSha: "a".repeat(64),
-        paperSelectionVersion: "paper-selection/1",
-        paperReadAt: new Date(),
-        paperPassages: [{ chunk: "c2", page: 2, text: "A passage the code found.", bears: "supports" }],
-        /* Plan 261003m stage 2: a kept web influence, so each of its columns
-           is filled and seen to leave in the zip. */
-        influence: 0.8,
-        influenceQuote: "widely cited as a seminal work in its field",
-        influenceSourceUrl: "https://example.org/about-a-cited-paper",
-        influenceSourceTitle: "A cited paper - Example",
-        influenceVersion: "citation-influence/1",
-      });
-    },
     /* A web note on one cited work (plan 261018o stage 2): a `note`, so every
        column is filled and seen to leave in the zip. The sentinel is a
        sentence. */
@@ -866,8 +826,6 @@ const COLUMNS_LEFT_OUT: Record<BundledTable, Readonly<Record<string, string>>> =
     tree: "Written whole as augmentations/tree.json.",
     arc: "Written whole as augmentations/arc.json.",
     thread: "Written whole as augmentations/thread.json.",
-    legacyTweets:
-      "The thread's column before plan 261227e, kept equal to `thread` by a trigger until the contract drops it.",
     glossary: "Written whole as augmentations/glossary.json.",
     ideas: "Written whole as augmentations/ideas.json.",
     quotes: "Written whole as augmentations/quotes.json.",
@@ -907,7 +865,6 @@ const COLUMNS_LEFT_OUT: Record<BundledTable, Readonly<Record<string, string>>> =
   referee_hidden_checks: {},
   glossary_lookups: {},
   citation_finds: {},
-  citation_investigations: {},
   citation_web_notes: {},
   reading_time: {},
   reading_place: {},
@@ -959,7 +916,6 @@ const ROWS_IN: Record<BundledTable, (parsed: unknown) => unknown[]> = {
   referee_hidden_checks: (parsed) => [at(parsed, "check")],
   glossary_lookups: (parsed) => listAt(parsed, "lookups"),
   citation_finds: (parsed) => listAt(parsed, "finds"),
-  citation_investigations: (parsed) => listAt(parsed, "investigations"),
   citation_web_notes: (parsed) => listAt(parsed, "notes"),
   reading_time: (parsed) => listAt(parsed, "blocks"),
   reading_place: (parsed) => listAt(parsed, "places"),
@@ -1008,7 +964,6 @@ await pgReady({
     "spideryarn.referee_hidden_checks",
     "spideryarn.glossary_lookups",
     "spideryarn.citation_finds",
-    "spideryarn.citation_investigations",
     "spideryarn.citation_web_notes",
     "spideryarn.reading_time",
     "spideryarn.reading_place",
@@ -1216,24 +1171,7 @@ describe("what the record calls exported, both exports were watched writing", ()
     }
   });
 
-  /* The same hole for `citation_investigations`: the rollback names its columns
-     by hand, and the answer sentinel passes without the influence columns
-     (plan 261003m stage 2). Each of the five, in both outputs. */
-  it("carries an investigation's web influence into both outputs", async () => {
-    const rollback = await readFile(path.join(out, SLUG, "citation-investigations.json"), "utf8");
-    const bundle = bundled.get(ARTICLE_TABLE_COVERAGE.citation_investigations.bundle.exported
-      ? ARTICLE_TABLE_COVERAGE.citation_investigations.bundle.into
-      : "");
-    for (const text of [rollback, bundle]) {
-      expect(text).toMatch(/"influence":\s*0\.8/);
-      expect(text).toContain("widely cited as a seminal work in its field");
-      expect(text).toContain("https://example.org/about-a-cited-paper");
-      expect(text).toContain("A cited paper - Example");
-      expect(text).toContain("citation-influence/1");
-    }
-  });
-
-  /* And for `citation_web_notes` (plan 261018o stage 2): the rollback names
+  /* The same hole for `citation_web_notes` (plan 261018o stage 2): the rollback names
      its columns by hand too, so the sentence sentinel alone would pass with
      the page or the versions missing. */
   it("carries a web note's page, identity and versions into both outputs", async () => {

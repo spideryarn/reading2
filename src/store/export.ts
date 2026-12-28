@@ -977,51 +977,6 @@ export async function exportArticle(
     await put("citation_finds", "citation-finds.json", { finds });
   }
 
-  /* Bibliography's *Dig deeper*, keyed by entry id for the finds' reason. Column
-     for column, fingerprint included, so the rollback keeps every answer. Nothing in the app shows one
-     since 2026-12-27 (plan 261227e). */
-  if (rows.citationInvestigations.length) {
-    const investigations: Record<string, unknown> = {};
-    for (const row of rows.citationInvestigations) {
-      investigations[row.entryId] = {
-        answer: row.answer,
-        sources: row.sources,
-        extractsRead: row.extractsRead,
-        longestExtractWords: row.longestExtractWords,
-        matchedHost: row.matchedHost,
-        searches: row.searches,
-        searchesFrom: row.searchesFrom,
-        model: row.model,
-        contextHash: row.contextHash,
-        promptVersion: row.promptVersion,
-        at: row.at.toISOString(),
-        /* The paper itself (plan 261001a stage 3), column for column; all
-           null on an answer from before that stage. */
-        paperState: row.paperState,
-        paperRequestedUrl: row.paperRequestedUrl,
-        paperFinalUrl: row.paperFinalUrl,
-        paperHost: row.paperHost,
-        paperWords: row.paperWords,
-        paperSentWords: row.paperSentWords,
-        paperChunks: row.paperChunks,
-        paperMatchedBy: row.paperMatchedBy,
-        paperUnreadableWhy: row.paperUnreadableWhy,
-        paperEvidenceSha: row.paperEvidenceSha,
-        paperSelectionVersion: row.paperSelectionVersion,
-        paperReadAt: row.paperReadAt?.toISOString() ?? null,
-        paperPassages: row.paperPassages,
-        /* The web influence (plan 261003m stage 2), column for column; all
-           null when the press kept none. */
-        influence: row.influence,
-        influenceQuote: row.influenceQuote,
-        influenceSourceUrl: row.influenceSourceUrl,
-        influenceSourceTitle: row.influenceSourceTitle,
-        influenceVersion: row.influenceVersion,
-      };
-    }
-    await put("citation_investigations", "citation-investigations.json", { investigations });
-  }
-
   /* A web note on one cited work, or a completed *none* (plan 261018o stage
      2), keyed by entry id for the finds' reason. Column for column, identity
      and versions included, so the rollback keeps a note the read path would

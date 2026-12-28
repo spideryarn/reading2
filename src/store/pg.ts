@@ -1004,10 +1004,6 @@ const REVISION_READ_POLICY: Record<
      card shows: four ticks in a tooltip. Reading the documents to compare them
      with null was the second half of docs/plans/260828c-library-read-latency.md. */
   thread: { metadata: "value", thread: "value", library: "presence" },
-  /* **No read takes it.** The thread's column before plan 261227e, kept equal to
-     `thread` by a trigger only for the pre-rename code during the deploy;
-     dropped by the contract migration (src/db/schema.ts § `legacyTweets`). */
-  legacyTweets: {},
   glossary: { metadata: "value", glossary: "value", library: "presence" },
   /* Its own reader and the metadata page, and **not the library**: a card shows
      four ticks and a fifth would not fit — the same call `sketch` makes below. */

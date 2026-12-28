@@ -812,3 +812,18 @@ export function expectedMigrations(folder: string): { tag: string; hash: string;
     return { tag: entry.tag, hash, created_at: entry.when };
   });
 }
+
+/**
+ * **What `scripts/db-migrate.ts` tells the migrations about where they are**:
+ * `spideryarn.local_database` is `'yes'` on a database on this machine, and
+ * nothing anywhere else. A migration that must refuse to delete a reader's
+ * unsaved rows, but may delete a developer's, refuses unless it reads exactly
+ * that, so a run from anything else gets the strict answer
+ * (docs/plans/261228a-drop-the-old-thread-column-and-the-old-dig-deeper-table.md).
+ *
+ * Remote says so out loud rather than saying nothing: through a pooler, a
+ * connection may carry what an earlier one set.
+ */
+export function targetSettingSql(isLocal: boolean): string {
+  return `set spideryarn.local_database = '${isLocal ? "yes" : "no"}'`;
+}

@@ -6,7 +6,7 @@
  * Production held seven jobs naming the old step that day.
  *
  * The addresses are tests/old-tweets-addresses.test.tsx, the database's two
- * spellings tests/thread-expand-migration.test.ts, and a saved shelf
+ * spellings tests/thread-contract-migration.test.ts, and a saved shelf
  * tests/shelf-cached-paint.test.tsx.
  */
 import { createHash, randomUUID } from "node:crypto";

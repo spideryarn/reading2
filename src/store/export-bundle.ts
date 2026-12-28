@@ -587,11 +587,6 @@ function augmentationFiles(rows: ArticleRows): Map<string, string> {
   if (rows.citationFinds.length) {
     at("citation-finds.json", { finds: rows.citationFinds.map((row) => rowJson(row)) });
   }
-  if (rows.citationInvestigations.length) {
-    at("citation-investigations.json", {
-      investigations: rows.citationInvestigations.map((row) => rowJson(row)),
-    });
-  }
   if (rows.citationWebNotes.length) {
     at("citation-web-notes.json", { notes: rows.citationWebNotes.map((row) => rowJson(row)) });
   }
@@ -684,9 +679,6 @@ one thing that will make the rest of these files make sense.
       glossary-lookups.json Terms you added by looking them up, and web lookups on glossary terms.
       glossary-hidden.json The glossary terms you hid from your own view of the article.
       citation-finds.json  Pages found on the web for cited works you asked about.
-      citation-investigations.json
-                           What the Dig deeper action wrote about cited works you asked it to look into,
-                           which search results it read, and what it read of each paper.
       citation-web-notes.json
                            Short notes on cited works you opened, each from one web search
                            for the work's page, or why none was kept.
@@ -904,8 +896,6 @@ const FILE_NOTES: Readonly<Record<string, string>> = {
     "Terms you added by looking them up, and web lookups on glossary terms.",
   "augmentations/glossary-hidden.json": "The glossary terms you hid from your own view of the article.",
   "augmentations/citation-finds.json": "Pages found on the web for cited works you asked about.",
-  "augmentations/citation-investigations.json":
-    "What the Dig deeper action wrote about cited works you asked it to look into, which search results it read, and what it read of each paper itself.",
   "augmentations/citation-web-notes.json":
     "Short notes on cited works you opened, each written from one web search for the work's page, or why none was kept.",
   "augmentations/reading-time.json": "How many seconds you have spent on each block.",
@@ -1084,7 +1074,6 @@ function bundleCounts(rows: ArticleRows): { readonly label: string; readonly n: 
     { label: "referee criteria", n: rows.refereeCriteria.length },
     { label: "glossary lookups", n: rows.glossaryLookups.length },
     { label: "cited works found on the web", n: rows.citationFinds.length },
-    { label: "cited works investigated", n: rows.citationInvestigations.length },
     { label: "cited works searched for a web note", n: rows.citationWebNotes.length },
     { label: "blocks with reading time", n: rows.readingTime.length },
     { label: "your place in it", n: rows.readingPlace.length },

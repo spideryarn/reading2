@@ -38,8 +38,7 @@ const rawPgStaleNoticeStore: StaleNoticeStore = {
     /* The column's check holds the same list, plus the retired words, so a row
        outside it cannot be stored. A retired word is read as its successor
        (`RETIRED_STALE_NOTICE_MODES`: Promises' was `claims` until plan
-       261011g, the thread's `tweets` until 261227e, and the code before each may
-       still write its word mid-deploy);
+       261011g, and the code before it may still write that word mid-deploy);
        one from a mode a later build drops is simply not sent. */
     for (const row of rows) {
       const mode = currentStaleNoticeMode(row.mode);

@@ -171,18 +171,10 @@ describe("GET and POST /api/stale-notices/:slug", () => {
     expect((await rowsOf(legacyTab)).map((r) => r.mode)).toEqual(["promises"]);
   });
 
-  /* A row the code before plan 261227e wrote, and a later dismissal in the new
-     word: read as one notice, the later winning. */
-  it("honours a dismissal stored as `tweets`, the thread's word until 2026-12-27", async () => {
-    await getDb().insert(staleNoticeDismissals).values({
-      articleId: legacyTab?.articleId ?? "",
-      mode: "tweets" as never,
-      dismissedFor: [FIRST],
-      dismissedAt: new Date(FIRST),
-    });
-    expect((await read(LEGACY_TAB)).body).toMatchObject({ dismissed: { thread: [FIRST] } });
+  it("stores `tweets`, the thread's word until 2026-12-27, under the new one", async () => {
     expect((await dismiss(LEGACY_TAB, { mode: "tweets", identities: [SECOND] })).status).toBe(204);
     expect((await read(LEGACY_TAB)).body).toMatchObject({ dismissed: { thread: [SECOND] } });
+    expect((await rowsOf(legacyTab)).map((r) => r.mode).sort()).toEqual(["promises", "thread"]);
   });
 
   it("is a 404 on both verbs for an article somebody else owns, and writes nothing", async () => {
@@ -229,9 +221,10 @@ describe("GET and POST /api/stale-notices/:slug", () => {
     ).rejects.toThrow();
   });
 
-  it("the table's copy of the list, the retired words and the bounds is the route's", () => {
+  it("the table's copy of the list and the bounds is the route's, and it admits no word the route cannot read", () => {
     expect(STALE_NOTICE_TABLE.modes).toEqual(STALE_NOTICE_MODES);
-    expect(STALE_NOTICE_TABLE.retiredModes).toEqual(Object.keys(RETIRED_STALE_NOTICE_MODES));
+    /* The route reads `tweets` too, from an old tab; no row has said it since plan 261228a. */
+    expect(Object.keys(RETIRED_STALE_NOTICE_MODES)).toEqual([...STALE_NOTICE_TABLE.retiredModes, "tweets"]);
     expect(STALE_NOTICE_TABLE.maxIdentities).toBe(MAX_DISMISSED_IDENTITIES);
     expect(STALE_NOTICE_TABLE.maxIdentityLength).toBe(MAX_IDENTITY_LENGTH);
   });

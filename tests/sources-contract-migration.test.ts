@@ -18,7 +18,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { loadEnvLocal } from "../src/env.js";
 import { currentOwnerId } from "../src/owner.js";
-import { beforeThreadExpand, THREAD_EXPAND_FILE } from "./helpers/before-thread-expand.js";
+import { beforeThreadExpand, THREAD_EXPAND_FILE } from "./helpers/before-thread-contract.js";
 import { pgReady } from "./helpers/pg-ready.js";
 
 loadEnvLocal();

@@ -137,8 +137,8 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  *   whichever step owns it if that step runs.
  * - `mirror` — never copied, because a trigger keeps it equal to another
  *   column: a renamed column's old name during an expand and contract, which
- *   the pre-rename code may still be reading. One today, `legacyTweets`
- *   (plan 261227e).
+ *   the pre-rename code may still be reading. None today; the last, the
+ *   thread's `tweets`, went with plan 261228a.
  */
 export type RevisionColumnPolicy = "mint" | "derive" | "carry" | "mirror";
 
@@ -480,18 +480,6 @@ export const REVISION_CARRY_POLICY: Record<
      in Sources (about $0.85 a run), and its `sourceHash` marks it stale
      against the new article, so it is not passed off as current. Plan 261030b. */
   sourcesDigest: "carry",
-
-  /* ---- MIRROR: never copied; a trigger fills it -------------------------- */
-
-  /**
-   * **The thread's column before plan 261227e renamed it** (`tweets`). The
-   * expand migration's trigger, `article_revisions_mirror_renamed`, keeps it
-   * equal to `thread` on every insert and update, so copying it as well would be
-   * a second writer of the same fact: the draft gets `thread` by `carry` above,
-   * and the trigger gives it this. Dropped by the contract migration, with this
-   * entry.
-   */
-  legacyTweets: "mirror",
 };
 
 /**
