@@ -6,6 +6,7 @@
   "tests/box-jobs.test.ts",
   "tests/box-tidy.test.ts",
   "tests/claude-accounts.test.ts",
+  "tests/claude-session-move.test.ts",
   "tests/cloud-init-config.test.ts",
   "tests/codex-auth.test.ts",
   "tests/codex-usage.test.ts",

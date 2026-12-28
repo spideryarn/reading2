@@ -10,7 +10,7 @@ const ACCOUNT_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
  * Cutover changes this line, and jobs generated before it keep the old path, which must stay working. */
 const BOX_ACCOUNTS_CHECKOUT = "/home/greg/code/spideryarn2";
 
-const shq = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
+export const shq = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /** Shell text that runs one of the box's account scripts; `args` arrives already quoted. */
 export const boxScriptCommand = (script: "claude-accounts" | "claude-session-move", args: string): string =>

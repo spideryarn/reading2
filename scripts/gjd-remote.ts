@@ -113,6 +113,7 @@ import {
   accountResolveCommand,
   accountResolveFailure,
   accountTmuxPrefix,
+  boxScriptCommand,
   parseResolvedLaunchAccount,
   requestedClaudeAccount,
 } from "./gjd-remote-account.js";
@@ -2400,6 +2401,36 @@ function cmdResumeOverseer(opts: { attach: boolean; transport?: "ssh" | undefine
   );
   if (opts.attach) attach({ id: verdict.id, name: verdict.name }, opts.transport);
   console.log(dim(`  gjd-remote resume ${printableName(verdict.name)}   # watch it come up`));
+}
+
+/** One of the box's own programs, with this terminal if there is one: it may ask a question, and
+ *  `add-account` hands over to a browser sign-in that is pasted back. */
+function runBoxScript(command: string): number {
+  const terminal = haveTerminal({ keyboard: interactiveStdin(), stdinIsTty: process.stdin.isTTY === true });
+  const r = handOverToTheBox("ssh", [...(terminal ? ["-t"] : []), ...SSH_OPTS_INTERACTIVE, HOST(), command], "inherit");
+  return r.signal ? 128 + (constants.signals[r.signal] ?? 0) : (r.status ?? 1);
+}
+
+/**
+ * Move a session's conversation to another Claude account, or back. All of it happens on the box, in
+ * scripts/claude-session-move.ts; this mints the new id, so that the laptop's log has it, and hands
+ * over the terminal for the question.
+ */
+function cmdMove(name: string, opts: { account?: string | undefined; back: boolean; yes: boolean }): never {
+  if (opts.back === (opts.account !== undefined)) die("say where: gjd-remote move <name> --account <name|ambient>, or gjd-remote move <name> --back");
+  const id = randomUUID();
+  const where = opts.account === undefined ? "--back" : `--account ${shq(opts.account)} --new-id ${id}`;
+  const status = runBoxScript(boxScriptCommand("claude-session-move", `--session ${shq(name)} ${where}${opts.yes ? " --yes" : ""}`));
+  if (status === 0) appendLog(opts.account === undefined ? { cmd: "move-back", name } : { cmd: "move", name, id });
+  if (status === 255) console.error(red("✗ the connection dropped. The move may have carried on without it: look with gjd-remote resume before trying again."));
+  process.exit(status);
+}
+
+/** Add a Claude account to the box from here, sign-in included. The check afterwards covers every
+ *  account, so what it finds is reported apart from whether this one was added. */
+function cmdAddAccount(args: string[]): never {
+  const add = boxScriptCommand("claude-accounts", ["add", ...args].map(shq).join(" "));
+  process.exit(runBoxScript(`${add} && { echo; node_modules/.bin/tsx scripts/claude-accounts.ts check || echo 'The account WAS added. The check above found a problem, perhaps with another account.'; }`));
 }
 
 function cmdLs(): void {
@@ -5480,7 +5511,8 @@ ${bold("SESSIONS")}
           --wait DURATION   create it now, start Claude later ${dim("— 45s, 15m, 2h, 1d")}
                             attaches too; the pane becomes Claude when it is over
           --no-attach       create it, but stay here ${dim("— what a long --wait wants")}
-          --account NAME    use this registered account; ${dim("auto picks the least-used pool account")}
+          --account NAME    use this registered account; ${dim("auto picks the least-used pool account,")}
+                            ${dim("ambient is the usual login")}
   new-shell [name]        a persistent shell, no Claude Code
       -d, --dir DIR         a directory on the box
           --repo OWNER/NAME which repo, when you are not standing in it
@@ -5488,6 +5520,16 @@ ${bold("SESSIONS")}
   resume-all              one new iTerm tab per session, each attached to its own
       --include-attached    take over sessions something else is already in
   kill <name>             end a session ${dim("— any name ls shows, made by this tool or not")}
+  move <name>             copy a session's conversation to another Claude account and
+                          carry on there, in the same pane and folder. The original
+                          is kept. Refuses a session that is working, has a
+                          background job, or has a question open; asks before it
+                          does anything, naming both accounts
+      --account NAME        where to: a registered account, or ${dim("ambient")}
+      --back                undo it: the original conversation, on its own account
+      -y, --yes             do not ask
+  add-account             add a Claude account to the box, sign-in included
+                          ${dim("takes claude-accounts add's flags: --name, --email, --reserved yes|no …")}
   claim-overseer <name>   mark that session as ${bold("the Overseer")}, of which the box has
                           exactly one ${dim("(docs/project/overseer.md)")}
                           Refuses, naming the holder, if another live session
@@ -5996,6 +6038,25 @@ async function main(): Promise<void> {
       return cmdResumeOverseer({ attach: !values["no-attach"], transport: values.ssh ? "ssh" : undefined });
     }
 
+    case "move": {
+      const { values, positionals } = parseArgs({
+        args: rest,
+        allowPositionals: true,
+        options: {
+          account: { type: "string" },
+          back: { type: "boolean", default: false },
+          yes: { type: "boolean", short: "y", default: false },
+        },
+      });
+      const [name, ...extra] = positionals;
+      if (name === undefined || extra.length > 0) die("which session? gjd-remote move <name> --account <name|ambient>");
+      return cmdMove(name, values);
+    }
+
+    // Its flags are `claude-accounts add`'s own, checked there.
+    case "add-account":
+      return cmdAddAccount(rest);
+
     case "tell-overseer":
     case "tell": {
       const usage =
@@ -6261,7 +6322,7 @@ async function main(): Promise<void> {
       return console.log(HELP);
 
     default: {
-      const known = ["ls", "log", "new-claude", "new-shell", "resume", "kill", "doctor", "provision", "clone", "setup", "push-env", "upload", "resolve", "ssh", "tunnel", "forget-key", "resume-all", "claim-overseer", "release-overseer", "resume-overseer", "tell-overseer", "tell"];
+      const known = ["ls", "log", "new-claude", "new-shell", "resume", "kill", "doctor", "provision", "clone", "setup", "push-env", "upload", "resolve", "ssh", "tunnel", "forget-key", "resume-all", "claim-overseer", "release-overseer", "resume-overseer", "tell-overseer", "tell", "move", "add-account"];
       // The containment clause is not decoration: `new` and `shell` were the
       // names of these two commands until 2026-08-31 and there are no aliases,
       // so the typo path is the whole migration. Two-char prefixes get `new`

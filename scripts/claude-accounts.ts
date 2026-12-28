@@ -133,7 +133,7 @@ const realDeps = (): ClaudeAccountsDeps => {
   };
 };
 
-function depsWith(overrides: Partial<ClaudeAccountsDeps>): ClaudeAccountsDeps {
+export function depsWith(overrides: Partial<ClaudeAccountsDeps> = {}): ClaudeAccountsDeps {
   const base = realDeps();
   return { ...base, ...overrides };
 }
@@ -1564,7 +1564,7 @@ async function listOrCheck(
   return failed ? 1 : 0;
 }
 
-async function verifyForLaunch(
+export async function verifyForLaunch(
   name: string,
   deps: ClaudeAccountsDeps,
   cwd?: string,
