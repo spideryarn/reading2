@@ -1,8 +1,8 @@
 # A session on an extra account stops at its own saved output
 
 2026-12-28, for the Overseer. `faerest-server` stood at a permission prompt for 70 minutes on a
-read-only `sed` of its own `tool-results/<id>.txt`. **Status: the cause is shown; the fix is a
-proposal for Greg, and no live setting was changed.** Belongs to
+read-only `sed` of its own `tool-results/<id>.txt`. **Status: the cause is shown, and no
+setting changes for now.** Belongs to
 [261228c](../plans/261228c-gjd-remote-look-files-both-ways-and-a-tell-that-explains-itself.md).
 
 ## The cause
@@ -30,7 +30,24 @@ that check normally answers by itself. **Stops** means a person must answer.
 | `sed 's/a/b/'` | checked | **stops** | **stops** | checked |
 | `sed -n '$p'` piped into `head` | checked | **stops** | **stops** | checked |
 
-An `Edit(…)` entry and `additionalDirectories` did not clear the two that stop either.
+An `Edit(…)` entry and `additionalDirectories` did not clear the two that stop either. The script is
+[`…-harness.mjs`](261228d-extra-account-stops-at-its-own-saved-output-harness.mjs) (copy it to a
+scratch folder first: it makes its homes beside itself; arguments are layouts, modes, allow entries and
+an additional directory) and the raw output
+[`…-results.txt`](261228d-extra-account-stops-at-its-own-saved-output-results.txt). Its `bind` layout
+never ran.
+
+**On the live extra account**, by the Overseer the same day: `claude -p --model haiku
+--permission-mode auto` on `faerest-server`'s own saved output. One run each, so single observations.
+
+| Command | |
+|---|---|
+| `sed -n '1,2p' FILE` into `head`; `grep -n -A3 … FILE` into `head`; `awk '/X/{p=1} p' FILE` into `head` | ran |
+| `sed -n '/NEXT RUN/,$p' FILE` into `head`, alone or with `f=FILE` first | refused, "requires approval" |
+| the same, with `Read(//…/projects/<folder>/**)` allowed under both spellings, with or without `additionalDirectories` | refused |
+| the same `sed` on a file in `~/faerest-jobs` | ran |
+
+So the plain reads do pass auto mode's check, and it is the `$` address that does not.
 
 ## The choices
 
@@ -55,5 +72,5 @@ An `Edit(…)` entry and `additionalDirectories` did not clear the two that stop
    when they remember.
 
 **Recommended: 4 now, and 2 if it happens again**, tried first on the new server, where there is
-nothing to lose. 1 is harmless and does not fix this. The Overseer's check for stopped sessions limits
+nothing to lose. The Overseer agreed, 2026-12-28; 2 is not queued. 1 is harmless and does not fix this. The Overseer's check for stopped sessions limits
 the damage meanwhile, and `move` now keeps a session inside it.

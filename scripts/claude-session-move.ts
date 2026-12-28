@@ -30,7 +30,7 @@
 
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -503,8 +503,17 @@ function carryBrief(plan: Plan, deps: MoveDeps): void {
   const other = plan.back ? plan.record.to : plan.record.from;
   const files = readdirSync(dir);
   if (files.some((file) => file.endsWith(`-${plan.runs}.md`))) return;
-  const brief = files.find((file) => file.endsWith(`-${other}.md`));
-  if (brief !== undefined) copyFileSync(path.join(dir, brief), path.join(dir, brief.replace(other, plan.runs)));
+  const suffix = `-${other}.md`;
+  const brief = files.find((file) => file.endsWith(suffix));
+  if (brief === undefined) return;
+  const destination = `${brief.slice(0, -suffix.length)}-${plan.runs}.md`;
+  // The launch name may itself contain the old id. Change only the suffix, and never replace a
+  // brief that appeared after the directory listing; a failed copy leaves the old Claude running.
+  try {
+    copyFileSync(path.join(dir, brief), path.join(dir, destination), constants.COPYFILE_EXCL);
+  } catch (error) {
+    stop(`could not carry the brief to ${destination}; nothing was ended: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 async function carryOut(plan: Plan, pane: { pane: string; pid: number }, lock: { holds: () => boolean; owned: () => void }, deps: MoveDeps): Promise<void> {

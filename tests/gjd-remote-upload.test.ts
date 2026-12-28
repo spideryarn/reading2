@@ -23,7 +23,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, readdirSync, writeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, chmodSync, readdirSync, writeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -34,6 +34,7 @@ import {
   escapeForDisplay,
   receiveFile,
   remoteWriteScript,
+  sha256OfFd,
   stagingPath,
   uploadDestination,
 } from "../scripts/gjd-remote-upload.js";
@@ -176,8 +177,20 @@ function run(
     exec: opts.exec === true,
     clobber: opts.clobber !== false,
   });
-  const r = spawnSync("sh", ["-c", script], { input: content, encoding: "utf8" });
-  return { status: r.status, part: stagingPath(dest, partId), stderr: r.stderr ?? "" };
+  // File-backed stdio also works in review sandboxes that deny Node's pipe setup.
+  const io = mkdtempSync(join(box, "stdio-"));
+  writeFileSync(join(io, "input"), content);
+  const input = openSync(join(io, "input"), "r");
+  const output = openSync(join(io, "output"), "w");
+  try {
+    const r = spawnSync("sh", ["-c", script], { stdio: [input, output, output] });
+    if (r.error) throw r.error;
+    return { status: r.status, part: stagingPath(dest, partId), stderr: readFileSync(join(io, "output"), "utf8") };
+  } finally {
+    closeSync(input);
+    closeSync(output);
+    rmSync(io, { recursive: true, force: true });
+  }
 }
 
 onGnu("remoteWriteScript", () => {
@@ -262,6 +275,14 @@ onGnu("remoteWriteScript", () => {
     expect(run(join(root, "inner/sub/x.txt"), "bytes", { within: root }).status).toBe(0);
     // A folder whose name merely starts with the checkout's is not inside it.
     expect(run(`${root}-two/x.txt`, "bytes", { within: root }).status).not.toBe(0);
+  });
+
+  it("refuses when the checked checkout disappeared instead of treating a failed realpath as the root", () => {
+    const root = join(box, "removed-parent/checkout");
+    const dest = join(root, "sub/x.txt");
+    const result = run(dest, "bytes", { within: root });
+    expect(result.status).not.toBe(0);
+    expect(existsSync(root)).toBe(false);
   });
 
   describe("with clobber: false", () => {
@@ -406,6 +427,19 @@ describe("receiveFile", () => {
   });
 });
 
+it("hashes an open file without advancing the descriptor inherited by the sender", () => {
+  const file = join(box, "hash-offset");
+  writeFileSync(file, "whole file");
+  const fd = openSync(file, "r");
+  try {
+    expect(sha256OfFd(fd)).toEqual({ sha256: sha("whole file"), bytes: 10 });
+    // readFileSync(fd) starts at the current descriptor offset, unlike the positional hash reads.
+    expect(readFileSync(fd, "utf8")).toBe("whole file");
+  } finally {
+    closeSync(fd);
+  }
+});
+
 /** The real command, with an `ssh` that runs its last argument here instead of on the box. */
 onGnu("upload and download, end to end", () => {
   function setUp() {
@@ -413,11 +447,21 @@ onGnu("upload and download, end to end", () => {
     mkdirSync(join(dir, "bin"));
     writeFileSync(join(dir, "bin/ssh"), '#!/bin/sh\ncase " $* " in *" -M "*) exit 1 ;; esac\nfor last; do :; done\necho "$last" >> "$SSH_SAID"\nexec sh -c "$last"\n');
     chmodSync(join(dir, "bin/ssh"), 0o755);
-    const go = (...args: string[]) =>
-      spawnSync(process.execPath, ["--import", "tsx", "scripts/gjd-remote.ts", ...args], {
-        encoding: "utf8",
-        env: { ...process.env, NO_COLOR: "1", PATH: `${dir}/bin:${process.env["PATH"]}`, GJD_REMOTE_HOST: "greg@nowhere.invalid", GJD_REMOTE_LOG_DIR: dir, SSH_SAID: join(dir, "said") },
-      });
+    const go = (...args: string[]) => {
+      const out = openSync(join(dir, "stdout"), "w"), err = openSync(join(dir, "stderr"), "w");
+      try {
+        const result = spawnSync(process.execPath, ["--import", "tsx", "scripts/gjd-remote.ts", ...args], {
+          stdio: ["ignore", out, err],
+          timeout: 15_000,
+          env: { ...process.env, NO_COLOR: "1", PATH: `${dir}/bin:${process.env["PATH"]}`, GJD_REMOTE_HOST: "greg@nowhere.invalid", GJD_REMOTE_LOG_DIR: dir, SSH_SAID: join(dir, "said") },
+        });
+        if (result.error) throw result.error;
+        return { status: result.status, stdout: readFileSync(join(dir, "stdout"), "utf8"), stderr: readFileSync(join(dir, "stderr"), "utf8") };
+      } finally {
+        closeSync(out);
+        closeSync(err);
+      }
+    };
     return { dir, go, said: () => readFileSync(join(dir, "said"), "utf8") };
   }
 

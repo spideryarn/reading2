@@ -301,8 +301,10 @@ fetch for itself. Run it from anywhere inside the repo, so you never have to kno
 path; the destination is resolved by origin like every other per-repo command, and printed before
 anything happens. `download` is the same thing the other way, with the same path rules.
 
-- **A relative box path is inside the checkout, and stays there**: `..` out of it is refused, and so
-  is a link inside it that leads out, which the box checks before making any folder. **A path that
+- **A relative box path is checked against the checkout**: `..` out of it is refused, and so
+  is a link inside it that leads out, which the box checks before making any folder. This is a
+  preflight check, not a lock on the directory tree: concurrent replacement of a directory or link
+  can invalidate it. **A path that
   starts with `/` or `~/` is its own address** and needs no repo, so the check in the next line does
   not apply to it. Only `uploads/` is ignored by git; a file sent elsewhere in a checkout can be
   committed.
@@ -997,11 +999,11 @@ copy stays in the copy.
 ### A session on an extra account can stop at its own saved output
 
 Claude Code saves long command output under `projects/`, and lets a session read its own back without
-asking. On an extra account `projects/` is a link into `~/.claude`, and that breaks: some commands,
-a `sed 's/…/…/'` above all, stop at a permission prompt that auto mode cannot answer. What was tried,
-and the proposal waiting for Greg:
-[261228d](../investigations/261228d-extra-account-stops-at-its-own-saved-output.md). Until then, on
-such an account, use the Read tool on those files, or write long output to a file of your own.
+asking. On an extra account `projects/` is a link into `~/.claude`, and that breaks: some commands
+stop at a permission prompt that auto mode cannot answer. **On an extra account, read saved output
+with the Read tool, `grep` or `awk`, not with a `sed` that has a `$` address or an `s/…/…/`.** What was
+tried, and what to try if it comes back:
+[261228d](../investigations/261228d-extra-account-stops-at-its-own-saved-output.md).
 
 ## `gjd-remote ssh` takes a command
 

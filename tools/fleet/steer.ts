@@ -1045,6 +1045,7 @@ function noUsableClaude(target: SteerTarget, found: PaneCandidates, instead: str
  * cannot be read is skipped rather than changing the answer.
  */
 function claudeUnderPane(panePid: number, parents: ReadonlyMap<number, number>, io: SteerIo): string | null {
+  let unreadable: string | null = null;
   for (const pid of [panePid, ...parents.keys()]) {
     if (!descendsFrom(pid, panePid, parents)) continue;
     let raw: string | null;
@@ -1055,12 +1056,17 @@ function claudeUnderPane(panePid: number, parents: ReadonlyMap<number, number>, 
     }
     if (raw === null) continue;
     const reading = readClaudeCommandLine(fromProcCmdline(raw));
-    if (reading.kind === "unreadable") return `pid ${pid}, a claude whose command line names no conversation this can read (${reading.why.slice(0, 120)})`;
+    if (reading.kind === "unreadable") {
+      // An unreadable helper can appear before the interactive Claude; prefer a process whose
+      // conversation we can name, keeping this one only if nothing more useful can be read.
+      unreadable ??= `pid ${pid}, a claude whose command line names no conversation this can read (${reading.why.slice(0, 120)})`;
+      continue;
+    }
     if (reading.kind !== "session" || reading.headless) continue;
     const ids = [...new Set(reading.sessionIds)];
     return `pid ${pid}, a live claude started ${ids.length === 0 ? "with no conversation id" : `as ${ids.join(", ")}`}`;
   }
-  return null;
+  return unreadable;
 }
 
 /**

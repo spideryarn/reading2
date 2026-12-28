@@ -120,7 +120,10 @@ export function boxPath(repoDir: string | null, given: string): UploadDestinatio
  */
 export function insideCheck(root: string, target: string): string {
   return (
-    `case "$(realpath -m -- ${shq(target)})/" in "$(realpath -- ${shq(root)})"/*) ;; ` +
+    // A failed command substitution inside `case` does not fail the check. In particular, an
+    // empty root becomes /* and accepts everything. Require both resolutions to succeed first.
+    `gjd_root=$(realpath -e -- ${shq(root)}) && gjd_target=$(realpath -m -- ${shq(target)}) && ` +
+    `case "$gjd_target/" in "$gjd_root"/*) ;; ` +
     `*) echo ${shq(`${target} leads out of the checkout through a link`)} >&2; false ;; esac`
   );
 }

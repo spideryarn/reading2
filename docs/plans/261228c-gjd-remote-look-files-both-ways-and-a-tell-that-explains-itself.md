@@ -89,7 +89,7 @@ now copy the brief to the id about to run. What else is keyed on the launch uuid
 
 ## 7. An extra account stops at its own saved output
 
-Also from the Overseer. Investigated, with a proposal and no change:
+Also from the Overseer. Investigated; no setting changed, by agreement with the Overseer:
 [261228d](../investigations/261228d-extra-account-stops-at-its-own-saved-output.md).
 
 ## Astra's plan review
@@ -98,3 +98,14 @@ Verdict: ship with fixes. All five taken: the receipt dropped (P-F1, P-F2), rela
 the box with links followed (P-F3), history in `look` (P-F4), and the rule for absolute paths written
 as one rule (P-F5). It leaned towards packing a folder into an archive for the sender; not taken, for
 the reason in 3. The review is [261228c-plan-review-astra.md](261228c-plan-review-astra.md).
+
+## Astra's code review
+
+Verdict: ship with fixes, and it made them, each with a test that was red first. The brief's copy could
+overwrite another brief (C-F1, C-F2). A checkout that vanished mid-command turned the inside-the-checkout
+check into "anywhere" (C-F3). A background helper could be named instead of the live Claude (C-F4). An
+empty pane read as one line (C-F5). Accepted and written in the doc: that check is made once, so a
+folder swapped for a link in the same moment gets past it (C-F6). The experiment's script and output
+are now kept beside the investigation (C-F7). The review is
+[261228c-code-review-astra.md](261228c-code-review-astra.md); the class is in
+[the postmortem](../postmortems/261228b-a-checked-identity-must-survive-the-write.md).

@@ -1794,7 +1794,8 @@ export function lookCommand(id: string, lines: number): string {
 
 /** The last `n` lines of a capture, without the blank ones below the text, safe to print. */
 export function lastLines(capture: string, n: number): string[] {
-  return capture.trimEnd().split("\n").slice(-n).map((line) => escapeName(line.trimEnd()));
+  const text = capture.trimEnd();
+  return text === "" ? [] : text.split("\n").slice(-n).map((line) => escapeName(line.trimEnd()));
 }
 
 /**

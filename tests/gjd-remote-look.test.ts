@@ -12,6 +12,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lastLines, lookCommand } from "../scripts/gjd-remote-tmux.js";
 
 describe("lastLines", () => {
+  it("reports no lines for an empty or entirely blank pane", () => {
+    expect(lastLines("", 40)).toEqual([]);
+    expect(lastLines("  \n\n  \n", 40)).toEqual([]);
+  });
   it("drops the blank lines under the text, keeps those inside it, and takes the end", () => {
     expect(lastLines("a\n\nb  \n\n\n", 40)).toEqual(["a", "", "b"]);
     expect(lastLines("a\nb\nc\n", 2)).toEqual(["b", "c"]);
@@ -27,7 +31,8 @@ describe("lookCommand", () => {
   });
 });
 
-const haveTmux = spawnSync("tmux", ["-V"]).status === 0;
+const tmuxProbe = spawnSync("tmux", ["-V"]);
+const haveTmux = tmuxProbe.status === 0 && !tmuxProbe.error;
 
 describe.runIf(haveTmux)("looking at a real pane", { timeout: 30_000 }, () => {
   const root = mkdtempSync(path.join(tmpdir(), "gjd-look-"));

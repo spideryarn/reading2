@@ -536,7 +536,7 @@ function lastWords(stderr: string): string {
  * file, no second protocol, and no quoting — the bytes never touch a command
  * line. Everything the file needs doing to it rides the same connection.
  *
- * The staging, the byte count and the atomic publish are all in the one `sh`
+ * The staging, the checksum and the atomic publish are all in the one `sh`
  * command that `remoteWriteScript` builds — the reasoning for each step is on
  * that function, in scripts/gjd-remote-upload.ts, where it can be tested by
  * running the real script against real directories rather than by reading it.

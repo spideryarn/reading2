@@ -345,6 +345,24 @@ describe("sendMessage refuses anything that is not the session it was promised",
     if (!result.ok) expect(result.reason.why).toMatch(/pid 200.*Overseer/);
   });
 
+  it("names the readable interactive Claude rather than an earlier unreadable helper", () => {
+    const { io, sent } = fakeBox({
+      pgrep: "",
+      parents: "1 0\n100 1\n150 100\n200 100\n",
+      cmdlines: {
+        100: ["bash"],
+        150: ["claude", "--print", "--mcp-config", "/tmp/config.json", "background task"],
+        200: ["claude", "--resume", OTHER_UUID],
+      },
+    });
+    const result = sendMessage(TARGET, "keep going", WORKING, io);
+    refused(result, sent, "no-claude-in-pane");
+    if (result.ok) return;
+    expect(result.reason.why).toContain("pid 200");
+    expect(result.reason.why).toContain(OTHER_UUID);
+    expect(result.reason.why).not.toContain("pid 150");
+  });
+
   it("does not call a shell, or another pane's Claude, a Claude under this pane", () => {
     const { io, sent } = fakeBox({ pgrep: "", cmdlines: { 100: ["bash"], 200: ["vim"], 400: ["claude", "--resume", OTHER_UUID] } });
     const result = sendMessage(TARGET, "keep going", WORKING, io);

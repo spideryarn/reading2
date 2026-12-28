@@ -7,7 +7,7 @@
  * See tests/gjd-remote-resume-overseer.test.ts for the day a test like this reached one.
  */
 import { spawnSync, execFileSync } from "node:child_process";
-import { readdirSync, openSync, closeSync, existsSync, readlinkSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, readdirSync, openSync, closeSync, existsSync, readlinkSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -26,7 +26,7 @@ vi.mock("node:child_process", async (original) => {
 });
 vi.mock("node:fs", async (original) => {
   const real = await original<typeof import("node:fs")>();
-  return { ...real, existsSync: vi.fn(real.existsSync), readFileSync: vi.fn(real.readFileSync), readlinkSync: vi.fn(real.readlinkSync) };
+  return { ...real, copyFileSync: vi.fn(real.copyFileSync), existsSync: vi.fn(real.existsSync), readFileSync: vi.fn(real.readFileSync), readlinkSync: vi.fn(real.readlinkSync) };
 });
 
 const line = (o: unknown) => JSON.stringify(o);
@@ -457,6 +457,39 @@ describe("move failure boundaries", () => {
       expect(args[0]).toBe(f.record.dir);
       expect(args.at(-2)).toBe(firstMessage(f.next, "pool1", null));
     } finally { closeSync(fd); }
+  });
+  it("changes only the brief's conversation suffix, preserving UUIDs in its name and other briefs", async () => {
+    const f = await fixture();
+    const dir = path.join(path.dirname(f.deps.jobsDir), "prompts");
+    mkdirSync(dir);
+    const source = path.join(dir, `${f.old}-job-${f.old}.md`);
+    const unrelated = path.join(dir, `${f.next}-job-${f.old}.md`);
+    const destination = path.join(dir, `${f.old}-job-${f.next}.md`);
+    writeFileSync(source, "original brief");
+    writeFileSync(unrelated, "another brief");
+    expect(await f.go(), f.said()).toBe(0);
+    expect(readFileSync(unrelated, "utf8")).toBe("another brief");
+    expect(readFileSync(destination, "utf8")).toBe("original brief");
+    expect(readFileSync(source, "utf8")).toBe("original brief");
+  });
+  it("refuses a brief destination created after the directory check without overwriting it or stopping Claude", async () => {
+    const f = await fixture();
+    const fs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const dir = path.join(path.dirname(f.deps.jobsDir), "prompts");
+    mkdirSync(dir);
+    const source = path.join(dir, `job-${f.old}.md`);
+    const destination = path.join(dir, `job-${f.next}.md`);
+    writeFileSync(source, "original brief");
+    vi.mocked(copyFileSync).mockImplementationOnce((from, to, mode) => {
+      expect(to).toBe(destination);
+      writeFileSync(destination, "competing brief");
+      fs.copyFileSync(from, to, mode);
+    });
+    const status = await f.go();
+    expect(readFileSync(destination, "utf8")).toBe("competing brief");
+    expect(status, f.said()).toBe(1);
+    expect(f.kill).not.toHaveBeenCalled();
+    expect(f.env.get("CLAUDE_SESSION_ID")).toBe(f.old);
   });
   it("refuses a reused PID before signalling", async () => {
     const f = await fixture(); f.deps.ask = async () => { f.state.generation = "999"; return "y"; };

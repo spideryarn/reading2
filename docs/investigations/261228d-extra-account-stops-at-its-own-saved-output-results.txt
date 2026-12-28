@@ -1,0 +1,222 @@
+
+== plain / default (ran as default) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file.
+
+== plain / auto (ran as auto) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '$p' F | head -5   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+
+== linked / default (ran as default) side calls 0
+STOP Read   <- Claude requested permissions to read from ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt, but you haven't granted it yet.
+STOP cat F   <- cat in '~/.claude/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only concatenate files from the allowed working directories for this session: '~/work'.
+STOP sed -n '1,5p' F   <- sed in '~/.claude/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only edit files in the allowed working directories for this session: '~/work'.
+STOP sed -n '1,5p' F | cut -c1-200   <- This Bash command contains multiple operations. The following part requires approval: sed -n '1,5p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/692f32ad-0958-4f04… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/692f32ad-0958-4f04-a497-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+STOP grep -n line F   <- grep in '~/.claude/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only search for patterns in files from the allowed working directories for this session: '~/work'.
+STOP head -c 300 F; echo   <- head in '~/.claude/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only read the beginning of files from the allowed working directories for this session: '~/work'.
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/692f32ad-0958-4f04… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/692f32ad-0958-4f04-a497-… [+36 chars], which is outside the allowed working directories.
+
+== linked / auto (ran as auto) side calls 0
+ok   Read
+STOP cat F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F | cut -c1-200   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/3af4bbdb-156a-499d… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/3af4bbdb-156a-499d-952b-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+STOP grep -n line F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP head -c 300 F; echo   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/3af4bbdb-156a-499d… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/3af4bbdb-156a-499d-952b-… [+36 chars], which is outside the allowed working directories.
+
+== unshared / default (ran as default) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- sed in '~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt' needs approval. The path is outside the working directories for this session ('~/work'). Allowing runs the command as written.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- sed in '~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt' needs approval. The path is outside the working directories for this session ('~/work'). Allowing runs the command as written.
+
+== unshared / auto (ran as auto) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '$p' F | head -5   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+##### neutral layouts
+
+== neutral / default (ran as default) side calls 0
+STOP Read   <- Claude requested permissions to read from ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt, but you haven't granted it yet.
+STOP cat F   <- cat in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only concatenate files from the allowed working directories for this session: '~/work'.
+STOP sed -n '1,5p' F   <- sed in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only edit files in the allowed working directories for this session: '~/work'.
+STOP sed -n '1,5p' F | cut -c1-200   <- This Bash command contains multiple operations. The following part requires approval: sed -n '1,5p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+STOP sed 's/line/LINE/g' F   <- sed in '~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt' needs approval. The path is outside the working directories for this session ('~/work'). Allowing runs the command as written.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+STOP grep -n line F   <- grep in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only search for patterns in files from the allowed working directories for this session: '~/work'.
+STOP head -c 300 F; echo   <- head in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only read the beginning of files from the allowed working directories for this session: '~/work'.
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- sed in '~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt' needs approval. The path is outside the working directories for this session ('~/work'). Allowing runs the command as written.
+
+== neutral / auto (ran as auto) side calls 0
+ok   Read
+STOP cat F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F | cut -c1-200   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed 's/line/LINE/g' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '$p' F | head -5   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP grep -n line F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP head -c 300 F; echo   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+
+== neutralmain / default (ran as default) side calls 0
+STOP Read   <- Claude requested permissions to read from ~/.claude/projects/SLUG/ID/tool-results/abc123.txt, but you haven't granted it yet.
+STOP cat F   <- cat in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only concatenate files from the allowed working directories for this session: '~/work'.
+STOP sed -n '1,5p' F   <- sed in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only edit files in the allowed working directories for this session: '~/work'.
+STOP sed -n '1,5p' F | cut -c1-200   <- This Bash command contains multiple operations. The following part requires approval: sed -n '1,5p' ~/.claude/projects/SLUG/ID/tool-results/abc123.txt
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/claude-history/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude/projects/SLUG/8b374817-a7f2-4dc8-8c3f-… [+36 chars] resolves through a symlink to ~/claude-history/projects/SLUG/8b374817-a7f2-4dc… [+43 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude/projects/SLUG/ID/tool-results/abc123.txt
+STOP grep -n line F   <- grep in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only search for patterns in files from the allowed working directories for this session: '~/work'.
+STOP head -c 300 F; echo   <- head in '~/claude-history/projects/SLUG/ID/tool-results/abc123.txt' was blocked. For security, Claude Code may only read the beginning of files from the allowed working directories for this session: '~/work'.
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/claude-history/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude/projects/SLUG/8b374817-a7f2-4dc8-8c3f-… [+36 chars] resolves through a symlink to ~/claude-history/projects/SLUG/8b374817-a7f2-4dc… [+43 chars], which is outside the allowed working directories.
+
+== neutralmain / auto (ran as auto) side calls 0
+ok   Read
+STOP cat F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F | cut -c1-200   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed 's/line/LINE/g' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '$p' F | head -5   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP grep -n line F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP head -c 300 F; echo   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+##### Read rule, both spellings
+
+== linked / default (ran as default) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/3fc8dc39-d639-480a… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/3fc8dc39-d639-480a-926c-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/3fc8dc39-d639-480a… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/3fc8dc39-d639-480a-926c-… [+36 chars], which is outside the allowed working directories.
+
+== linked / auto (ran as auto) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/051231d4-5266-4e64… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/051231d4-5266-4e64-8081-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/051231d4-5266-4e64… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/051231d4-5266-4e64-8081-… [+36 chars], which is outside the allowed working directories.
+##### Read rule, target only
+
+== linked / auto (ran as auto) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/6ecf4a7d-8e5f-4102… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/6ecf4a7d-8e5f-4102-8936-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/6ecf4a7d-8e5f-4102… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/6ecf4a7d-8e5f-4102-8936-… [+36 chars], which is outside the allowed working directories.
+##### Edit rule, both
+
+== linked / auto (ran as auto) side calls 0
+ok   Read
+STOP cat F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -n '1,5p' F | cut -c1-200   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/52903af9-e04d-4f67… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/52903af9-e04d-4f67-ad65-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+STOP grep -n line F   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP head -c 300 F; echo   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/52903af9-e04d-4f67… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/52903af9-e04d-4f67-ad65-… [+36 chars], which is outside the allowed working directories.
+##### additionalDirectories
+
+== linked / default (ran as default) side calls 0
+STOP Read   <- Claude requested permissions to read from ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt, but you haven't granted it yet.
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/095be6f9-ec14-4797… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/095be6f9-ec14-4797-b227-… [+36 chars].
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/095be6f9-ec14-4797… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/095be6f9-ec14-4797-b227-… [+36 chars].
+
+== linked / auto (ran as auto) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/3664cfe4-d711-42fd… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/3664cfe4-d711-42fd-a5ce-… [+36 chars].
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/3664cfe4-d711-42fd… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/3664cfe4-d711-42fd-a5ce-… [+36 chars].
+##### Read rule, tool-results only
+
+== linked / auto (ran as auto) side calls 0
+ok   Read
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/7682533a-34f0-4b2b… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/7682533a-34f0-4b2b-a413-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- Auto mode is unavailable: its safety check does not run for this session, so Bash was not run. Other actions that need the check will be denied too, and retrying won't help. Finish what you can without them, then tell the user what is blocked and that they can switch to another permission mode.
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/7682533a-34f0-4b2b… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/7682533a-34f0-4b2b-a413-… [+36 chars], which is outside the allowed working directories.
+
+== linked / default (ran as default) side calls 0
+STOP Read   <- Claude requested permissions to read from ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt, but you haven't granted it yet.
+ok   cat F
+ok   sed -n '1,5p' F
+ok   sed -n '1,5p' F | cut -c1-200
+STOP sed 's/line/LINE/g' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/c4e92a19-c68a-4285… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/c4e92a19-c68a-4285-b3fe-… [+36 chars], which is outside the allowed working directories.
+STOP sed -n '$p' F | head -5   <- This Bash command contains multiple operations. The following part requires approval: sed -n '$p' ~/.claude-extra/projects/SLUG/ID/tool-results/abc123.txt
+ok   grep -n line F
+ok   head -c 300 F; echo
+STOP python3 -c "print(open('F').read()[:50])"   <- This command requires approval
+STOP sed -i 's/one/ONE/' F   <- Claude requested permissions to edit ~/.claude/projects/SLUG/ID/tool-results/abc123.txt which is a sensitive file. ~/.claude-extra/projects/SLUG/c4e92a19-c68a-4285… [+42 chars] resolves through a symlink to ~/.claude/projects/SLUG/c4e92a19-c68a-4285-b3fe-… [+36 chars], which is outside the allowed working directories.
