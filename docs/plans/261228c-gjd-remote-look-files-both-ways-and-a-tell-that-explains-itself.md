@@ -109,3 +109,12 @@ folder swapped for a link in the same moment gets past it (C-F6). The experiment
 are now kept beside the investigation (C-F7). The review is
 [261228c-code-review-astra.md](261228c-code-review-astra.md); the class is in
 [the postmortem](../postmortems/261228b-a-checked-identity-must-survive-the-write.md).
+
+Its [second round](261228c-code-review-2-astra.md) confirmed the fixes and found nothing new in the
+code. It asked for three claims in the investigation and the doc to say no more than was measured
+(C-F8 to C-F10); done.
+
+## Not tested
+
+The laptop side on macOS, a real ssh connection, `look` and `tell` against a live session, and the bind
+mount.

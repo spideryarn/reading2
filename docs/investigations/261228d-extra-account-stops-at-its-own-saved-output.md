@@ -47,7 +47,8 @@ never ran.
 | the same, with `Read(//…/projects/<folder>/**)` allowed under both spellings, with or without `additionalDirectories` | refused |
 | the same `sed` on a file in `~/faerest-jobs` | ran |
 
-So the plain reads do pass auto mode's check, and it is the `$` address that does not.
+These commands were not in the script, and their output was not kept. They suggest that plain reads
+pass auto mode's check, and that a `$` address is what does not.
 
 ## The choices
 
@@ -65,8 +66,8 @@ So the plain reads do pass auto mode's check, and it is the `$` address that doe
    needs root, and the box does not allow it in a sandbox. Costs: a line in `/etc/fstab` and in
    `infra/hetzner`, a change to the seeding and to `check`, and one new failure: if the mount is
    missing after a reboot, the account quietly starts a separate history.
-3. **Move the shared history out of `.claude`** and link both accounts to it. Tested, and it stops
-   these prompts, but it moves the live history, and the usual account's plain reads would then go
+3. **Move the shared history out of `.claude`** and link both accounts to it. Tested, and
+   the commands that stop today went to auto mode's check instead, which could not answer here; but it moves the live history, and the usual account's plain reads would then go
    through the check, which they do not today.
 4. **Change no settings**: tell sessions to use the Read tool on saved output. Free, and works only
    when they remember.

@@ -1000,9 +1000,9 @@ copy stays in the copy.
 
 Claude Code saves long command output under `projects/`, and lets a session read its own back without
 asking. On an extra account `projects/` is a link into `~/.claude`, and that breaks: some commands
-stop at a permission prompt that auto mode cannot answer. **On an extra account, read saved output
-with the Read tool, `grep` or `awk`, not with a `sed` that has a `$` address or an `s/…/…/`.** What was
-tried, and what to try if it comes back:
+stop at a permission prompt that auto mode cannot answer. **On an extra account in auto mode, read saved
+output with the Read tool, or a plain `grep` or `awk`, not with a `sed` that has a `$` address or an
+`s/…/…/`.** Read is the sure one; the other two were tried once each. What was tried, and what to try if it comes back:
 [261228d](../investigations/261228d-extra-account-stops-at-its-own-saved-output.md).
 
 ## `gjd-remote ssh` takes a command
