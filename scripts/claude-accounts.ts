@@ -438,6 +438,50 @@ function defaultsUnder(source: unknown, target: unknown): unknown {
 const FIRST_RUN_KEYS = new Set(["hasCompletedOnboarding"]);
 const SEEDED_MCP_SERVERS = new Set(["playwright", "chrome-devtools"]);
 const SEEDED_SETTINGS_ENV = new Set(["CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"]);
+/**
+ * Settings the seed carries, each filled in only where the account has none.
+ * A list and not "everything", because `env`, `hooks` and `apiKeyHelper` can
+ * change who pays. `cleanupPeriodDays` is handled apart: see `retentionFailure`.
+ * The memory pair decides what is written into the shared `projects/`, and the
+ * status line is where a session reads how much of its week is left.
+ */
+const SEEDED_SETTINGS = ["model", "permissions", "autoMode", "autoMemoryEnabled", "autoMemoryDirectory", "statusLine"] as const;
+
+/** Claude Code's documented default for `cleanupPeriodDays`. */
+const DEFAULT_RETENTION_DAYS = 30;
+
+/** How many days a settings file keeps transcripts, or null for a value Claude Code rejects. */
+function retentionDays(settings: Record<string, unknown>): number | null {
+  const value = settings.cleanupPeriodDays;
+  if (value === undefined) return DEFAULT_RETENTION_DAYS;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
+}
+
+/**
+ * Why this account may not run on the shared history, or null.
+ *
+ * Every session sweeps old transcripts out of its own `projects/`, using its own
+ * settings, and here `projects/` is one directory for every account. So an
+ * account that keeps things for less time than the directory's owner deletes the
+ * owner's history. An unset value is the documented 30 days, not "no limit".
+ */
+export function retentionFailure(account: Record<string, unknown>, owner: Record<string, unknown>): string | null {
+  const ownerDays = retentionDays(owner);
+  if (ownerDays === null) return "the shared history's owner has an invalid cleanupPeriodDays";
+  const days = retentionDays(account);
+  if (days === null) return "its cleanupPeriodDays is not a whole number of days, 1 or more";
+  return days < ownerDays
+    ? `it would delete shared history after ${days} days${account.cleanupPeriodDays === undefined ? " (Claude Code's default; cleanupPeriodDays is not set)" : ""}, ` +
+        `and the owner of that history keeps ${ownerDays}; run add again to repair it`
+    : null;
+}
+
+function accountRetentionFailure(stateDir: string, homeDir: string): string | null {
+  const owner = parseJsonObject(path.join(homeDir, ".claude", "settings.json"), false);
+  if (!owner.ok) return owner.why;
+  const account = parseJsonObject(path.join(stateDir, "settings.json"), false);
+  return account.ok ? retentionFailure(account.value, owner.value) : account.why;
+}
 
 function fileHash(file: string): string {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -610,8 +654,12 @@ function seededClaudeJson(source: Record<string, unknown>, target: Record<string
 
 function seededSettings(source: Record<string, unknown>, target: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = { ...target };
-  for (const key of ["model", "permissions", "autoMode"] as const) {
+  for (const key of SEEDED_SETTINGS) {
     if (source[key] !== undefined) result[key] = defaultsUnder(source[key], target[key]);
+  }
+  // The one setting where the account's own value does not win.
+  if (source.cleanupPeriodDays !== undefined && retentionFailure(target, source) !== null) {
+    result.cleanupPeriodDays = source.cleanupPeriodDays;
   }
   const sourceEnv = object(source.env);
   const targetEnv = object(target.env) ?? {};
@@ -679,6 +727,8 @@ function prepareSeed(targetDir: string, options: SeedOptions = {}): SeedPlan | {
   const targetSettings = parseJsonObject(settingsPath, false);
   if (!targetSettings.ok) return { why: targetSettings.why };
   const settingsAfter = seededSettings(sourceSettings.value, targetSettings.value);
+  const retention = retentionFailure(settingsAfter, sourceSettings.value);
+  if (retention !== null) return { why: retention };
 
   const pluginsSource = path.join(defaultConfigDir, "plugins");
   const pluginsTarget = path.join(targetDir, "plugins");
@@ -687,7 +737,7 @@ function prepareSeed(targetDir: string, options: SeedOptions = {}): SeedPlan | {
   const settingsChanged = jsonText(settingsAfter) !== (targetSettings.text ?? "");
   const messages = [
     claudeChanged ? `merged named seed keys into ${claudePath}` : `${claudePath} already carries every seeded value`,
-    settingsChanged ? `merged model, permissions, autoMode and env defaults into ${settingsPath}` : `${settingsPath} already carries every seeded value`,
+    settingsChanged ? `merged named seed settings into ${settingsPath}` : `${settingsPath} already carries every seeded value`,
     copyPlugins
       ? `copied ${pluginsSource} -> ${pluginsTarget} because the target was absent`
       : existsSync(pluginsTarget)
@@ -845,6 +895,9 @@ function applySeed(plan: SeedPlan): Extract<SeedResult, { ok: true }> {
   const sessionsLink = path.join(plan.targetDir, "sessions");
   if (sessionsChanged) plan.messages.push(`shared ${sessionsLink} -> ${plan.desiredSessions} so this account's sessions are listed and reachable`);
   else plan.messages.push(`${sessionsLink} already shares sessions -> ${plan.desiredSessions}`);
+  // Before the link: an account must never see the shared history while its own
+  // retention is still the 30-day default.
+  if (plan.settingsChanged) writeJsonAtomic(plan.settingsPath, plan.settingsAfter);
   const projectsChanged = applyProjects(plan.projects, plan.projectsLink, plan.desiredProjects);
   if (plan.claudeChanged && plan.claudeBefore !== null) {
     const backups = path.join(plan.targetDir, "backups");
@@ -854,7 +907,6 @@ function applySeed(plan: SeedPlan): Extract<SeedResult, { ok: true }> {
     chmodSync(backup, 0o600);
   }
   if (plan.claudeChanged) writeJsonAtomic(plan.claudePath, plan.claudeAfter);
-  if (plan.settingsChanged) writeJsonAtomic(plan.settingsPath, plan.settingsAfter);
   if (plan.copyPlugins) cpSync(plan.pluginsSource, path.join(plan.targetDir, "plugins"), { recursive: true, errorOnExist: true });
   return {
     ok: true,
@@ -1332,6 +1384,14 @@ export async function resolveForLaunch(
   const reading = await deps.readRegistry(deps.registryPath);
   if (reading.kind === "error") return { ok: false, why: reading.why };
   const defaultStateDir = path.resolve(deps.homeDir, ".claude");
+  const useAmbient = (reason: string): Promise<LaunchResolution> => {
+    const dir = path.dirname(deps.registryPath);
+    return withLaunchLock(dir, deps.now, async () => {
+      appendReservation(dir, reservation(null, sessionUuid, launchName, deps.now(), waitSeconds));
+      return { ok: true, account: null, resolvedName: "ambient", reason };
+    });
+  };
+  if (requested === "ambient") return useAmbient("explicitly requested the usual Claude login");
   if (requested !== "auto") {
     const resolved = resolveAccount(reading, requested);
     if (resolved.kind === "refused") return { ok: false, why: resolved.why };
@@ -1367,18 +1427,14 @@ export async function resolveForLaunch(
     return { ok: false, why: `${defaultPool.name} points at the default .claude directory, which cannot be routed explicitly` };
   }
   if (accounts.length === 0) {
-    const dir = path.dirname(deps.registryPath);
-    return withLaunchLock(dir, deps.now, async () => {
-      appendReservation(dir, reservation(null, sessionUuid, launchName, deps.now(), waitSeconds));
-      return {
-        ok: true,
-        account: null,
-        resolvedName: "ambient",
-        reason: reading.kind === "ambient"
-          ? "no account registry is configured; using the ambient Claude account"
+    const reserved = reading.accounts.some((account) => account.family === "claude" && account.reserved === true);
+    return useAmbient(
+      reading.kind === "ambient"
+        ? "no account registry is configured; using the ambient Claude account"
+        : reserved
+          ? "every extra Claude account is reserved; using the ambient Claude account"
           : "no Claude pool accounts are configured; using the ambient Claude account",
-      };
-    });
+    );
   }
   // Live reads do not belong under the reservation lock. They can take up to
   // their transport timeout, while the lock's only atomic unit is the final
@@ -1472,6 +1528,11 @@ async function listOrCheck(
     const identityFailure = localIdentity.ok ? profileFailure : localIdentity.why;
     if (identityFailure !== null) failed = true;
     if (command === "check") {
+      const retention = accountRetentionFailure(account.stateDir, deps.homeDir);
+      if (retention !== null) {
+        failed = true;
+        deps.out(`${account.name}: FAILED ${retention}`);
+      }
       let usageFailure: string | null = null;
       if (identityFailure === null && checkLiveUsage) {
         const usage = await deps.usage(account.stateDir);
@@ -1496,7 +1557,7 @@ async function listOrCheck(
     }
     const weekly = identityFailure === null ? weeklyPercent(await deps.usage(account.stateDir)) : null;
     deps.out(
-      `${account.name} family=${account.family} role=${account.role} stateDir=${account.stateDir} expected=${account.displayEmail ?? "(none)"} ` +
+      `${account.name} family=${account.family} role=${account.role}${account.reserved ? " reserved" : ""} stateDir=${account.stateDir} expected=${account.displayEmail ?? "(none)"} ` +
         `${identityFailure === null ? "live-profile=matches" : `FAILED=${identityFailure}`} seven-day=${weekly === null ? "unknown" : `${weekly}%`}`,
     );
   }
@@ -1535,6 +1596,8 @@ async function verifyForLaunch(
   if (!projects.ok || projects.projects.kind !== "already") {
     return { ok: false, why: projects.ok ? "projects is not linked to the shared tree" : projects.why };
   }
+  const retention = accountRetentionFailure(account.stateDir, deps.homeDir);
+  if (retention !== null) return { ok: false, why: retention };
   const settings = parseJsonObject(path.join(account.stateDir, "settings.json"), false);
   if (!settings.ok) return { ok: false, why: settings.why };
   const settingsEnv = object(settings.value.env);
@@ -1585,6 +1648,7 @@ interface AddAnswers {
   email?: string;
   role: "pool" | "orchestrator";
   family: "claude" | "codex";
+  reserved: boolean;
   seed: boolean;
 }
 
@@ -1655,12 +1719,24 @@ async function collectAddAnswers(
     prior?.stateDir ?? path.join(deps.homeDir, `.${family}-${name}`),
   );
   if (role !== "pool" && role !== "orchestrator") return { why: `unknown role ${role}` };
+  if (family === "codex" && parsed.flags.has("--reserved")) return { why: "--reserved is for Claude accounts; auto never picks a Codex one" };
+  // Asked only in the wizard: a caller that named everything else is a script.
+  const reserved = family === "codex" ? "no" : await answer(
+    parsed,
+    deps,
+    canPrompt && wizard,
+    "--reserved",
+    "Keep it for sessions that ask for it by name (yes), or let any new session use it (no)",
+    prior?.reserved ? "yes" : "no",
+  );
+  if (reserved !== "yes" && reserved !== "no") return { why: `--reserved must be yes or no, not ${JSON.stringify(reserved)}` };
   return {
     name,
     configDir,
     ...(email === undefined ? {} : { email }),
     role,
     family,
+    reserved: reserved === "yes",
     seed: parsed.flags.has("--seed") || wizard,
   };
 }
@@ -1857,7 +1933,7 @@ async function addCodex(
 }
 
 async function add(parsed: ParsedArgs, deps: ClaudeAccountsDeps, canPrompt: boolean): Promise<number> {
-  const allowed = new Set(["--name", "--config-dir", "--email", "--role", "--family", "--seed", "--yes"]);
+  const allowed = new Set(["--name", "--config-dir", "--email", "--role", "--family", "--reserved", "--seed", "--yes"]);
   for (const key of parsed.flags.keys()) {
     if (!allowed.has(key)) {
       deps.err(`FATAL: unknown add flag ${key}`);
@@ -1918,8 +1994,9 @@ async function add(parsed: ParsedArgs, deps: ClaudeAccountsDeps, canPrompt: bool
     deps.err(`FATAL: ${name} is pinned to a different provider account or tenant; registry was not changed`);
     return 1;
   }
+  const { reserved: _was, ...kept } = prior ?? {};
   const next: AccountEntry = {
-    ...prior,
+    ...kept,
     name,
     family,
     role,
@@ -1927,6 +2004,7 @@ async function add(parsed: ParsedArgs, deps: ClaudeAccountsDeps, canPrompt: bool
     providerAccountId: profile.accountUuid,
     providerTenantId: profile.orgId,
     displayEmail: email,
+    ...(answers.reserved ? { reserved: true as const } : {}),
     addedAt: prior?.addedAt ?? deps.now().toISOString(),
     familyData: prior?.familyData ?? {},
   };
@@ -1985,7 +2063,7 @@ const HELP = `claude-accounts — the box's Claude and Codex account registry
   add [flags]        add or update an account; with no flags it asks
   list               every registered account, who is signed in, and live usage
   check [--live-usage]   assert every account; non-zero if any fails
-  resolve --account <name|auto> --launch-name <n> [--session-uuid <u>]
+  resolve --account <name|auto|ambient> --launch-name <n> [--session-uuid <u>]
   verify --account <name> [--cwd <dir>]
   outcome --session-uuid <u> --value <started|completed|failed>
 
@@ -1997,6 +2075,7 @@ add flags — each one is a question it would otherwise ask:
   --email <address>      Claude only; Codex reads it from auth.json
   --config-dir <path>    the account's state directory (default: ~/.claude-<name> or ~/.codex-<name>)
                          used as CLAUDE_CONFIG_DIR / CODEX_HOME
+  --reserved <yes|no>    Claude only. yes: used only when named; auto never picks it (default: no)
   --seed                 seed a Claude state dir (implied in wizard mode); Codex always seeds
   --yes                  accept every default; ask nothing
 

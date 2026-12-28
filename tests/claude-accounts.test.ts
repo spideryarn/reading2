@@ -380,6 +380,82 @@ describe("Claude config seeding", () => {
     expect(settings).not.toHaveProperty("theme");
   });
 
+  test("carries what decides the fate of shared history, and the status line", () => {
+    const { source, target } = seedFixture(tempRoot());
+    const owner = { cleanupPeriodDays: 3650, autoMemoryEnabled: false, statusLine: { type: "command", command: "~/status.sh" }, apiKeyHelper: "must-not-copy", hooks: { Stop: [] } };
+    writeFileSync(path.join(source, "settings.json"), JSON.stringify(owner));
+
+    expect(seedClaudeConfig(target, { defaultConfigDir: source }).ok).toBe(true);
+    const settings = JSON.parse(readFileSync(path.join(target, "settings.json"), "utf8"));
+    expect(settings).toEqual({ cleanupPeriodDays: 3650, autoMemoryEnabled: false, statusLine: owner.statusLine });
+  });
+
+  test.each<[string, unknown, unknown, unknown]>([
+    ["a shorter one is raised", 60, 3650, 3650],
+    ["an invalid one is replaced", 0, 3650, 3650],
+    ["a longer one is left", 9999, 3650, 9999],
+    ["the owner on the default leaves an unset one unset", undefined, undefined, undefined],
+    ["the owner below the default leaves an unset one unset", undefined, 10, undefined],
+  ])("seeded retention: %s", (_name, mine, owners, expected) => {
+    const { source, target } = seedFixture(tempRoot());
+    writeFileSync(path.join(source, "settings.json"), JSON.stringify({ cleanupPeriodDays: owners }));
+    writeFileSync(path.join(target, "settings.json"), JSON.stringify({ cleanupPeriodDays: mine }));
+    expect(seedClaudeConfig(target, { defaultConfigDir: source }).ok).toBe(true);
+    expect(JSON.parse(readFileSync(path.join(target, "settings.json"), "utf8")).cleanupPeriodDays).toBe(expected);
+  });
+
+  test("retention is in place before the shared history is linked", () => {
+    const { source, target } = seedFixture(tempRoot());
+    writeFileSync(path.join(source, "settings.json"), JSON.stringify({ cleanupPeriodDays: 3650 }));
+    mkdirSync(path.join(target, "projects"));
+    writeFileSync(path.join(target, "projects", "a.jsonl"), "x\n");
+    let seen: unknown;
+    seedClaudeConfig(target, {
+      defaultConfigDir: source,
+      isConfigDirInUse: () => false,
+      afterProjectsCopy: () => { seen = JSON.parse(readFileSync(path.join(target, "settings.json"), "utf8")).cleanupPeriodDays; },
+    });
+    expect(seen).toBe(3650);
+  });
+
+  test("an owner whose own retention is invalid refuses the seed and changes nothing", () => {
+    const { source, target } = seedFixture(tempRoot());
+    writeFileSync(path.join(source, "settings.json"), JSON.stringify({ cleanupPeriodDays: "forever" }));
+    const before = snapshotTree(target);
+    expect(seedClaudeConfig(target, { defaultConfigDir: source })).toMatchObject({ ok: false, why: expect.stringContaining("owner") });
+    expect(snapshotTree(target)).toEqual(before);
+  });
+
+  test.each(["check", "verify"])("%s fails an account that would delete the shared history", async (command) => {
+    const root = tempRoot();
+    const stateDir = path.join(root, "pool1");
+    const shared = path.join(root, ".claude", "projects");
+    mkdirSync(shared, { recursive: true });
+    mkdirSync(stateDir);
+    symlinkSync(shared, path.join(stateDir, "projects"));
+    writeFileSync(path.join(root, ".claude", "settings.json"), '{"cleanupPeriodDays":3650}');
+    const run = async (settings: string | null) => {
+      if (settings === null) rmSync(path.join(stateDir, "settings.json"), { force: true });
+      else writeFileSync(path.join(stateDir, "settings.json"), settings);
+      const output: string[] = [];
+      const code = await main(command === "check" ? ["check"] : ["verify", "--account", "pool1"], {
+        homeDir: root,
+        registryPath: path.join(root, ".claude-accounts", "registry.json"),
+        readRegistry: async () => registry({ ...entry("pool1"), stateDir }),
+        authStatus: () => ({ kind: "value", loggedIn: true, email: null, authMethod: "claude.ai", apiProvider: "firstParty" }),
+        profile: async () => ({ ...matchingProfile(stateDir, "pool1@example.com"), accountUuid: "uuid-pool1", orgId: "org-pool1" }),
+        out: (line) => output.push(line),
+        err: (line) => output.push(line),
+      });
+      return { code, said: output.join("\n") };
+    };
+    expect(await run(null)).toMatchObject({ code: 1, said: expect.stringMatching(/after 30 days.*not set.*3650/) });
+    expect(await run('{"cleanupPeriodDays":7}')).toMatchObject({ code: 1, said: expect.stringMatching(/after 7 days/) });
+    expect(await run('{"cleanupPeriodDays":0}')).toMatchObject({ code: 1, said: expect.stringMatching(/not a whole number/) });
+    expect(await run("{ not json")).toMatchObject({ code: 1 });
+    expect(await run('{"cleanupPeriodDays":3650}')).toMatchObject({ code: 0 });
+  });
+
   test("backs up an existing target .claude.json before changing it", () => {
     const { source, target } = seedFixture(tempRoot());
     writeFileSync(path.join(target, ".claude.json"), '{"existing":true}\n');
@@ -657,7 +733,8 @@ describe("identity assertion and add", () => {
     });
 
     expect(code).toBe(0);
-    expect(questions.map(([question]) => question)).toEqual(["Family", "Account name", "Email", "Role", "Config directory"]);
+    expect(questions.map(([question]) => question)).toEqual(["Family", "Account name", "Email", "Role", "Config directory", expect.stringMatching(/by name/)]);
+    expect(questions[5]?.[1]).toBe("no");
     expect(questions[0]?.[1]).toBe("claude");
     expect(questions[1]?.[1]).toBe("pool1");
     expect(questions[2]?.[1]).toBe("");
@@ -1617,6 +1694,45 @@ describe("on-box account resolution", () => {
     const root = tempRoot();
     const result = await resolveForLaunch("auto", "worker-1", resolutionDeps(root, [entry("main", "orchestrator"), entry("pool1"), entry("pool2")], { main: 0, pool1: 40, pool2: 10 }));
     expect(result).toMatchObject({ ok: true, account: { name: "pool2" } });
+  });
+
+  test("a reserved account is reached by name and never by auto", async () => {
+    const root = tempRoot();
+    const kept: AccountEntry = { ...entry("kept"), reserved: true };
+    const both = resolutionDeps(root, [kept, entry("pool1")], { kept: 0, pool1: 90 });
+    expect(await resolveForLaunch("auto", "w1", both)).toMatchObject({ ok: true, account: { name: "pool1" } });
+    expect(await resolveForLaunch("kept", "w2", both)).toMatchObject({ ok: true, account: { name: "kept" } });
+    const only = resolutionDeps(root, [kept], { kept: 0 });
+    expect(await resolveForLaunch("auto", "w3", only)).toMatchObject({ ok: true, account: null, reason: expect.stringContaining("reserved") });
+  });
+
+  test("ambient can be asked for by name while a pool exists, and is reserved in the ledger", async () => {
+    const root = tempRoot();
+    const deps = resolutionDeps(root, [entry("pool1")], { pool1: 0 });
+    expect(await resolveForLaunch("ambient", "w1", deps)).toMatchObject({ ok: true, account: null, resolvedName: "ambient" });
+    expect(readFileSync(path.join(root, ".claude-accounts", "reservations.ndjson"), "utf8")).toContain('"accountName":"ambient"');
+  });
+
+  test("add writes, keeps and clears reserved", async () => {
+    const root = tempRoot();
+    wizardSeedFixture(root);
+    const configDir = path.join(root, ".claude-pool1");
+    const registryPath = path.join(root, ".claude-accounts", "registry.json");
+    const add = async (...more: string[]) => {
+      expect(await main(["add", "--yes", "--name", "pool1", "--email", "pool@example.com", ...more], {
+        homeDir: root,
+        registryPath,
+        authStatus: () => ({ kind: "value", loggedIn: true, email: null, authMethod: "claude.ai", apiProvider: "firstParty" }),
+        profile: async () => matchingProfile(configDir),
+        usage: async () => ({ kind: "unknown", why: "not needed" }),
+        out: () => undefined,
+        err: () => undefined,
+      })).toBe(0);
+      return JSON.parse(readFileSync(registryPath, "utf8")).accounts[0].reserved;
+    };
+    expect(await add("--reserved", "yes")).toBe(true);
+    expect(await add()).toBe(true);
+    expect(await add("--reserved", "no")).toBeUndefined();
   });
 
   test("does not choose an account whose five-hour window is known exhausted", async () => {

@@ -28,6 +28,12 @@ export type AccountEntry = {
   providerAccountId: string;
   providerTenantId: string | null;
   displayEmail?: string;
+  /**
+   * Only ever used by name: `auto` never picks it. A field rather than a third
+   * role, because code older than the field ignores it, whereas an unknown role
+   * makes it refuse the whole registry.
+   */
+  reserved?: true;
   addedAt: string;
   familyData: Record<string, unknown>;
 };
@@ -148,6 +154,9 @@ function parseRegistryEntry(value: unknown, index: number): AccountEntry | { why
   if (entry.displayEmail !== undefined && nonBlankString(entry.displayEmail) === null) {
     return { why: `accounts[${index}].displayEmail must be a non-empty string when present` };
   }
+  if (entry.reserved !== undefined && typeof entry.reserved !== "boolean") {
+    return { why: `accounts[${index}].reserved must be true or false when present` };
+  }
   const familyData = object(entry.familyData);
   if (familyData === null) return { why: `accounts[${index}].familyData is required and must be an object` };
 
@@ -159,6 +168,7 @@ function parseRegistryEntry(value: unknown, index: number): AccountEntry | { why
     providerAccountId: entry.providerAccountId as string,
     providerTenantId: providerTenantId as string | null,
     ...(entry.displayEmail === undefined ? {} : { displayEmail: entry.displayEmail as string }),
+    ...(entry.reserved === true ? { reserved: true as const } : {}),
     addedAt: entry.addedAt as string,
     familyData,
   };
@@ -224,10 +234,10 @@ export function resolveAccount(registry: RegistryReading, name: string): Account
     : { kind: "value", account };
 }
 
-/** Only dispatchable pool entries. The orchestrator cannot enter this result. */
+/** What `auto` may choose from: pool entries nobody has reserved. The orchestrator cannot enter this result. */
 export function poolAccounts(registry: RegistryReading, family: AccountFamily = "claude"): AccountEntry[] {
   return registry.kind === "value"
-    ? registry.accounts.filter((account) => account.role === "pool" && account.family === family)
+    ? registry.accounts.filter((account) => account.role === "pool" && account.family === family && account.reserved !== true)
     : [];
 }
 

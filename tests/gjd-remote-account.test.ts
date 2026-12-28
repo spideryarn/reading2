@@ -163,6 +163,14 @@ describe("the account-specific Claude job preflight", () => {
       .toMatch(/\n\(cd .*verify .*\) \|\| FAIL_IDENTITY$/);
   });
 
+  it("starts the usual login from a clean environment too, with no config directory", () => {
+    const ambient = { name: "ambient", family: "claude" as const, stateDir: null, providerAccountId: null, providerTenantId: null, displayEmail: null, reason: "asked" };
+    const line = accountClaudeCommand(ambient, "claude --session-id x");
+    expect(line).toContain("${!CLAUDE_@}");
+    expect(line).not.toContain("CLAUDE_CONFIG_DIR=");
+    expect(line).toMatch(/claude --session-id x \)$/);
+  });
+
   it("leaves an unflagged launch completely ambient", () => {
     expect(accountJobLines(undefined, { missingConfig: "FAIL_CONFIG", wrongIdentity: "FAIL_IDENTITY" })).toBe("");
     expect(accountTmuxFlag(undefined)).toBe("");

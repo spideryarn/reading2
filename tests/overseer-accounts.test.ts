@@ -59,6 +59,13 @@ afterEach(async () => {
 });
 
 describe("account registry parsing", () => {
+  it("reads reserved as a flag, drops false, and refuses anything else", () => {
+    const read = (reserved: unknown) => parseAccountRegistry(registry([{ ...pool, reserved }]));
+    expect(read(true)).toMatchObject({ kind: "value", accounts: [{ reserved: true }] });
+    expect(read(false)).toEqual(parseAccountRegistry(registry([pool])));
+    expect(read("yes")).toMatchObject({ kind: "error", why: expect.stringContaining("reserved") });
+  });
+
   it("rejects an unknown role", () => {
     expect(parseAccountRegistry(registry([{ ...main, role: "worker" }]))).toMatchObject({ kind: "error", why: expect.stringContaining("role") });
   });

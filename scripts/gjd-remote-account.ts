@@ -180,10 +180,12 @@ export function accountClaudeCommand(
   account: ResolvedLaunchAccount | undefined,
   command: string,
 ): string {
-  if (account?.stateDir == null) return command;
+  if (account === undefined) return command;
+  // The usual login is a choice too, so it gets the same clean start: an
+  // inherited CLAUDE_CONFIG_DIR would quietly make it a different account.
   return (
     `( unset "\${!ANTHROPIC_@}" "\${!CLAUDE_@}" CLAUDECODE; ` +
-    `CLAUDE_CONFIG_DIR=${shq(account.stateDir)} ${command} )`
+    `${account.stateDir === null ? "" : `CLAUDE_CONFIG_DIR=${shq(account.stateDir)} `}${command} )`
   );
 }
 
