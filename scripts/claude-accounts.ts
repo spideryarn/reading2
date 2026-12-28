@@ -203,11 +203,18 @@ export function runAuthStatus(
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
   });
   if (result.error) return { kind: "unknown", why: `could not run claude auth status: ${result.error.message}` };
-  if (result.status !== 0) return { kind: "unknown", why: `claude auth status exited ${result.status ?? "without a status"}` };
+  const exited = `claude auth status exited ${result.status ?? "without a status"}`;
+  // Documented: exit 0 is logged in and exit 1 is not, with the JSON printed
+  // either way. So exit 1 is an answer when the JSON says the same thing, and a
+  // failure when it does not.
+  if (result.status !== 0 && result.status !== 1) return { kind: "unknown", why: exited };
   try {
     const parsed = object(JSON.parse(String(result.stdout)));
     if (!parsed || typeof parsed["loggedIn"] !== "boolean") {
-      return { kind: "unknown", why: "claude auth status did not return a loggedIn boolean" };
+      return { kind: "unknown", why: `${exited} and did not return a loggedIn boolean` };
+    }
+    if (result.status === 1 && parsed["loggedIn"]) {
+      return { kind: "unknown", why: `${exited} but reported loggedIn: true` };
     }
     const email = parsed["email"];
     if (email !== undefined && email !== null && typeof email !== "string") {
@@ -223,7 +230,7 @@ export function runAuthStatus(
       apiProvider: typeof apiProvider === "string" ? apiProvider : null,
     };
   } catch {
-    return { kind: "unknown", why: "claude auth status returned malformed JSON" };
+    return { kind: "unknown", why: `${exited} and returned malformed JSON` };
   }
 }
 

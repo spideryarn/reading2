@@ -796,6 +796,20 @@ describe("identity assertion and add", () => {
     expect(invoked).toEqual({ command: "claude", args: ["auth", "status", "--json"], configDir: "/chosen/config" });
   });
 
+  test.each<[string, { status: number | null; stdout: string }, unknown]>([
+    // Claude Code documents exit 1 as "not logged in", and prints the JSON too.
+    ["logged out, exit 1", { status: 1, stdout: '{"loggedIn":false,"authMethod":"none"}\n' }, { kind: "value", loggedIn: false }],
+    ["logged out, exit 0", { status: 0, stdout: '{"loggedIn":false}\n' }, { kind: "value", loggedIn: false }],
+    ["logged in, but exit 1", { status: 1, stdout: '{"loggedIn":true}\n' }, { kind: "unknown" }],
+    ["exit 1 with nothing on stdout", { status: 1, stdout: "" }, { kind: "unknown" }],
+    ["exit 1 with prose", { status: 1, stdout: "Error: not logged in\n" }, { kind: "unknown" }],
+    ["exit 1 without a loggedIn boolean", { status: 1, stdout: '{"loggedIn":"no"}\n' }, { kind: "unknown" }],
+    ["logged out, but another exit code", { status: 2, stdout: '{"loggedIn":false}\n' }, { kind: "unknown" }],
+    ["logged out, but killed", { status: null, stdout: '{"loggedIn":false}\n' }, { kind: "unknown" }],
+  ])("auth status: %s", (_name, result, expected) => {
+    expect(runAuthStatus("/chosen/config", { runner: () => result })).toMatchObject(expected as object);
+  });
+
   test("add trusts the matching live profile rather than a stale auth-status email", async () => {
     const root = tempRoot();
     const configDir = path.join(root, "pool1");
