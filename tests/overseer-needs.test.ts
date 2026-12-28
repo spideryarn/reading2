@@ -394,13 +394,15 @@ describe("sessions", () => {
   });
   it.each([
     ["idle", { kind: "idle" }, {}],
-    ["at a question", { kind: "needs-you" }, {}],
     ["with no Claude", { kind: "no-claude" }, {}],
     ["unreadable", { kind: "unknown", why: "x", cause: "x" }, {}],
     ["at a usage limit", { kind: "idle" }, { pause: { kind: "rate-limited", window: "five_hour", resetsAt: "x", overdue: false } }],
     ["past its wake-up", { kind: "idle" }, { pause: { kind: "scheduled-wakeup", at: "x", overdue: true, source: "cron" } }],
   ])("asks for one that is %s to be looked at, once it has been so for 40 minutes", (_what, status, over) => {
     expect(sessionNeeds([row("a", status as FleetRow["status"], over as Partial<FleetRow>)], briefed, free)).toEqual([expect.objectContaining({ key: `look:${ID}`, holdMs: 40 * MINUTE })]);
+  });
+  it("asks sooner, after 10 minutes, for one stopped at a prompt: nothing else will start it again", () => {
+    expect(sessionNeeds([row("a", { kind: "needs-you" })], briefed, free)).toEqual([expect.objectContaining({ key: `look:${ID}`, holdMs: 10 * MINUTE })]);
   });
   it("waits for a wake-up that is set, and gives something still running six hours", () => {
     expect(sessionNeeds([row("a", { kind: "idle" }, { pause: { kind: "scheduled-wakeup", at: new Date(Date.now() + HOUR).toISOString(), overdue: false, source: "cron" } })], briefed, free)).toEqual([]);

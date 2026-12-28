@@ -461,8 +461,10 @@ is in [261227a § 3](../plans/261227a-quiet-background-checks-scripts-check-mode
 - **A session to look at.** Idle is not finished (*Things that will catch you*, below): read its last
   message. Finished, with the debrief read and the work on `dev`: the close-out under *Dispatching
   agents*. Asking something: answer it, or publish it as a question for Greg. At a usage limit:
-  resume it when the limit resets. Only sessions started with a brief are named; one Greg has since
-  taken over is his.
+  resume it when the limit resets. Stopped at a permission prompt (named after 10 minutes, the rest
+  after 40): never answer it; tell Greg what it asks. Only sessions started with a brief are named; one
+  Greg has since taken over is his. The brief is matched by conversation id, so a session moved to
+  another account needs its file in `~/gjd-remote/prompts/` copied under the new id.
 - **A waiting session to release.** `scripts/overseer-tools/release.sh NAME`, by ease and value
   (*The tick*, step 3), so a better one than the message names is fine. The script has checked that fewer
   than six are working, 9 GB of memory is available, swap used is under 24 GB, load is under 20 and `/home` has

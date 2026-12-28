@@ -113,6 +113,7 @@ export function composeMessage(due: readonly Need[]): { text: string; keys: stri
  * ------------------------------------------------------------------ */
 
 const IDLE_MS = 40 * MINUTE;
+const STUCK_MS = 10 * MINUTE;
 const RELEASE_BELOW = 6;
 const RELEASE_AT_ONCE = 2;
 const GIB = 1024 ** 3;
@@ -180,7 +181,7 @@ function unattended({ status, pause }: FleetRow, nowMs: number): { text: string;
     case "no-claude":
       return { text: "has no Claude running in it", holdMs: IDLE_MS };
     case "needs-you":
-      return { text: "is stopped at a question or a prompt", holdMs: IDLE_MS };
+      return { text: "is stopped at a question or a prompt", holdMs: STUCK_MS };
     case "unknown":
       return { text: "cannot be read", holdMs: IDLE_MS };
     case "idle":
