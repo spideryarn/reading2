@@ -17,7 +17,7 @@
  *  2. The tmux session is told its new conversation id BEFORE the old Claude is ended. That is what
  *     stops a message landing in between: `verifyTarget` in `tools/fleet/steer.ts` reads that id
  *     from tmux before every send and refuses one that has changed. A send already past that check
- *     gets the settling pause to land, and shows as `busy`. It also means the record `--back` needs
+ *     gets the settling pause to land; one slower than that could still be cut off. It also means the record `--back` needs
  *     exists before there is anything to go back from.
  *  3. The old Claude is ended with SIGTERM to its one pid, never by typing `/exit`: keystrokes could
  *     land in a half-written message or a dialog. Never SIGKILL.
@@ -37,7 +37,7 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
 import type { AccountEntry } from "../tools/overseer/accounts.js";
-import { releaseLock, takeLock } from "../tools/overseer/lock.js";
+import { releaseLock, stillOurs, takeLock } from "../tools/overseer/lock.js";
 import { type ClaudeAccountsDeps, resolveForLaunch, verifyForLaunch, depsWith } from "./claude-accounts.js";
 import { type ResolvedLaunchAccount, accountClaudeCommand, accountMetadata, accountOutcomeCommand, shq } from "./gjd-remote-account.js";
 import {
@@ -439,7 +439,7 @@ function checkPane(plan: Plan, expected: { pane: string; pid: number }): void {
   if (current.pane !== expected.pane || current.pid !== expected.pid) stop("the session's pane changed; nothing further was done");
 }
 
-async function endOldClaude(plan: Plan, pane: { pane: string; pid: number }, deps: MoveDeps): Promise<void> {
+async function endOldClaude(plan: Plan, pane: { pane: string; pid: number }, owned: () => void, deps: MoveDeps): Promise<void> {
   const live = plan.live;
   if (live === null) return;
   // For a message that was already being typed when the id changed: once it lands, this reads busy.
@@ -448,6 +448,7 @@ async function endOldClaude(plan: Plan, pane: { pane: string; pid: number }, dep
   const now = claudeInPane(pane.pid);
   if (now === null || now.pid !== live.pid || now.sessionId !== live.sessionId || now.startTime !== live.startTime) return stop("the session changed while I was looking at it; nothing was ended");
   if (!(plan.startupDialog && now.status === "waiting")) refuseUnlessIdle(now, printableName(plan.session.name));
+  owned();
   process.kill(live.pid, "SIGTERM");
 }
 
@@ -488,7 +489,7 @@ async function waitForNew(plan: Plan, pane: { pane: string; pid: number }, deps:
   }
 }
 
-async function carryOut(plan: Plan, pane: { pane: string; pid: number }, deps: MoveDeps): Promise<void> {
+async function carryOut(plan: Plan, pane: { pane: string; pid: number }, owned: () => void, deps: MoveDeps): Promise<void> {
   const { session, target } = plan;
   const name = printableName(session.name);
   const keys = ["CLAUDE_SESSION_ID", "CLAUDE_ACCOUNT", "CLAUDE_ACCOUNT_META", MOVED_FROM_ENV];
@@ -512,6 +513,7 @@ async function carryOut(plan: Plan, pane: { pane: string; pid: number }, deps: M
     { mode: 0o700 },
   );
 
+  owned();
   try {
     // BEFORE the old Claude ends: see the header, 2.
     setEnv(session.id, {
@@ -520,10 +522,11 @@ async function carryOut(plan: Plan, pane: { pane: string; pid: number }, deps: M
       CLAUDE_ACCOUNT_META: accountMetadata(target),
       CLAUDE_SESSION_ID: plan.runs,
     });
-    await endOldClaude(plan, pane, deps);
+    await endOldClaude(plan, pane, owned, deps);
   } catch (error) {
-    // Nothing has been ended, so nothing has moved: put the session's own account of itself back.
-    setEnv(session.id, before);
+    // Nothing has been ended, so nothing has moved: put the session's own account of itself back,
+    // unless another move has taken over and the record is now its own.
+    if (getEnv(session.id, MOVED_FROM_ENV) === JSON.stringify(plan.record)) setEnv(session.id, before);
     throw error;
   }
 
@@ -613,6 +616,10 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     const taken = takeLock(lockPath, deps.accounts.now);
     if (!taken.ok) return stop("holder" in taken.refusal ? `another move is going on, as process ${taken.refusal.holder?.pid ?? "unknown"}` : `the move lock could not be taken: ${taken.refusal.detail}`);
     release = () => releaseLock(taken.lock, lockPath);
+    // Two moves can both take over one dead owner's lock (see lock.ts), so ask again before acting.
+    const owned = (): void => {
+      if (!stillOurs(taken.lock, lockPath)) stop("another move started at the same moment; this one stopped, and changed nothing further");
+    };
     const listing = parseSessions(run("bash", ["-c", buildSessionScript()]).stdout);
     if (listing.failure !== null) return stop(listing.failure);
     const found = resolveSession(listing.sessions, wanted);
@@ -627,9 +634,11 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
 
     if (back && live !== null && parseMovedFrom(getEnv(session.id, MOVED_FROM_ENV))?.from === live.sessionId) {
       // A move that asked the old Claude to stop, and it never did.
-      const on = (await claudeAccounts(deps)).find((account) => configDirOf(account, deps) === real(live.configDir ?? usualDir(deps))) ?? AMBIENT;
-      setEnv(session.id, { CLAUDE_SESSION_ID: live.sessionId, CLAUDE_ACCOUNT: on.name, CLAUDE_ACCOUNT_META: accountMetadata(on), [MOVED_FROM_ENV]: null });
-      deps.out(`${name} never left its original conversation. Its record now says so; nothing was ended.`);
+      const on = (await claudeAccounts(deps)).find((account) => configDirOf(account, deps) === real(live.configDir ?? usualDir(deps)));
+      if (on === undefined) return stop(`${name} is still on its original conversation, but it uses ${live.configDir}, which is not a registered account any more`);
+      // The record of the move stays: that Claude was asked to stop, and may yet.
+      setEnv(session.id, { CLAUDE_SESSION_ID: live.sessionId, CLAUDE_ACCOUNT: on.name, CLAUDE_ACCOUNT_META: accountMetadata(on) });
+      deps.out(`${name} never left its original conversation, and its record now says so. Nothing was ended. If that Claude stops later, run this again.`);
       return 0;
     }
     if (back) {
@@ -638,7 +647,7 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
       deps.out(`Take ${name} back to its original conversation, on ${who}.`);
       deps.out(`Anything said since the move stays in the copy and will not be in the original.`);
       if (!(await agreed(values.yes, deps))) return 1;
-      await carryOut(plan, pane, deps);
+      await carryOut(plan, pane, owned, deps);
       return 0;
     }
     const { plan, from } = await planMove(session, live, account as string, newId, deps);
@@ -652,7 +661,7 @@ export async function main(argv: readonly string[], deps: MoveDeps): Promise<num
     deps.out(`Lost: any unsent text in its input box, Remote Control, approvals given for this session, and rewind.`);
     deps.out(`Its first message there rereads the whole conversation, which uses some of that account's week.`);
     if (!(await agreed(values.yes, deps))) return 1;
-    await carryOut(plan, pane, deps);
+    await carryOut(plan, pane, owned, deps);
     return 0;
   } catch (error) {
     if (!(error instanceof Stop)) throw error;

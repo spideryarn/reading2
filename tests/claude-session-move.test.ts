@@ -273,7 +273,7 @@ describe.runIf(usable)("moving a session", { timeout: 60_000 }, () => {
     expect(back.said()).toMatch(/never left its original conversation/);
     expect(running()).toContain(s.old);
     expect(env(s.id, "CLAUDE_SESSION_ID")).toBe(s.old);
-    expect(env(s.id, MOVED_FROM_ENV)).toBeNull();
+    expect(JSON.parse(env(s.id, MOVED_FROM_ENV) as string)).toMatchObject({ from: s.old });
   });
 
   it("takes over a lock left by a move that died", async () => {
@@ -474,6 +474,24 @@ describe("move failure boundaries", () => {
     const f = await fixture(); f.deps.ask = async () => { f.state.pane = "%2 6000"; return "y"; };
     expect(await main(["--session", f.state.name, "--account", "pool1", "--new-id", f.next], f.deps), f.said()).toBe(1);
     expect(f.kill).not.toHaveBeenCalled();
+  });
+  it("stops before changing anything when its lock was taken over during the question", async () => {
+    const f = await fixture();
+    const before = new Map(f.env);
+    f.deps.ask = async () => { rmSync(path.join(f.deps.jobsDir, ".move.lock")); return "y"; };
+    expect(await main(["--session", f.state.name, "--account", "pool1", "--new-id", f.next], f.deps)).toBe(1);
+    expect(f.said()).toContain("another move started");
+    expect(f.kill).not.toHaveBeenCalled();
+    expect(f.env).toEqual(before);
+  });
+  it("will not guess the account of a session that never left, once it is unregistered", async () => {
+    const f = await fixture();
+    f.env.set(MOVED_FROM_ENV, JSON.stringify({ ...f.record, from: f.next }));
+    f.state.id = f.next; f.state.started = true; f.env.set("CLAUDE_ACCOUNT", "pool1");
+    f.deps.accounts.readRegistry = async () => ({ kind: "value", schema: 1, accounts: [] });
+    expect(await f.back()).toBe(1);
+    expect(f.said()).toContain("not a registered account any more");
+    expect(f.env.get("CLAUDE_ACCOUNT")).toBe("pool1");
   });
   it("serializes moves before either can change metadata", async () => {
     const f = await fixture(); let other = -1;

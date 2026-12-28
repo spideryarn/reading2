@@ -166,13 +166,17 @@ Its verdict was *rethink*, on R1 and R7. It fixed most of what it found; these a
 
 | Finding | Outcome |
 |---|---|
-| R1: the dashboard did **not** re-read the conversation id before a send. We had believed a comment | Fixed, in `steer.ts`, with a test. A send already past that check has three seconds to land, and then shows as `busy` |
+| R1: the dashboard did **not** re-read the conversation id before a send. We had believed a comment | Fixed, in `steer.ts`, with a test. A send already past that check has three seconds to land. One slower than that could still be cut off: accepted |
 | R2: `--back` could end a copy that was working, if its first message had failed | Fixed. Only a copy stopped at a dialog before it was ever saved may be ended without being idle |
 | R3: two moves at once could put back each other's record | Fixed with a lock. We replaced Astra's, which a dropped connection would have left behind for ever, with the one the account ledger uses |
 | R4: the pane or the process could have been replaced meanwhile | Fixed by checking the pane and the process's start time. Astra signalled through a Python helper; we took that out, because it guarded only the microseconds after the check |
 | R5: several messages after the signal claimed more than was known | Fixed. If the old Claude never stops, `--back` sets the record straight |
 | R6, R8, R9: reused ids, names with apostrophes, retention when the owner uses the default | Fixed |
 | R7: somebody could start the same conversation by hand in the moment between the check and the launch | Accepted. The new id is minted for that move, so only `--back` is exposed, and only to a person typing that exact resume in the same second |
+
+A second round said *ship with fixes*. All three are in: a move checks it still holds its lock before
+it changes or ends anything; `--back` on a session that never left keeps the record, since that Claude
+may stop later; and it refuses an account it cannot name instead of calling it `ambient`.
 
 ## Merging it
 
