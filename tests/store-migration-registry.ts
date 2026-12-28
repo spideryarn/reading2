@@ -1446,6 +1446,10 @@ export const OWNER_AUDIT: Readonly<Record<string, Readonly<Record<string, OwnerV
   "tests/sources-claim-checks-routes.test.ts": {
     "7c0de5a1-0000-4000-8000-00000000d1c5": { kind: "seeded" },
   },
+  /* Plan 261228a. `seedAuthUser` in the case that changes an answer's owner, rolled back with it. */
+  "tests/thread-contract-migration.test.ts": {
+    "0b000000-0000-4000-8000-0000007bc047": { kind: "seeded" },
+  },
   "tests/a-paper-queued-before-the-resolver.test.ts": {
     "0b111a99-0000-4000-8000-0000a2c51d01": { kind: "seeded" },
   },

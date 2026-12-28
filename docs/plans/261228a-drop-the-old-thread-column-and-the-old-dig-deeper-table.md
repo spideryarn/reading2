@@ -194,3 +194,5 @@ One: the schema, the migration and the code cannot land apart. Sol reviews this 
   three that assert the old schema), with that column's declaration removed so the fixtures work: every failure left
   is the export, the transfer, the starter claim, `/api/health`, the admin's tidy script, or a test asserting the old
   schema or writing an old word itself. Reading, imports, jobs, publishing, threads, chat, sharing and billing pass.
+- **`test:which -- --run`**: 19,730 passed and 2 failed, both this change's own bookkeeping (an old README line a
+  bundle test still expected; the new test's second owner missing from `OWNER_AUDIT`). Fixed, and those files pass.

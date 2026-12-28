@@ -213,5 +213,5 @@ and Structure's list, owner and visitor.
   Bibliography, Structure's two faces and Chat, at 1440 and 390. All passed; no request for an old path.
 - **The full suite**: 40,991 passed. The one failure, `admin-store`, reads the shared local database, and passed once
   the migration was applied there (2026-12-27). **Production is not migrated**: the deploy does that.
-- **Still to do, both the Overseer's to schedule:** the thread contract migration, once this is deployed; and what
-  becomes of `citation_investigations` (§ Part 2).
+- **Finished in [261228a](261228a-drop-the-old-thread-column-and-the-old-dig-deeper-table.md):** the thread contract
+  migration, and `citation_investigations` (§ Part 2), which is dropped.

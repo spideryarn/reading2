@@ -605,8 +605,8 @@ describe("the bundle is the faithful projection", () => {
   it("leaves out a file with nothing in it, and keeps the README", () => {
     expect(bundled.has("README.md")).toBe(true);
     expect(bundled.get("README.md")).toContain("The block id contract");
-    expect(bundled.get("README.md")).toContain("What the Dig deeper action wrote about cited works");
-    expect(bundled.get("README.md")).not.toContain("What Investigate wrote about cited works");
+    /* Its table went in plan 261228a, so there is no such file to describe. */
+    expect(bundled.get("README.md")).not.toContain("citation-investigations");
     /* Plan 261018i: `kind: "source"` means model memory, not a source the app
        consulted. The export hands the raw note to another reader or program,
        so its file description must carry the warning the margin draws. */
