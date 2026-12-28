@@ -9,8 +9,6 @@
  * statement by statement as the migrator would, and always rolls back
  * (tests/sources-contract-migration.test.ts is the pattern).
  */
-import { createHash } from "node:crypto";
-
 import type { PoolClient } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -18,6 +16,7 @@ import { loadEnvLocal } from "../src/env.js";
 import { currentOwnerId } from "../src/owner.js";
 import { beforeThreadContract, statementsOf, THREAD_CONTRACT_FILE } from "./helpers/before-thread-contract.js";
 import { pgReady } from "./helpers/pg-ready.js";
+import { seedAuthUser } from "./helpers/seed-auth-user.js";
 
 loadEnvLocal();
 
@@ -40,6 +39,7 @@ const R1 = "a1000000-0000-4000-8000-0000007bc047";
 const R2 = "a2000000-0000-4000-8000-0000007bc047";
 const R3 = "b1000000-0000-4000-8000-0000007bc047";
 const ATTEMPT = "0a000000-0000-4000-8000-0000007bc047";
+const OTHER_OWNER = "0b000000-0000-4000-8000-0000007bc047";
 const T0 = "2026-12-27T10:00:00.000Z";
 const T1 = "2026-12-27T11:00:00.000Z";
 
@@ -105,6 +105,7 @@ async function dayBefore(body: (c: PoolClient) => Promise<void>): Promise<void> 
   const c = await pool.connect();
   try {
     await c.query("begin");
+    await c.query("set local time zone 'UTC'");
     await beforeThreadContract(c);
     await seed(c);
     await body(c);
@@ -154,6 +155,27 @@ const UNSAVED = /refusing to drop citation_investigations: 1 row\(s\)/;
 const MIRROR_NAMES = [
   "article_revisions_mirror_renamed", "revision_step_runs_mirror_renamed", "step_name_partner", "thread_from_tweets", "tweets_from_thread",
 ];
+
+describe("the mirror functions have only their intended dependent triggers", () => {
+  it.each([
+    ["another trigger", `create trigger another_mirror before insert on spideryarn.contract_dependency_probe
+      for each row execute function spideryarn.article_revisions_mirror_renamed()`],
+    ["a view", `create view spideryarn.contract_dependency_view as
+      select 'spideryarn.article_revisions_mirror_renamed()'::regprocedure as mirror`],
+    ["a column default", `alter table spideryarn.contract_dependency_probe add column mirror regprocedure
+      default 'spideryarn.revision_step_runs_mirror_renamed()'::regprocedure`],
+  ])("refuses %s that CASCADE would otherwise remove", async (_what, dependency) => {
+    await dayBefore(async (c) => {
+      await c.query("create table spideryarn.contract_dependency_probe (id integer)");
+      await c.query(dependency);
+      const before = [await kept(c), await dropped(c)];
+      await c.query("savepoint before_contract");
+      await expect(contract(c)).rejects.toThrow(/refusing to drop mirror functions: unexpected dependenc/);
+      await c.query("rollback to savepoint before_contract");
+      expect([await kept(c), await dropped(c)]).toEqual(before);
+    });
+  });
+});
 
 describe("the Thread contract, replayed against history", () => {
   it("drops every old copy and what kept them, and changes nothing else", async () => {
@@ -293,15 +315,20 @@ describe("refuses, and changes nothing", () => {
     });
   });
 
-  /* The four texts are a reader's and this repo is public, so the stand-ins get
-     their own hashes put into the statement: everything else in it is the file's. */
+  /* The archived rows are private. Hash the complete stand-in rows in Postgres,
+     then change them only AFTER recording what was saved. */
   describe("the four that were saved", () => {
     const text = (entry: string) => `a stand-in for ${entry}`;
-    const statements = () => {
+    const statements = async (c: PoolClient) => {
       let refuse = CONTRACT[1] ?? "";
       for (const k of savedKeys()) {
         expect(refuse).toContain(k.md5);
-        refuse = refuse.replace(k.md5, createHash("md5").update(text(k.entry)).digest("hex"));
+        const { rows } = await c.query<{ hash: string }>(
+          "select md5(to_jsonb(held)::text) as hash from spideryarn.citation_investigations held where held.answer = $1",
+          [text(k.entry)],
+        );
+        expect(rows).toHaveLength(1);
+        refuse = refuse.replace(k.md5, rows[0]!.hash);
       }
       return CONTRACT.map((s, i) => (i === 1 ? refuse : s));
     };
@@ -309,7 +336,17 @@ describe("refuses, and changes nothing", () => {
     it("go, with no setting", async () => {
       await dayBefore(async (c) => {
         for (const k of savedKeys()) await answer(c, { ...k, text: text(k.entry) });
-        await contract(c, statements());
+        await contract(c, await statements(c));
+        expect((await c.query("select to_regclass('spideryarn.citation_investigations') as t")).rows).toEqual([{ t: null }]);
+      });
+    });
+
+    it("compares the saved UTC fingerprints even when the session used another time zone", async () => {
+      await dayBefore(async (c) => {
+        for (const k of savedKeys()) await answer(c, { ...k, text: text(k.entry) });
+        const saved = await statements(c);
+        await c.query("set local time zone 'Asia/Kathmandu'");
+        await contract(c, saved);
         expect((await c.query("select to_regclass('spideryarn.citation_investigations') as t")).rows).toEqual([{ t: null }]);
       });
     });
@@ -318,7 +355,7 @@ describe("refuses, and changes nothing", () => {
       for (const change of [{ at: T0 }, { entry: "spya-wkaa04" }, { article: A }]) {
         await dayBefore(async (c) => {
           for (const k of savedKeys()) await answer(c, { ...k, ...(k.entry === key.entry ? change : {}), text: text(k.entry) });
-          await expect(contract(c, statements())).rejects.toThrow(UNSAVED);
+          await expect(contract(c, await statements(c))).rejects.toThrow(UNSAVED);
         });
       }
     });
@@ -327,7 +364,38 @@ describe("refuses, and changes nothing", () => {
       await dayBefore(async (c) => {
         for (const k of savedKeys()) await answer(c, { ...k, text: text(k.entry) });
         await answer(c, { article: A, entry: "spya-wkaa04", at: T0, text: "a fifth" });
-        await expect(contract(c, statements())).rejects.toThrow(UNSAVED);
+        await expect(contract(c, await statements(c))).rejects.toThrow(UNSAVED);
+      });
+    });
+
+    it.each([
+      ["sources", `'[{"url":"https://example.com/new-evidence","title":"Evidence not in the archive"}]'::jsonb`],
+      ["model", "'another model'"],
+      ["context_hash", "'a new context'"],
+      ["owner_id", `'${OTHER_OWNER}'::uuid`],
+      ["matched_host", "'example.com'"],
+      ["prompt_version", "'another version'"],
+      ["searches", "2"],
+      ["created_at", `'${T1}'::timestamptz`],
+      ["influence", `0.8, influence_quote = 'New evidence', influence_source_url = 'https://example.com/new-evidence', influence_version = 'v1'`],
+      ["paper_state", `'read', paper_read_at = '${T1}', paper_requested_url = 'https://example.com/paper',
+        paper_final_url = 'https://example.com/paper', paper_host = 'example.com', paper_words = 1,
+        paper_sent_words = 1, paper_chunks = array['c1'], paper_matched_by = 'arxiv',
+        paper_evidence_sha = '${"a".repeat(64)}', paper_selection_version = 'v1',
+        paper_passages = '[{"chunk":"c1","page":1,"text":"New passage","bears":"supports"}]'::jsonb`],
+    ])("refuses an archived answer whose text is unchanged but %s changed", async (column, value) => {
+      await dayBefore(async (c) => {
+        for (const k of savedKeys()) await answer(c, { ...k, text: text(k.entry) });
+        const saved = await statements(c);
+        if (column === "owner_id") {
+          await seedAuthUser(c, { id: OTHER_OWNER, email: "thread-contract-other-owner@example.invalid" });
+        }
+        await c.query(`update spideryarn.citation_investigations set ${column} = ${value} where entry_id = $1`, [savedKeys()[0]!.entry]);
+        const before = [await kept(c), await dropped(c)];
+        await c.query("savepoint before_contract");
+        await expect(contract(c, saved)).rejects.toThrow(UNSAVED);
+        await c.query("rollback to savepoint before_contract");
+        expect([await kept(c), await dropped(c)]).toEqual(before);
       });
     });
   });

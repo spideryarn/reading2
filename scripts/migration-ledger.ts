@@ -816,7 +816,7 @@ export function expectedMigrations(folder: string): { tag: string; hash: string;
 /**
  * **What `scripts/db-migrate.ts` tells the migrations about where they are**:
  * `spideryarn.local_database` is `'yes'` on a database on this machine, and
- * nothing anywhere else. A migration that must refuse to delete a reader's
+ * `'no'` anywhere else. A migration that must refuse to delete a reader's
  * unsaved rows, but may delete a developer's, refuses unless it reads exactly
  * that, so a run from anything else gets the strict answer
  * (docs/plans/261228a-drop-the-old-thread-column-and-the-old-dig-deeper-table.md).

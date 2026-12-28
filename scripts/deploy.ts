@@ -2230,8 +2230,9 @@ function summarise(previous: string | null): void {
     say();
     say(`${RED}SCHEMA ADVANCED; CODE MAY NOT HAVE.${OFF}`);
     say(`${schemaAdvanced} migration(s) were applied to the remote before this failed.`);
-    say("Do NOT roll the schema back — there are no down-migrations, and the old code");
-    say("is serving happily against the new schema because the migration was additive.");
+    say("Do NOT roll the schema back — there are no down-migrations. The old code is serving");
+    say("against the new schema: fine if the migration only added; if it dropped something,");
+    say("its plan says what fails until the new code is live.");
     say("Fix forward: correct the problem and run `npm run deploy` again.");
   }
 

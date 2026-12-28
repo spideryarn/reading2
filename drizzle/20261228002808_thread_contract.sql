@@ -12,7 +12,8 @@
 -- rolls all of them back, changes nothing, and stops `npm run deploy` before
 -- Vercel. Refused: a pair of columns that differs, a step run whose twin is
 -- missing or differs, a Dig deeper answer that was not saved first, and a table
--- still in use after ten seconds of trying.
+-- still in use after ten seconds of trying. Unexpected dependents of the mirror
+-- functions or their triggers also refuse before anything is removed.
 --
 -- **The code live before this deploy runs against this schema for minutes.** It
 -- names neither the column nor an old word, but an article's export and an
@@ -56,7 +57,41 @@ DECLARE
   orphans bigint;
   unequal_twins bigint;
   unsaved bigint;
+  unexpected_dependencies bigint;
 BEGIN
+  -- CASCADE is safe only while each function has exactly its own trigger as
+  -- a dependent, and neither trigger has dependents. A regprocedure constant
+  -- in a view or column default can depend on a trigger function too.
+  WITH expected AS (
+    SELECT fn::regprocedure::oid AS function_oid, tbl::regclass::oid AS table_oid, name
+      FROM (VALUES
+        ('spideryarn.article_revisions_mirror_renamed()', 'spideryarn.article_revisions', 'article_revisions_mirror_renamed'),
+        ('spideryarn.revision_step_runs_mirror_renamed()', 'spideryarn.revision_step_runs', 'revision_step_runs_mirror_renamed')
+      ) AS names(fn, tbl, name)
+  ), mirrors AS (
+    SELECT expected.*, trigger.oid AS trigger_oid
+      FROM expected
+      LEFT JOIN pg_catalog.pg_trigger trigger
+        ON trigger.tgrelid = expected.table_oid AND trigger.tgname = expected.name
+       AND trigger.tgfoid = expected.function_oid AND NOT trigger.tgisinternal
+       AND trigger.tgconstraint = 0 AND trigger.tgparentid = 0
+  )
+  SELECT (SELECT count(*) FROM mirrors WHERE trigger_oid IS NULL)
+       + (SELECT count(*) FROM pg_catalog.pg_depend dependency
+           JOIN mirrors ON dependency.refclassid = 'pg_catalog.pg_proc'::regclass
+                       AND dependency.refobjid = mirrors.function_oid
+          WHERE (dependency.classid = 'pg_catalog.pg_trigger'::regclass
+                 AND dependency.objid = mirrors.trigger_oid
+                 AND dependency.objsubid = 0 AND dependency.refobjsubid = 0
+                 AND dependency.deptype = 'n') IS DISTINCT FROM TRUE)
+       + (SELECT count(*) FROM pg_catalog.pg_depend dependency
+           JOIN mirrors ON dependency.refclassid = 'pg_catalog.pg_trigger'::regclass
+                       AND dependency.refobjid = mirrors.trigger_oid)
+    INTO unexpected_dependencies;
+  IF unexpected_dependencies > 0 THEN
+    RAISE EXCEPTION 'migration thread_contract: refusing to drop mirror functions: unexpected dependencies or missing intended triggers (%)', unexpected_dependencies;
+  END IF;
+
   -- Equal through the key rename, by the expand's own functions, each way.
   SELECT count(*) INTO unequal
     FROM "spideryarn"."article_revisions"
@@ -83,27 +118,31 @@ BEGIN
 
   -- **The four answers production held, which are saved outside the database**
   -- (the plan says where), checked column for column on 2026-12-28. Any other
-  -- row is one nobody saved, and so is one of these four with other words or
-  -- another date. Fewer is fine: an empty database has none.
+  -- row is one nobody saved, and so is one of these four with ANY column
+  -- changed, including its sources or paper passages. The fingerprints cover
+  -- to_jsonb(the complete row)::text as archived, in UTC. Fewer is fine: an
+  -- empty database has none. The alias must not be `answer`: that is also a
+  -- column, and `to_jsonb(answer)` is then that column alone.
   --
   -- `spideryarn.local_database` is set to 'yes' only by scripts/db-migrate.ts,
   -- and only when its target is on this machine, where the rows are a
   -- developer's. **Unset, it refuses**, so whatever else runs this file gets the
   -- strict answer.
+  PERFORM set_config('TimeZone', 'UTC', true);
   SELECT count(*) INTO unsaved
-    FROM "spideryarn"."citation_investigations" answer
+    FROM "spideryarn"."citation_investigations" held
    WHERE NOT EXISTS (
      SELECT 1
        FROM (VALUES
-         ('5280ad14-4a5a-4c87-baf8-7c8a421365f8'::uuid, 'spya-fr8jp4', '2026-10-01T09:52:21.38Z'::timestamptz, '869f094155c4cde1077cd2e8cbe6563f'),
-         ('df1ffeb4-4612-4c17-9022-519fa17f036a'::uuid, 'spya-n6xpy8', '2026-10-04T10:04:45.031Z'::timestamptz, 'a2970d328897da31fbd5fe3b2621fa5c'),
-         ('df1ffeb4-4612-4c17-9022-519fa17f036a'::uuid, 'spya-mf8srz', '2026-10-04T22:53:46.31Z'::timestamptz, '17fe4d9637dac5c204ed2bce94083892'),
-         ('b853a5c5-2372-433b-a8a1-7fbc354bb254'::uuid, 'spya-cv2rnp', '2026-10-05T20:37:43.419Z'::timestamptz, '761c80efb8642307c0ad85389a77c236')
-       ) AS saved("article_id", "entry_id", "at", "answer_md5")
-      WHERE saved."article_id" = answer."article_id"
-        AND saved."entry_id" = answer."entry_id"
-        AND saved."at" = answer."at"
-        AND saved."answer_md5" = md5(answer."answer"));
+         ('5280ad14-4a5a-4c87-baf8-7c8a421365f8'::uuid, 'spya-fr8jp4', '2026-10-01T09:52:21.38Z'::timestamptz, '75b3f0833454991720403804b444a6c9'),
+         ('df1ffeb4-4612-4c17-9022-519fa17f036a'::uuid, 'spya-n6xpy8', '2026-10-04T10:04:45.031Z'::timestamptz, 'fb10bc51d28c9ab729d248110485b899'),
+         ('df1ffeb4-4612-4c17-9022-519fa17f036a'::uuid, 'spya-mf8srz', '2026-10-04T22:53:46.31Z'::timestamptz, '211a3760b68a9e83852321b51b55eb11'),
+         ('b853a5c5-2372-433b-a8a1-7fbc354bb254'::uuid, 'spya-cv2rnp', '2026-10-05T20:37:43.419Z'::timestamptz, 'd3213a7087e13d297458a4fcc4114dc4')
+       ) AS saved("article_id", "entry_id", "at", "row_md5")
+      WHERE saved."article_id" = held."article_id"
+        AND saved."entry_id" = held."entry_id"
+        AND saved."at" = held."at"
+        AND saved."row_md5" = md5(to_jsonb(held)::text));
   IF unsaved > 0 AND current_setting('spideryarn.local_database', true) IS DISTINCT FROM 'yes' THEN
     RAISE EXCEPTION 'migration thread_contract: refusing to drop citation_investigations: % row(s) are not among the four answers that were saved', unsaved;
   END IF;
@@ -114,7 +153,7 @@ END $$;--> statement-breakpoint
 -- TRIGGER: on Supabase that statement also takes this same exclusive lock on
 -- every table of `auth` and `storage` that the platform owns (seen in
 -- `pg_locks`, 2026-12-28), so it would wait for sign-ins while holding
--- everything above. Only a trigger can depend on a trigger function.
+-- everything above. The refusal above checks the complete dependency list.
 DROP FUNCTION "spideryarn"."article_revisions_mirror_renamed"() CASCADE;--> statement-breakpoint
 ALTER TABLE "spideryarn"."article_revisions" DROP COLUMN "tweets";--> statement-breakpoint
 DROP FUNCTION "spideryarn"."thread_from_tweets"(jsonb);--> statement-breakpoint
