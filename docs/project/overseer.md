@@ -462,7 +462,11 @@ is in [261227a § 3](../plans/261227a-quiet-background-checks-scripts-check-mode
   message. Finished, with the debrief read and the work on `dev`: the close-out under *Dispatching
   agents*. Asking something: answer it, or publish it as a question for Greg. At a usage limit:
   resume it when the limit resets. Stopped at a permission prompt (named after 10 minutes, the rest
-  after 40): never answer it; tell Greg what it asks. Only sessions started with a brief are named; one
+  after 40): don't answer it; tell Greg what it asks. **One exception:** in `faerest-server`, say yes
+  to reading a Faerest file, after reading the whole command: it must only read, and only Faerest's
+  files or that session's own output. Greg, 2026-12-28: *"can you use tmux to lean in and say that it
+  can? The Faerest server should be able to read anything that's Faerest related."* Choose the plain
+  *Yes*, never one that also allows later requests. Only sessions started with a brief are named; one
   Greg has since taken over is his. The brief is matched by conversation id, so a session moved to
   another account needs its file in `~/gjd-remote/prompts/` copied under the new id.
 - **A waiting session to release.** `scripts/overseer-tools/release.sh NAME`, by ease and value
