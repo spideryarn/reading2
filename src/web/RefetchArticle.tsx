@@ -39,21 +39,33 @@ export function RefetchArticle({
   onFinished: () => void;
 }) {
   const [finished, setFinished] = useState(false);
+  const [pending, setPending] = useState<null | "run" | "retry">(null);
   const done = useCallback(() => {
+    // Another tab can finish between polls, without ever showing progress here.
+    setPending(null);
     setFinished(true);
     onFinished();
   }, [onFinished]);
   const { job, failed, stalled, starting, start, cancel } = useStepJob(slug, "fetch", done, "watches-queue");
 
-  const [pending, setPending] = useState<null | "run" | "retry">(null);
-  /* A confirm may not outlive what it was opened over: a job started in another
-     tab, or a failure that has gone. */
+  /* Retire the question, even if the new job fails and offers a different Retry.
+     Hiding it for the duration would bring it back over the new result. */
   const asking = job !== null || starting || (pending === "retry" && !failed?.retry) ? null : pending;
+  useEffect(() => {
+    if (pending !== asking) setPending(null);
+    if (job || starting) setFinished(false);
+  }, [pending, asking, job, starting]);
 
   const detailsId = useId();
   const yesRef = useRef<HTMLButtonElement | null>(null);
+  const controls = useRef<HTMLDivElement | null>(null);
+  const restoreFocus = useRef(false);
   useEffect(() => {
     if (asking) yesRef.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      controls.current?.querySelector("button")?.focus();
+    }
   }, [asking]);
 
   /* Two clicks can arrive before the first one's render takes the button away. */
@@ -76,7 +88,7 @@ export function RefetchArticle({
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2">
         {lead}
         {asking ? null : (
-          <div className="tw:ml-auto tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
+          <div ref={controls} className="tw:ml-auto tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
             <JobProgress
               job={job}
               starting={starting}
@@ -95,8 +107,8 @@ export function RefetchArticle({
         )}
       </div>
       <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-        For a page that has changed since you added it: gets it from {hostOf(source)} as it is today,
-        and puts that text in place of this one.
+        If the page has changed since you added it: fetches it from {hostOf(source)} and extracts the
+        text again to replace this copy.
       </p>
 
       {asking ? (
@@ -111,11 +123,11 @@ export function RefetchArticle({
               and sharing settings.
             </p>
             <p className="tw:m-0 tw:mb-2 tw:text-ink-faint">
-              <strong className="tw:font-semibold tw:text-ink">Changed:</strong> the text, and the
-              outline made from it. A comment on a paragraph the page has rewritten loses its place,
-              and moves to the end of Comments. Quotes, Glossary and the other modes may still
-              describe the old text until you run them again below. If you share this article, its
-              readers get the new text too.
+              <strong className="tw:font-semibold tw:text-ink">Changed:</strong> the text and the
+              outline are rebuilt. The page’s own title may change. Comments that lose their link
+              to a paragraph move to the end of Comments. Other modes may still describe the old
+              text. Some results may disappear or update automatically. If you share this article,
+              readers get the new version on their next visit.
             </p>
             <p className="tw:m-0 tw:mb-3 tw:text-ink-faint">
               It takes a few minutes. If the page cannot be fetched, the article stays as it is. You
@@ -139,7 +151,10 @@ export function RefetchArticle({
               variant="ghost"
               size="sm"
               className="tone-negative"
-              onClick={() => setPending(null)}
+              onClick={() => {
+                restoreFocus.current = true;
+                setPending(null);
+              }}
             >
               Cancel
             </Button>
@@ -148,7 +163,7 @@ export function RefetchArticle({
       ) : null}
 
       {/* The article on this tab is still the old one: ResetArticle.tsx says why. */}
-      {finished && job === null && !failed ? (
+      {finished && job === null && !starting && !failed ? (
         <p role="status" className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
           <span className="tw:text-foreground">Fetched again. Reload the page to read the new version.</span>
           <Button type="button" variant="outline" size="xs" onClick={() => location.reload()}>

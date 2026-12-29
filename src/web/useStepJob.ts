@@ -243,8 +243,8 @@ export interface StepFailure {
    */
   retryable: boolean;
   /**
-   * Run the failed job again, skipping whatever finished — or `null` when there
-   * is no job to run.
+   * Run the failed job again, repeating forced steps — or `null` when there is
+   * no job to run.
    *
    * Null is the POST that never landed: there is no id, so the honest
    * affordance is the ordinary run button, which `JobProgress` is already
@@ -410,9 +410,20 @@ export function stepRunRequest<S extends StepName>(
  */
 export function writesStep(job: Job, step: StepName, brief: string | null = null): boolean {
   if (!job.steps.some((s) => s.name === step)) return false;
-  /* A reset lists `fetch` and skips it: it reads our stored copy, and
-     ResetArticle.tsx shows it. Without this the fetch row would too. */
-  if (step === "fetch" && job.reset !== undefined) return false;
+  /* Metadata watches a web rebuild, including the shelf's. An import can
+     already be readable while its job runs (`headingsFirst`). An upload reads
+     local bytes, a reset reuses the stored copy and fetch alone only replaces
+     the source. */
+  if (step === "fetch") {
+    return (
+      job.reset === undefined &&
+      job.upload === undefined &&
+      job.steps.some((s) => s.name === "fetch" && s.force === true) &&
+      job.steps.some((s) => s.name === "extract") &&
+      job.steps.some((s) => s.name === "blocks") &&
+      job.steps.some((s) => s.name === "structure" && !s.headingsFirst)
+    );
+  }
   return step !== "skim" || (job.skimBrief ?? null) === brief;
 }
 
@@ -707,7 +718,7 @@ export function useStepJob<S extends StepName>(
   const stopped = useMemo(() => {
     const mine = watchedId ? queue.jobs.find((j) => j.id === watchedId) : undefined;
     if (!mine) return null;
-    const startsOver = mine.steps.some((s) => s.name === "fetch" && s.force === true);
+    const startsOver = !mine.upload && mine.steps.some((s) => s.name === "fetch" && s.force === true);
     if (mine.status === "error") {
       return {
         id: mine.id,

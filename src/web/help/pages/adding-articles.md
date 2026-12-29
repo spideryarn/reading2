@@ -47,10 +47,10 @@ Press **Stop** to give up on an article that is taking too long or you no longer
 early on, before the piece has a readable draft, abandons it. Stopping once it is nearly done keeps
 whatever that last stage produced and brings the article in as far as it got.
 
-**If the page changes after you add it**, your copy stays as it was. To get the new version, open the
-article’s **Metadata**, then **AI processing**, and press **Fetch again**; or type *reload article*
-in the command bar. It doesn’t use your allowance, and your comments stay with every paragraph the
-page has not rewritten.
+**If a page you added from a web address changes**, your copy stays as it was. To fetch it again,
+open **Metadata**, then **AI processing**, or type *reload article* in the command bar. Press
+**Fetch again** and confirm. This uses none of your article allowance. Your comments stay. If a
+comment loses its link to a paragraph, you’ll find it at the end of **Comments**.
 
 When it goes wrong, the message says why. What to try:
 
@@ -61,7 +61,8 @@ When it goes wrong, the message says why. What to try:
 - **A PDF that is locked, damaged, too big or too long**: upload a copy without the password, a
   smaller file, or just the part you want. PDFs can be up to {{max-pdf-pages}} pages. A long PDF counts as one article for every {{pages-per-article}} pages
   ([Plans](/help/plans)).
-- **A stage stopped part way**: press **Retry**. It skips the stages that already worked.
+- **A stage stopped part way**: press **Retry**. It skips stages whose work was saved. If you asked
+  to fetch a page again, it starts over with a fresh download.
 
 An article counts against your allowance only once it comes back readable; a failure costs nothing.
 See [Plans](/help/plans).

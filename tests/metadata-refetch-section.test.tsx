@@ -67,13 +67,14 @@ const { Metadata } = await import("../src/web/Metadata.js");
 const { jobEngine } = await import("../src/web/jobEngine.js");
 
 const SLUG = "a-piece";
+const SOURCE = "https://www.example.com/a-piece";
 const RESET_URL = `/api/article/${SLUG}/reset`;
-const IMPORT_STEPS: StepName[] = ["fetch", "extract", "blocks", "structure", "labels", "assets"];
+const IMPORT_STEPS: StepName[] = ["fetch", "extract", "blocks", "structure", "assets"];
 
 const ARTICLE: Article = {
   highPowerSince: null,
   titleOverridden: false,
-  meta: { slug: SLUG, title: "A piece", url: "https://www.example.com/a-piece" },
+  meta: { slug: SLUG, title: "A piece", url: SOURCE },
   blocks: [
     {
       id: "spya-aaaaaa",
@@ -172,8 +173,8 @@ function resetJob(
     id,
     ownerId: "owner" as Job["ownerId"],
     slug: SLUG,
-    steps: ["fetch", "extract", "blocks", "structure", "assets"].map((name) => ({
-      name: name as StepName,
+    steps: IMPORT_STEPS.map((name) => ({
+      name,
       label: `Doing ${name}`,
       status: "pending" as const,
     })),
@@ -189,6 +190,7 @@ function fetchJob(id: string, status: Job["status"]): Job {
   const { reset: _none, ...job } = resetJob(id, status);
   return {
     ...job,
+    url: SOURCE,
     steps: job.steps.map((step) => ({ ...step, force: true })),
     ...(status === "error" ? { error: "The site did not answer." } : {}),
   };
@@ -197,7 +199,7 @@ function fetchJob(id: string, status: Job["status"]): Job {
 beforeEach(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   experimentalOn = true;
-  ran = new Set<StepName>([...IMPORT_STEPS, "arc", "glossary", "quotes", "faq"]);
+  ran = new Set<StepName>([...IMPORT_STEPS, "labels", "arc", "glossary", "quotes", "faq"]);
   stale = new Set<StepName>();
   resets = [];
   jobPosts = [];
@@ -207,7 +209,7 @@ beforeEach(() => {
   resetAnswer = null;
   metadataReads = 0;
   retries = [];
-  retryAnswer = () => json(resetJob("job-reset-2"));
+  retryAnswer = () => json(fetchJob("job-retry", "queued"));
   jobEngine.reset();
 
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
@@ -317,6 +319,13 @@ describe("Fetch from the web again", () => {
     expect(button("Fetch again")).toBeTruthy();
   });
 
+  it("puts the web fetch first even when Start again is available", async () => {
+    await open();
+    const reset = host.querySelector("[data-reset]");
+    expect(reset).toBeTruthy();
+    expect(card()!.compareDocumentPosition(reset!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("is absent where there is no web address to fetch", async () => {
     await open({ ...ARTICLE, meta: { slug: SLUG, title: "A piece" } });
     expect(card()).toBeNull();
@@ -356,9 +365,65 @@ describe("Fetch from the web again", () => {
   it("Cancel posts nothing", async () => {
     await open();
     await press(button("Fetch again"));
+    expect(document.activeElement).toBe(button(YES));
     await press(button("Cancel"));
     expect(jobPosts).toEqual([]);
     expect(button("Fetch again")).toBeTruthy();
+    expect(document.activeElement).toBe(button("Fetch again"));
+  });
+
+  it("ignores a first import, a local upload and a fetch without a rebuild", async () => {
+    await open();
+    await act(async () => jobEngine.receive([]));
+    const first = fetchJob("first", "running");
+    const jobs: Job[] = [
+      { ...first, steps: first.steps.map(({ force, ...step }) => step) },
+      {
+        ...fetchJob("early", "running"),
+        steps: first.steps.map((step) =>
+          step.name === "structure" ? { ...step, headingsFirst: true } : step,
+        ),
+      },
+      { ...fetchJob("upload", "running"), upload: { id: "file", filename: "saved.html" } },
+      { ...fetchJob("raw", "running"), steps: first.steps.slice(0, 1) },
+    ];
+    for (const job of jobs) {
+      await act(async () => jobEngine.receive([job]));
+      expect(button("Fetch again"), job.id).toBeTruthy();
+      await act(async () => jobEngine.receive([{ ...job, status: "done" }]));
+      expect(button("Reload"), job.id).toBeUndefined();
+    }
+  });
+
+  it.each(["running", "done"] as const)("retires a confirm when another tab's job arrives %s", async (status) => {
+    await open();
+    await act(async () => jobEngine.receive([]));
+    await press(button("Fetch again"));
+    await act(async () => jobEngine.receive([fetchJob("other", status)]));
+    expect(button(YES)).toBeUndefined();
+    await act(async () => jobEngine.receive([fetchJob("other", "done")]));
+    expect(button(YES)).toBeUndefined();
+    expect(button("Reload")).toBeTruthy();
+    expect(jobPosts).toEqual([]);
+  });
+
+  it.each(["error", "cancelled"] as const)("does not revive a stale Retry or success after a later %s", async (status) => {
+    await open();
+    await act(async () => jobEngine.receive([]));
+    await act(async () => jobEngine.receive([fetchJob("old", "done")]));
+    expect(button("Reload")).toBeTruthy();
+    await act(async () => jobEngine.receive([fetchJob("first", "running")]));
+    await act(async () => jobEngine.receive([fetchJob("first", "error")]));
+    expect(button("Reload")).toBeUndefined();
+    await press(button("Retry"));
+    await act(async () => jobEngine.receive([fetchJob("second", "running")]));
+    await act(async () => jobEngine.receive([fetchJob("second", status)]));
+    expect(button("Yes, try again")).toBeUndefined();
+    expect(button("Retry")).toBeTruthy();
+    expect(button("Reload")).toBeUndefined();
+    await act(async () => jobEngine.receive([]));
+    expect(button("Reload")).toBeUndefined();
+    expect(retries).toEqual([]);
   });
 
   it("offers a reload when it finishes, and reads the metadata again", async () => {
@@ -392,10 +457,16 @@ describe("Fetch from the web again", () => {
     await settle();
     expect(card()?.textContent).toContain("The site did not answer.");
     const retry = button("Retry");
-    expect(retry?.getAttribute("data-tip")).not.toContain("skipping");
+    expect(retry?.getAttribute("data-tip")).toBe("Fetch the page again and start over");
     await press(retry);
     expect(retries).toEqual([]);
-    await press(button("Yes, try again"));
+    const yes = button("Yes, try again");
+    await act(async () => {
+      yes?.click();
+      yes?.click();
+    });
     expect(retries).toEqual(["job-fetch"]);
+    await act(async () => jobEngine.receive([fetchJob("job-retry", "done")]));
+    expect(button("Reload")).toBeTruthy();
   });
 });

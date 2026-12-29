@@ -1262,7 +1262,7 @@ purpose box saves; the
 sketch's wait, Reception's **one model call that searches the web plus optional search-free
 synthesis**, and Skim's *needs Quotes first* are the same kind of note under those rows' names.
 Each note is also its button's accessible description. A Retry is one press too, and holds
-*Starting…* across its round trip so a double click sends one. The whole-article reset, the first
+*Starting…* across its round trip so a double click sends one. The whole-article reset, a
 row of the same card, keeps its confirm — it removes the extras and can move comments, which is the
 reader's to agree to — and its Retry, behind that confirm, has had the same latch since 2026-10-01.
 
@@ -1300,7 +1300,7 @@ queue rather than about the button
   full — $0.52 and four minutes — on a local fixture; and each regenerated mode).
 
 **It reads our stored copy, so it cannot bring in a page's new words.** For a page that has changed,
-the row under it is *Fetch from the web again*
+the first row of the AI processing card is *Fetch from the web again*
 ([`RefetchArticle.tsx`](../../src/web/RefetchArticle.tsx), 2026-12-28): the shelf's
 `{ slug, force: ["fetch"] }`, for every reader, on an article with a web address
 ([261228d](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md)).

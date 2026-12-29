@@ -148,7 +148,7 @@ export const SECTION_ROWS: readonly SectionRow[] = [
 
 /**
  * **Start this article again** — the way to Metadata's whole-article reset
- * (ResetArticle.tsx), the first row of *AI processing*. Greg, 2026-10-29
+ * (ResetArticle.tsx), near the top of *AI processing*. Greg, 2026-10-29
  * (`spya-gkmgdd`): *"I was trying to find a way with [the command bar] to sort
  * of re-import or reload or reset a page, but I couldn't figure out how."*
  * Plan 261029l.
@@ -187,8 +187,8 @@ export const RESET_SECTION_ROW: SectionRow = {
  * (`spya-reusv7`): *"I want a way to kind of reload it … I would just like the
  * new version to be the one I see"*. Plan 261228d.
  *
- * **It has `reload` and `refresh`**, which were *Start this article again*'s
- * until then: that re-reads our stored copy, so on a changed page it brought
+ * **It has `reload article` and `refresh article`**, which were *Start this article
+ * again*'s until then: that re-reads our stored copy, so on a changed page it brought
  * the old text back. Not in `SECTION_ROWS`, because an upload has no address to
  * fetch (CommandBar.tsx § `metadataRows`). A place and not the press, for the
  * reason above: the confirm is there.

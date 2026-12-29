@@ -1,6 +1,6 @@
 # Fetch a changed page again, from Metadata and the command bar
 
-*Status as of 2026-12-28: built, in review; not deployed.*
+*Status as of 2026-12-29: built and reviewed; not deployed.*
 
 Report #755, `spya-reusv7`, Greg (admin), 2026-12-28:
 
@@ -116,3 +116,13 @@ version*, *update article*. *Start again* keeps *re-import*, *reset* and *start 
       `REFETCH_SECTION_ROW`; regenerate the command-pick catalogue.
 - [x] Docs: library.md, ingest-queue.md, block-ids.md; the Adding an article help page.
 - [ ] Browser check (Sonnet), Sol code review, push, note.
+
+## GPT Sol's code review (gpt-6.2-sol): land with the fixes made
+
+Its findings are in the `-code-review-findings.md` beside this. It fixed them and all were kept: the
+row no longer answers for a first import, an upload or a bare fetch; a confirm no longer comes back
+over a later job; the confirm's and the help page's words about comments; and the row is first even
+with the experimental switch on. Its sandbox could not reach Postgres, so those suites were run here.
+
+Not fixed, and older than this: if the article's address changes between a failed job and its Retry,
+the lookup by the old address can still land on another article.

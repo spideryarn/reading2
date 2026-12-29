@@ -1730,7 +1730,7 @@ function SharingCard({
  * One section since 2026-09-29, when Greg asked for *Generate it again* and
  * *Start this article again* to be amalgamated, shut by default and moved above
  * Archive — docs/plans/260929b-one-place-to-re-run-ai-processing.md. Since
- * 2026-09-30 the reset is the first row of the re-run card rather than a
+ * 2026-09-30 the reset is a row of the re-run card rather than a
  * subheading and a card under it, and the individual rows run on one press —
  * docs/plans/260930e-metadata-run-it-without-a-confirm-and-start-again-in-the-rerun-section.md.
  * ./ResetArticle.tsx is the reset's control.
@@ -1859,12 +1859,28 @@ function RerunSection({
         until the new run succeeds.
       </p>
       <div className={`${CARD} tw:divide-y tw:divide-border tw:overflow-hidden`}>
-        {/* **The whole article first, as a row of the same card** since
+        {/* A changed page comes first, even with the experimental switch on. */}
+        {source !== null && (
+          <div className="tw:px-4 tw:py-3">
+            <RefetchArticle
+              slug={slug}
+              source={source}
+              onFinished={onFinished}
+              lead={
+                <>
+                  <Chip icon={CloudDownload} />
+                  <span className="tw:text-foreground">Fetch from the web again</span>
+                </>
+              }
+            />
+          </div>
+        )}
+        {/* **The whole article, as a row of the same card** since
             2026-09-30 — Greg, SPIDERYARN-READING2-65: *"amalgamate the "Start
             the whole article again" into the run-it-again section above, e.g.
             as a button at the top"*. It was a subheading and a second card
-            under the individual rows. First because it is the widest press here,
-            and the one a reader who has come to start over is looking for; the
+            under the individual rows. It is the widest press here, and the
+            one a reader who has come to start over is looking for; the
             intro line above is about those rows, and this row says what it does
             in its own. Still behind the experimental switch. */}
         {reset && (
@@ -1877,23 +1893,6 @@ function RerunSection({
                 <>
                   <Chip icon={RotateCcw} />
                   <span className="tw:text-foreground">Whole article</span>
-                </>
-              }
-            />
-          </div>
-        )}
-        {/* The other whole-article row, for every reader: a page that has
-            changed since it was added (plan 261228d). */}
-        {source !== null && (
-          <div className="tw:px-4 tw:py-3">
-            <RefetchArticle
-              slug={slug}
-              source={source}
-              onFinished={onFinished}
-              lead={
-                <>
-                  <Chip icon={CloudDownload} />
-                  <span className="tw:text-foreground">Fetch from the web again</span>
                 </>
               }
             />
