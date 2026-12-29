@@ -1379,6 +1379,14 @@ memory-mapped file, or one opened a moment after it looked, and the npm cache cl
 consult it. It **reports and does not remove** worktrees, Docker images, scratchpads and the stale
 directories in `/tmp`; a session decides those.
 
+**Claude conversations are kept; Codex ones may go.** Greg, 2026-12-29, on the Faerest board: *"I think
+it's important to keep the Claude conversations, especially the ones that involve input from me. I'm less
+fussed about permanently keeping delegated agents or subagents, including GPT."* So the 7 days for Codex
+transcripts stand. Claude would delete its own after 30 days: `cleanupPeriodDays` is 3650 in
+`~/.claude/settings.json` and in each extra account's folder, whose `projects/` is a link to the same
+history, so one account left at the default would delete it for all. `~/archive/conversations` is on the
+same disk: it is no second copy if the server is lost.
+
 ```
 systemctl list-timers box-tidy.timer        # when it last ran and when it runs next
 journalctl -u box-tidy -n 30 --no-pager     # what it did, and both disks before and after
