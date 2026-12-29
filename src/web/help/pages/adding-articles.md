@@ -1,7 +1,7 @@
 ---
 title: Adding an article
 summary: How to add an article from a web address or a file, and what to try when one will not come in.
-keywords: add import paste url link pdf upload file html save page word docx markdown md text txt paywall failed error stuck bookmarklet bookmark save for spideryarn extension chrome plugin add-on refused blocked bot check new article stop cancel give up
+keywords: add import paste url link pdf upload file html save page word docx markdown md text txt paywall failed error stuck bookmarklet bookmark save for spideryarn extension chrome plugin add-on refused blocked bot check changed updated refresh reload new version new article stop cancel give up
 related: shelf, plans, first-article
 ---
 
@@ -46,6 +46,11 @@ back. Adding sends the text to an AI provider to be processed.
 Press **Stop** to give up on an article that is taking too long or you no longer want. Stopping
 early on, before the piece has a readable draft, abandons it. Stopping once it is nearly done keeps
 whatever that last stage produced and brings the article in as far as it got.
+
+**If the page changes after you add it**, your copy stays as it was. To get the new version, open the
+article’s **Metadata**, then **AI processing**, and press **Fetch again**; or type *reload article*
+in the command bar. It doesn’t use your allowance, and your comments stay with every paragraph the
+page has not rewritten.
 
 When it goes wrong, the message says why. What to try:
 

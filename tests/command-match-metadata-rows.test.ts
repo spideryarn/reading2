@@ -17,6 +17,7 @@ import { METADATA_RERUN_STEPS } from "../src/rerun-steps.js";
 import { MODES } from "../src/modes.js";
 import { type Command, commandText, modeCommand, rankCommands } from "../src/web/command-match.js";
 import {
+  REFETCH_SECTION_ROW,
   RESET_SECTION_ROW,
   SECTION_ROWS,
   archiveCommand,
@@ -115,7 +116,7 @@ describe("Start this article again", () => {
   });
 
   it("answers the words Greg used, and the usual others", () => {
-    for (const query of ["re-import", "reimport", "reset", "start again", "start over", "reload article"]) {
+    for (const query of ["re-import", "reimport", "reset", "start again", "start over"]) {
       expect(firstWithReset(query), query).toBe("Start this article again");
     }
   });
@@ -187,5 +188,41 @@ describe("every new row", () => {
       expect(row.typedOnly, row.label).toBe(true);
     }
     expect(rankCommands("", list(false))).toHaveLength(MODES.length);
+  });
+});
+
+/**
+ * **Fetch this article again** — Greg, 2026-12-28 (`spya-reusv7`): *"I want a way
+ * to kind of reload it"*, of a page that had changed. *Start this article again*
+ * used to answer `reload article`, and re-reads our stored copy. Plan 261228d.
+ */
+describe("Fetch this article again", () => {
+  const both = (): readonly Command[] => [
+    ...list(false),
+    sectionCommand(RESET_SECTION_ROW, close),
+    sectionCommand(REFETCH_SECTION_ROW, close),
+  ];
+  const firstOf = (query: string): string | undefined => labels(rankCommands(query, both()))[0];
+
+  it("answers the words for a page that has changed", () => {
+    for (const query of [
+      "reload", "reload article", "refresh article", "refetch", "re-fetch",
+      "fetch again", "new version", "latest version", "update article",
+    ]) {
+      expect(firstOf(query), query).toBe("Fetch this article again");
+    }
+  });
+
+  it("leaves Start this article again its own words", () => {
+    for (const query of ["re-import", "reset", "start again", "start over"]) {
+      expect(firstOf(query), query).toBe("Start this article again");
+    }
+  });
+
+  it("spends nothing and only opens AI processing", () => {
+    expect(REFETCH_SECTION_ROW.section).toBe("ai-processing");
+    const row = sectionCommand(REFETCH_SECTION_ROW, close);
+    expect(row.kind === "action" && row.generates).toBe(false);
+    expect(row.kind === "action" && row.opensOnly).toBe(true);
   });
 });

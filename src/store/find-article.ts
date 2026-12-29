@@ -152,10 +152,17 @@ const db = guardDbStore("find-article", {
  * can never decide what another reader's paste opens. Checked again by
  * `savedSource` before it is keyed. Plan 261018j § Stage 3.
  */
-export async function slugForUrlKey(key: string): Promise<string | undefined> {
+/**
+ * `prefer` is for a retry (`slugForRetry`, src/jobs.ts): with two of this
+ * reader's articles from one address, the one the job was on, not whichever row
+ * came first. A published article at that very address or it changes nothing.
+ * Plan 261228d, F1.
+ */
+export async function slugForUrlKey(key: string, prefer?: string): Promise<string | undefined> {
   if (key === "") return undefined;
   const rows = await db.articleUrls();
-  const byFinalUrl = rows.find((row) => row.url !== null && urlKey(row.url) === key);
+  const holding = rows.filter((row) => row.url !== null && urlKey(row.url) === key);
+  const byFinalUrl = holding.find((row) => row.slug === prefer) ?? holding[0];
   if (byFinalUrl) return byFinalUrl.slug;
   const byAskedUrl = rows.find(
     (row) =>

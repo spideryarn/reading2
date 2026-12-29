@@ -161,7 +161,8 @@ export interface UseJobs {
    */
   run(request: {
     slug: string;
-    steps: StepName[];
+    /** Absent asks for the server's default import (`StepRun.wholeImport`). */
+    steps?: StepName[];
     force?: StepName[];
     /**
      * Whether this run should use the reader's profile. Absent means yes.

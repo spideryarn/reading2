@@ -145,7 +145,7 @@ const queue: UseJobs = {
   add: async () => addResult,
   addUpload: () => Promise.resolve(null) as ReturnType<UseJobs["addUpload"]>,
   run: async (request) => {
-    events.push(`run:${request.steps.join(",")}`);
+    events.push(`run:${request.steps?.join(",")}`);
     return null;
   },
   reset: async () => null,

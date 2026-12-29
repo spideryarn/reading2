@@ -206,6 +206,11 @@ skips over the copy we already hold and everything after it runs again (the job
 >
 > — Greg, 2026-09-30 ([260930d](../plans/260930d-shelf-rebuild-for-articles-with-no-fetchable-address.md))
 
+**The same re-fetch is inside the article since 2026-12-28**: *Fetch from the web again*, in
+Metadata › AI processing, and *Fetch this article again* (*reload*, *refresh*) in the command bar,
+because Greg looked for it there and did not find this one (`spya-reusv7`). Same request, but it asks
+first ([261228d](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md)).
+
 The plan, the decisions and what was deliberately left out are in
 [260826k-library-shelf-actions-and-search.md](../plans/260826k-library-shelf-actions-and-search.md).
 

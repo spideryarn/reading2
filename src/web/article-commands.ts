@@ -168,7 +168,7 @@ export const RESET_SECTION_ROW: SectionRow = {
   id: "start-again",
   section: "ai-processing",
   label: "Start this article again",
-  description: "Re-read it with today's pipeline, keeping your comments, notes and chats.",
+  description: "Re-read our stored copy with today's pipeline, keeping your comments, notes and chats.",
   aliases: [
     "start again",
     "start over",
@@ -178,8 +178,39 @@ export const RESET_SECTION_ROW: SectionRow = {
     "re-import",
     "reimport",
     "re import",
+  ],
+};
+
+/**
+ * **Fetch this article again** — the way to Metadata's *Fetch from the web
+ * again* (RefetchArticle.tsx), for a page that has changed. Greg, 2026-12-28
+ * (`spya-reusv7`): *"I want a way to kind of reload it … I would just like the
+ * new version to be the one I see"*. Plan 261228d.
+ *
+ * **It has `reload` and `refresh`**, which were *Start this article again*'s
+ * until then: that re-reads our stored copy, so on a changed page it brought
+ * the old text back. Not in `SECTION_ROWS`, because an upload has no address to
+ * fetch (CommandBar.tsx § `metadataRows`). A place and not the press, for the
+ * reason above: the confirm is there.
+ */
+export const REFETCH_SECTION_ROW: SectionRow = {
+  id: "refetch",
+  section: "ai-processing",
+  label: "Fetch this article again",
+  description: "Get the page as it is on the web today, if it has changed since you added it.",
+  aliases: [
+    "fetch again",
+    "refetch",
+    "re-fetch",
+    "reload",
     "reload article",
+    "reload this article",
     "refresh article",
+    "refresh this article",
+    "update article",
+    "update this article",
+    "new version",
+    "latest version",
   ],
 };
 

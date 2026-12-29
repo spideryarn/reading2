@@ -202,6 +202,7 @@ import {
 import { useQueryState } from "nuqs";
 import { pageTitle, useDocumentTitle } from "./page-title.js";
 import {
+  CloudDownload,
   Archive,
   ArrowLeft,
   ArrowRightLeft,
@@ -314,6 +315,7 @@ import { Section, sectionId } from "./PageSection.js";
 import { Button } from "@/components/ui/button";
 import { HighPowerSwitch } from "./HighPowerSwitch.js";
 import { JobProgress } from "./JobProgress.js";
+import { RefetchArticle } from "./RefetchArticle.js";
 import { ResetArticle } from "./ResetArticle.js";
 /* The labels and notes the command bar shares — that file's header says why
    they are not here. */
@@ -1480,6 +1482,7 @@ export function Metadata({
           provenance={provenance}
           onFinished={refresh}
           reset={experimental.on}
+          source={showingFixture ? null : webSource(meta)}
           error={provenanceError}
           slow={slow}
           aside={pipelineLine}
@@ -1790,6 +1793,7 @@ function RerunSection({
   provenance,
   onFinished,
   reset,
+  source,
   error,
   slow,
   aside,
@@ -1808,6 +1812,8 @@ function RerunSection({
   onFinished: () => void;
   /** `useExperimental().on` — the whole-article reset is drawn only with it. */
   reset: boolean;
+  /** The article's web address, or null for one with none: no fetch row then. */
+  source: string | null;
   /** The metadata request's failure, which draws the section open — below. */
   error: string | null;
   slow: boolean;
@@ -1824,7 +1830,7 @@ function RerunSection({
        a failed metadata request draws the section open, with the error first. */
     <Section
       label="AI processing"
-      keywords={`${AI_PROCESSING_KEYWORDS}${reset ? ` ${WHOLE_ARTICLE_KEYWORDS}` : ""}`}
+      keywords={`${AI_PROCESSING_KEYWORDS}${reset ? ` ${WHOLE_ARTICLE_KEYWORDS}` : ""}${source ? ` ${REFETCH_KEYWORDS}` : ""}`}
       collapsible={error === null}
       keepMounted
       aside={error !== null ? null : aside}
@@ -1871,6 +1877,23 @@ function RerunSection({
                 <>
                   <Chip icon={RotateCcw} />
                   <span className="tw:text-foreground">Whole article</span>
+                </>
+              }
+            />
+          </div>
+        )}
+        {/* The other whole-article row, for every reader: a page that has
+            changed since it was added (plan 261228d). */}
+        {source !== null && (
+          <div className="tw:px-4 tw:py-3">
+            <RefetchArticle
+              slug={slug}
+              source={source}
+              onFinished={onFinished}
+              lead={
+                <>
+                  <Chip icon={CloudDownload} />
+                  <span className="tw:text-foreground">Fetch from the web again</span>
                 </>
               }
             />
@@ -2005,6 +2028,8 @@ const AI_PROCESSING_KEYWORDS = [
 ].join(" ");
 
 const WHOLE_ARTICLE_KEYWORDS = "over reset whole";
+/** Only with a web address, for the same reason. */
+const REFETCH_KEYWORDS = "fetch refetch reload refresh changed latest version web";
 
 /*
  * **`RERUN_COST_NOTE` (now in ./rerun-commands.ts): the four rows for which

@@ -1160,7 +1160,7 @@
  {
   "id": "action:section-start-again",
   "label": "Start this article again",
-  "description": "Re-read it with today's pipeline, keeping your comments, notes and chats.",
+  "description": "Re-read our stored copy with today's pipeline, keeping your comments, notes and chats.",
   "aliases": [
    "start again",
    "start over",
@@ -1169,9 +1169,7 @@
    "reset this article",
    "re-import",
    "reimport",
-   "re import",
-   "reload article",
-   "refresh article"
+   "re import"
   ],
   "kind": "action",
   "generates": false,
@@ -1179,6 +1177,33 @@
    "owner-article",
    "owner-article-archived",
    "reader-on-someone-elses-article",
+   "owner-metadata"
+  ]
+ },
+ {
+  "id": "action:section-refetch",
+  "label": "Fetch this article again",
+  "description": "Get the page as it is on the web today, if it has changed since you added it.",
+  "aliases": [
+   "fetch again",
+   "refetch",
+   "re-fetch",
+   "reload",
+   "reload article",
+   "reload this article",
+   "refresh article",
+   "refresh this article",
+   "update article",
+   "update this article",
+   "new version",
+   "latest version"
+  ],
+  "kind": "action",
+  "generates": false,
+  "contexts": [
+   "owner-article",
+   "owner-article-experimental-off",
+   "owner-article-archived",
    "owner-metadata"
   ]
  },

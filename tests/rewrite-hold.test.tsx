@@ -1964,6 +1964,8 @@ const NOT_HELD: Record<string, string> = {
     "the Structure notice's press for the real tree, with `RerunRow`'s press latch (§ `run`). The tree is part of the article, not a mode artefact with a read of its own for a hold to watch.",
   "ShelfEntry.tsx":
     "the shelf card's rebuild of a whole article (`force: [\"fetch\"]` or `[\"extract\"]`), posted to the queue by hand. Nothing it replaces is drawn on the card.",
+  "RefetchArticle.tsx":
+    "Metadata's *Fetch from the web again*, the shelf card's rebuild from inside the article. As with the rows beside it, no artefact is on screen to be mistaken for the new one; it asks before it posts and has a press latch of its own (§ `go`).",
 };
 
 describe("every file under src/web that forces a step", () => {

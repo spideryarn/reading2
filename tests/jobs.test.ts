@@ -1724,6 +1724,26 @@ describe("slugForRetry", () => {
     ).toEqual({ kind: "adopted", from: "shelf", slug: "why-trees-spya-zzzzzz" });
   });
 
+  /**
+   * **Two articles from one address, and the retry is of the second.** A job on
+   * an article carries its URL only because `enqueue` read it off the shelf, so
+   * a retried *Fetch again* went to whichever of the two the shelf found first
+   * and rebuilt that one. The slug it is a retry of goes to the lookup, which
+   * prefers it. GPT Sol, plan 261228d F1; the lookup's half is
+   * tests/find-article.test.ts.
+   */
+  it("tells the lookup which article it is a retry of", async () => {
+    const asked: (string | undefined)[] = [];
+    await slugForRetry(
+      { slug: "why-trees-spya-k3m9qt", url: "https://example.com/why-trees" },
+      async (_key, prefer) => {
+        asked.push(prefer);
+        return prefer;
+      },
+    );
+    expect(asked).toEqual(["why-trees-spya-k3m9qt"]);
+  });
+
   /** A late-stage re-run, which was already landing right and still does. */
   it("adopts for a request that names an article rather than claiming a name", async () => {
     expect(await slugForRetry({ slug: "why-trees-spya-k3m9qt" }, shelf({}))).toEqual({

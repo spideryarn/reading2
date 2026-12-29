@@ -63,7 +63,7 @@ const queue: UseJobs = {
   add: async () => addResult,
   addUpload: async () => null,
   run: async (request) => {
-    runs.push({ slug: request.slug, steps: request.steps });
+    runs.push({ slug: request.slug, steps: request.steps ?? [] });
     return null;
   },
   reset: async () => null,

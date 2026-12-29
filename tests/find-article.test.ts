@@ -246,6 +246,40 @@ describe("finding an article that is not named after what you have", { timeout: 
   });
 
   /**
+   * **Two of this reader's articles from one address**: a retry names the one it
+   * is of, and gets it back, whichever the rows list first. A name that holds
+   * another address, or that nobody has, changes nothing. Plan 261228d, F1.
+   */
+  it("answers with the preferred article when two hold the address", async () => {
+    const { slugForUrlKey } = await import("../src/store/find-article.js");
+    const db = getDb();
+    const twin = {
+      id: "2f7c9a10-5b3e-4d82-9f61-c04b7e1d8a95",
+      revision: "d83b5f62-0e4a-4719-8c2d-6a9f1b7e3c50",
+      slug: "test-find-article-twin",
+    };
+    await db.insert(articles).values({ id: twin.id, ownerId: currentOwnerId(), slug: twin.slug });
+    try {
+      await db.insert(articleRevisions).values({
+        id: twin.revision,
+        articleId: twin.id,
+        status: "published",
+        title: "The same page, added twice",
+        requestedUrl: URL,
+        finalUrl: URL,
+        fetchedAt: new Date("2026-01-01T00:00:00.000Z"),
+      });
+      await db.update(articles).set({ currentRevisionId: twin.revision }).where(eq(articles.id, twin.id));
+      expect(await slugForUrlKey(urlKey(URL), twin.slug)).toBe(twin.slug);
+      expect(await slugForUrlKey(urlKey(URL), SLUG)).toBe(SLUG);
+      expect([SLUG, twin.slug]).toContain(await slugForUrlKey(urlKey(URL), ASKED.blog.slug));
+      expect([SLUG, twin.slug]).toContain(await slugForUrlKey(urlKey(URL), "nobody-has-this"));
+    } finally {
+      await db.delete(articles).where(eq(articles.id, twin.id));
+    }
+  });
+
+  /**
    * **The one that must never go red.** Every spelling is the same article, so
    * each must come back to the slug already on the shelf — which is what lets
    * every step skip instead of fetching, extracting and paying again.

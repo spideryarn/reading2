@@ -5036,10 +5036,14 @@ export type SlugHolder =
  */
 export async function slugForRetry(
   request: Pick<EnqueueRequest, "slug" | "url" | "upload">,
-  onTheShelf: (urlKey: string) => Promise<string | undefined> = slugForUrlKey,
+  onTheShelf: (urlKey: string, prefer?: string) => Promise<string | undefined> = slugForUrlKey,
 ): Promise<SlugAllocation> {
   if (request.url !== undefined) {
-    const shelved = await onTheShelf(urlKey(request.url));
+    /* **With the slug it is a retry of, which wins a tie.** A job on an article
+       carries its URL only because `enqueue` read it off the shelf, so with two
+       articles from one address a bare lookup could rebuild the other one.
+       Plan 261228d, F1. */
+    const shelved = await onTheShelf(urlKey(request.url), request.slug);
     /* A published article already holds this address, so it is by definition the
        article this address is, and the one the checkpoints are under. Durable,
        which is what makes adopting it safe — see the header. */

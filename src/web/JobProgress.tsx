@@ -313,7 +313,11 @@ export function JobProgress({
           type="button"
           variant="outline"
           size="sm"
-          data-tip="Run it again, skipping the stages that already worked"
+          data-tip={
+            failed.startsOver
+              ? "Fetch the page again and start over"
+              : "Run it again, skipping the stages that already worked"
+          }
           /* The visible word first, then what it is about — see `about`. */
           aria-label={about ? `Retry — ${about}` : undefined}
           aria-describedby={describedBy}

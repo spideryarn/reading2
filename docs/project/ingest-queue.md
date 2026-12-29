@@ -228,6 +228,11 @@ fresh request would *mint*, a retry takes the name the attempt it repeats alread
 and it *reserves* everywhere else, so the queued retry sits inside `jobs_active_source` and a racing
 paste of the same URL is refused rather than minting a second article for one address.
 
+**With two published articles from one address, it keeps the one it is a retry of.** A job on an
+article carries its URL only because `enqueue` read it off the shelf, so until 2026-12-28 a retry
+could go to the other article and rebuild that. `slugForUrlKey` now takes the slug to prefer
+([261228d](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md) F1).
+
 **The shelf and nothing else, and a refused retry inserts no row at all.** Both halves were different
 until GPT Sol's review on 2026-09-03, and both were the same hole: an adopted row *reserves nothing*,
 so it is outside `jobs_active_source` and is safe only while some other active row reserves that
@@ -1293,6 +1298,12 @@ queue rather than about the button
 - **It spends no billing slot**, and neither do its successors; it can spend model calls
   (a PDF's front-matter pass; the structure and labels passes, which were measured paying in
   full — $0.52 and four minutes — on a local fixture; and each regenerated mode).
+
+**It reads our stored copy, so it cannot bring in a page's new words.** For a page that has changed,
+the row under it is *Fetch from the web again*
+([`RefetchArticle.tsx`](../../src/web/RefetchArticle.tsx), 2026-12-28): the shelf's
+`{ slug, force: ["fetch"] }`, for every reader, on an article with a web address
+([261228d](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md)).
 
 ### A step is done when *all* its files are there
 

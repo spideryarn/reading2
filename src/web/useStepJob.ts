@@ -197,6 +197,14 @@ interface StepRun<S extends StepName> {
    * `stepIsDone` is the thing that gets to decide that.
    */
   precededBy?: readonly StepBefore<S>[];
+  /**
+   * **This step and the rest of the import after it** — `steps` is left out of
+   * the request, so the server's `DEFAULT_INGEST_STEPS` applies and `force`
+   * cascades from this step. The shelf's *Re-fetch and rebuild* sends the same
+   * body (ShelfEntry.tsx § `rerun`). One caller: RefetchArticle.tsx, with
+   * `fetch`. Plan 261228d.
+   */
+  wholeImport?: boolean;
 }
 
 /**
@@ -245,6 +253,12 @@ export interface StepFailure {
    * failure, the other is whether there is anything to point the judgement at.
    */
   retry: (() => void) | null;
+  /**
+   * Its Retry fetches the page again and does everything over, rather than
+   * skipping what finished: a forced fetch's work went with its failed draft
+   * (`forceForRetry`, src/jobs.ts). `JobProgress` words the button off this.
+   */
+  startsOver?: boolean;
 }
 
 /** A mode's artefact hold can wrap the job-level Retry as well as its forced verb. */
@@ -356,10 +370,10 @@ export interface StepJob<S extends StepName = StepName> {
 export function stepRunRequest<S extends StepName>(
   slug: string,
   step: S,
-  { force = false, useProfile = true, precededBy, illustrationNote, skimBrief }: StepRun<S> = {},
+  { force = false, useProfile = true, precededBy, wholeImport = false, illustrationNote, skimBrief }: StepRun<S> = {},
 ): {
   slug: string;
-  steps: StepName[];
+  steps?: StepName[];
   force?: StepName[];
   useProfile?: false;
   illustrationNote?: string;
@@ -373,7 +387,7 @@ export function stepRunRequest<S extends StepName>(
        on arrival, so a client that named them backwards would get the same
        run. `precededBy` defaults to nothing, so the ordinary request is
        still the same two-field body it has always been. */
-    steps: [...(precededBy ?? []), step],
+    ...(wholeImport ? {} : { steps: [...(precededBy ?? []), step] }),
     /* The step named, never a positional force — see `force` on `StepRun`
        for both halves of why. */
     ...(force ? { force: [step] } : {}),
@@ -396,6 +410,9 @@ export function stepRunRequest<S extends StepName>(
  */
 export function writesStep(job: Job, step: StepName, brief: string | null = null): boolean {
   if (!job.steps.some((s) => s.name === step)) return false;
+  /* A reset lists `fetch` and skips it: it reads our stored copy, and
+     ResetArticle.tsx shows it. Without this the fetch row would too. */
+  if (step === "fetch" && job.reset !== undefined) return false;
   return step !== "skim" || (job.skimBrief ?? null) === brief;
 }
 
@@ -690,14 +707,16 @@ export function useStepJob<S extends StepName>(
   const stopped = useMemo(() => {
     const mine = watchedId ? queue.jobs.find((j) => j.id === watchedId) : undefined;
     if (!mine) return null;
+    const startsOver = mine.steps.some((s) => s.name === "fetch" && s.force === true);
     if (mine.status === "error") {
       return {
         id: mine.id,
         message: mine.error ?? "The job failed.",
         retryable: jobWorthRetrying(mine),
+        startsOver,
       };
     }
-    if (mine.status === "cancelled") return { id: mine.id, message: "Stopped.", retryable: true };
+    if (mine.status === "cancelled") return { id: mine.id, message: "Stopped.", retryable: true, startsOver };
     return null;
   }, [queue.jobs, watchedId]);
 
@@ -821,6 +840,7 @@ export function useStepJob<S extends StepName>(
       ? {
           message: stopped.message,
           retryable: stopped.retryable,
+          startsOver: stopped.startsOver,
           /* Retry writes an artefact too. Its hold must survive the new job
              finishing, just as the mode's forced verb does. */
           retry: () => void (retryHold.current ? retryHold.current(() => retry(stopped.id)) : retry(stopped.id)),

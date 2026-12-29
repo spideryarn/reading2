@@ -99,7 +99,7 @@ const queue: UseJobs = {
   },
   addUpload: () => addUploadResult as ReturnType<UseJobs["addUpload"]>,
   run: async (request) => {
-    events.push(`run:${request.steps.join(",")}`);
+    events.push(`run:${request.steps?.join(",")}`);
     return null;
   },
   reset: async () => null,

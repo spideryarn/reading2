@@ -1,0 +1,401 @@
+// @vitest-environment jsdom
+/**
+ * **Metadata's *Fetch from the web again* row** (RefetchArticle.tsx) — plan
+ * 261228d, Greg's `spya-reusv7`: a page that has changed since it was added.
+ *
+ * Mounted through `Metadata`, as tests/metadata-reset-section.test.tsx is and for
+ * its reason: what goes wrong here is wiring. The request must be the shelf's own
+ * (`{ slug, force: ["fetch"] }`), the first press must only ask, and *Start
+ * again*'s job, which also lists `fetch`, must not light this row up.
+ */
+import { act, createElement } from "react";
+import { NuqsAdapter } from "nuqs/adapters/react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { STEP_ORDER } from "../src/step-order.js";
+import type { Article, Job, StageState, StepName } from "../src/types.js";
+
+vi.mock("../src/web/lib/supabase.js", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: { access_token: "t" } } }),
+      refreshSession: async () => ({ data: { session: { access_token: "t" } } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    },
+  },
+  googleSignInAvailable: false,
+}));
+
+/* The bar is not what is under test, and with the switch on it would draw the
+   experimental modes too. */
+/* The bar is stubbed; the module's helpers are real — Metadata.tsx calls
+   `withPanel` from it, and a factory that names only `Dock` throws on the rest. */
+vi.mock("../src/web/Dock.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/web/Dock.js")>()),
+  Dock: () => null,
+}));
+
+/** Whether the experimental switch reads as on. */
+let experimentalOn = true;
+vi.mock("../src/web/useExperimental.js", () => ({
+  useExperimental: () => ({
+    on: experimentalOn,
+    since: experimentalOn ? "2026-09-01T00:00:00.000Z" : null,
+    loaded: true,
+    signedIn: true,
+    saving: false,
+    error: null,
+  }),
+}));
+
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: (q: string) => ({
+    matches: false,
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    onchange: null,
+    dispatchEvent: () => false,
+  }),
+});
+
+const { Metadata } = await import("../src/web/Metadata.js");
+const { jobEngine } = await import("../src/web/jobEngine.js");
+
+const SLUG = "a-piece";
+const RESET_URL = `/api/article/${SLUG}/reset`;
+const IMPORT_STEPS: StepName[] = ["fetch", "extract", "blocks", "structure", "labels", "assets"];
+
+const ARTICLE: Article = {
+  highPowerSince: null,
+  titleOverridden: false,
+  meta: { slug: SLUG, title: "A piece", url: "https://www.example.com/a-piece" },
+  blocks: [
+    {
+      id: "spya-aaaaaa",
+      tag: "p",
+      kind: "text",
+      text: "The first paragraph.",
+      words: 3,
+      html: "<p>The first paragraph.</p>",
+      gistable: true,
+    },
+  ],
+  assets: undefined,
+  navLabelStatus: "ready",
+  sourceGuess: undefined,
+  tree: {
+    version: "t",
+    generator: "t",
+    slug: SLUG,
+    rootId: "n0",
+    nodes: {
+      n0: {
+        id: "n0",
+        depth: 0,
+        parent: null,
+        children: [],
+        range: ["spya-aaaaaa", "spya-aaaaaa"],
+        title: "A piece",
+      },
+    },
+  },
+};
+
+/** Which steps the metadata endpoint currently says have run. */
+let ran: Set<StepName>;
+/** Steps with an artefact that is present but no longer current. */
+let stale: Set<StepName>;
+/** Every body posted to the reset route, parsed, in order. */
+let resets: unknown[];
+/** Every `POST /api/jobs` body — a reset must not go through that route. */
+let jobPosts: unknown[];
+/** What `POST /api/jobs` answers. */
+let postAnswer: () => Response;
+/** The id of every `POST /api/jobs/:id/advance`, in order. */
+let advances: string[];
+/** What `GET /api/jobs` answers. */
+let jobList: Job[];
+/** What the reset route answers, when it is not the ordinary 202. */
+let resetAnswer: (() => Response) | null;
+/** How many times `GET /api/metadata/:slug` has been asked for. */
+let metadataReads: number;
+/** The id of every `POST /api/jobs/:id/retry`, in order. */
+let retries: string[];
+/** What the retry route answers. */
+let retryAnswer: () => Response;
+
+let host: HTMLDivElement;
+let root: Root;
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function answerRetry(id: string): Promise<Response> {
+  retries.push(id);
+  return Promise.resolve(retryAnswer());
+}
+
+function answerReset(body: BodyInit | null | undefined): Promise<Response> {
+  resets.push(JSON.parse(String(body ?? "null")));
+  return Promise.resolve(
+    resetAnswer ? resetAnswer() : json({ jobId: "job-reset", regenerate: [] }, 202),
+  );
+}
+
+function stages(): StageState[] {
+  return STEP_ORDER.map((step) => ({
+    step,
+    label: `Doing ${step}`,
+    outputs: [`data/${SLUG}/${step}.json`],
+    done: ran.has(step) && !stale.has(step),
+    ranAt: ran.has(step) ? "2026-09-01T00:00:00.000Z" : null,
+    startedAt: ran.has(step) ? "2026-08-31T23:59:52.000Z" : null,
+    bytes: null,
+  }));
+}
+
+function resetJob(
+  id: string,
+  status: Job["status"] = "queued",
+  regenerate: StepName[] = [],
+): Job {
+  return {
+    id,
+    ownerId: "owner" as Job["ownerId"],
+    slug: SLUG,
+    steps: ["fetch", "extract", "blocks", "structure", "assets"].map((name) => ({
+      name: name as StepName,
+      label: `Doing ${name}`,
+      status: "pending" as const,
+    })),
+    status,
+    createdAt: "2026-09-28T00:00:00.000Z",
+    ...(status === "done" ? { finishedAt: "2026-09-28T00:00:01.000Z" } : {}),
+    reset: { regenerate },
+  };
+}
+
+/** The job the press makes: the whole import, every step forced. */
+function fetchJob(id: string, status: Job["status"]): Job {
+  const { reset: _none, ...job } = resetJob(id, status);
+  return {
+    ...job,
+    steps: job.steps.map((step) => ({ ...step, force: true })),
+    ...(status === "error" ? { error: "The site did not answer." } : {}),
+  };
+}
+
+beforeEach(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  experimentalOn = true;
+  ran = new Set<StepName>([...IMPORT_STEPS, "arc", "glossary", "quotes", "faq"]);
+  stale = new Set<StepName>();
+  resets = [];
+  jobPosts = [];
+  postAnswer = () => json(fetchJob("job-fetch", "queued"));
+  advances = [];
+  jobList = [];
+  resetAnswer = null;
+  metadataReads = 0;
+  retries = [];
+  retryAnswer = () => json(resetJob("job-reset-2"));
+  jobEngine.reset();
+
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (url.startsWith("/api/metadata/")) {
+      metadataReads++;
+      return Promise.resolve(
+        json({
+          slug: SLUG,
+          dir: `data/${SLUG}`,
+          stages: stages(),
+          comments: 0,
+          profile: null,
+          purpose: null,
+          archivedAt: null,
+        }),
+      );
+    }
+    if (url === RESET_URL && method === "POST") {
+      return answerReset(init?.body);
+    }
+    const retried = /^\/api\/jobs\/([^/]+)\/retry$/.exec(url);
+    if (retried && method === "POST") {
+      return answerRetry(retried[1] ?? "");
+    }
+    const advanced = /^\/api\/jobs\/([^/]+)\/advance$/.exec(url);
+    if (advanced && method === "POST") {
+      advances.push(advanced[1] ?? "");
+      const job = jobList.find((j) => j.id === advanced[1]) ?? resetJob(advanced[1] ?? "");
+      /* Busy, so the drive loop waits rather than spinning inside the test. */
+      return Promise.resolve(json({ job, ran: null, busy: true, done: false }));
+    }
+    if (url === "/api/jobs" && method === "POST") {
+      jobPosts.push(JSON.parse(String(init?.body ?? "null")));
+      return Promise.resolve(postAnswer());
+    }
+    if (url === "/api/jobs") {
+      return Promise.resolve(json({ jobs: jobList }));
+    }
+    return Promise.resolve(json({}));
+  });
+
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  jobEngine.reset();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function open(article: Article = ARTICLE): Promise<void> {
+  history.replaceState(null, "", `/read/${SLUG}/metadata`);
+  await act(async () => {
+    root.render(
+      createElement(
+        NuqsAdapter,
+        null,
+        createElement(Metadata, {
+          slug: SLUG,
+          article,
+          onRenamed: () => {},
+          onVisibility: () => {},
+        }),
+      ),
+    );
+  });
+  await settle();
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    await act(async () => {
+      await new Promise((go) => setTimeout(go, 0));
+    });
+  }
+}
+
+const card = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-refetch]");
+
+function button(text: string): HTMLButtonElement | undefined {
+  return [...(card()?.querySelectorAll("button") ?? [])].find((b) =>
+    (b.textContent ?? "").includes(text),
+  );
+}
+
+async function press(b: HTMLButtonElement | HTMLInputElement | undefined | null): Promise<void> {
+  expect(b, "nothing to press").toBeTruthy();
+  await act(async () => b?.click());
+  await settle();
+}
+
+/** The confirm's Yes, once it is open. */
+const YES = "Yes, fetch it again";
+
+describe("Fetch from the web again", () => {
+  it("is there without the experimental switch, and says which site", async () => {
+    experimentalOn = false;
+    await open();
+    expect(card()?.textContent).toContain("example.com");
+    expect(card()?.closest("[data-section]")?.getAttribute("data-section")).toBe("AI processing");
+    expect(button("Fetch again")).toBeTruthy();
+  });
+
+  it("is absent where there is no web address to fetch", async () => {
+    await open({ ...ARTICLE, meta: { slug: SLUG, title: "A piece" } });
+    expect(card()).toBeNull();
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await open({ ...ARTICLE, meta: { slug: SLUG, title: "A piece", url: "file:///Users/a/piece.pdf" } });
+    expect(card()).toBeNull();
+  });
+
+  it("asks first, then posts the shelf's own request once and drives the job", async () => {
+    /* As sign-in does: a queued job nobody drives never runs. */
+    jobEngine.start("reader-1");
+    await open();
+    await press(button("Fetch again"));
+    expect(jobPosts).toEqual([]);
+    const text = card()?.textContent ?? "";
+    expect(text).toContain("Kept");
+    expect(text).toContain("comments");
+    expect(text).toContain("Changed");
+    const yes = button(YES);
+    const described = document.getElementById(yes?.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toContain("Changed");
+
+    jobList = [fetchJob("job-fetch", "queued")];
+    await act(async () => {
+      yes?.click();
+      yes?.click();
+    });
+    await settle();
+    /* No `steps`: the server's own import list, as the shelf's button asks. */
+    expect(jobPosts).toEqual([{ slug: SLUG, force: ["fetch"] }]);
+    expect(resets).toEqual([]);
+    expect(advances, "the job was never driven").toContain("job-fetch");
+    expect(button(YES)).toBeUndefined();
+  });
+
+  it("Cancel posts nothing", async () => {
+    await open();
+    await press(button("Fetch again"));
+    await press(button("Cancel"));
+    expect(jobPosts).toEqual([]);
+    expect(button("Fetch again")).toBeTruthy();
+  });
+
+  it("offers a reload when it finishes, and reads the metadata again", async () => {
+    await open();
+    await act(async () => jobEngine.receive([]));
+    const before = metadataReads;
+    await act(async () => jobEngine.receive([fetchJob("job-fetch", "running")]));
+    expect(button("Fetch again")).toBeUndefined();
+    await act(async () => jobEngine.receive([fetchJob("job-fetch", "done")]));
+    await settle();
+    expect(card()?.textContent).toContain("Reload the page to read the new version");
+    expect(metadataReads).toBeGreaterThan(before);
+  });
+
+  it("stays quiet through a Start again, which reads our stored copy", async () => {
+    await open();
+    await act(async () => jobEngine.receive([]));
+    await act(async () => jobEngine.receive([resetJob("job-reset", "running")]));
+    expect(button("Fetch again")).toBeTruthy();
+    await act(async () => jobEngine.receive([resetJob("job-reset", "done")]));
+    await settle();
+    expect(card()?.textContent).not.toContain("Reload the page");
+  });
+
+  it("asks again before a Retry, and does not promise to skip anything", async () => {
+    await open();
+    await act(async () => jobEngine.receive([]));
+    await act(async () => jobEngine.receive([fetchJob("job-fetch", "running")]));
+    jobList = [fetchJob("job-fetch", "error")];
+    await act(async () => jobEngine.receive(jobList));
+    await settle();
+    expect(card()?.textContent).toContain("The site did not answer.");
+    const retry = button("Retry");
+    expect(retry?.getAttribute("data-tip")).not.toContain("skipping");
+    await press(retry);
+    expect(retries).toEqual([]);
+    await press(button("Yes, try again"));
+    expect(retries).toEqual(["job-fetch"]);
+  });
+});

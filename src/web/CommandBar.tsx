@@ -199,7 +199,7 @@ import {
 } from "./params.js";
 import { METADATA_RERUN_STEPS, RERUN_LABEL, RERUN_LANDS_IN, type MetadataRerunStep, rerunCommand } from "./rerun-commands.js";
 import { rewriteHeld } from "./rewrite-hold.js";
-import { RESET_SECTION_ROW, SECTION_ROWS, archiveCommand, exportCommand, originalCommand, sectionCommand } from "./article-commands.js";
+import { REFETCH_SECTION_ROW, RESET_SECTION_ROW, SECTION_ROWS, archiveCommand, exportCommand, originalCommand, sectionCommand } from "./article-commands.js";
 import { openUploadedOriginal, type Original } from "./SourceLink.js";
 import { downloadExport } from "./export-download.js";
 import type { ArchiveControl } from "./useArchive.js";
@@ -829,6 +829,11 @@ function metadataRows(article: CommandBarArticle, experimentalOn: boolean): read
        `reset`, the same switch. */
     ...(experimentalOn
       ? [sectionCommand(RESET_SECTION_ROW, () => goToSection(article, RESET_SECTION_ROW.section))]
+      : []),
+    /* The reader's own article, and one with a web address: the two things
+       the row on that page needs (Metadata.tsx § `RerunSection`'s `source`). */
+    ...(own !== undefined && original?.kind === "web"
+      ? [sectionCommand(REFETCH_SECTION_ROW, () => goToSection(article, REFETCH_SECTION_ROW.section))]
       : []),
     ...(original === undefined ? [] : [originalRow(article.slug, original)]),
     ...(own === undefined ? [] : [...archiveRows(own.archive), exportRow(article.slug)]),

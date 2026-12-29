@@ -484,9 +484,11 @@ An article that ships an `id` in **our** format — `<h2 id="spya-k3m9qt">` — 
 treats it as an id it minted on a previous run and reuses it, which means a page can name a block id
 belonging to somebody else's paragraph and take every comment, search hit and Structure row anchored to
 it. Nothing about that is hard to do once you know an id — and ids are printed beside every
-paragraph and pasted into links, so **knowing one is not a barrier**. What keeps it narrow today is
-that articles are fetched once from addresses a reader chose. It stops being narrow the moment an
-article can be refreshed from a source that has changed since, which is a thing we will want. Raised
+paragraph and pasted into links, so **knowing one is not a barrier**. What keeps it narrow is
+that the addresses are ones the reader chose. **It is open today**: an article can be refreshed from
+a source that has changed since, from the shelf and, since 2026-12-28, from Metadata. The likely fix,
+not built because it is a change to a defence, is in
+[261228d § Defences](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md#defences-written-up-not-touched). Raised
 by GPT Sol's review, 2026-08-26; written down here because the fix is not obvious and nobody should
 discover this by accident.
 

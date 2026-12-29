@@ -123,6 +123,7 @@ function archiveControl(over: Partial<ArchiveControl> = {}): ArchiveControl & { 
 function reading(
   shelfRow?: { archive: ArchiveControl },
   experimental = EXPERIMENTAL_OFF,
+  original?: { kind: "web"; url: string } | { kind: "pdf" },
 ): void {
   act(() => {
     root.render(
@@ -134,6 +135,7 @@ function reading(
         onMode: () => {},
         experimental,
         shelfRow,
+        original,
       }),
     );
   });
@@ -258,6 +260,31 @@ describe("a section row", () => {
     expect(location.pathname).toBe(`/read/${SLUG}/metadata`);
     expect(location.search).toBe("?at=spya-k3m9qt&section=ai-processing");
     expect(requests.filter((request) => request.startsWith("POST "))).toEqual([]);
+  });
+});
+
+describe("Fetch this article again", () => {
+  const WEB = { kind: "web", url: "https://example.com/a-piece" } as const;
+
+  it("opens AI processing with experiments off, and posts nothing", () => {
+    reading({ archive: archiveControl() }, EXPERIMENTAL_OFF, WEB);
+    openBar();
+    type("reload article");
+    expect(listed()[0]).toBe("Fetch this article again");
+    press("Enter");
+    expect(location.pathname).toBe(`/read/${SLUG}/metadata`);
+    expect(location.search).toBe("?at=spya-k3m9qt&section=ai-processing");
+    expect(requests.filter((request) => request.startsWith("POST "))).toEqual([]);
+  });
+
+  it("is absent for an upload, and for somebody else's article", () => {
+    reading({ archive: archiveControl() }, EXPERIMENTAL_OFF, { kind: "pdf" });
+    openBar();
+    type("refetch");
+    expect(listed()).not.toContain("Fetch this article again");
+    reading(undefined, EXPERIMENTAL_OFF, WEB);
+    type("re-fetch");
+    expect(listed()).not.toContain("Fetch this article again");
   });
 });
 
