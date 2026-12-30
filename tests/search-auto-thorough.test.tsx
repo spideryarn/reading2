@@ -5,8 +5,9 @@
  * docs/plans/261004l-auto-thorough-plan-review-sol.md).
  *
  * The real `SearchBand` over the real `useSearch`, `apiFetch` mocked, in the
- * shape of tests/search-as-you-type.test.tsx. Real timers: the pause is 600 ms
- * and the settle is `SETTLE_MS`, and the cases wait them out.
+ * shape of tests/search-as-you-type.test.tsx. **The clock is a pretend one**:
+ * several cases look just before a deadline (`PAUSE_MS - 100`), and with real
+ * timers a busy box overslept that margin and failed a full run (2026-12-30).
  *
  * Every "nothing was asked" sits beside a positive control — a request that
  * *was* sent through the same harness — so a server mock that had stopped
@@ -104,16 +105,18 @@ let host: HTMLDivElement;
 let root: Root;
 let found: Found[] = [];
 
+/** Move the pretend clock on, then give real I/O (a mocked stream) one turn. */
 async function flush(times = 8): Promise<void> {
   for (let i = 0; i < times; i++) {
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
+      await vi.advanceTimersByTimeAsync(0);
+      await new Promise((r) => setImmediate(r));
     });
   }
 }
 async function wait(ms: number): Promise<void> {
   await act(async () => {
-    await new Promise((r) => setTimeout(r, ms));
+    await vi.advanceTimersByTimeAsync(ms);
   });
   await flush();
 }
@@ -317,10 +320,14 @@ const inUrl = () => new URLSearchParams(location.search).get("runs");
  * second write close behind the first lands a few tens of milliseconds after
  * the state it follows; the ticks are the synchronous reading.
  */
-async function urlRuns(expected: string): Promise<void> {
-  await act(async () => {
-    await vi.waitFor(() => expect(inUrl()).toBe(expected));
-  });
+/** Let nuqs's throttle run down, a step at a time, until the URL says `expected`. */
+async function urlRuns(expected: string, step = 50): Promise<void> {
+  for (let gone = 0; gone < 1000 && inUrl() !== expected; gone += step) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(step);
+    });
+  }
+  expect(inUrl()).toBe(expected);
 }
 const errorLines = () => [...host.querySelectorAll(".srch-error")].map((e) => e.textContent);
 
@@ -357,8 +364,19 @@ async function teardown(): Promise<void> {
   host.remove();
 }
 
-beforeEach(setup);
-afterEach(teardown);
+beforeEach(() => {
+  // `setImmediate` stays real: `flush` uses it to let a mocked stream be read.
+  // So does `performance`: nuqs keeps the time of its last URL write for the
+  // page's life, and a clock that restarts each case makes it wait far too long.
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
+  setup();
+});
+afterEach(async () => {
+  await teardown();
+  vi.useRealTimers();
+});
 
 describe("the harness", () => {
   /* nuqs holds a URL write for its throttle in a queue that is the page's, not
