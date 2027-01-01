@@ -1,7 +1,8 @@
 ---
 id: q-tge6zc
 report: none
-status: open
+status: answered
+acted: spya-mk2ntf
 asked: 2027-01-01
 title: Sentry: a read-only key, and may I fix or archive its errors without asking each time?
 refs: docs/plans/270101a-sentry-boot-failures-retry-and-say-what-failed.md · docs/project/sentry-error-monitoring.md · branch worktree-sentry-boot-errors
@@ -27,3 +28,11 @@ Details
 The four errors behind the emails you saw in December are dealt with, and the fixes went live on 1 January. Two were Spideryarn's page arriving without its code or its stylesheet, mostly for what look like automated visitors; the page now reloads itself once, then explains. The other two were one-offs during your import of "Situational Awareness" on 8 December: the AI gave a badly formed answer twice, and then the AI account ran out of credit.
 
 24 older errors are still open, mostly one-offs from October and November. I will look through them from 2 January. With 2A, I would also archive the harmless ones.
+
+Greg, 2027-01-01 (`spya-mk2ntf`):
+
+> 1 I thought I just added a Sentry key with these permissions and more. Ask the laptop
+>
+> 2A
+
+The key was there, and it works. The check is switched on, and the words in 2A are in the Overseer's instructions.

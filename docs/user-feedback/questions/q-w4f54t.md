@@ -1,7 +1,8 @@
 ---
 id: q-w4f54t
 report: none
-status: open
+status: answered
+acted: spya-cr9h5p, spya-sjywcf
 asked: 2027-01-01
 title: Server disks: what may I delete, and what should go to your laptop?
 refs: docs/project/overseer.md § Keeping /home from filling · ~/.overseer/scratch
@@ -38,3 +39,11 @@ The 36 finished copies of the Faerest code, about 12 GB, are a separate question
 Nothing else needs to go to the laptop to make room. The finished Faerest films are about 4 GB, and can stay once the rest is cleared.
 
 2, now looked through: the five folders with films worth keeping are moved somewhere safe first, along with about 1,440 small scripts and notes. You said on 1 January: "Perhaps keep some of the old takes of the sprites". So the Faerest session is choosing a few takes of each sprite that show how it changed, and those are kept too. The remaining trial films and measurements exist only in these folders and would be gone for good. Pictures and raw frames were not compared with anything, and folders under 50 MB have not been opened yet; each folder gets one more look just before it goes.
+
+Greg, 2027-01-01 (`spya-cr9h5p`, then `spya-sjywcf`):
+
+> (A) for all
+
+> And maybe give Faerest a bit more room
+
+The test logs are emptied (42 GB), and a daily job keeps them small and moves the GPT records. The temporary folders go once the Faerest session has looked through the small ones too. The laptop has been asked to fetch the conversations. Faerest may now use 90 GB on the big disk, up from 73 GB.
