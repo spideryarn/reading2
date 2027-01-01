@@ -137,13 +137,11 @@ describe("the change report", () => {
 });
 
 /**
- * The banner `buildEnvPayload` writes says "production credentials are
- * deliberately absent". Until 2026-08-31 nothing made that true: the allowlist
- * matches KEY NAMES, and `DATABASE_URL`, `SUPABASE_URL` and `VITE_SUPABASE_URL`
- * are the same names whether they point at the throwaway container or at the
- * one production database. Point `.env.local` at production for an afternoon,
- * run `push-env`, and the box silently gets production — with the file it just
- * wrote claiming otherwise. Found by GPT Sol, 2026-08-31.
+ * The allowlist matches KEY NAMES, and `DATABASE_URL`, `SUPABASE_URL` and
+ * `VITE_SUPABASE_URL` are the same names whether they point at the throwaway
+ * container or at the one production database. Until 2026-08-31 nothing checked
+ * which: point `.env.local` at production for an afternoon, run `push-env`, and
+ * the box silently got production. Found by GPT Sol, 2026-08-31.
  */
 describe("the local-only keys", () => {
   const localEnv = [

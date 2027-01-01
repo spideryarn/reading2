@@ -19,8 +19,8 @@ import { isLocalDatabaseUrl } from "../src/db/ssl.js";
  *
  * What is on it: the local Supabase stack's fixed demo credentials, the Google
  * OAuth pair that only works against that local stack, the model-provider keys
- * the pipeline needs to do anything at all, and the deliberately approved
- * sending-only Resend key.
+ * the pipeline needs to do anything at all, and the other keys explained
+ * beside their entries below, including the Sentry token.
  *
  * Deliberately NOT on it, and not to be added without Greg saying so:
  *  - HETZNER_CLOUD_API_TOKEN — it can destroy this very box. A box that holds
@@ -62,12 +62,9 @@ export const FORBIDDEN_NAMES: readonly string[] = [
  *
  * The allowlist matches names, and a name says nothing about where it points:
  * `DATABASE_URL` is spelled the same whether it is the local Docker stack or
- * the one production database we have no staging copy of. So the banner
- * `buildEnvPayload` writes — "production credentials are deliberately absent" —
- * was a claim nothing enforced, and it would have gone quietly false the first
- * afternoon somebody pointed `.env.local` at production and then ran a push.
- * Now the banner is true by construction rather than by habit. Found by GPT
- * Sol, 2026-08-31.
+ * the one production database we have no staging copy of. Without this check,
+ * pointing `.env.local` at production would send the production database URL
+ * to the box. Found by GPT Sol, 2026-08-31.
  *
  * `isLocalDatabaseUrl` rather than a fresh test, deliberately: "local" must not
  * mean one thing to the migrator's guard and another to this one, and that
@@ -184,6 +181,12 @@ export const ALLOWLIST: readonly string[] = [
   "OPENALEX_API_KEY",
   "SEMANTIC_SCHOLAR_API_KEY",
   "SEMANTIC_SCHOLAR_COMMERCIAL_USE",
+  /* A script on the box will use Sentry's API to check for new production
+     errors. The token also has event:write, alerts:write and project:distribution.
+     Any agent on the box can use it to resolve issues or change alerts.
+     Greg chose to use it with these permissions on 2027-01-01.
+     SENTRY_AUTH_TOKEN is for source map uploads and stays off the box. */
+  "SENTRY_READ_TOKEN",
 ];
 
 /**
@@ -207,8 +210,8 @@ export const ENV_BASENAME = ".env.local";
  *
  * This is a guard against an accident — a stray `--file ../.env.prod`, a
  * tab-completion that went one entry too far — not against someone determined
- * to copy a file to another name first. The allowlist above is what actually
- * stops a production credential travelling; this is the cheap outer fence.
+ * to copy a file to another name first. The allowlist limits which keys travel.
+ * `buildEnvPayload` also checks database URLs and Supabase keys.
  */
 export function assertPushableName(basename: string): string | undefined {
   if (basename === ENV_BASENAME) return undefined;
@@ -423,11 +426,8 @@ export function buildEnvPayload(localText: string, allowance: EnvAllowance): Env
   }
   const skipped = [...local.keys()].filter((k) => !allowed.has(k)).sort();
 
-  /* Refused, not warned about. A push that went ahead with a note would put
-     production on a box shared by autonomous agents, under a header saying it
-     had not. The KEY is named and the value never is — the host would usually
-     be harmless, but "usually" is not a rule this file can apply to a string it
-     has not parsed. */
+  /* A failed check blocks the push. Report only the key name and the reason,
+     since even the host may contain sensitive information. */
   /* A loopback URL is not the whole story. A production SUPABASE_SERVICE_ROLE_KEY
      bypasses every policy in the database it belongs to, and it would sail past
      a check that only reads URLs. The local stack's keys say so themselves —
@@ -483,7 +483,7 @@ export function buildEnvPayload(localText: string, allowance: EnvAllowance): Env
     `# Written by \`gjd-remote push-env\` from the laptop's ${ENV_BASENAME}.`,
     `# Only the keys ${allowance.source} are here, and`,
     `# every Supabase target in them is the LOCAL stack — checked, not assumed.`,
-    `# Paid provider keys ARE here; what is absent is production data.`,
+    `# Some keys can access production services. Every agent on the box can use them.`,
     `# Edits made on the box are overwritten by the next push.`,
     ``,
   ];
