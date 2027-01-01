@@ -752,8 +752,9 @@ What counts as a week old is in the script's header.
 for all"*. So: the local test Supabase containers' logs are emptied when they pass 500 MB (never the
 test data); `/tmp` folders untouched for more than three days may go, once a look has moved out
 anything worth keeping; GPT session records older than a day move to `/var/tmp/codex-sessions-older`,
-where they are deleted after a week. The first and last run daily from Greg's crontab on the box:
-`~/.overseer/bin/daily-disk-tidy.py`, log `~/.overseer/disk-tidy.log`.
+where they are deleted after a week. All three run daily from Greg's crontab on the box (`/tmp` from
+5 January 2027): `daily-disk-tidy.py` and `tmp-tidy.py` in `~/.overseer/bin/`, log
+`~/.overseer/disk-tidy.log`. A `/tmp` folder in use, or holding a git copy, is left alone.
 
 **The rest runs by itself since 2026-10-07.** `box-tidy.timer` runs
 [`infra/hetzner/box-tidy.mjs`](../../infra/hetzner/box-tidy.mjs) every two hours; what it deletes and
