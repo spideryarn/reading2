@@ -161,6 +161,7 @@
 import { ChatConflict } from "../chat.js";
 import { CheckpointRequestError } from "./checkpoints.js";
 import { log } from "../log.js";
+import { frameLines } from "../monitoring-scrub.js";
 import { STORAGE_BUSY, STORAGE_FAILED } from "../messages.js";
 import { StaleAttemptError } from "./jobs.js";
 import { ProductRefused } from "./artifacts.js";
@@ -348,18 +349,17 @@ function classNameOf(err: unknown): string | undefined {
 }
 
 /**
- * The frames, without the line that carries the message.
+ * The frames, without the lines that carry the message.
  *
- * A `stack` is `"<name>: <message>\n    at …"`, and the message half of that is
- * the whole problem. Keeping the frames costs nothing and is what makes a
- * scrubbed error still worth reading: it points at the query that failed.
+ * A `stack` begins with the whole message, and that half of it is the whole
+ * problem. Keeping the frames costs nothing and is what makes a scrubbed error
+ * still worth reading: it points at the query that failed. The cutting is
+ * src/monitoring-scrub.ts § `frameLines`: until 2027-01-01 this took everything
+ * from the first line beginning "at", which a line of a quoted value can do too.
  */
 function framesOf(err: unknown): string | undefined {
-  /* Optional, for the same reason as `classNameOf` above. */
-  const stack = (err as { stack?: unknown } | null | undefined)?.stack;
-  if (typeof stack !== "string") return undefined;
-  const at = stack.search(/^\s+at /m);
-  return at === -1 ? undefined : stack.slice(at);
+  const frames = err instanceof Error ? frameLines(err) : [];
+  return frames.length === 0 ? undefined : frames.join("\n");
 }
 
 /**

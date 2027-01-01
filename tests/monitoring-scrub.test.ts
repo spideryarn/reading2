@@ -34,6 +34,8 @@
  * field a future SDK version adds, and this one drops them by construction.
  */
 import type { ErrorEvent } from "@sentry/core";
+import { defaultStackParser as nodeStack } from "@sentry/node-core/light";
+import { defaultStackParser as browserStack } from "@sentry/react";
 import { describe, expect, it } from "vitest";
 
 import { UNEXPECTED_FAILURE } from "../src/messages.js";
@@ -75,6 +77,86 @@ describe("sanitise", () => {
     const { error } = sanitise(err);
     expect(error.stack?.split("\n")[0]).toBe("Error: Error");
     assertClean({ stack: error.stack });
+  });
+
+  it("drops every line of a message that has more than one", () => {
+    /* SPIDERYARN-READING2-QR: a three-line `LabelsFailed` arrived with its
+       message withheld and its last line as the *filename of a frame*. Each of
+       these lines is one Sentry's parser takes for a frame. */
+    const err = new Error(
+      `failed twice.\n  First attempt: at ${SENTINEL} were not integers.\n` +
+        `  at ${SENTINEL} (nothing:1:2)\n  After the re-ask: ${SENTINEL}`,
+    );
+    const { error } = sanitise(err);
+    assertClean({ message: error.message, stack: error.stack });
+    expect(error.stack).toContain("monitoring-scrub.test.ts");
+  });
+
+  it("drops a message's later lines even after the message was changed", () => {
+    const err = new Error(`first\n  at ${SENTINEL} and so on`);
+    void err.stack; // V8 writes the stack, message and all, when it is first read
+    err.message = "something else";
+    assertClean({ stack: sanitise(err).error.stack });
+  });
+
+  it("does not mistake an old message for frames when the new text occurs inside it", () => {
+    const err = new Error(`old first\n  at fn (/${SENTINEL}.js:1:2)`);
+    void err.stack;
+    err.message = "first";
+    assertClean({ stack: sanitise(err).error.stack });
+  });
+
+  it("does not put a multiline message back in the stack because of a code suffix", () => {
+    const err = new Error(`${SENTINEL}\n${UNEXPECTED_FAILURE.message}`);
+    assertClean(sanitise(err));
+    assertClean(safeEvent({ type: undefined, exception: { values: [{ value: err.message }] } }));
+  });
+
+  it.each(["", "Error: "])("removes a V8 header even with an empty error name (%s)", (prefix) => {
+    const err = new Error(`at fn (/${SENTINEL}.js:1:2)\n    at fn (/${SENTINEL}.js:2:3)`);
+    err.name = "";
+    // Vitest supplies "Error: " for an empty name. Plain V8 omits it.
+    err.stack = `${prefix}${err.message}\n    at /app/monitoring-scrub.test.ts:1:2`;
+    const { error } = sanitise(err);
+    assertClean(error.stack);
+    expect(error.stack).toContain("monitoring-scrub.test.ts");
+  });
+
+  it("keeps the first Firefox frame even when its function name equals the message", () => {
+    const err = new Error("run");
+    err.stack = "run@https://example.test/a.js:3:4\n@https://example.test/a.js:1:2";
+    expect(sanitise(err).error.stack).toContain("run@https://example.test/a.js:3:4");
+  });
+
+  it("keeps line-only Safari, Firefox eval and V8 async frames", () => {
+    const lines = [
+      "run@https://example.test/a.js:3",
+      "eval@https://example.test/a.js line 4 > eval:1:2",
+      "    at async Promise.all (index 0)",
+    ];
+    for (const line of lines) {
+      const err = new Error("failed");
+      err.stack = line.startsWith(" ") ? `Error: failed\n${line}` : line;
+      expect(sanitise(err).error.stack).toContain(line);
+    }
+  });
+
+  it.each([
+    ["one of Node's own, with its code in the header", () => new URL("nope")],
+    ["one renamed after its stack was written", () => {
+      const err = new Error("one\ntwo");
+      void err.stack;
+      err.name = "Renamed";
+      throw err;
+    }],
+  ])("keeps the frames of %s", (_what, fail) => {
+    let caught: unknown;
+    try {
+      fail();
+    } catch (err) {
+      caught = err;
+    }
+    expect(sanitise(caught).error.stack).toContain("monitoring-scrub.test.ts");
   });
 
   it("keeps the frames while dropping the message", () => {
@@ -145,6 +227,73 @@ describe("sanitise", () => {
 });
 
 describe("safeEvent", () => {
+  it.each([
+    ["Chromium", browserStack, `at ${SENTINEL} (https://example.test/a.js:3:4)`],
+    ["Firefox", browserStack, `${SENTINEL}@https://example.test/a.js:3:4`],
+    ["Safari", browserStack, `@https://example.test/${SENTINEL}.js:3`],
+    ["Node", nodeStack, `    at fn (file:///app/%53${SENTINEL.slice(1)}.js:3:4)`],
+  ] as const)("drops %s frames parsed from the first line or beyond a truncated value", (engine, parse, fake) => {
+    const message = `${fake}\n${"x".repeat(1024)}\n${fake}`;
+    const err = new Error(message);
+    err.name = "Failure";
+    err.stack = `Failure: ${message}\n    at async run (file:///app/run.js:12:8)`;
+    const frames = parse(err.stack, engine === "Node" ? 1 : 0);
+    expect(frames.length).toBeGreaterThan(1);
+    const event: ErrorEvent = {
+      type: undefined,
+      exception: { values: [{ type: err.name, value: message.slice(0, 100), stacktrace: { frames } }] },
+    };
+    const out = safeEvent(event, { originalException: err });
+    assertClean(out);
+    expect(out.exception?.values?.[0]?.stacktrace?.frames).toMatchObject([{ lineno: 12, colno: 8 }]);
+  });
+
+  it("does not drop a real frame just because the message mentions its function", () => {
+    const event = loadedEvent();
+    const first = event.exception?.values?.[0];
+    if (!first) throw new Error("the fixture lost its exception");
+    first.value = "failed\nserveApi was unavailable";
+    expect(safeEvent(event).exception?.values?.[0]?.stacktrace?.frames?.[0]?.function).toBe("serveApi");
+  });
+
+  it("does not keep a rejected frame's filename in the source map metadata", () => {
+    const event = loadedEvent();
+    const first = event.exception?.values?.[0];
+    if (!first?.stacktrace?.frames) throw new Error("the fixture lost its stack");
+    const filename = `https://host/${SENTINEL}.js`;
+    first.value = `fn@${filename}:1:2`;
+    first.stacktrace.frames.push({ filename, function: "fn", lineno: 1, colno: 2 });
+    event.debug_meta = { images: [
+      { type: "sourcemap", code_file: filename, debug_id: "bad" },
+      { type: "sourcemap", code_file: `/app/src/routes.ts?v=${SENTINEL}`, debug_id: "good" },
+    ] };
+    const out = safeEvent(event);
+    assertClean(out);
+    expect(out.debug_meta?.images).toEqual([
+      { type: "sourcemap", code_file: "/app/src/routes.ts", debug_id: "good" },
+    ]);
+  });
+
+  it("keeps the SDK's real async, eval and line-only frames", () => {
+    for (const [parse, stack] of [
+      [nodeStack, "    at async go (file:///app/src/worker.ts:12:8)\n    at async Promise.all (index 0)"],
+      [browserStack, "    at eval (eval at run (https://host/app.js:1:2), <anonymous>:3:4)"],
+      [browserStack, "run@https://host/app.js:7\neval@https://host/app.js line 1 > eval:3:4"],
+    ] as const) {
+      const err = new Error("failed");
+      err.stack = stack.startsWith(" ") ? `Error: failed\n${stack}` : stack;
+      const frames = parse(err.stack);
+      const event: ErrorEvent = {
+        type: undefined,
+        exception: { values: [{ value: err.message, stacktrace: { frames } }] },
+      };
+      const out = safeEvent(event, { originalException: err });
+      expect(out.exception?.values?.[0]?.stacktrace?.frames).toMatchObject(
+        frames.map(({ filename, function: fn }) => ({ filename, function: fn })),
+      );
+    }
+  });
+
   /** Everything a default integration might hang on an event, all at once. */
   function loadedEvent(): ErrorEvent {
     return {
@@ -236,6 +385,24 @@ describe("safeEvent", () => {
     if (!first) throw new Error("the fixture lost its exception");
     first.value = UNEXPECTED_FAILURE.message;
     expect(safeEvent(event).exception?.values?.[0]?.value).toBe(UNEXPECTED_FAILURE.message);
+  });
+
+  it("drops frames the SDK's parser made out of the message's later lines", () => {
+    const event = loadedEvent();
+    const first = event.exception?.values?.[0];
+    if (!first?.stacktrace?.frames) throw new Error("the fixture lost its stack");
+    first.value = `failed twice\n  at ${SENTINEL} and more\n  at fn (${SENTINEL}:1:2)`;
+    first.stacktrace.frames.push(
+      { filename: `${SENTINEL} and more`, function: "?" },
+      { filename: SENTINEL, function: "fn", lineno: 1, colno: 2 },
+      { filename: "<anonymous>", function: "new Promise" },
+    );
+    const out = safeEvent(event);
+    assertClean(out);
+    expect(out.exception?.values?.[0]?.stacktrace?.frames?.map((f) => f.function)).toEqual([
+      "serveApi",
+      "new Promise",
+    ]);
   });
 
   it("drops a field nothing here has heard of", () => {

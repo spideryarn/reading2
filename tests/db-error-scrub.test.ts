@@ -368,6 +368,12 @@ describe("the guard, without a database", () => {
     expect(stack).toMatch(/^\s+at /m);
   });
 
+  it("keeps none of a message whose later line looks like a frame", async () => {
+    const stack = (await failureFrom(new Error(`Failed query\nparams: one\n  at ${SENTINEL} (x:1:2)`))).stack ?? "";
+    expect(stack).not.toContain(SENTINEL);
+    expect(stack).toContain("db-error-scrub.test.ts");
+  });
+
   it("lets a tagged failure through with its own words", async () => {
     /* An unmigrated seam's 501 and the reader's 404 both say something true and
        chosen. Translating them would replace a useful sentence with a generic

@@ -8,14 +8,14 @@
  * dependency is types, which compile away.
  *
  * The reasoning for all of it — why an event is rebuilt rather than cleaned,
- * why a message is withheld unless it is provably one of ours, what a stack
+ * why a message is withheld unless it has one of our codes, what a stack
  * frame is allowed to carry — is in monitoring.ts's header and in the doc
  * comments below. Read docs/plans/260826p-error-boundary.md
  * first if you are wondering why an error tracker needs a file like this at
  * all: four times now, an `Error.message` in this codebase has turned out to
  * contain the article.
  */
-import type { ErrorEvent, Exception, StackFrame } from "@sentry/core";
+import type { ErrorEvent, EventHint, Exception, StackFrame } from "@sentry/core";
 
 import { kindOfMessage } from "./messages.js";
 
@@ -34,8 +34,7 @@ const SAFE_PROPS = ["code", "status", "statusCode", "errno", "syscall", "retryab
 export type Fields = Record<string, string | number | boolean | null | undefined>;
 
 /**
- * Whether an error's message is provably one we wrote, and may therefore be
- * sent.
+ * Whether an error's message passes the reader-facing code check.
  *
  * **The first version of this also passed any error carrying a numeric
  * `status`**, on the reasoning that a status is this codebase's mark for "I
@@ -51,17 +50,15 @@ export type Fields = Record<string, string | number | boolean | null | undefined
  * article. The mark was real and the inference from it was wrong: choosing a
  * failure's *status* is not the same as choosing every *word* of its message.
  *
- * What is left is a genuinely closed set. Every reader-facing sentence in
+ * What is left is a closed set of codes. Every reader-facing sentence in
  * src/messages.ts ends in a bracketed code (`[ai-500]`, `[db-busy]`), and
- * `kindOfMessage` returns non-null for exactly those: the code must be in
+ * `kindOfMessage` recognises the suffix: the code must be in
  * `CODE_KINDS` or match `ai-NNN`. `tests/messages.test.ts` round-trips every
- * sentence in that file through it, so this is not a guess about the shape of a
- * message — it is the same closed vocabulary the reader-facing copy is built
- * from. The term-lookup message above ends in "if the article has changed." and
- * is withheld.
+ * sentence in that file through it. A suffix alone cannot prove authorship
+ * (see `neverAuthored` below). A multi-line message is never passed through.
  */
 function authored(message: string | undefined): boolean {
-  return Boolean(message && kindOfMessage(message) !== null);
+  return Boolean(message && !/[\r\n]/.test(message) && kindOfMessage(message) !== null);
 }
 
 /**
@@ -140,14 +137,17 @@ function safeUser(user: NonNullable<ErrorEvent["user"]>): NonNullable<ErrorEvent
  * because that lets *instrumentation* populate `user.*` from whatever it finds
  * and there is no telling in advance what it would find.
  *
- * `debug_meta` is kept, and it is the one entry here that is *not* obviously
+ * `debug_meta` is reduced to source maps for surviving frames. It is the one entry here that is *not* obviously
  * safe-by-inspection — it carries the debug ids that match an event to an
  * uploaded source map, and without it the client half of this is a column
  * number. That is an accepted disclosure, and the bigger half of the same
  * disclosure is the source-map upload itself: **Sentry gets this project's
  * source, client and server.** Written down here rather than discovered later.
  */
-export function safeEvent(event: ErrorEvent): ErrorEvent {
+export function safeEvent(event: ErrorEvent, hint?: EventHint): ErrorEvent {
+  const original = hint?.originalException;
+  const lines = original instanceof Error ? frameLines(original) : undefined;
+  const filenames = new Set<string>();
   const values: Exception[] = (event.exception?.values ?? []).map((value) => {
     const type = typeof value.type === "string" ? value.type : "Error";
     return {
@@ -161,7 +161,15 @@ export function safeEvent(event: ErrorEvent): ErrorEvent {
         },
       }),
       ...(value.stacktrace && {
-        stacktrace: { frames: (value.stacktrace.frames ?? []).map(safeFrame) },
+        stacktrace: {
+          frames: (value.stacktrace.frames ?? [])
+            .filter((frame) => {
+              if (!keepFrame(frame, lines, value.value)) return false;
+              if (frame.filename) filenames.add(frame.filename);
+              return true;
+            })
+            .map(safeFrame),
+        },
       }),
     };
   });
@@ -181,7 +189,19 @@ export function safeEvent(event: ErrorEvent): ErrorEvent {
     ...(event.environment !== undefined && { environment: event.environment }),
     ...(event.release !== undefined && { release: event.release }),
     ...(event.sdk !== undefined && { sdk: event.sdk }),
-    ...(event.debug_meta !== undefined && { debug_meta: event.debug_meta }),
+    ...(event.debug_meta !== undefined && {
+      debug_meta: {
+        images: (event.debug_meta.images ?? []).flatMap((image) =>
+          image.type === "sourcemap" && filenames.has(image.code_file)
+            ? [{
+                type: image.type,
+                debug_id: image.debug_id,
+                code_file: image.code_file.split(/[?#]/)[0] ?? "",
+              }]
+            : [],
+        ),
+      },
+    }),
     ...(event.fingerprint !== undefined && { fingerprint: event.fingerprint }),
     ...(event.user === undefined ? {} : { user: safeUser(event.user) }),
     level: event.level ?? "error",
@@ -190,18 +210,80 @@ export function safeEvent(event: ErrorEvent): ErrorEvent {
   };
 }
 
+/** A line and optional column, V8's anonymous calls and async combinators. */
+const FRAME_LINE = /(?::\d+(?::\d+)?\)?|\(<anonymous>\)|\(index \d+\))\s*$/;
+const FRAME_START = /^(?:\s*at |(?:[^@:]*@)?(?:(?:https?|file|blob|webpack|node):|\/))/;
+
+/**
+ * The lines of a stack that are frames.
+ *
+ * V8 writes the whole message before the frames. Match the complete header at
+ * the start, never a substring: the message may itself contain a frame, or
+ * have changed since the stack was read. If the header no longer matches,
+ * discard the stack. Firefox and Safari start directly with `fn@url:line`
+ * (or just the URL), even when the function name happens to be the message.
+ */
+export function frameLines(error: Error): string[] {
+  const { stack, name, message } = error;
+  if (typeof stack !== "string") return [];
+  /* The name in the header is the one the error had when the stack was written,
+     which need not be its name now, and Node's own errors put their code after
+     it (`TypeError [ERR_INVALID_URL]: …`). What matters is that the message
+     follows it whole. */
+  const label = /^[A-Za-z_$][\w$.]*(?: \[\w+\])?(?:: |(?=\n|$))/.exec(stack)?.[0] ?? "";
+  const header = [`${label}${message}`, message ? `${name}: ${message}` : name, message].find(
+    (one) => one !== "" && (stack === one || stack.startsWith(`${one}\n`)),
+  );
+  const lines = (header === undefined ? stack : stack.slice(header.length + 1)).split("\n");
+  if (header === undefined && !FRAME_START.test(lines[0] ?? "")) return [];
+  return lines.filter((line) => FRAME_START.test(line) && FRAME_LINE.test(line));
+}
+
+/**
+ * Sentry parses the raw stack before beforeSend, and may truncate the value
+ * before we see it. Use the original exception in the hint to check both
+ * strings against the actual frame lines. Node decodes file URLs, and the
+ * browser parser resolves eval to the enclosing script.
+ */
+function keepFrame(frame: StackFrame, lines: string[] | undefined, message: string | undefined): boolean {
+  const { filename, function: fn, lineno } = frame;
+  if (lineno === undefined && filename !== "<anonymous>" && !/^index \d+$/.test(filename ?? "")) {
+    return false;
+  }
+  function containsFile(line: string): boolean {
+    if (!filename || line.includes(filename)) return true;
+    try {
+      return decodeURI(line).includes(filename);
+    } catch {
+      return false;
+    }
+  }
+  if (lines) {
+    return lines.some((line) =>
+      containsFile(line) && (!fn || fn === "?" || line.includes(fn)) &&
+      (lineno === undefined || line.includes(`:${lineno}`) || line.includes(` line ${lineno} > eval`)),
+    );
+  }
+  /* Hand-built events have no hint. Check every possible frame in the value,
+     including the first line, without treating a mention of a function as one. */
+  return !(message ?? "").split("\n").some((line) =>
+    /\bat |@|:\d+| > eval|\[native code\]/.test(line) &&
+    ((filename && containsFile(line)) || (fn && fn !== "?" && line.includes(fn))),
+  );
+}
+
 /**
  * What Sentry is allowed to know about a failure, decided at capture time.
  *
  * Returns a **fresh `Error`** rather than the original, so that what reaches
  * `captureException` is a value this function built field by field. `safeEvent`
- * would catch a leak here anyway — that is the point of having both — but the
- * cheapest place to not send something is to not put it in the object.
+ * checks the SDK's frames again, but the cheapest place to not send something
+ * is to not put it in the object.
  *
- * The stack survives in full. Sentry's parser reads `err.stack` and ignores its
- * first line, so rewriting the message costs no frames; the first line is
- * rewritten anyway, because a first line still quoting the original message
- * would be the leak wearing a hat.
+ * The stack keeps its frames and nothing else. In V8 `err.stack` begins with the
+ * message, **every line of it**, and Sentry's parser will read a later line as
+ * a frame: a three-line `LabelsFailed` reached Sentry with its message withheld
+ * and its last line as a frame's filename (`frameLines`, below).
  *
  * **What this costs, said out loud:** an issue reading `TypeError` with no
  * message is a worse issue than `TypeError: x.map is not a function`. The
@@ -231,11 +313,11 @@ export function sanitise(
   }
 
   const withheld = neverAuthored || !authored(err.message);
-  const safe = new Error(withheld ? err.name : err.message);
-  safe.name = err.name;
+  const name = err.name || "Error";
+  const safe = new Error(withheld ? name : err.message);
+  safe.name = name;
   if (typeof err.stack === "string") {
-    const frames = err.stack.split("\n").slice(1).join("\n");
-    safe.stack = `${safe.name}: ${safe.message}\n${frames}`;
+    safe.stack = [`${safe.name}: ${safe.message}`, ...frameLines(err)].join("\n");
   }
   /* `cause` is deliberately not followed. src/log.ts walks it to depth 3 because
      a log stays here; the LinkedErrors integration would walk it to Sentry, with
