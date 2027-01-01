@@ -32,6 +32,7 @@
  */
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import type { Block, NodeId, Tree, TreeNode } from "../src/types.js";
+import { labelsAnswer } from "./helpers/labels-wire.js";
 import { nullCheckpointStore } from "../src/store/checkpoints.js";
 import { splitIntoBlocks } from "../src/blocks.js";
 import { checkTree } from "../src/tree-invariants.js";
@@ -50,7 +51,7 @@ import {
  */
 const wire = vi.hoisted(() => ({
   /** Every request body that reached the wire, in order. */
-  calls: [] as { maxTokens: number; parts: string[] }[],
+  calls: [] as { maxTokens: number; parts: string[]; format: unknown }[],
   /** What to answer, indexed by call number. Set by each test. */
   answers: [] as Array<string | { fail: () => never } | ((parts: string[]) => string)>,
   /** Network attempts reported by each logical call, indexed by call number. */
@@ -71,6 +72,7 @@ vi.mock("../src/messages-stream.js", async (importOriginal) => {
       wire.calls.push({
         maxTokens: body.max_tokens as number,
         parts: content.map((p) => p.text),
+        format: (body.output_config as { format?: unknown } | undefined)?.format,
       });
       const scripted = wire.answers[at];
       if (scripted === undefined) throw new Error(`No scripted answer for call ${at + 1}`);
@@ -103,7 +105,7 @@ vi.mock("../src/messages-stream.js", async (importOriginal) => {
   };
 });
 
-const { generateLabels, LabelsFailed } = await import("../src/labels.js");
+const { generateLabels, LABELS_OUTPUT_SCHEMA, LabelsFailed } = await import("../src/labels.js");
 type LabelsFailed = import("../src/labels.js").LabelsFailed;
 const { sanitise } = await import("../src/monitoring-scrub.js");
 
@@ -168,7 +170,7 @@ const WORDS = [
 
 /** The model's answer: a label for each of these ordinals and no others. */
 function answering(ordinals: number[], how = "A claim about paragraph"): string {
-  return JSON.stringify({
+  return labelsAnswer({
     labels: ordinals.map((n) => [n, `${how} ${n}, said at a workable length`]),
   });
 }
@@ -319,7 +321,7 @@ describe("when the re-ask comes back short too", () => {
        is the word "or". */
     const { tree, blocks } = oneSection(58);
     wire.answers.push(allBut(58, [4]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
 
     const run = await generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() });
 
@@ -336,7 +338,7 @@ describe("when the re-ask comes back short too", () => {
        1 and prints INCOMPLETE for an article that is behaving as designed. */
     const { tree, blocks } = oneSection(58);
     wire.answers.push(allBut(58, [4]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
 
     const run = await generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() });
 
@@ -348,7 +350,7 @@ describe("when the re-ask comes back short too", () => {
     // the model could not label — it is a batch that went wrong.
     const { tree, blocks } = oneSection(58);
     wire.answers.push(allBut(58, [4, 9, 40]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
 
     await expect(generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
       /missing paragraphs 4, 9, 40/,
@@ -366,14 +368,14 @@ describe("when the re-ask comes back short too", () => {
        is about the budget, so it uses a batch where the other one is satisfied. */
     const { tree, blocks } = oneSection(50);
     wire.answers.push(allBut(50, [7]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
     const run = await generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() });
     expect(run.dropped).toEqual([blocks[6]!.id]);
 
     wire.calls.length = 0;
     wire.answers.length = 0;
     wire.answers.push(allBut(50, [7, 8]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
     await expect(generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
       /missing paragraphs 7, 8/,
     );
@@ -396,7 +398,7 @@ describe("when the re-ask comes back short too", () => {
      */
     const { tree, blocks } = oneSection(12);
     wire.answers.push(allBut(12, [7]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
 
     await expect(generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
       /could not be checked for a displacement/,
@@ -417,7 +419,7 @@ describe("when the re-ask comes back short too", () => {
       i === 6 ? { ...b, tag: "h2", text: "What The Section Is Called" } : b,
     );
     wire.answers.push(allBut(20, [7]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
 
     const run = await generateLabels({ power: "standard", tree, blocks: withHeading, slug: "test", checkpoints: nullCheckpointStore() });
 
@@ -445,7 +447,7 @@ describe("when the re-ask comes back short too", () => {
      */
     const { tree, blocks } = oneSection(19);
     wire.answers.push(allBut(19, [7]));
-    wire.answers.push(JSON.stringify({ labels: [] }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
 
     await expect(generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
       /were dropped by the batches that asked for them/,
@@ -473,7 +475,7 @@ describe("when the re-ask comes back short too", () => {
       ...b,
       text: `This passage concerns ${WORDS[i]} and nothing else whatsoever.`,
     }));
-    const shifted = JSON.stringify({
+    const shifted = labelsAnswer({
       labels: Array.from({ length: 20 }, (_, i) => i + 1)
         .filter((n) => n !== 7)
         .map((n) => [n, `A claim concerning ${WORDS[n] ?? "afterwards"} at some length`]),
@@ -504,14 +506,14 @@ describe("when the re-ask comes back short too", () => {
     const displaced = (n: number): string =>
       `A claim concerning ${WORDS[n] ?? "afterwards"} at some length`;
     wire.answers.push(
-      JSON.stringify({
+      labelsAnswer({
         labels: Array.from({ length: 20 }, (_, i) => i + 1)
           .filter((n) => n !== 7 && n !== 12)
           .map((n) => [n, displaced(n)]),
       }),
     );
     // Answers one of the two it was asked for: a shortfall in its own right.
-    wire.answers.push(JSON.stringify({ labels: [[7, displaced(7)]] }));
+    wire.answers.push(labelsAnswer({ labels: [[7, displaced(7)]] }));
 
     await expect(generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
       /match the paragraph after it/,
@@ -578,14 +580,14 @@ describe("when the re-ask comes back short too", () => {
       `A claim concerning ${WORDS[n] ?? "afterwards"} at some length`;
 
     wire.answers.push(
-      JSON.stringify({
+      labelsAnswer({
         labels: Array.from({ length: 13 }, (_, i) => i + 1)
           .filter((n) => n !== 7)
           .map((n) => [n, displaced(n)]),
       }),
     );
     // The re-ask succeeds, so the merged set is complete — and displaced.
-    wire.answers.push(JSON.stringify({ labels: [[7, displaced(7)]] }));
+    wire.answers.push(labelsAnswer({ labels: [[7, displaced(7)]] }));
 
     await expect(generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
       /match the paragraph after it/,
@@ -674,7 +676,7 @@ describe("a hostile article, rather than a hostile response", () => {
        "A short label made of its own words 4, said at a workable length", which
        is a normal label wearing the sentence rather than the contract being
        exercised. GPT Sol's stage review. */
-    wire.answers.push(JSON.stringify({ labels: [[4, "or"]] }));
+    wire.answers.push(labelsAnswer({ labels: [[4, "or"]] }));
 
     const run = await generateLabels({
       power: "standard",
@@ -729,6 +731,122 @@ describe("a hostile article, rather than a hostile response", () => {
  * pair would have been re-asked, and forgiven within the budget.
  * docs/plans/260924e-a-malformed-label-pair-kills-the-step-without-a-retry.md.
  */
+/**
+ * **SPIDERYARN-READING2-QR**: the format was asked for in prose, so a batch could break it, and the
+ * one re-draw could break it again. Two of six draws of one real batch did.
+ * docs/postmortems/270101c-the-last-stage-without-a-schema-lost-its-format-twice.md.
+ */
+describe("the answer's format is enforced, not only asked for", () => {
+  it("sends the strict schema on the ask, the re-ask and the re-draw", async () => {
+    const format = { type: "json_schema", schema: LABELS_OUTPUT_SCHEMA };
+    const { tree, blocks } = oneSection(12);
+    wire.answers.push(allBut(12, [4]), answering([4]));
+    await generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() });
+    wire.answers.push("TRUNCATED", allBut(12, []));
+    await generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() });
+
+    expect(wire.calls.map((c) => c.format)).toEqual([format, format, format, format]);
+  });
+});
+
+/**
+ * **Labels that slide, rather than shift by one.** Measured 2027-01-01 on a real article: the model
+ * wrote nothing for eight stray note markers but did not skip their numbers, so its labels went
+ * from one paragraph out to eight, and the last eight numbers were missing.
+ */
+describe("labels that slide several paragraphs out", () => {
+  const { tree, blocks } = oneSection(20);
+  const distinct = blocks.map((b, i) => ({
+    ...b,
+    text: `This passage concerns ${WORDS[i]} and nothing else whatsoever.`,
+  }));
+  const about = (i: number): string => `A claim concerning ${WORDS[i]} at some length`;
+  /** Paragraphs 3, 6, 9 and 12 get no label, and their numbers go to the paragraph after. */
+  const described = Array.from({ length: 20 }, (_, i) => i).filter((i) => ![2, 5, 8, 11].includes(i));
+  const slid = labelsAnswer({ labels: described.map((i, at) => [at + 1, about(i)]) });
+  const good = labelsAnswer({ labels: Array.from({ length: 20 }, (_, i) => [i + 1, about(i)]) });
+  const run = () =>
+    generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() });
+
+  it("re-draws the whole batch, rather than topping the slid labels up", async () => {
+    wire.answers.push(slid, good);
+    const out = await run();
+
+    expect(wire.calls.length).toBe(2);
+    expect(wire.calls[1]!.parts.length, "a whole re-draw, not a re-ask").toBe(wire.calls[0]!.parts.length);
+    expect(Object.values(out.labels)).toEqual(distinct.map((_, i) => about(i)));
+  });
+
+  it("never publishes them: slid twice, the step fails and says so", async () => {
+    wire.answers.push(slid, slid);
+    const err = await run().then(() => new Error("the slid labels were accepted"), (e: unknown) => e);
+
+    expect(err).toBeInstanceOf(LabelsFailed);
+    expect((err as LabelsFailed).code).toBe("shifted+shifted");
+  });
+});
+
+describe("what the wider look for slid labels may not do", () => {
+  const { tree, blocks } = oneSection(20);
+  const distinct = blocks.map((b, i) => ({
+    ...b,
+    text: `This passage concerns ${WORDS[i]} and nothing else whatsoever.`,
+  }));
+  const about = (i: number): string => `A claim concerning ${WORDS[i]} at some length`;
+  const all = Array.from({ length: 20 }, (_, i) => i);
+
+  it("does not lend its evidence to accepting a gap", async () => {
+    /* Eleven good labels, eight written for the paragraph two before, one never written. One
+       paragraph either side there are eleven votes, so the gap is refused as uncheckable. Counting
+       the wider votes would make nineteen, and publish the eight. GPT Sol, plan review, F1. */
+    wire.answers.push(labelsAnswer({ labels: all.slice(0, 19).map((i) => [i + 1, about(i < 11 ? i : i - 2)]) }));
+    wire.answers.push(labelsAnswer({ labels: [] }));
+
+    await expect(
+      generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() }),
+    ).rejects.toThrow(/could not be checked for a displacement/);
+  });
+
+  it("does not take one label out of a re-ask that rewrote the section displaced", async () => {
+    /* Asked for paragraph 7, it wrote all twenty, one paragraph out. Its "7" is paragraph 8's, and
+       nineteen good labels would outvote it. GPT Sol, plan review, F2. */
+    wire.answers.push(labelsAnswer({ labels: all.filter((i) => i !== 6).map((i) => [i + 1, about(i)]) }));
+    wire.answers.push(labelsAnswer({ labels: all.slice(0, 19).map((i) => [i + 1, about(i + 1)]) }));
+
+    const err = await generateLabels({
+      power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore(),
+    }).then(() => new Error("the displaced label was accepted"), (e: unknown) => e);
+    expect((err as LabelsFailed).code).toBe("short+shifted");
+  });
+
+  it("still takes the label from a re-ask that rewrote the section properly", async () => {
+    wire.answers.push(labelsAnswer({ labels: all.filter((i) => i !== 6).map((i) => [i + 1, about(i)]) }));
+    wire.answers.push(labelsAnswer({ labels: all.map((i) => [i + 1, `${about(i)}, again`]) }));
+
+    const run = await generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() });
+    expect(run.labels[distinct[6]!.id]).toMatch(/again/);
+    expect(run.labels[distinct[5]!.id]).not.toMatch(/again/);
+  });
+
+  it("does not refuse short rows that borrow their heading's word", async () => {
+    /* Twelve rows of figures under two headings, each label naming what the heading names. Every
+       row matches its heading better than itself, and none of it is out of place. The first answer
+       is also short, so the same rows are judged on their own. GPT Sol, plan review, F3. */
+    const codes = ["UK", "US", "FR", "DE", "ES", "IT"];
+    const rows = [0, 1].flatMap((g) => ["Revenue", ...codes.map((c, k) => `${c} ${40 + g + k}`)]);
+    const mixed = blocks.map((b, i) =>
+      i < 14 ? { ...b, ...(i % 7 === 0 ? { tag: "h2" } : {}), text: rows[i]! } : distinct[i]!,
+    );
+    const label = (i: number): string => (i < 14 ? `${rows[i]} is what revenue came to` : about(i));
+    wire.answers.push(labelsAnswer({ labels: all.slice(0, 14).map((i) => [i + 1, label(i)]) }));
+    wire.answers.push(labelsAnswer({ labels: all.slice(14).map((i) => [i + 1, label(i)]) }));
+
+    const run = await generateLabels({ power: "standard", tree, blocks: mixed, slug: "test", checkpoints: nullCheckpointStore() });
+    expect(wire.calls[1]!.parts.length, "a re-ask for the gap, not a re-draw").toBe(3);
+    expect(Object.keys(run.labels).length).toBe(20);
+  });
+});
+
 describe("an answer with one malformed pair", () => {
   /** A whole, good answer for 1…n, with paragraph 4's pair replaced by `bad`. */
   function withBadPair(n: number, bad: unknown[]): string {
@@ -737,7 +855,7 @@ describe("an answer with one malformed pair", () => {
       `A claim about paragraph ${i + 1}, said at a workable length`,
     ]);
     labels.splice(3, 1, ...bad);
-    return JSON.stringify({ labels });
+    return labelsAnswer({ labels });
   }
 
   /* **Declining a paragraph**: a label that is empty or not text. The same
@@ -769,7 +887,7 @@ describe("an answer with one malformed pair", () => {
     // unlabellable, answered with "" instead of by leaving it out.
     const { tree, blocks } = oneSection(58);
     wire.answers.push(withBadPair(58, [[4, ""]]));
-    wire.answers.push(JSON.stringify({ labels: [[4, ""]] }));
+    wire.answers.push(labelsAnswer({ labels: [[4, ""]] }));
 
     const run = await generateLabels({ power: "standard", tree, blocks, slug: "test", checkpoints: nullCheckpointStore() });
 
@@ -789,11 +907,11 @@ describe("an answer with one malformed pair", () => {
     const displaced = (n: number): string =>
       `A claim concerning ${WORDS[n] ?? "afterwards"} at some length`;
     wire.answers.push(
-      JSON.stringify({
+      labelsAnswer({
         labels: Array.from({ length: 20 }, (_, i) => i + 1).map((n) => [n, n === 7 ? "" : displaced(n)]),
       }),
     );
-    wire.answers.push(JSON.stringify({ labels: [[7, displaced(7)]] }));
+    wire.answers.push(labelsAnswer({ labels: [[7, displaced(7)]] }));
 
     await expect(
       generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() }),
@@ -807,7 +925,7 @@ describe("an answer with one malformed pair", () => {
        finding 1. */
     const { tree, blocks } = oneSection(12);
     wire.answers.push(
-      JSON.stringify({ labels: [...JSON.parse(allBut(12, [])).labels, [999, ""]] }),
+      labelsAnswer({ labels: [...JSON.parse(allBut(12, [])).labels, [999, ""]] }),
     );
     wire.answers.push(allBut(12, []));
 
@@ -831,7 +949,7 @@ describe("an answer with one malformed pair", () => {
   ];
   const wholeFaults: [string, string][] = [
     ...broken.map(([what, bad]): [string, string] => [what, withBadPair(12, bad)]),
-    ["labels that are not a list", JSON.stringify({ labels: { "1": "a claim" } })],
+    ["labels that are not a list", labelsAnswer({ labels: { "1": "a claim" } })],
     ["an answer that is null", "null"],
     ["an answer that is not JSON", "I could not label these paragraphs."],
   ];
@@ -862,14 +980,14 @@ describe("an answer with one malformed pair", () => {
   });
 
   const badRepairs: [what: string, answer: string, code: string][] = [
-    ["an entry that is not a pair", JSON.stringify({ labels: ["paragraph 4"] }), "malformed-pair"],
-    ["a non-integer ordinal", JSON.stringify({ labels: [["4", "A claim"]] }), "malformed-pair"],
+    ["an entry that is not a pair", labelsAnswer({ labels: ["paragraph 4"] }), "malformed-pair(not-a-pair:1)"],
+    ["a non-integer ordinal", labelsAnswer({ labels: [["4", "A claim"]] }), "malformed-pair(not-an-integer:1)"],
     [
       "a repeated ordinal",
-      JSON.stringify({ labels: [[4, "One claim"], [4, "Another claim"]] }),
-      "malformed-pair",
+      labelsAnswer({ labels: [[4, "One claim"], [4, "Another claim"]] }),
+      "malformed-pair(twice:1)",
     ],
-    ["an out-of-range ordinal", JSON.stringify({ labels: [[999, ""]] }), "out-of-range"],
+    ["an out-of-range ordinal", labelsAnswer({ labels: [[999, ""]] }), "out-of-range"],
   ];
 
   for (const [what, answer, code] of badRepairs) {
@@ -917,7 +1035,7 @@ describe("the error the step fails with", () => {
   }
 
   it("names both attempts' faults in a code Sentry forwards", async () => {
-    wire.answers.push(JSON.stringify({ labels: "no" }));
+    wire.answers.push(labelsAnswer({ labels: "no" }));
     wire.answers.push("TRUNCATED");
 
     const err = await failure();
@@ -928,6 +1046,17 @@ describe("the error the step fails with", () => {
     expect(withheld, "the message is still free text, and still withheld").toBe(true);
     expect(error.name).toBe("LabelsFailed");
     expect(props.code).toBe("not-a-list+truncated");
+  });
+
+  it("says which format faults there were, and how many", async () => {
+    // What QR could not say. Twelve string numbers, then a repeat and an entry that is not a pair.
+    wire.answers.push(labelsAnswer({ labels: Array.from({ length: 12 }, (_, i) => [String(i + 1), "A claim"]) }));
+    wire.answers.push(labelsAnswer({ labels: [[1, "One"], [1, "Two"], "three"] }));
+
+    const err = await failure();
+    expect(sanitise(err).props.code).toBe(
+      "malformed-pair(not-an-integer:12)+malformed-pair(not-a-pair:1,twice:1)",
+    );
   });
 
   it("names a shortfall that stayed short past the budget", async () => {
@@ -942,8 +1071,8 @@ describe("the error the step fails with", () => {
 
   it("never carries a label the model wrote, in the message or the code", async () => {
     const secret = "ARTICLE_SENTINEL private prose";
-    wire.answers.push(JSON.stringify({ labels: [[1, secret], [1, secret]] }));
-    wire.answers.push(JSON.stringify({ labels: [[1, secret], [1, secret]] }));
+    wire.answers.push(labelsAnswer({ labels: [[1, secret], [1, secret]] }));
+    wire.answers.push(labelsAnswer({ labels: [[1, secret], [1, secret]] }));
 
     const err = await failure();
     expect(err).toBeInstanceOf(LabelsFailed);
@@ -975,7 +1104,7 @@ describe("an abort while a batch is being attempted", () => {
         },
       };
       if (attempt === "first") wire.answers.push(fail);
-      else wire.answers.push(JSON.stringify({ labels: "no" }), fail);
+      else wire.answers.push(labelsAnswer({ labels: "no" }), fail);
 
       let err: unknown;
       try {

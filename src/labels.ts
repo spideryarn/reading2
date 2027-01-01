@@ -72,6 +72,7 @@ import { generatorFor, type ModelPower, modelFor } from "./models.js";
 import { stageFailure } from "./job-failure.js";
 import { codeOfMessage, kindOfMessage, MODEL_REFUSED } from "./messages.js";
 import { anthropicCallFailed } from "./anthropic-call.js";
+import { type AnthropicJsonSchema, withMessagesJsonSchema } from "./messages-structured-output.js";
 import { MalformedJson, parseJsonAnswer } from "./parse-json.js";
 import { isBodyEvidence, isStructural } from "./block-policy.js";
 /* **The one thing this file logs**, and only from the checkpoint seam: a
@@ -98,8 +99,37 @@ import { plainWords } from "./plain-words.js";
  * and `thread` export theirs rather than letting the pipeline restate it.
  *
  * `labels/3`, 2026-09-28: the prompt's own plain-words wording gave way to the shared `plainWords` section, one rule for every prompt (Greg, 2026-09-28; docs/plans/260926a-plainer-summaries-and-glossary.md, stage 3).
+ *
+ * `labels/4`, 2027-01-01: the answer is `{"n", "label"}` objects under a strict schema, `LABELS_OUTPUT_SCHEMA`, not pairs asked for in prose (docs/plans/270101b-labels-answer-in-a-strict-schema.md).
  */
-export const LABELS_PROMPT_VERSION = "labels/3";
+export const LABELS_PROMPT_VERSION = "labels/4";
+
+/**
+ * **The shape the provider holds the answer to.** Until 2027-01-01 the format was a sentence in the
+ * prompt and the answer was `[number, label]` pairs, which the schema subset cannot express. Some
+ * batches then wrote every number as a string, twice running, and ended the step
+ * (SPIDERYARN-READING2-QR).
+ *
+ * It cannot say "each number once" or "only these numbers", so `readPairs` and its callers still
+ * check both. **No `enum` of the numbers**: that would turn a number nobody asked for into some
+ * other paragraph's, a wrong label that looks right.
+ */
+export const LABELS_OUTPUT_SCHEMA: AnthropicJsonSchema = {
+  type: "object",
+  properties: {
+    labels: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { n: { type: "integer" }, label: { type: "string" } },
+        required: ["n", "label"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["labels"],
+  additionalProperties: false,
+};
 
 
 /**
@@ -156,8 +186,13 @@ export type BatchFault =
   | "not-a-list"
   | "unparseable";
 
+/** The ways an entry can break the format, counted. Names and numbers of ours, never a value. */
+export type FormatFaults = Readonly<Record<"not-a-pair" | "not-an-integer" | "twice", number>>;
+
 export class BatchIncomplete extends Error {
   readonly fault: BatchFault;
+  /** What `malformed-pair` was made of. Absent on every other fault. */
+  readonly formatFaults: FormatFaults | undefined;
   readonly shortfall: Shortfall | undefined;
   /**
    * What the call cost — **attached by `runBatch`, not by the parser.**
@@ -182,10 +217,12 @@ export class BatchIncomplete extends Error {
     message: string,
     shortfall?: Shortfall,
     record?: LabelBatchRecord,
+    formatFaults?: FormatFaults,
   ) {
     super(message);
     this.name = "BatchIncomplete";
     this.fault = fault;
+    this.formatFaults = formatFaults;
     this.shortfall = shortfall;
     this.record = record;
   }
@@ -205,9 +242,11 @@ export class BatchIncomplete extends Error {
  *
  * `code` is `<first>+<second>`: the first attempt's `BatchFault`, then the
  * second's, or the second's registered bracket code (`ai-busy`, `ai-429`, …)
- * when it was a model-call failure, or `other`. Every part is from a closed set,
- * which is what makes it safe to send. The message stays the diagnostic, for
- * the log. docs/plans/260924e-a-malformed-label-pair-kills-the-step-without-a-retry.md.
+ * when it was a model-call failure, or `other`. A `malformed-pair` says which
+ * format faults and how many, as `malformed-pair(not-an-integer:58)`: QR came
+ * back without them, and nobody could say what had gone wrong. Every word is
+ * from a closed set and every number is our own count, which is what makes it
+ * safe to send. The message stays the diagnostic, for the log. docs/plans/260924e-a-malformed-label-pair-kills-the-step-without-a-retry.md.
  */
 export class LabelsFailed extends Error {
   readonly code: string;
@@ -215,12 +254,17 @@ export class LabelsFailed extends Error {
   constructor(message: string, first: BatchIncomplete, again: unknown) {
     super(message);
     this.name = "LabelsFailed";
-    this.code = `${first.fault}+${faultName(again)}`;
+    this.code = `${faultName(first)}+${faultName(again)}`;
   }
 }
 
 function faultName(err: unknown): string {
-  if (err instanceof BatchIncomplete) return err.fault;
+  if (err instanceof BatchIncomplete) {
+    const kinds = Object.entries(err.formatFaults ?? {})
+      .filter(([, n]) => n > 0)
+      .map(([kind, n]) => `${kind}:${n}`);
+    return kinds.length > 0 ? `${err.fault}(${kinds.join(",")})` : err.fault;
+  }
   /* Only a code `kindOfMessage` recognises: that is the same test `authored`
      applies before Sentry will take a message, so nothing gets through this
      door that could not get through that one. */
@@ -405,6 +449,16 @@ export const MAX_BATCH = 60;
 const MIN_SHIFT_EVIDENCE = 12;
 const SHIFT_MAJORITY = 0.6;
 const SHIFT_OWN_CEILING = 0.3;
+
+/**
+ * How far out `detectShift` looks for labels that **slid** rather than shifted by one.
+ *
+ * A model that writes no label for a stray fragment but does not skip its number moves every later
+ * label one further out, so no single offset holds a majority. On 2027-01-01 a real batch slid from
+ * one paragraph out to eight. Measured in
+ * docs/investigations/270101a-labels-answer-shape-pairs-or-schema.md.
+ */
+const SLIDE_WINDOW = 8;
 
 /**
  * **The smallest batch worth sending — derived from the line above, because it
@@ -1019,7 +1073,7 @@ function assertCoversEveryBlock(batches: Batch[], blocks: Block[]): void {
   }
 }
 
-const SYSTEM = `You are writing navigation labels for the paragraphs of an article. Each label
+export const SYSTEM = `You are writing navigation labels for the paragraphs of an article. Each label
 appears in a sidebar beside its paragraph, and in an outline of the whole piece.
 
 You are given the article's outline for context, then the section you are working
@@ -1053,10 +1107,10 @@ ${plainWords("landmark")}
 
 OUTPUT
 
-JSON only, no prose, no code fence. An array of [number, label] pairs, in order,
-with exactly one pair for every numbered paragraph and no others:
+JSON only, no prose, no code fence. A list of {"n", "label"} entries, in order,
+with exactly one entry for every numbered paragraph and no others:
 
-{"labels": [[1, "..."], [2, "..."], [3, "..."]]}`;
+{"labels": [{"n": 1, "label": "..."}, {"n": 2, "label": "..."}, {"n": 3, "label": "..."}]}`;
 
 /** The whole tree's titles, indented — so a batch knows what the rest of the article is. */
 export function renderOutline(tree: Tree): string {
@@ -1468,6 +1522,10 @@ export function parseShortfall(
 ): Record<string, string> {
   const { seen, mentioned, invalidLabels } = readPairs(raw);
   const expected = batch.blocks.length;
+  /* Everything it wrote, before the unwanted ones are set aside: a whole section rewritten one
+     paragraph out would otherwise hand over one wrong label, which the merged set then outvotes.
+     GPT Sol, plan 270101b, F2. A short re-ask has too few labels to vote, and abstains. */
+  detectShift(onto(seen, batch, [...seen.keys()].filter((n) => n >= 1 && n <= expected)), batch);
   const missing = wanted.filter((n) => !seen.has(n));
   const extra = mentioned.filter((n) => n < 1 || n > expected);
 
@@ -1496,7 +1554,7 @@ export function parseShortfall(
 }
 
 /**
- * The pairs, validated as pairs. Says nothing about *which* numbers are owed.
+ * The `{n, label}` pairs, validated as pairs. Says nothing about *which* numbers are owed.
  *
  * Split out of `parseLabels` when the shortfall re-ask arrived, so that the two
  * callers cannot disagree about the wire format — which is the failure a second
@@ -1558,7 +1616,7 @@ function readPairs(raw: string): {
        here would be the same leak by hand that `parseJsonFrom` just prevented. */
     throw new BatchIncomplete(
       "not-a-list",
-      `Nav labels: expected {"labels": [[n, "…"], …]} and got ${describeShape(parsed?.labels)}.`,
+      `Nav labels: expected {"labels": [{"n", "label"}, …]} and got ${describeShape(parsed?.labels)}.`,
     );
   }
 
@@ -1567,11 +1625,11 @@ function readPairs(raw: string): {
   const structural = { "not-a-pair": 0, "not-an-integer": 0, twice: 0 };
   let invalidLabels = 0;
   for (const entry of parsed.labels) {
-    if (!Array.isArray(entry) || entry.length !== 2) {
+    if (!isPair(entry)) {
       structural["not-a-pair"]++;
       continue;
     }
-    const [n, label] = entry as [unknown, unknown];
+    const { n, label } = entry;
     if (typeof n !== "number" || !Number.isInteger(n)) {
       structural["not-an-integer"]++;
       continue;
@@ -1591,8 +1649,8 @@ function readPairs(raw: string): {
   const broken = describeCounts([
     [
       structural["not-a-pair"],
-      "entry that was not a [number, label] pair",
-      "entries that were not [number, label] pairs",
+      "entry that was not a {n, label} pair",
+      "entries that were not {n, label} pairs",
     ],
     [
       structural["not-an-integer"],
@@ -1605,11 +1663,21 @@ function readPairs(raw: string): {
     // Counts and kinds only — every label here is the model's writing.
     throw new BatchIncomplete(
       "malformed-pair",
-      `Nav labels: the answer broke the [number, label] format, with ${broken}. ` +
+      `Nav labels: the answer broke the {n, label} format, with ${broken}. ` +
         `Nothing has been written.`,
+      undefined,
+      undefined,
+      structural,
     );
   }
   return { seen, mentioned: [...mentioned], invalidLabels };
+}
+
+/** Exactly `n` and `label`, whatever is in them: the schema's shape, still checked here. */
+function isPair(entry: unknown): entry is { n: unknown; label: unknown } {
+  return (
+    typeof entry === "object" && entry !== null && "n" in entry && "label" in entry && Object.keys(entry).length === 2
+  );
 }
 
 /** `"1 x"`, `"2 xs and 1 y"`, or `""` — built from counts, never from values. */
@@ -1753,9 +1821,18 @@ function overlap(a: Set<string>, b: Set<string>): number {
  * result.
  */
 export function detectShift(labels: Record<string, string>, batch: Batch): number {
+  const evidence = detectShiftByOne(labels, batch);
+  /* It can only refuse. The number returned stays the one-paragraph evidence, or `acceptGap` would
+     publish gaps it refuses today (GPT Sol, plan 270101b, F1). */
+  assertNotSlid(labels, batch);
+  return evidence;
+}
+
+function detectShiftByOne(labels: Record<string, string>, batch: Batch): number {
   /* One vote per label that has any lexical signal at all, for whichever of
-     its own paragraph and its two neighbours it matches best. A shift moves
-     every vote the same way at once; nothing else does. */
+     its own paragraph and its two neighbours it matches best. A shift of one
+     moves every vote the same way at once. One that grows does not, and is
+     `assertNotSlid`'s to find. */
   const votes = new Map<number, number>([
     [-1, 0],
     [0, 0],
@@ -1804,6 +1881,45 @@ export function detectShift(labels: Record<string, string>, batch: Batch): numbe
       `they were written for, and only ${own} match their own. The model wrote a label for every ` +
       `paragraph it was asked about and lost its place inside them, which the paragraph-number ` +
       `check cannot see. Nothing has been written.`,
+  );
+}
+
+/**
+ * Refuse labels that have slid out of place by more than one paragraph. See `SLIDE_WINDOW`.
+ *
+ * Each label votes for the paragraph it matches best within the window, its own winning ties. Two
+ * things must hold: at most `SHIFT_OWN_CEILING` vote for their own, and the rest point at
+ * **different** paragraphs, at least `SHIFT_MAJORITY` of the votes. Slid labels each describe a
+ * paragraph of their own. Short rows that all borrow a word from one heading point at that heading,
+ * and are not a slide (GPT Sol, plan 270101b, F3).
+ */
+function assertNotSlid(labels: Record<string, string>, batch: Batch): void {
+  const texts = batch.blocks.map((b) => contentWords(b.text));
+  const elsewhere = new Set<number>();
+  let evidence = 0;
+  let own = 0;
+  batch.blocks.forEach((block, i) => {
+    const words = contentWords(labels[block.id] ?? "");
+    if (words.size === 0) return;
+    let best = { at: i, score: overlap(words, texts[i]!) };
+    for (let off = 1; off <= SLIDE_WINDOW; off++) {
+      for (const at of [i - off, i + off]) {
+        const text = texts[at];
+        const score = text ? overlap(words, text) : 0;
+        if (score > best.score) best = { at, score };
+      }
+    }
+    if (best.score <= 0) return;
+    evidence++;
+    if (best.at === i) own++;
+    else elsewhere.add(best.at);
+  });
+  if (evidence < MIN_SHIFT_EVIDENCE) return;
+  if (own / evidence > SHIFT_OWN_CEILING || elsewhere.size / evidence < SHIFT_MAJORITY) return;
+  throw new LabelsShifted(
+    `Only ${own} of ${evidence} nav labels in this batch match the paragraph they were written for ` +
+      `best; the rest match ${elsewhere.size} other paragraphs up to ${SLIDE_WINDOW} away. The ` +
+      `model lost its place by more than one paragraph. Nothing has been written.`,
   );
 }
 
@@ -2082,7 +2198,7 @@ async function runBatch(
   try {
     const call = streamMessage(
       "labels",
-      {
+      withMessagesJsonSchema({
         max_tokens: maxTokens,
         thinking: { type: "adaptive" },
         output_config: { effort: EFFORT },
@@ -2104,7 +2220,7 @@ async function runBatch(
             ],
           },
         ],
-      },
+      }, LABELS_OUTPUT_SCHEMA),
       { power, ...(signal ? { signal } : {}) },
     );
     message = await call.finalMessage();
@@ -2183,8 +2299,19 @@ async function runBatch(
   try {
     labels = only ? parseShortfall(raw, batch, only) : parseLabels(raw, batch);
   } catch (err) {
+    if (err instanceof LabelsShifted) throw new LabelsShifted(err.message, record);
     if (err instanceof BatchIncomplete) {
-      throw new BatchIncomplete(err.fault, err.message, err.shortfall, record);
+      /* A displaced answer that is also short is re-drawn whole. Asking only for its gap would
+         top it up with good labels, which dilute the evidence that the rest are wrong. */
+      if (!only && err.shortfall) {
+        try {
+          detectShift(err.shortfall.partial, batch);
+        } catch (shift) {
+          if (shift instanceof LabelsShifted) throw new LabelsShifted(shift.message, record);
+          throw shift;
+        }
+      }
+      throw new BatchIncomplete(err.fault, err.message, err.shortfall, record, err.formatFaults);
     }
     throw err;
   }
@@ -2223,7 +2350,7 @@ export function renderShortfall(missing: number[]): string {
   return (
     `Your last answer left out ${paragraphList(missing)}.\n\n` +
     `Write labels for ONLY ${missing.length === 1 ? "that paragraph" : "those paragraphs"}, ` +
-    `in the same format: {"labels": [[n, "…"]]}, with one pair for each of ` +
+    `in the same format: {"labels": [{"n": …, "label": "…"}]}, with one entry for each of ` +
     `${missing.join(", ")} and no others.\n\n` +
     `If a paragraph is a fragment with little in it, a short label made of its own words is ` +
     `fine — better than none. Do not invent anything it does not say.`
