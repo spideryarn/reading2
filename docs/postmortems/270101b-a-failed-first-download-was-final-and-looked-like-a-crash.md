@@ -22,4 +22,4 @@ put a chained callback inside its preload wrapper, beyond the reach of a failed 
 
 **What would have caught it.** Asking, when a message is withheld, what closed word should go in its
 place. And looking: the first event is from September, and nothing watched for it
-([sentry-error-monitoring.md § The two gaps](../project/sentry-error-monitoring.md#the-two-gaps-both-open)).
+([sentry-error-monitoring.md § The two gaps](../project/sentry-error-monitoring.md#the-two-gaps-one-closed-one-open)).

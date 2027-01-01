@@ -16,7 +16,7 @@ Greg, 2026-08-31:
 > correlate it with our Vercel logs. I'm thinking it should send this to Sentry somehow?
 
 The thing this is really for is the gap named in
-[sentry-error-monitoring.md § The two gaps](../project/sentry-error-monitoring.md#the-two-gaps-both-open):
+[sentry-error-monitoring.md § The two gaps](../project/sentry-error-monitoring.md#the-two-gaps-one-closed-one-open):
 
 > On 2026-08-28 every ingest on the live site had been failing and the way we found out was Greg
 > trying to read an article.
