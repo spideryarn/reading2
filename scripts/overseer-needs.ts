@@ -19,6 +19,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "no
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
 import { type AppCommand, runAppCommand } from "../tools/fleet/app-command.js";
 import { collectHealth, type HealthReport } from "../tools/fleet/health.js";
@@ -282,6 +283,38 @@ export function boxNeeds(isActive: string, boxHealthAtMs: number | null, nowMs: 
   return needs;
 }
 
+const SENTRY_PROJECT = "spideryarn-reading2";
+const SENTRY_ID = /^SPIDERYARN-READING2-[0-9A-Z]{1,8}$/;
+/** Longer than a weekend away from it, and short enough that a one-off from October is not news. */
+const SENTRY_SEEN_MS = 3 * DAY;
+const SENTRY_AT_ONCE = 5;
+
+/**
+ * Production's open errors in Sentry that happened lately. Fixing one is resolving it there, and
+ * leaving one alone is archiving it there: either takes it off this list, and Sentry puts it back
+ * if it returns.
+ *
+ * **None of an issue's own words are passed on.** The browser's key is public, so a stranger can
+ * write an error's title, and this text lands in a session that acts on what it is told. Anything
+ * of an unexpected shape throws, which is a failed reading and is said, rather than an empty list.
+ */
+export function sentryNeeds(body: unknown, nowMs: number): Need[] {
+  if (!Array.isArray(body)) throw new Error("Sentry's answer is not a list of issues");
+  const seen = body.flatMap((one: unknown) => {
+    const { shortId, count, lastSeen } = (one ?? {}) as Record<string, unknown>;
+    const at = typeof lastSeen === "string" ? Date.parse(lastSeen) : Number.NaN;
+    if (typeof shortId !== "string" || !SENTRY_ID.test(shortId) || !/^\d{1,12}$/.test(String(count)) || Number.isNaN(at)) {
+      throw new Error("Sentry's answer has an issue this cannot read");
+    }
+    return nowMs - at < SENTRY_SEEN_MS ? [{ shortId, count: String(count) }] : [];
+  });
+  const how = "find the cause and fix it, or archive it in Sentry with the reason";
+  if (seen.length > SENTRY_AT_ONCE) {
+    return [{ key: "sentry:many", text: `${seen.length} errors are open in Sentry and were seen in the last three days: ${how}`, holdMs: 0, remindMs: DAY }];
+  }
+  return seen.map(({ shortId, count }) => ({ key: `sentry:${shortId}`, text: `Sentry has an open error, ${shortId}, seen ${count} times: ${how}`, holdMs: 0, remindMs: DAY }));
+}
+
 /* ------------------------------------------------------------------ *
  * Looking.
  * ------------------------------------------------------------------ */
@@ -319,6 +352,24 @@ async function readRows(fetcher: FetchLike): Promise<FleetRow[]> {
   return state.rows as FleetRow[];
 }
 
+/**
+ * `token` is a read-only one of its own (`event:read`, `project:read`), not the build's
+ * `SENTRY_AUTH_TOKEN`, which can upload and cannot read. A missing one throws: nothing would be watching.
+ */
+export async function readSentryIssues(fetcher: FetchLike, token: string | undefined): Promise<unknown> {
+  if (!token) throw new Error("there is no SENTRY_READ_TOKEN in .env.local");
+  const url = new URL("https://sentry.io/api/0/organizations/greg-detre/issues/");
+  url.search = new URLSearchParams({ query: `is:unresolved project:${SENTRY_PROJECT}`, environment: "production", sort: "date", project: "-1", limit: "100" }).toString();
+  const res = await fetcher(url.href, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) });
+  if (res.status !== 200) throw new Error(`Sentry answered HTTP ${res.status}`);
+  return JSON.parse(await res.text()) as unknown;
+}
+
+/** One name out of the file, so that the rest of its secrets never enter this process or its children. */
+function sentryToken(): string | undefined {
+  return parseEnv(readFileSync(path.join(import.meta.dirname, "../.env.local"), "utf8")).SENTRY_READ_TOKEN;
+}
+
 /** Every reading, each on its own: one that fails takes none of the others with it. */
 export async function readNeeds(trunk: TrunkRead, fetcher: FetchLike): Promise<Reading[]> {
   const look = async (source: string, needs: () => Need[] | Promise<Need[]>): Promise<Reading> => {
@@ -336,6 +387,7 @@ export async function readNeeds(trunk: TrunkRead, fetcher: FetchLike): Promise<R
       );
       return productionNeeds(answer, trunk.kind === "known" ? trunk.mainSha : null);
     }),
+    look("Sentry", async () => sentryNeeds(await readSentryIssues(fetcher, sentryToken()), Date.now())),
     look("Greg's replies", async () => {
       const read = readQueue();
       const queue = viewOf(read);

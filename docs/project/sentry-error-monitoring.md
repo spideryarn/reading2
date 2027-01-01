@@ -177,10 +177,12 @@ Greg's to make rather than one to slip into a bug fix.
 The reasoning in full, including the table of what leaked, is in
 [260831aj-feedback-button-and-bug-reports-to-sentry.md](../plans/260831aj-feedback-button-and-bug-reports-to-sentry.md).
 
-## The two gaps, both open
+## The two gaps: one closed, one open
 
-**Nothing alerts.** Sentry receives the event and waits for somebody to open a dashboard. The useful
-shape is an alert on the structured `step failed` events. On 2026-08-28 every ingest on the live site
+**Nothing alerted, until 2027-01-01.** Now `scripts/overseer-needs.ts` asks Sentry every ten minutes
+for production's open errors seen in the last three days, and tells the Overseer, who fixes or
+archives each one ([overseer.md](overseer.md#what-a-needs-message-asks-for)). It reads with
+`SENTRY_READ_TOKEN`, and a failed lookup is itself reported. Why it was needed: on 2026-08-28 every ingest on the live site
 had been failing and the way we found out was Greg trying to read an article.
 
 ### The health check cannot see it
