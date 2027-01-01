@@ -63,6 +63,10 @@ there's a migration issue or something else, you can just surface it in the need
 and I can address everything from there (e.g. on my phone) rather than having to open up a
 terminal."* How to write one:
 [feedback-reports.md § Asking Greg a question](feedback-reports.md#asking-greg-a-question-and-acting-on-his-answer).
+A question about Faerest goes on the *Needs you* tab of its board instead, as a card. Greg,
+2027-01-01: *"I rarely read session conversations like this one any more. If you need my attention,
+use the Faerest Neess You tab, or the Spideryarn Feedback dialog. You can lightly modify the design
+of that if needed to make space. For anything urgent, you can also email me."*
 
 **Give every question you put to Greg a short, human-readable tag**, such as `[Q-public-tailoring]`,
 unique across the session and kept unchanged when the question is asked again. That way his answer
