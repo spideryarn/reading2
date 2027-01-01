@@ -47,3 +47,5 @@ Greg, 2027-01-01 (`spya-cr9h5p`, then `spya-sjywcf`):
 > And maybe give Faerest a bit more room
 
 The test logs are emptied (42 GB), and a daily job keeps them small and moves the GPT records. The temporary folders go once the Faerest session has looked through the small ones too. The laptop has been asked to fetch the conversations. Faerest may now use 90 GB on the big disk, up from 73 GB.
+
+Later the same evening, 22:01 UTC, Greg changed 4 on the Faerest board: "No, leave them where they are", and "Tell the Overseer I've changed my mind and to keep them in the server after all for now". So nothing was copied, and the conversations stay on the server.
