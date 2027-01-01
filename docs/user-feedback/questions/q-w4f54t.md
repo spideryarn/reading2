@@ -36,3 +36,5 @@ The 36 finished copies of the Faerest code, about 12 GB, are a separate question
 1 is two things: 28 GB is a log database inside the local test system, and 14 GB is plain log files from the same programs. The test data itself is in another database and stays.
 
 Nothing else needs to go to the laptop to make room. The finished Faerest films are about 4 GB, and can stay once the rest is cleared.
+
+2, now looked through: the five folders with films worth keeping would be moved first, along with about 1,440 small scripts and notes. Some trial films and measurements exist only in these folders and would be gone for good: early takes of the wish films, the owl, the leaf and the spider, made for comparing. The Faerest session would let those go, and so would I. If you would rather keep the trial films, answer "2A, keep the trial films". Pictures and raw frames were not compared with anything, and folders under 50 MB have not been opened yet; each folder gets one more look just before it goes.
