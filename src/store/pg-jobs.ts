@@ -2490,10 +2490,11 @@ export async function finishIn(
  */
 export async function retireMadeGoodIn(exec: Executor, id: string): Promise<void> {
   const [done] = await exec
-    .select({ ownerId: jobs.ownerId, slug: jobs.slug, workKey: jobs.workKey, reset: jobs.reset, replacing: jobs.replacing })
+    .select({ ownerId: jobs.ownerId, slug: jobs.slug, workKey: jobs.workKey, reset: jobs.reset, steps: jobs.steps })
     .from(jobs)
     .where(eq(jobs.id, id));
   if (!done || done.reset !== null) return;
+  const fetchedAgain = done.steps.some((s) => s.name === "fetch" && s.force === true);
   await exec
     .update(jobs)
     .set({ dismissedAt: sql`now()` })
@@ -2501,10 +2502,13 @@ export async function retireMadeGoodIn(exec: Executor, id: string): Promise<void
       and(
         eq(jobs.ownerId, done.ownerId),
         eq(jobs.slug, done.slug),
-        /* And the refusal this job answered, whose key is an ordinary re-fetch's. */
-        done.replacing === null
-          ? eq(jobs.workKey, done.workKey)
-          : or(eq(jobs.workKey, done.workKey), eq(jobs.id, done.replacing.jobId)),
+        /* **And every refused re-fetch of this article, once one has gone in**,
+           by *Replace it anyway* or because the page matched again. By key alone
+           they would stay: a replacement's differs, and so does a Retry's, which
+           names the address. Each asked about text that is no longer the article's. */
+        fetchedAgain
+          ? or(eq(jobs.workKey, done.workKey), isNotNull(jobs.refused))
+          : eq(jobs.workKey, done.workKey),
         eq(jobs.status, "error"),
         isNull(jobs.dismissedAt),
       ),

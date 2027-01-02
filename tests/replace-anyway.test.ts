@@ -273,6 +273,19 @@ describe("replace it anyway", () => {
     expect(await article(slug)).toEqual(before);
   });
 
+  mine("a success answers every earlier refusal of the article, whichever it was given for", async () => {
+    const answered = await refused("both-replace");
+    const second = await answered.site.drive((await retryJob(answered.job.id))!);
+    expect((await answered.site.drive((await replaceAnyway(second.id))!)).status).toBe("done");
+
+    const passed = await refused("both-refetch");
+    passed.site.page = OLD;
+    expect((await passed.site.drive((await retryJob(passed.job.id))!)).status).toBe("done");
+
+    const left = (await listJobs()).filter((j) => j.slug === answered.slug || j.slug === passed.slug);
+    expect(left.filter((j) => j.refused).map((j) => j.slug)).toEqual([]);
+  });
+
   mine("refuses when the article has changed since the owner was asked", async () => {
     const { slug, site, job } = await refused("moved");
     site.page = { ...OLD, paragraphs: [OLD.paragraphs[0]!, `${OLD.paragraphs[1]!} Added.`] };
