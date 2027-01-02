@@ -267,9 +267,9 @@ to a different claim.
 **What this still does not promise.** NFKC folds compatibility characters, so an edit from `x²` to
 `x2` carries the old id onto changed text. That is the trade for folding `ﬁ` to `fi`, which is real
 extraction drift and about to be much more common — see
-[260826c-pdf-ingestion.md](../plans/260826c-pdf-ingestion.md). And an id already in the document is trusted, except
-that a *duplicate* of one is not: the second element carrying it mints, because two blocks with one
-id corrupts every artefact keyed on it.
+[260826c-pdf-ingestion.md](../plans/260826c-pdf-ingestion.md). An id already in the
+document is no help either: it is dropped, whoever wrote it (§ An id in our format that a page shipped
+is not ours).
 
 Until 2026-08-26 there was one pass, the fold deleted every character outside `a-z0-9`, and an
 ambiguous bucket was handed out first-come. In English that stripped punctuation; in Cyrillic, Greek,
