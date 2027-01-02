@@ -121,3 +121,9 @@ minted. `stats.reused` goes, since it can only be zero.
 | F4 a stamped document with textless blocks re-mints on replay | Sol's fix taken out: a second matching path for old documents, when the trial over all five in production minted nothing (plan review F5) |
 | F5 a server from before this change would claim a replacement job and not know it | left. It sees an ordinary re-fetch and runs one, with every check on: at worst a second refusal, in the minutes around a deploy or after a rollback. It can never install text unchecked |
 | F6 the stored manifest is cast, not validated | left: we wrote it, from the store's own type |
+
+**Round two** ([verdict](270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page-code-review-2-sol.md)):
+F1 to F3 confirmed, and no harm found in F4 or F5 as left. One new finding, F8 (P1): a success retired
+only the refusal it answered, so after two refusals the earlier card stayed on the shelf. Fixed: any
+re-fetch that goes in retires every refusal of that article (`retireMadeGoodIn`), with its own
+[re-check](270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page-code-review-3-sol.md).
