@@ -733,8 +733,9 @@ export function useStepJob<S extends StepName>(
             .filter((j) => j.refused || (j.status !== "error" && j.status !== "cancelled"))
             .reduce<Job | undefined>((a, b) => (a && a.createdAt >= b.createdAt ? a : b), undefined)
         : undefined;
-    const mine = watchedId
-      ? queue.jobs.find((j) => j.id === watchedId)
+    const watched = watchedId ? queue.jobs.find((j) => j.id === watchedId) : undefined;
+    const mine = watched && !watched.refused
+      ? watched
       : latestFetch?.refused
         ? latestFetch
         : undefined;
@@ -884,7 +885,11 @@ export function useStepJob<S extends StepName>(
             refused: {
               ...stopped.refused,
               replace: () => void again(stopped.id, "replace"),
-              keep: () => void queue.forget(stopped.id),
+              /* All of them: a refused Retry leaves the earlier refusal too, and
+                 dismissing only the last would bring that one back up. */
+              keep: () => {
+                for (const j of queue.jobs) if (j.slug === slug && j.refused) void queue.forget(j.id);
+              },
             },
           }),
           retry: () => void (retryHold.current ? retryHold.current(() => retry(stopped.id)) : retry(stopped.id)),

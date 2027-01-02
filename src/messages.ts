@@ -471,6 +471,7 @@ export const CODE_KINDS: Record<string, FailureKind> = {
   "jb-publish-moved": "retry",
   /* `retry`: the next fetch may not meet the paywall or error page this one did. */
   "jb-all-new": "retry",
+  "jb-replacement-changed": "retry",
   /* **The steps that know why they stopped** — seven when this note was
      written, eight since the capability floor joined them on 2026-09-06, and
      all but one `blocked`: see § the steps that know why they stopped below for
@@ -1336,6 +1337,14 @@ export const ARTICLE_ALL_NEW: ReaderFacingFailure = {
     "The page came back with completely different text, so your copy was left as it was. You can " +
     "try again later. Or, to see what came back and use it if it is right, open the article and " +
     "go to Metadata, then AI processing. [jb-all-new]",
+};
+
+/** A replacement changed and now has some text in common with the article. */
+export const REPLACEMENT_CHANGED: ReaderFacingFailure = {
+  kind: "retry",
+  message:
+    "Your copy or the text we read from the page changed since you chose to replace it. " +
+    "We left your copy as it was. Try fetching the page again. [jb-replacement-changed]",
 };
 
 /* --------------------------------------- the steps that know why they stopped -- */

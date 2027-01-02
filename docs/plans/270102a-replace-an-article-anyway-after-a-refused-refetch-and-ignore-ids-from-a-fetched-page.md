@@ -1,6 +1,6 @@
 # Replace an article anyway after a refused re-fetch, and ignore our ids in a fetched page
 
-*Status as of 2027-01-02: planned, not built.*
+*Status as of 2027-01-02: built, on `dev`, waiting for a deploy.*
 
 Greg's reply `spya-karu69` to [q-ecprm5](../user-feedback/questions/q-ecprm5.md), 2027-01-01, from an
 admin (read from production with `feedback-questions.ts --answers`):
@@ -83,17 +83,17 @@ minted. `stats.reused` goes, since it can only be zero.
 
 ## Stage 1 (the only one)
 
-- [ ] Red first. Blocks: a forged id takes nothing, on a block, on a span, as `<a name>`; in-page
+- [x] Red first. Blocks: a forged id takes nothing, on a block, on a span, as `<a name>`; in-page
       links still work; a stored document with our ids keeps them through the baseline. Guard: the
       matching acceptance passes, a different baseline refuses, an empty run refuses.
-- [ ] Red first, against Postgres through the real claim: refusal records what it saw; `replace`
+- [x] Red first, against Postgres through the real claim: refusal records what it saw; `replace`
       publishes those bytes without fetching; comments and the old revision survive; another owner
       gets 404; an unrefused job 409; Retry, reset and upload never offer or accept; a baseline that
       moved refuses, a changed reading refuses; the wire never carries `copy`.
-- [ ] Red first, the row: offered only after this refusal, hostile text stays text, posts once.
-- [ ] Build; block-ids.md, security-map.md, ingest-queue.md, library.md, the help page, q-ecprm5,
+- [x] Red first, the row: offered only after this refusal, hostile text stays text, posts once.
+- [x] Build; block-ids.md, security-map.md, ingest-queue.md, library.md, the help page, q-ecprm5,
       the `spya-reusv7` note.
-- [ ] Browser check (Sonnet), Sol code review, push.
+- [x] Browser check (Sonnet), Sol code review, push.
 
 ## Plan review (GPT Sol, 2027-01-02: do not build as written)
 
@@ -108,3 +108,16 @@ minted. `stats.reused` goes, since it can only be zero.
 | F5 an empty block with markup inside re-mints on the freshness replay | **not taken.** True of any page's `<p><br></p>` today. Only a stored document with our ids in it gets worse, there are five, and the trial over all five minted nothing |
 | F6 preview copied to `import_records` and MCP | taken: own columns, and stripped from MCP |
 | F7 re-check under the lock | taken |
+
+## Code review (GPT Sol, round one: do not ship, on F5)
+
+[Findings](270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page-code-review-findings.md) · [verdict](270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page-code-review-sol.md).
+
+| | settled |
+|---|---|
+| F1 an agreed replacement went unchecked if one paragraph happened to carry | fixed by Sol |
+| F2 forged ids inside a `<template>` | fixed by Sol |
+| F3 a tab that watched the refusal kept the offer after a later success | fixed by Sol. Beside it: *Keep the old text* now dismisses every refusal of the article, or the one before came back |
+| F4 a stamped document with textless blocks re-mints on replay | Sol's fix taken out: a second matching path for old documents, when the trial over all five in production minted nothing (plan review F5) |
+| F5 a server from before this change would claim a replacement job and not know it | left. It sees an ordinary re-fetch and runs one, with every check on: at worst a second refusal, in the minutes around a deploy or after a rollback. It can never install text unchecked |
+| F6 the stored manifest is cast, not validated | left: we wrote it, from the store's own type |

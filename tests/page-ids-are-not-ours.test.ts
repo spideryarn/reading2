@@ -10,7 +10,10 @@ import { JSDOM } from "jsdom";
 import type { AgreedReplacement } from "../src/types.js";
 import { describe, expect, it } from "vitest";
 
-import { IdsNotCarried, NoBlocksProduced, replacementOf, runBlocks, splitIntoBlocks } from "../src/blocks.js";
+import { IdsNotCarried, NoBlocksProduced, ReplacementChanged, blocksArtefact, replacementOf, runBlocks, splitIntoBlocks } from "../src/blocks.js";
+import { STEPS } from "../src/pipeline.js";
+import { nullCheckpointStore } from "../src/store/checkpoints.js";
+import { memoryArtefacts } from "./helpers/memory-artefacts.js";
 
 const FIRST = "The opening paragraph, which a reader has commented on.";
 const SECOND = "A second paragraph, about something else entirely.";
@@ -18,6 +21,15 @@ const page = (body: string) => `<!doctype html><html><head><title>T</title></hea
 const ORIGINAL = page(`<p>${FIRST}</p><p>${SECOND}</p>`);
 
 describe("an id in our format, in a page we fetched", () => {
+  it("removes forged names and ids even from nested template fragments", () => {
+    const forged = "spya-abcdef";
+    const result = splitIntoBlocks(page(
+      `<p>Text <template><template><span id="${forged}" name="${forged}">t</span></template></template></p>`,
+    ));
+    expect(result.html).not.toContain(forged);
+    expect(result.blocks[0]!.html).not.toContain(forged);
+  });
+
   it("cannot move a comment to another paragraph", () => {
     const before = splitIntoBlocks(ORIGINAL).blocks;
     const [a, b] = [before[0]!.id, before[1]!.id];
@@ -87,6 +99,29 @@ describe("the one agreed replacement", () => {
 
   it("is refused when the same page is read differently from what the owner was shown", () => {
     expect(() => run(agreed, page("<p>Not one word of this was there before, or agreed to.</p>"))).toThrow(IdsNotCarried);
+  });
+
+  it("checks a changed reading even when a paragraph now carries", () => {
+    const different = page(`<p>${FIRST}</p><p>New and unseen.</p>`);
+    expect(() => run(agreed, different)).toThrow(ReplacementChanged);
+    expect(run(undefined, different).blocks[0]!.id).toBe(previous[0]!.id);
+  });
+
+  it("checks a changed baseline even when it now contains the proposed text", () => {
+    const changed = splitIntoBlocks(page(`<p>${FIRST}</p><p>Not one word of this was there before.</p>`), previous);
+    expect(() => run(agreed, rewritten, changed.blocks)).toThrow(ReplacementChanged);
+  });
+
+  it("does not turn a changed title into an ordinary re-fetch when a paragraph carries", async () => {
+    const store = memoryArtefacts();
+    store.plant("a", "blocks", "blocks", blocksArtefact(previous));
+    store.plant("a", "extract", "extractedHtml", ORIGINAL);
+    store.plant("a", "extract", "meta", { slug: "a", title: "Different title" });
+    await expect(STEPS.blocks.run({
+      slug: "a", power: "standard", report: () => {}, preview: () => {},
+      signal: new AbortController().signal, cacheArticle: false,
+      replacing: { raw: {}, title: "Shown title", agreed },
+    }, store, nullCheckpointStore())).rejects.toThrow("[jb-replacement-changed]");
   });
 
   it("never lets an empty page through", () => {

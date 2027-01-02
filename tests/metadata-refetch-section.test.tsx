@@ -542,6 +542,14 @@ describe("a re-fetch that came back with different text", () => {
     expect(jobWrites).toEqual(["DELETE /api/jobs/refused"]);
   });
 
+  it("Keep the old text answers every refusal of this article, not only the last", async () => {
+    await open();
+    const again = { ...refusedJob("again"), createdAt: "2026-09-29T00:00:00.000Z" };
+    await act(async () => jobEngine.receive([again, refusedJob()]));
+    await press(button("Keep the old text"));
+    expect(jobWrites.sort()).toEqual(["DELETE /api/jobs/again", "DELETE /api/jobs/refused"]);
+  });
+
   it("says why when the offer is spent, and stops offering", async () => {
     await open();
     await act(async () => jobEngine.receive([refusedJob()]));
@@ -566,6 +574,18 @@ describe("a re-fetch that came back with different text", () => {
     await act(async () =>
       jobEngine.receive([refusedJob(), { ...fetchJob("later", "done"), createdAt: "2026-09-29T00:00:00.000Z" }]),
     );
+    expect(button("Replace it anyway")).toBeUndefined();
+  });
+
+  it("drops a watched refusal when another tab finishes a later fetch between polls", async () => {
+    await open();
+    await act(async () => jobEngine.receive([fetchJob("refused", "running")]));
+    await act(async () => jobEngine.receive([refusedJob()]));
+    expect(button("Replace it anyway")).toBeTruthy();
+    await act(async () => jobEngine.receive([
+      { ...fetchJob("later", "done"), createdAt: "2026-09-29T00:00:00.000Z" },
+      refusedJob(),
+    ]));
     expect(button("Replace it anyway")).toBeUndefined();
   });
 });

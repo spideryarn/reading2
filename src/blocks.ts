@@ -1269,11 +1269,15 @@ function stamp(el: Element, attr: string, value: string): void {
  * and not in stage 2, whose output is parsed again before it gets here.
  * docs/plans/270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page.md.
  */
-function dropPageIds(doc: Document): void {
+function dropPageIds(root: ParentNode): void {
   for (const attr of ["id", "name"]) {
-    for (const el of Array.from(doc.querySelectorAll(`[${attr}]`))) {
+    for (const el of Array.from(root.querySelectorAll(`[${attr}]`))) {
       if (isSpideryarnId(el.getAttribute(attr))) el.removeAttribute(attr);
     }
+  }
+  // Template contents are separate fragments, but still appear in outerHTML.
+  for (const template of Array.from(root.querySelectorAll("template"))) {
+    dropPageIds((template as HTMLTemplateElement).content);
   }
 }
 
@@ -1383,9 +1387,8 @@ function blockFor(
  *  - **Fragments no element answers to.** A dead link stays dead rather than
  *    being pointed somewhere plausible.
  *
- * And on a re-run there is simply nothing to do: every href already says
- * `#spya-…`, no stamp is written for an id of ours, and the map comes out
- * empty. Idempotent, like the rest of the stage.
+ * On a re-run the stamped ids enter the map too. A link already pointing
+ * at its target is left alone.
  *
  * The fragment is compared raw *and* percent-decoded, because an id with a
  * space or a non-ASCII letter in it is written encoded in the href and plain in
@@ -2071,6 +2074,10 @@ export async function previousBlocksFrom(
  * replace (`replaceAnyway`, src/jobs.ts). Any other text on either side is
  * refused as before. `force` on a step means *run it again* and is no exemption.
  *
+ * A replacement must match even when a paragraph now carries. In that case
+ * the ordinary re-fetch would pass, but the owner agreed to a different
+ * reading. Only a genuine zero-overlap refusal can offer a replacement.
+ *
  * `onRefused` is how the caller learns what was refused. Not a field on the
  * error, which is logged: this is article prose.
  */
@@ -2078,16 +2085,29 @@ function assertIdsCarried(
   slug: string,
   previous: Block[] | undefined,
   produced: Block[],
-  agreed: AgreedReplacement | undefined,
+  agreed: AgreedReplacement | "title-changed" | undefined,
   onRefused: ((produced: Block[], would: AgreedReplacement) => void) | undefined,
 ): void {
-  if (!previous?.length) return;
+  if (!previous?.length) {
+    if (agreed !== undefined) throw new BaselineMissing(slug);
+    return;
+  }
   const before = new Set(previous.map((b) => b.id));
-  if (produced.some((b) => before.has(b.id))) return;
+  const carried = produced.some((b) => before.has(b.id));
+  if (carried && agreed === undefined) return;
   const would = replacementOf(previous, produced);
-  if (agreed !== undefined && agreed.from === would.from && agreed.to === would.to) return;
+  if (agreed && agreed !== "title-changed" && agreed.from === would.from && agreed.to === would.to) return;
+  if (carried) throw new ReplacementChanged();
   if (produced.length > 0) onRefused?.(produced, would);
   throw new IdsNotCarried(slug, before.size, produced.length);
+}
+
+/** A replacement no longer matches, but an ordinary re-fetch could carry ids. */
+export class ReplacementChanged extends Error {
+  constructor() {
+    super("The article or the reading of the page changed since you chose to replace it.");
+    this.name = "ReplacementChanged";
+  }
 }
 
 /** The pair an owner agrees to. The new ids are left out: they are minted afresh on every run. */
@@ -2178,8 +2198,8 @@ export function runBlocks(opts: {
    * ingest. `previousBlocksFrom` above is how the pipeline gets it.
    */
   previous: Block[] | undefined;
-  /** The owner's answer to an earlier refusal — `assertIdsCarried`. Absent on every ordinary run. */
-  agreed?: AgreedReplacement | undefined;
+  /** The owner's answer, or a title mismatch on that replacement. Absent on ordinary runs. */
+  agreed?: AgreedReplacement | "title-changed" | undefined;
   /** Told what was refused, just before the throw. Never called for an empty run. */
   onRefused?: ((produced: Block[], would: AgreedReplacement) => void) | undefined;
 }): BlocksRun {

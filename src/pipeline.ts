@@ -34,6 +34,7 @@ import {
   type BlocksRun,
   IdsNotCarried,
   NoBlocksProduced,
+  ReplacementChanged,
   previousBlocksFrom,
   runBlocks,
 } from "./blocks.js";
@@ -263,6 +264,7 @@ import { articleFingerprint, hashBlocks } from "./source-hash.js";
 import { hashProfile, profileIsStale } from "./profile.js";
 import {
   ARTICLE_ALL_NEW,
+  REPLACEMENT_CHANGED,
   articleHadNoText,
   BILLING_NOT_AVAILABLE,
   longPdfQuotaReached,
@@ -3702,7 +3704,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       const title = (await store.read(ctx.slug, "extract", "meta"))?.title ?? "";
       const refusal: { found?: { produced: Block[]; would: AgreedReplacement } } = {};
       try {
-        const agreed = ctx.replacing?.title === title ? ctx.replacing.agreed : undefined;
+        const agreed = ctx.replacing && (ctx.replacing.title === title ? ctx.replacing.agreed : "title-changed");
         run = runBlocks({
           slug: ctx.slug,
           extractedHtml: extracted,
@@ -3717,6 +3719,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
            (`StepContext.onReplaceable`). Without the offer the error stays as it
            is, and the reader gets the general sentence. */
         const { found } = refusal;
+        if (err instanceof ReplacementChanged) throw stageFailure(REPLACEMENT_CHANGED);
         if (err instanceof IdsNotCarried && found && ctx.onReplaceable) {
           const words = (blocks: readonly Block[]) => blocks.reduce((n, b) => n + b.words, 0);
           const raw = await store.read(ctx.slug, "fetch", "raw");
