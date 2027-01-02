@@ -254,7 +254,7 @@ describe("what stage 3 makes of it", () => {
 
   it("is a no-op the second time, so the file stops churning", async () => {
     const first = splitIntoBlocks(page);
-    const second = splitIntoBlocks(first.html);
+    const second = splitIntoBlocks(first.html, first.blocks);
     expect(second.html).toBe(first.html);
     expect(second.stats.minted).toBe(0);
   });

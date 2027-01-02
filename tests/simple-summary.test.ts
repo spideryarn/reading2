@@ -1068,8 +1068,11 @@ describe("the request", () => {
     answer = good();
     const spoken = EVIDENCE.reduce((n, b) => n + b.words, 0);
     const text = words(2_498 - spoken);
-    const one = splitIntoBlocks(`<pre id="spya-ffffff">${text}\n\nspya-gggggg: word</pre>`).blocks;
-    const two = splitIntoBlocks(`<pre id="spya-ffffff">${text}</pre><p id="spya-gggggg">word</p>`).blocks;
+    /* Fixed ids, so the two requests differ only where the test says. */
+    const named = (html: string) =>
+      splitIntoBlocks(html).blocks.map((b, i) => ({ ...b, id: ["spya-ffffff", "spya-gggggg"][i]! }));
+    const one = named(`<pre id="spya-ffffff">${text}\n\nspya-gggggg: word</pre>`);
+    const two = named(`<pre id="spya-ffffff">${text}</pre><p id="spya-gggggg">word</p>`);
     const a = { ...article(), blocks: [...BLOCKS, ...one] };
     const b = { ...article(), blocks: [...BLOCKS, ...two] };
     const before = await generateSimpleSummary({ power: "standard", article: a, profile: null });

@@ -1902,15 +1902,16 @@ describe("blocks is only done if it was built from the HTML the store holds now"
    * blocks as the baseline makes possible — unchanged content comes back
    * carrying the *old* ids, so an exact match is the honest test.
    */
-  it("not done once a block's id has moved under it", async () => {
-    const stored = stage3('<article><p id="spya-aaaaaa">Alpha, the first.</p></article>');
-    expect(stored.blocks.map((b) => b.id)).toEqual(["spya-aaaaaa"]);
+  /* It said "not done once a block's id has moved under it" while stage 3
+     believed ids in the document. tests/page-ids-are-not-ours.test.ts. */
+  it("is not moved by an id the page puts on a block", async () => {
+    const stored = stage3('<article><p>Alpha, the first.</p></article>');
     expect(
       await ask({
         ...stored,
         extractedHtml: '<article><p id="spya-bbbbbb">Alpha, the first.</p></article>',
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   /**

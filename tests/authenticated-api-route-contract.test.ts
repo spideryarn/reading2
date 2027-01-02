@@ -1163,6 +1163,11 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
     witnesses: ["/api/jobs/w1/cancel", "/api/jobs/w1/retry"],
   },
   {
+    match: { kind: "regex", source: "^\\/api\\/jobs\\/([\\w.%-]+)\\/replace$", flags: "" },
+    methods: ["POST"],
+    witnesses: ["/api/jobs/w1/replace"],
+  },
+  {
     match: { kind: "regex", source: "^\\/api\\/jobs\\/([\\w.%-]+)\\/advance$", flags: "" },
     methods: ["POST"],
     witnesses: ["/api/jobs/w1/advance"],
@@ -1224,8 +1229,9 @@ const EXPECTED_AUTH_ROUTES: ExpectedRoute[] = [
    image (plan 261028b); 141 with Explanations' owner read (plan 261028c);
    142 with the sources digest's owner read (plan 261030b);
    137 with plan 261009w's five old paths gone with its contract (plan 261227b);
-   136 with Bibliography's Dig deeper gone (plan 261227e). */
-const EXPECTED_MATCHER_COUNT = 136;
+   136 with Bibliography's Dig deeper gone (plan 261227e); 137 with *Replace it
+   anyway* (plan 270102a). */
+const EXPECTED_MATCHER_COUNT = 137;
 /* 115 since its three verbs, each a guard; 116 with the suggestions' one; 117
    with the admin's earlier feedback; 118 with their replies to questions; 119
    with the Help pages' chatbot; 120 with Hidden text's Opus check; 121 with the
@@ -1255,8 +1261,9 @@ const EXPECTED_MATCHER_COUNT = 136;
    261028b); 175 with Explanations' owner read (plan 261028c); 176 with the
    sources digest's owner read (plan 261030b); 170 with plan 261009w's six
    old-path rows gone with its contract (plan 261227b); 169 with
-   Bibliography's Dig deeper gone (plan 261227e). */
-const EXPECTED_GUARD_COUNT = 169;
+   Bibliography's Dig deeper gone (plan 261227e); 170 with *Replace it anyway*
+   (plan 270102a). */
+const EXPECTED_GUARD_COUNT = 170;
 
 /* ------------------------------------------------------------- the source read */
 
@@ -2628,6 +2635,7 @@ describe("the authenticated API's route contract", () => {
         "GET regex /^\\/api\\/jobs\\/([\\w.%-]+)$/",
         "DELETE regex /^\\/api\\/jobs\\/([\\w.%-]+)$/",
         "POST regex /^\\/api\\/jobs\\/([\\w.%-]+)\\/(cancel|retry)$/",
+        "POST regex /^\\/api\\/jobs\\/([\\w.%-]+)\\/replace$/",
         "POST regex /^\\/api\\/jobs\\/([\\w.%-]+)\\/advance$/",
         // billing, stage 3a
         "POST literal /api/billing/checkout",

@@ -1333,9 +1333,9 @@ export const PUBLICATION_MOVED_ON: ReaderFacingFailure = {
 export const ARTICLE_ALL_NEW: ReaderFacingFailure = {
   kind: "retry",
   message:
-    "The page came back with completely different text, so your copy was left as it was. To see " +
-    "what came back, and use it anyway if it is right, open the article and go to Metadata, " +
-    "then AI processing. [jb-all-new]",
+    "The page came back with completely different text, so your copy was left as it was. You can " +
+    "try again later. Or, to see what came back and use it if it is right, open the article and " +
+    "go to Metadata, then AI processing. [jb-all-new]",
 };
 
 /* --------------------------------------- the steps that know why they stopped -- */
