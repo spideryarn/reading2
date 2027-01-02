@@ -23,6 +23,10 @@
  * An exception that is no longer one fails too: a named file that has stopped
  * calling the parser, or has started attaching a schema.
  *
+ * **A production failure on a malformed answer from an excepted file ends its exception.** Labels
+ * sat here because it re-asked on a malformed pair; the re-ask broke the same way
+ * (docs/postmortems/270101c-the-last-stage-without-a-schema-lost-its-format-twice.md).
+ *
  * On 2026-10-04: 21 files call the parser. 16 call `withMessagesJsonSchema`,
  * 2 call `withChatJsonSchema`, and 3 are the exceptions below.
  *
@@ -70,8 +74,6 @@ const EXCEPTIONS: Record<string, string> = {
     "Web search runs on the same call, as in citation-find.ts, and the server checks every URL and address in the answer against the search annotations itself (plan 261010c D4).",
   "src/citation-web-note.ts":
     "Web search runs on the writer's call, as in citation-find.ts: nobody has measured a schema beside the search tool under require_parameters, and the annotations are the security witness. Its check call does carry a schema (checkRequest, src/citation-blurbs.ts). Plan 261018o stage 2.",
-  "src/labels.ts":
-    "Its answer is tuples, which the provider's supported schema subset cannot express. It needs a change of answer shape and a quality check first; it already re-asks on a malformed pair.",
   "src/structure-expand.ts":
     "The deepening wave is off by default, so this request is not made in an ordinary run.",
 };

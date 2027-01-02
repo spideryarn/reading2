@@ -785,6 +785,14 @@ backwards into the batch before it. The floor and tail merge can each add up to 
 60, even with no oversized set: sets of `[12, 60, 12]` pack into 84. The widest real case measured
 here was 71. The residue is `acceptGap`'s to refuse.
 
+**The answer's shape is enforced, and its order is checked.** The call sends a strict schema
+(`LABELS_OUTPUT_SCHEMA`), since an answer asked for only in prose broke its format twice running
+([270101c](../postmortems/270101c-the-last-stage-without-a-schema-lost-its-format-twice.md)). A schema
+cannot say a label is on the right paragraph. `detectShift` looks for a whole batch one paragraph
+out, and for five labels in a row that each describe a later (or earlier) paragraph than their own,
+wherever in the batch they start. It can miss a shorter slide, or one wrong label on its own. A
+displaced first answer is re-drawn whole, never topped up.
+
 **A heading's label is taken from the block, not asked for.** The prompt says to copy the heading
 exactly; the model does not. On the two committed articles, 9 of 36 heading labels and 3 of 9
 differed — curly apostrophes flattened to straight, authored numbering ("2: Other Games In Town")

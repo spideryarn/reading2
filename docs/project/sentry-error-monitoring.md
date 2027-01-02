@@ -90,7 +90,9 @@ way to make a failure readable in Sentry without loosening the scrubber is a **c
 **`code` from a closed set**. `sanitise` forwards `code` as a tag (`SAFE_PROPS`), and a value built
 only from an enumeration cannot carry article text. `MalformedJson` in
 [`src/parse-json.ts`](../../src/parse-json.ts) and `LabelsFailed` in
-[`src/labels.ts`](../../src/labels.ts) do it. Never make a free-text diagnostic *look* authored to
+[`src/labels.ts`](../../src/labels.ts) do it. **A retry that fails with the same code as the first
+attempt (`x+x`) is a cause to find, not a one-off to resolve**: independent slips rarely pair up
+([270101c](../postmortems/270101c-the-last-stage-without-a-schema-lost-its-format-twice.md)). Never make a free-text diagnostic *look* authored to
 get it through — see `stageFailure` in [`src/job-failure.ts`](../../src/job-failure.ts).
 
 The full build, the options reference and the source-map story are in

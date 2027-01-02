@@ -58,6 +58,7 @@ import { anthropicCallFailed } from "../src/anthropic-call.js";
 import { failureKindOf, readerFailureOf } from "../src/job-failure.js";
 import type { Batch } from "../src/labels.js";
 import { nullCheckpointStore, type CheckpointStore } from "../src/store/checkpoints.js";
+import { labelsAnswer } from "./helpers/labels-wire.js";
 import { memoryCheckpoints, type MemoryCheckpoints } from "./helpers/memory-checkpoints.js";
 import { hashBlocks } from "../src/source-hash.js";
 import type { Block, NodeId, Tree, TreeNode } from "../src/types.js";
@@ -742,10 +743,27 @@ describe("renderBatch", () => {
   });
 });
 
+describe("labels answer shape eval", () => {
+  it("counts malformed schema entries even when their fields look usable", async () => {
+    const { faultsOf } = await import("../evals/labels-answer-shape/run.js");
+    const raw = JSON.stringify({ labels: [null, { label: "One", n: 1, extra: true }, { label: "Two", n: 2 }] });
+    expect(faultsOf(raw, "schema", 2)).toEqual({ "not-a-pair(object)": 2, missing: 1 });
+    expect(faultsOf('{"labels":[[1,"One"]]}', "schema", 1)).toEqual({ "not-a-pair(object)": 1, missing: 1 });
+  });
+
+  it("replays only the pairs arm as tuples", async () => {
+    const { forReplay } = await import("../evals/labels-answer-shape/run.js");
+    const raw = '{"labels":[[1,"One"]]}';
+    expect(forReplay(raw, "schema")).toBe(raw);
+    expect(forReplay(raw, "pairs")).toBe('{"labels":[{"n":1,"label":"One"}]}');
+    expect(forReplay("not JSON", "pairs")).toBe("not JSON");
+  });
+});
+
 describe("parseLabels", () => {
   const { tree, blocks } = fixture(2, 3);
   const batch = planBatches(tree, blocks)[0]!;
-  const good = JSON.stringify({
+  const good = labelsAnswer({
     labels: batch.blocks.map((_, i) => [i + 1, `A claim about paragraph ${i + 1}, at some length`]),
   });
 
@@ -763,12 +781,12 @@ describe("parseLabels", () => {
   it("refuses a response that is one label short", () => {
     // The failure this replaces: a bare array would have shifted every later
     // label onto the wrong paragraph, and nothing would have noticed.
-    const short = JSON.stringify({ labels: [[1, "One"], [2, "Two"]] });
+    const short = labelsAnswer({ labels: [[1, "One"], [2, "Two"]] });
     expect(() => parseLabels(short, batch)).toThrow(/asked for 6 labels and got 2/);
   });
 
   it("names which paragraphs are missing, so the gap is findable", () => {
-    const short = JSON.stringify({ labels: [[1, "One"], [3, "Three"]] });
+    const short = labelsAnswer({ labels: [[1, "One"], [3, "Three"]] });
     expect(() => parseLabels(short, batch)).toThrow(/missing paragraphs 2, 4/);
   });
 
@@ -780,7 +798,7 @@ describe("parseLabels", () => {
        number. docs/plans/260830am-faster-ingest-and-concurrency.md § Stage 1b. */
     const { tree: t, blocks: b } = fixture(1, 6);
     const one = planBatches(t, b)[0]!;
-    const short = JSON.stringify({
+    const short = labelsAnswer({
       labels: one.blocks.map((_, i) => [i + 1, "A label"]).filter(([n]) => n !== 4),
     });
     expect(() => parseLabels(short, one)).toThrow(/asked for 6 labels and got 5, missing paragraph 4\./);
@@ -792,14 +810,14 @@ describe("parseLabels", () => {
     // is all of them — the same ambiguity in its other form.
     const { tree: t, blocks: b } = fixture(2, 6);
     const one = planBatches(t, b, { max: 12 })[0]!;
-    const short = JSON.stringify({ labels: [[1, "One"], [2, "Two"]] });
+    const short = labelsAnswer({ labels: [[1, "One"], [2, "Two"]] });
     expect(() => parseLabels(short, one)).toThrow(
       /missing paragraphs 3, 4, 5, 6, 7 and 5 others \(10 in all\)/,
     );
   });
 
   it("refuses a label for a paragraph it did not ask about", () => {
-    const extra = JSON.stringify({
+    const extra = labelsAnswer({
       labels: [...batch.blocks.map((_, i) => [i + 1, "x"]), [99, "From nowhere"]],
     });
     expect(() => parseLabels(extra, batch)).toThrow(/paragraph 99 was not asked for/);
@@ -808,16 +826,17 @@ describe("parseLabels", () => {
   it("refuses a duplicate paragraph number rather than keeping the last", () => {
     // This is the case a map keyed by block id could not catch at all:
     // `JSON.parse` silently keeps the last of duplicate keys.
-    const dupe = JSON.stringify({
+    const dupe = labelsAnswer({
       labels: [[1, "First"], [1, "Also first"], [2, "b"], [3, "c"], [4, "d"], [5, "e"], [6, "f"]],
     });
     expect(() => parseLabels(dupe, batch)).toThrow(/1 repeated paragraph number/);
   });
 
   it("describes several format faults by count and kind, without quoting their values", () => {
-    const mixed = JSON.stringify({
+    const mixed = labelsAnswer({
       labels: [
         "ARTICLE_SENTINEL not a pair",
+        { n: 2, label: "b", ARTICLE_SENTINEL: "an entry with a third field" },
         ["ARTICLE_SENTINEL", "not an integer"],
         [1, "first"],
         [1, "second"],
@@ -825,8 +844,8 @@ describe("parseLabels", () => {
       ],
     });
     expect(() => parseLabels(mixed, batch)).toThrow(
-      "Nav labels: the answer broke the [number, label] format, with " +
-        "1 entry that was not a [number, label] pair, " +
+      "Nav labels: the answer broke the {n, label} format, with " +
+        "2 entries that were not {n, label} pairs, " +
         "1 paragraph number that was not an integer and 2 repeated paragraph numbers. " +
         "Nothing has been written.",
     );
@@ -834,7 +853,7 @@ describe("parseLabels", () => {
   });
 
   it("refuses an empty label rather than storing a blank row", () => {
-    const blank = JSON.stringify({
+    const blank = labelsAnswer({
       labels: batch.blocks.map((_, i) => [i + 1, i === 2 ? "   " : "a real label here"]),
     });
     /* Refused as *missing*, so the retry loop re-asks for it rather than the
@@ -855,7 +874,7 @@ describe("parseLabels", () => {
     const withHeading = [heading, ...Array.from({ length: 5 }, (_, i) => block(i + 1))];
     const t = fixture(1, 6).tree;
     const b = planBatches(t, withHeading, { max: 10 })[0]!;
-    const raw = JSON.stringify({
+    const raw = labelsAnswer({
       // What the model actually does: straight apostrophe, numbering gone.
       labels: b.blocks.map((_, i) => [i + 1, i === 0 ? "Claude's core values" : "A label here"]),
     });
@@ -869,7 +888,7 @@ describe("parseLabels", () => {
     const withHeading = [heading, ...Array.from({ length: 5 }, (_, i) => block(i + 1))];
     const t = fixture(1, 6).tree;
     const b = planBatches(t, withHeading, { max: 10 })[0]!;
-    const missingHeading = JSON.stringify({
+    const missingHeading = labelsAnswer({
       labels: b.blocks.slice(1).map((_, i) => [i + 2, "A label here"]),
     });
     expect(() => parseLabels(missingHeading, b)).toThrow(/missing paragraph 1/);
@@ -877,14 +896,14 @@ describe("parseLabels", () => {
 
   it("refuses a shape that is not pairs", () => {
     // Every entry malformed is every paragraph missing, and still a refusal.
-    expect(() => parseLabels(JSON.stringify({ labels: ["one", "two"] }), batch)).toThrow(
-      /2 entries that were not \[number, label\] pairs/,
+    expect(() => parseLabels(labelsAnswer({ labels: ["one", "two"] }), batch)).toThrow(
+      /2 entries that were not \{n, label\} pairs/,
     );
     expect(() => parseLabels(JSON.stringify({ nope: [] }), batch)).toThrow(/expected/);
   });
 
   it("says nothing was written, because nothing was", () => {
-    expect(() => parseLabels(JSON.stringify({ labels: [[1, "One"]] }), batch)).toThrow(
+    expect(() => parseLabels(labelsAnswer({ labels: [[1, "One"]] }), batch)).toThrow(
       /Nothing has been written/,
     );
   });
@@ -909,10 +928,10 @@ describe("parseLabels", () => {
       return expect.unreachable("should have thrown");
     };
 
-    expect(thrown(JSON.stringify({ labels: [[1, "One"], [2, "Two"]] })).fault).toBe("short");
+    expect(thrown(labelsAnswer({ labels: [[1, "One"], [2, "Two"]] })).fault).toBe("short");
 
     const dupe = thrown(
-      JSON.stringify({
+      labelsAnswer({
         labels: [[1, "a"], [1, "b"], [2, "c"], [3, "d"], [4, "e"], [5, "f"], [6, "g"]],
       }),
     );
@@ -921,12 +940,12 @@ describe("parseLabels", () => {
     expect(dupe.shortfall).toBeUndefined();
 
     const blank = thrown(
-      JSON.stringify({ labels: batch.blocks.map((_, i) => [i + 1, i === 0 ? "" : "a label"]) }),
+      labelsAnswer({ labels: batch.blocks.map((_, i) => [i + 1, i === 0 ? "" : "a label"]) }),
     );
     expect(blank.fault).toBe("short");
     expect(blank.shortfall?.missing).toEqual([1]);
 
-    const notAList = thrown(JSON.stringify({ labels: "no" }));
+    const notAList = thrown(labelsAnswer({ labels: "no" }));
     expect(notAList.fault).toBe("not-a-list");
     expect(notAList.shortfall, "nothing to keep, so a re-draw").toBeUndefined();
 
@@ -1131,7 +1150,7 @@ describe("detectShift", () => {
       topicBlocks.map((b, i) => [b.id, labelFor(topics[i + 1] ?? topics[0]!)]),
     );
     expect(() => parseLabels(
-      JSON.stringify({ labels: batch.blocks.map((b, i) => [i + 1, shifted[b.id]]) }),
+      labelsAnswer({ labels: batch.blocks.map((b, i) => [i + 1, shifted[b.id]]) }),
       batch,
     )).not.toThrow();
 
