@@ -3,7 +3,7 @@
 Up: [Investigations](../project/investigations.md). For
 [plan 270101b](../plans/270101b-labels-answer-in-a-strict-schema.md). 2027-01-01.
 
-**Answer: use the schema.** It removed the fault that ended the labels step twice in production, and
+**Answer: use the schema.** The reproduced format fault went from three answers to none, and
 the labels measured no worse. It costs about 12% more a call. The run also turned up a silent fault
 the schema does not touch: labels sliding several paragraphs out of place.
 
@@ -64,16 +64,28 @@ articles, among them books, maths papers and a long web story):
 At 8 the old ceiling of 0.30 falls in the gap. The low end is nearly all one paper of
 near-identical equations (`l250-pdlt`).
 
-**With the rule as built**, which also needs the labels to point at many different paragraphs,
-`replay.ts` put all 338 saved answers and the 331 stored batches through production's parser and
-check. Five answers were unusable anyway; one was flagged, the drifted one: 8 of 48 labels on their
-own paragraph, the other 40 on 40 different ones. Filling its eight gaps with the other arm's labels,
-as a stand-in for a good re-ask, still left it flagged, at 14 of 54. The old check passed it, so it
-would have been published.
+That table is why a share of the batch looked like a good rule. It was not: a slide that starts late
+leaves most labels right, and two of the "other 537" were such slides.
+
+## Looking for a run instead
+
+Counting the longest run of neighbouring labels that each describe a later (or each an earlier)
+paragraph, at least twice as well as their own, over 666 sets of labels:
+
+| longest run | sets |
+|---|---|
+| 0 to 2 | 663 |
+| 5 | 1: notes of a stored `greatwork` copy, about thirty labels wrong |
+| 8 | 1: the end of stored `spider-silk`, eight labels one paragraph out |
+| 36 | 1: the drifted answer above |
+
+All three were read side by side with their paragraphs, and all three are real. So the rule is five in
+a row. **As built** (it also ignores a paragraph already matched by its own label, and repeats of the
+same text), `replay.ts` over the 338 saved answers flagged one, the drifted one. Over the 330 stored
+batches of 21 local articles it flagged two, the two above.
 
 ## What this does not say
 
-- Nobody read the labels side by side. The measures are mechanical.
+- Nobody compared the two arms' labels by eye. Those measures are mechanical.
 - No malformed answer in 169 is not proof of none; the schema's guarantee is the provider's.
-- One drifted batch is one example. A slide that starts late in a batch leaves most labels right
-  and is still not caught.
+- Three slides are three examples. One shorter than five labels is not caught.

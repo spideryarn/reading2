@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEnvLocal } from "../../src/env.js";
 import type { Batch } from "../../src/labels.js";
+import { forReplay } from "./run.js";
 
 const [dir, ...slugs] = process.argv.slice(2);
 if (dir === undefined) throw new Error("which directory of raw answers?");
@@ -32,12 +33,6 @@ function judge(where: string, labels: Record<string, string>, batch: Batch): voi
   }
 }
 
-/** `labels/3`'s pairs as `labels/4`'s entries, so both arms meet the same parser. */
-function asEntries(raw: string): string {
-  const { labels } = JSON.parse(raw) as { labels: unknown[] };
-  return JSON.stringify({ labels: labels.map((e) => (Array.isArray(e) && e.length === 2 ? { n: e[0], label: e[1] } : e)) });
-}
-
 await runAsOwner(environmentOwnerId(), async () => {
   const plans = new Map<string, Batch[]>();
   const batchesOf = async (slug: string): Promise<Batch[]> => {
@@ -50,12 +45,13 @@ await runAsOwner(environmentOwnerId(), async () => {
     return plan;
   };
   for (const file of fs.readdirSync(dir)) {
-    const [, slug, at] = /^(.*)-(\d+)-(?:pairs|schema)-\d+\.raw\.txt$/.exec(file) ?? [];
+    const [, slug, at, arm] = /^(.*)-(\d+)-(pairs|schema)-\d+\.raw\.txt$/.exec(file) ?? [];
     if (slug === undefined) continue;
     const batch = (await batchesOf(slug))[Number(at)]!;
     totals.answers++;
     try {
-      judge(file, parseLabels(asEntries(fs.readFileSync(path.join(dir, file), "utf8")), batch), batch);
+      const raw = fs.readFileSync(path.join(dir, file), "utf8");
+      judge(file, parseLabels(forReplay(raw, arm === "pairs" ? "pairs" : "schema"), batch), batch);
     } catch (err) {
       if (!(err instanceof BatchIncomplete)) throw err;
       if (err.shortfall) judge(file, err.shortfall.partial, batch);

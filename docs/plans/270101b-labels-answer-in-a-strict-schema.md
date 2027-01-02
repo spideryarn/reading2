@@ -72,20 +72,26 @@ Found while measuring, and worse than the crash because nothing was red. On one 
 not skip their numbers. Its labels slid from one paragraph out to eight paragraphs out, and the last
 eight numbers were missing. `detectShift` compares a label only with the paragraph either side of
 its own, so it saw half the labels matching nothing better and passed the batch. In production the
-last eight would have been asked for, answered correctly, and the whole set published.
+last eight would have been asked for. With the other arm's labels standing in for a correct
+re-ask, the old check would have published the whole set.
 
-- `detectShift` gains a second rule beside the existing one, and it can only refuse. With at least
-  `MIN_SHIFT_EVIDENCE` votes, the batch is displaced if 30% or fewer of the labels
-  (`SHIFT_OWN_CEILING`) match their own paragraph at least as well as any within eight either side,
-  **and** the others point at many different paragraphs (`SHIFT_MAJORITY` of the votes). Over 538
-  batches the drifted one scores 17% and the next lowest 44%.
+- `detectShift` gains a second rule beside the existing one, and it can only refuse: **five labels in
+  a row** that each describe a later (or each an earlier) paragraph than their own, up to eight away.
+  A label counts only if that paragraph matches it at least twice as well as its own does, and only
+  if that paragraph's own label is not already a match for it.
 - The number `detectShift` returns stays the count within one paragraph, so `acceptGap` accepts
   nothing it refuses today (Sol, F1).
 - A re-ask that rewrites the whole section is shift-checked whole, before the one label asked for is
   taken out of it (Sol, F2).
 - A short answer is shift-checked **before** the re-ask. A displaced partial set is re-drawn whole
-  instead of being topped up with good labels that dilute the evidence. Today a set one paragraph
-  out ends the step after the re-ask, and a wider slide is published.
+  instead of being topped up with good labels that dilute the evidence.
+
+**This rule replaced a first version during code review.** The first refused a batch when 30% or
+fewer of its labels matched their own paragraph. Sol's code review (C3) showed that a slide starting
+late in a batch passes that, as it always has. Looking for runs in the saved labels then found two
+such slides already stored in the local database as good: the last eight labels of `spider-silk`, and
+about thirty notes of one `greatwork` copy. The run rule catches all three real slides and nothing
+else. It also made Sol's own patch for C1 (compare the two draws) unnecessary, so that came out.
 
 ## Passed over
 
@@ -108,9 +114,9 @@ last eight would have been asked for, answered correctly, and the whole set publ
 
 [The review](270101b-labels-answer-in-a-strict-schema-plan-review-sol.md): build with changes.
 
-- **F1, F2, F3 (P1)**: taken, as above; each has a test built from Sol's own example. F3 is why the
-  second rule needs many different paragraphs: short rows that all borrow a word from one heading
-  are not a slide.
+- **F1, F2, F3 (P1)**: taken, as above; each has a test built from Sol's own example. F3 is why a
+  paragraph matched by its own label does not count: short rows that all borrow a word from one
+  heading are not a slide.
 - **F4**: taken. The saved answers were replayed through the production parser; the result is in
   the investigation. The real batch is not pinned as a fixture, because the repo is public and the
   text is somebody's essay; the test slides synthetic labels the same way.
@@ -121,10 +127,15 @@ last eight would have been asked for, answered correctly, and the whole set publ
 
 ## Not fixed here
 
+- A slide of fewer than five labels, or one wrong label on its own, including one wrong label in a
+  re-ask for one paragraph. There is too little there to tell it from a loosely worded label.
+- **Labels already published with a slide in them.** The check runs when labels are written. Whether
+  production holds any is not known; finding out is a read, and re-labelling them is Greg's call.
+
 A number nobody asked for still ends the step if it happens twice (1 in 169 in each arm, once each).
 Sentry's code will name it if it does.
 
 ## Done
 
-Red tests first for each stage; the labels suites, census, typecheck and lint green; Sol's code
-review; landed on `dev`. Sentry QR is resolved after the Overseer's next deploy, not before.
+Red tests first for each stage. The labels suites, census, typecheck and lint passed before code
+review. Resolve Sentry QR after the Overseer's next deploy.

@@ -112,12 +112,14 @@ one way of breaking a format that is still not enforced.
 **What happened.** While measuring, one answer on another article skipped some stray note markers but
 not their numbers. Its labels slid from one paragraph out to eight, and the last eight were missing.
 `detectShift`, which exists to catch labels on the wrong paragraph, passed it. In production the
-missing eight would have been asked for and the whole set published, with nothing red. This was seen
-in an eval. Whether a reader has ever had such a set is not known; none turned up in the stored labels
-of 23 local articles.
+missing eight would have been asked for. With the other arm's labels standing in for a correct
+re-ask, the whole set would have been published, with nothing red. This was seen
+in an eval. Two more were then found already stored, as good labels, in the local database, both
+starting part-way through a batch. Whether production holds any is not known.
 
 **Root cause.** `detectShift` compares each label with its own paragraph and the one on either side.
-It throws only if 60% of the votes point the same way. A label three paragraphs out matches none of
+It throws only if at least 60% of the votes point the same way and at most 30% favour home.
+A label three paragraphs out matches none of
 the three well, so it casts no vote or a stray one. The further the labels slide, the less the check
 sees.
 
@@ -131,12 +133,12 @@ batches by exactly one, in each direction, so test and code shared the assumptio
 **Introduced by** `051bc0a01`, the same commit, answering a reviewer who had described pair *n*
 landing on paragraph *n+1*. No drift had been observed then.
 
-**The fix.** A second rule beside the first: compare each label with the eight paragraphs either side,
-and refuse the batch if 30% or fewer fit their own best and the rest point at many different
-paragraphs (rows that all borrow a word from one heading do not count). The drifted batch scores 17%; the lowest of
-537 others scores 44%. A short answer is also checked before the gap is filled, so good labels cannot
-dilute the evidence. **Still open:** a slide that starts late leaves most labels right, and passes.
-The threshold also rests on a single drifted example.
+**The fix.** A second rule beside the first: refuse five labels in a row that each describe a later, or
+each an earlier, paragraph than their own. The first version of this fix counted the share of
+right labels across the whole batch, and so repeated the mistake: it was built to the size of the one
+slide we had seen, and a slide that starts late passed it. GPT Sol's code review caught that. **Still
+open:** a slide of fewer than five, and labels already published. The threshold rests on three
+examples.
 
 **What would have caught it:**
 

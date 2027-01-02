@@ -586,11 +586,32 @@ describe("when the re-ask comes back short too", () => {
           .map((n) => [n, displaced(n)]),
       }),
     );
-    // The re-ask succeeds, so the merged set is complete — and displaced.
+    /* Since 2027-01-02 the run of eleven gives the short answer away before the re-ask, so this is
+       a re-draw that failed too. The test after this one reaches the merged check. */
     wire.answers.push(labelsAnswer({ labels: [[7, displaced(7)]] }));
 
     await expect(generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
-      /match the paragraph after it/,
+      /describe later paragraphs/,
+    );
+  });
+
+  it("refuses the merged set when only the re-ask's label completes the slide", async () => {
+    /* Labels 12 to 17 are one paragraph out, and 17 does not count, because the paragraph it describes
+       has a good label of its own. With 15 missing that is a run of four, too short to refuse. The
+       re-ask's 15 makes five. Without the merged check the other nineteen would be published
+       with 15 as a drop. */
+    const { tree, blocks } = oneSection(20);
+    const distinct = blocks.map((b, i) => ({
+      ...b,
+      text: `This passage concerns ${WORDS[i]} and nothing else whatsoever.`,
+    }));
+    const label = (n: number): string => `A claim concerning ${WORDS[n >= 12 && n <= 17 ? n : n - 1]} at some length`;
+    const ordinals = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => n !== 15);
+    wire.answers.push(labelsAnswer({ labels: ordinals.map((n) => [n, label(n)]) }));
+    wire.answers.push(labelsAnswer({ labels: [[15, label(15)]] }));
+
+    await expect(generateLabels({ power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore() })).rejects.toThrow(
+      /the repaired set is displaced/,
     );
   });
 
@@ -795,11 +816,64 @@ describe("what the wider look for slid labels may not do", () => {
   const about = (i: number): string => `A claim concerning ${WORDS[i]} at some length`;
   const all = Array.from({ length: 20 }, (_, i) => i);
 
+  it("refuses a slide that starts late, though most labels are right", async () => {
+    /* Twelve right, then eight for the paragraph two before. Two stored articles had this shape,
+       and a share of the whole batch cannot see it. GPT Sol, code review, C3. */
+    const late = labelsAnswer({ labels: all.map((i) => [i + 1, about(i < 12 ? i : i - 2)]) });
+    wire.answers.push(late, late);
+    const err = await generateLabels({
+      power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore(),
+    }).then(() => new Error("the late slide was accepted"), (e: unknown) => e);
+    expect((err as LabelsFailed).code).toBe("shifted+shifted");
+  });
+
+  it("does not refuse definitions that repeat their term", async () => {
+    // Ten terms, each with a short definition whose label names the term before it.
+    const pairs = blocks.map((b, i) => ({
+      ...b,
+      text: i % 2 === 0 ? `${WORDS[i]} ${WORDS[i + 1]}` : `See plate ${i}.`,
+    }));
+    const label = (i: number): string => `${WORDS[i - (i % 2)]} ${WORDS[i - (i % 2) + 1]}${i % 2 ? " shown" : ""}`;
+    wire.answers.push(labelsAnswer({ labels: all.map((i) => [i + 1, label(i)]) }));
+    const run = await generateLabels({ power: "standard", tree, blocks: pairs, slug: "test", checkpoints: nullCheckpointStore() });
+    expect(Object.keys(run.labels).length).toBe(20);
+  });
+
+  it("does not publish the same displaced tail after a redraw", async () => {
+    const first = all.slice(0, 16).map((i) => [i + 1, about(i + 1)]);
+    const second = all.map((i) => [i + 1, about(i >= 8 && i < 16 ? i + 1 : i)]);
+    wire.answers.push(labelsAnswer({ labels: first }), labelsAnswer({ labels: second }));
+    await expect(generateLabels({
+      power: "standard", tree, blocks: distinct, slug: "test", checkpoints: nullCheckpointStore(),
+    })).rejects.toThrow(/lost its place/);
+  });
+
+  it("does not count the same boilerplate as twelve separate destinations on a re-ask", async () => {
+    const section = oneSection(48);
+    const rows = section.blocks.map((b, i) => ({
+      ...b,
+      text: ["Revenue", "US 37", "UK 42", "FR 38"][i % 4]!,
+    }));
+    const labels = rows.map((_, i) => [
+      i + 1,
+      ["The figures show how much came in", "The US brought in 37 this quarter",
+        "UK revenue came to 42 this quarter", "The FR total was 38 this quarter"][i % 4],
+    ]);
+    wire.answers.push(labelsAnswer({ labels: labels.filter(([n]) => n !== 3) }), labelsAnswer({ labels }));
+    const result = await generateLabels({
+      power: "standard", tree: section.tree, blocks: rows, slug: "test", checkpoints: nullCheckpointStore(),
+    });
+    expect(wire.calls[1]!.parts.length).toBe(3);
+    expect(result.labels[rows[2]!.id]).toBe(labels[2]![1]);
+  });
+
   it("does not lend its evidence to accepting a gap", async () => {
-    /* Eleven good labels, eight written for the paragraph two before, one never written. One
-       paragraph either side there are eleven votes, so the gap is refused as uncheckable. Counting
-       the wider votes would make nineteen, and publish the eight. GPT Sol, plan review, F1. */
-    wire.answers.push(labelsAnswer({ labels: all.slice(0, 19).map((i) => [i + 1, about(i < 11 ? i : i - 2)]) }));
+    /* Eleven good labels, four written for the paragraph two before (too short a run to refuse),
+       four that match nothing, one never written. One paragraph either side there are eleven votes,
+       so the gap is refused as uncheckable. Counting the wider votes would make fifteen, and
+       publish the four. GPT Sol, plan review, F1. */
+    const label = (i: number): string => (i < 11 ? about(i) : i < 15 ? about(i - 2) : "Unrelated prattle");
+    wire.answers.push(labelsAnswer({ labels: all.slice(0, 19).map((i) => [i + 1, label(i)]) }));
     wire.answers.push(labelsAnswer({ labels: [] }));
 
     await expect(

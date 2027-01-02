@@ -24,6 +24,31 @@ with exactly one pair for every numbered paragraph and no others:
 {"labels": [[1, "..."], [2, "..."], [3, "..."]]}`;
 type Arm = "pairs" | "schema";
 
+/** Only labels/3 needs conversion. Let production diagnose malformed answers itself. */
+export function forReplay(raw: string, arm: Arm): string {
+  if (arm === "schema") return raw;
+  try {
+    const parsed = JSON.parse(raw) as { labels?: unknown } | null;
+    if (!Array.isArray(parsed?.labels)) return raw;
+    const labels = parsed.labels.map((entry: unknown) => {
+      const pair = asPair(entry, "pairs");
+      return pair ? { n: pair[0], label: pair[1] } : null;
+    });
+    return JSON.stringify({ labels });
+  } catch {
+    return raw;
+  }
+}
+
+function asPair(entry: unknown, arm: Arm): [unknown, unknown] | undefined {
+  if (arm === "pairs") {
+    return Array.isArray(entry) && entry.length === 2 ? [entry[0], entry[1]] : undefined;
+  }
+  if (typeof entry !== "object" || entry === null || Object.keys(entry).length !== 2 ||
+      !("n" in entry) || !("label" in entry)) return undefined;
+  return [entry.n, entry.label];
+}
+
 /** What is wrong with an answer, as counts. Never a label. */
 export function faultsOf(raw: string, arm: Arm, asked: number): Record<string, number> {
   const out: Record<string, number> = {};
@@ -39,12 +64,12 @@ export function faultsOf(raw: string, arm: Arm, asked: number): Record<string, n
   if (!Array.isArray(labels)) return { "not-a-list": 1 };
   const seen = new Set<number>();
   for (const e of labels as unknown[]) {
-    const pair = arm === "pairs" ? e : [(e as { n?: unknown }).n, (e as { label?: unknown }).label];
-    if (!Array.isArray(pair) || pair.length !== 2) {
-      add(Array.isArray(pair) ? `not-a-pair(length ${pair.length})` : `not-a-pair(${typeof pair})`);
+    const pair = asPair(e, arm);
+    if (!pair) {
+      add(arm === "pairs" && Array.isArray(e) ? `not-a-pair(length ${e.length})` : `not-a-pair(${typeof e})`);
       continue;
     }
-    const [n, label] = pair as [unknown, unknown];
+    const [n, label] = pair;
     if (typeof n !== "number" || !Number.isInteger(n)) { add(`not-an-integer(${typeof n})`); continue; }
     if (seen.has(n)) { add("twice"); continue; }
     seen.add(n);
@@ -107,7 +132,10 @@ async function main(): Promise<void> {
               const by: Record<string, string> = {};
               try {
                 for (const e of (JSON.parse(raw) as { labels: unknown[] }).labels) {
-                  const [n, label] = (arm === "pairs" ? e : Object.values(e as object)) as [number, string];
+                  const pair = asPair(e, arm);
+                  if (!pair) continue;
+                  const [n, label] = pair;
+                  if (typeof n !== "number" || !Number.isInteger(n)) continue;
                   const b = batch.blocks[n - 1];
                   if (b && typeof label === "string") by[b.id] = label;
                 }

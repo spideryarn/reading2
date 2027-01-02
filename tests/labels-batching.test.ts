@@ -743,6 +743,23 @@ describe("renderBatch", () => {
   });
 });
 
+describe("labels answer shape eval", () => {
+  it("counts malformed schema entries even when their fields look usable", async () => {
+    const { faultsOf } = await import("../evals/labels-answer-shape/run.js");
+    const raw = JSON.stringify({ labels: [null, { label: "One", n: 1, extra: true }, { label: "Two", n: 2 }] });
+    expect(faultsOf(raw, "schema", 2)).toEqual({ "not-a-pair(object)": 2, missing: 1 });
+    expect(faultsOf('{"labels":[[1,"One"]]}', "schema", 1)).toEqual({ "not-a-pair(object)": 1, missing: 1 });
+  });
+
+  it("replays only the pairs arm as tuples", async () => {
+    const { forReplay } = await import("../evals/labels-answer-shape/run.js");
+    const raw = '{"labels":[[1,"One"]]}';
+    expect(forReplay(raw, "schema")).toBe(raw);
+    expect(forReplay(raw, "pairs")).toBe('{"labels":[{"n":1,"label":"One"}]}');
+    expect(forReplay("not JSON", "pairs")).toBe("not JSON");
+  });
+});
+
 describe("parseLabels", () => {
   const { tree, blocks } = fixture(2, 3);
   const batch = planBatches(tree, blocks)[0]!;

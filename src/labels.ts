@@ -275,12 +275,12 @@ function faultName(err: unknown): string {
 }
 
 /**
- * The batch came back whole and **displaced** — a different failure wearing the
+ * The batch came back **displaced** — a different failure wearing the
  * same class, and the distinction is load-bearing rather than tidy.
  *
  * `detectShift` throws this. Everything a `BatchIncomplete` normally means —
  * *some of the answer is absent, ask again, and a bounded gap may be forgiven* —
- * is false of it: the answer is complete, and it is wrong. In particular
+ * is false of it: the answer is wrong even where it is present. In particular
  * `acceptGap` must never be offered one, because the set it would fall back to
  * is a *subset* of the set that just failed the check, and a subset can be one
  * label short of the evidence the check needs to speak at all.
@@ -451,13 +451,17 @@ const SHIFT_MAJORITY = 0.6;
 const SHIFT_OWN_CEILING = 0.3;
 
 /**
- * How far out `detectShift` looks for labels that **slid** rather than shifted by one.
+ * What `assertNoSlide` needs: this many labels **in a row**, each describing a later (or each an
+ * earlier) paragraph than its own, no further out than the window.
  *
  * A model that writes no label for a stray fragment but does not skip its number moves every later
- * label one further out, so no single offset holds a majority. On 2027-01-01 a real batch slid from
- * one paragraph out to eight. Measured in
+ * label one further out, often from half-way down the batch. So no single offset wins, and most
+ * labels may be right; what gives it away is the run. Measured on 666 sets of labels: the three
+ * longest runs were 36, 8 and 5, and all three were real slides, two of them stored and never
+ * noticed. No other set passed 2.
  * docs/investigations/270101a-labels-answer-shape-pairs-or-schema.md.
  */
+const SLIDE_RUN = 5;
 const SLIDE_WINDOW = 8;
 
 /**
@@ -1824,7 +1828,7 @@ export function detectShift(labels: Record<string, string>, batch: Batch): numbe
   const evidence = detectShiftByOne(labels, batch);
   /* It can only refuse. The number returned stays the one-paragraph evidence, or `acceptGap` would
      publish gaps it refuses today (GPT Sol, plan 270101b, F1). */
-  assertNotSlid(labels, batch);
+  assertNoSlide(labels, batch);
   return evidence;
 }
 
@@ -1832,7 +1836,7 @@ function detectShiftByOne(labels: Record<string, string>, batch: Batch): number 
   /* One vote per label that has any lexical signal at all, for whichever of
      its own paragraph and its two neighbours it matches best. A shift of one
      moves every vote the same way at once. One that grows does not, and is
-     `assertNotSlid`'s to find. */
+     `assertNoSlide`'s to find. */
   const votes = new Map<number, number>([
     [-1, 0],
     [0, 0],
@@ -1885,42 +1889,54 @@ function detectShiftByOne(labels: Record<string, string>, batch: Batch): number 
 }
 
 /**
- * Refuse labels that have slid out of place by more than one paragraph. See `SLIDE_WINDOW`.
+ * Refuse a run of labels that have slid onto the wrong paragraphs. See `SLIDE_RUN`.
  *
- * Each label votes for the paragraph it matches best within the window, its own winning ties. Two
- * things must hold: at most `SHIFT_OWN_CEILING` vote for their own, and the rest point at
- * **different** paragraphs, at least `SHIFT_MAJORITY` of the votes. Slid labels each describe a
- * paragraph of their own. Short rows that all borrow a word from one heading point at that heading,
- * and are not a slide (GPT Sol, plan 270101b, F3).
+ * A label is out of place when some paragraph in the window matches it at least twice as well as
+ * its own does, **and that paragraph is not already matched by its own label**. The second half is
+ * what tells a slide from a row that borrows a word from its heading, or a definition that repeats
+ * its term: there the heading has its own label and is at home (GPT Sol, plan 270101b, F3 and C2).
+ *
+ * Headings are skipped, since their labels are copied from the block and cannot slide. So is a
+ * label that matches nothing, as it says nothing either way. It can still miss a slide of fewer
+ * than `SLIDE_RUN` labels, or one wrong label on its own.
  */
-function assertNotSlid(labels: Record<string, string>, batch: Batch): void {
+function assertNoSlide(labels: Record<string, string>, batch: Batch): void {
   const texts = batch.blocks.map((b) => contentWords(b.text));
-  const elsewhere = new Set<number>();
-  let evidence = 0;
-  let own = 0;
-  batch.blocks.forEach((block, i) => {
+  const best = batch.blocks.map((block, i) => {
     const words = contentWords(labels[block.id] ?? "");
-    if (words.size === 0) return;
-    let best = { at: i, score: overlap(words, texts[i]!) };
+    const own = overlap(words, texts[i]!);
+    let match = { at: i, score: own };
     for (let off = 1; off <= SLIDE_WINDOW; off++) {
       for (const at of [i - off, i + off]) {
         const text = texts[at];
         const score = text ? overlap(words, text) : 0;
-        if (score > best.score) best = { at, score };
+        if (score > match.score) match = { at, score };
       }
     }
-    if (best.score <= 0) return;
-    evidence++;
-    if (best.at === i) own++;
-    else elsewhere.add(best.at);
+    return { ...match, home: match.score > 0 && own > match.score / 2 };
   });
-  if (evidence < MIN_SHIFT_EVIDENCE) return;
-  if (own / evidence > SHIFT_OWN_CEILING || elsewhere.size / evidence < SHIFT_MAJORITY) return;
-  throw new LabelsShifted(
-    `Only ${own} of ${evidence} nav labels in this batch match the paragraph they were written for ` +
-      `best; the rest match ${elsewhere.size} other paragraphs up to ${SLIDE_WINDOW} away. The ` +
-      `model lost its place by more than one paragraph. Nothing has been written.`,
-  );
+
+  let run = 0;
+  let last = { side: 0, at: -1 };
+  for (const [i, { at, score, home }] of best.entries()) {
+    if (isHeading(batch.blocks[i]!) || score === 0) continue;
+    if (home || best[at]!.home) {
+      run = 0;
+      continue;
+    }
+    const side = Math.sign(at - i);
+    /* The same boilerplate again is the same destination, however often it is printed. */
+    const further = at > last.at && batch.blocks[at]!.text !== batch.blocks[last.at]?.text;
+    run = run > 0 && side === last.side && further ? run + 1 : 1;
+    last = { side, at };
+    if (run >= SLIDE_RUN) {
+      throw new LabelsShifted(
+        `${run} nav labels in a row in this batch describe ${side > 0 ? "later" : "earlier"} ` +
+          `paragraphs than the ones they were written for. The model lost its place. ` +
+          `Nothing has been written.`,
+      );
+    }
+  }
 }
 
 /**
@@ -2302,7 +2318,7 @@ async function runBatch(
     if (err instanceof LabelsShifted) throw new LabelsShifted(err.message, record);
     if (err instanceof BatchIncomplete) {
       /* A displaced answer that is also short is re-drawn whole. Asking only for its gap would
-         top it up with good labels, which dilute the evidence that the rest are wrong. */
+         top up labels already known to be wrong, and then end the step over them. */
       if (!only && err.shortfall) {
         try {
           detectShift(err.shortfall.partial, batch);
