@@ -4170,6 +4170,43 @@ export interface Job {
    * what an extra is. Absent on every other job.
    */
   reset?: JobReset;
+  /**
+   * **This job fetched the page again and stage 3 refused it**, because not one
+   * paragraph was the one the reader has (`assertIdsCarried`, src/blocks.ts).
+   * What it found, so the owner can look and say *replace it anyway*. Plan 270102a.
+   */
+  refused?: JobRefusal;
+  /**
+   * **This job is that answer**: the refused job it names, and that job's
+   * `copy`, taken from its row by `replaceAnyway` (src/jobs.ts) and never from a
+   * request. `retryJob` does not carry it, and `publicJob` removes it.
+   */
+  replacing?: { jobId: string; copy: RefusedCopy };
+}
+
+/**
+ * **What a refused re-fetch found.** In `jobs.refused` and not on the step,
+ * because `steps` is copied into `import_records`, which is kept for good.
+ */
+export interface JobRefusal {
+  /** Plain text off a stranger's page: draw it as text, never as markup, and never log it. */
+  shown: { title: string; words: number; oldWords: number; opening: string };
+  /** Server only: `publicJob` removes it. */
+  copy?: RefusedCopy;
+}
+
+/** Exactly which replacement was offered: these bytes, read this way, over this text. */
+export interface RefusedCopy {
+  /** Stage 1's `RawManifest` (src/fetch.ts), which the browser's copy of this file may not import. */
+  raw: object;
+  title: string;
+  agreed: AgreedReplacement;
+}
+
+/** `hashBlocks` of the article as it was, and of the new text with its freshly minted ids left out. */
+export interface AgreedReplacement {
+  from: string;
+  to: string;
 }
 
 /**

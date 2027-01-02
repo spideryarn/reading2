@@ -104,6 +104,7 @@ const queue: UseJobs = {
   },
   reset: async () => null,
   cancel: async () => {},
+  replace: async () => null,
   retry: async () => retryResult?.() ?? null,
   forget: async () => {},
 };

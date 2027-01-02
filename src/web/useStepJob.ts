@@ -74,7 +74,7 @@ import { worthRetrying } from "../messages.js";
    `src/pipeline.ts` re-exports it, so there is still one ordering.
    src/step-order.ts § `StepBefore`. */
 import type { StepBefore } from "../step-order.js";
-import type { Job, StepName } from "../types.js";
+import type { Job, JobRefusal, StepName } from "../types.js";
 import { type QueueCadence, useJobs } from "./useJobs.js";
 
 /**
@@ -259,6 +259,12 @@ export interface StepFailure {
    * (`forceForRetry`, src/jobs.ts). `JobProgress` words the button off this.
    */
   startsOver?: boolean;
+  /**
+   * **A re-fetch refused because nothing in it was the old text** (`Job.refused`):
+   * what came back, and the owner's two answers. `keep` dismisses the job, so
+   * the offer does not come back. Plan 270102a.
+   */
+  refused?: JobRefusal["shown"] & { replace: () => void; keep: () => void };
 }
 
 /** A mode's artefact hold can wrap the job-level Retry as well as its forced verb. */
@@ -716,7 +722,20 @@ export function useStepJob<S extends StepName>(
    * not wanting it, and Retry skips whatever finished before they did.
    */
   const stopped = useMemo(() => {
-    const mine = watchedId ? queue.jobs.find((j) => j.id === watchedId) : undefined;
+    /* **Or a refused re-fetch this mount never saw running**, unlike any other
+       old failure: it is a question waiting for the owner, and the shelf card
+       sends them here to answer it. Only if nothing has fetched since. */
+    const latestFetch =
+      step === "fetch"
+        ? queue.jobs
+            .filter((j) => j.slug === slug && writesStep(j, step))
+            .reduce<Job | undefined>((a, b) => (a && a.createdAt >= b.createdAt ? a : b), undefined)
+        : undefined;
+    const mine = watchedId
+      ? queue.jobs.find((j) => j.id === watchedId)
+      : latestFetch?.refused
+        ? latestFetch
+        : undefined;
     if (!mine) return null;
     const startsOver = !mine.upload && mine.steps.some((s) => s.name === "fetch" && s.force === true);
     if (mine.status === "error") {
@@ -725,11 +744,12 @@ export function useStepJob<S extends StepName>(
         message: mine.error ?? "The job failed.",
         retryable: jobWorthRetrying(mine),
         startsOver,
+        refused: mine.refused?.shown,
       };
     }
     if (mine.status === "cancelled") return { id: mine.id, message: "Stopped.", retryable: true, startsOver };
     return null;
-  }, [queue.jobs, watchedId]);
+  }, [queue.jobs, watchedId, slug, step]);
 
   const start = useCallback(
     async (run: StepRun<S> = {}) => {
@@ -774,15 +794,15 @@ export function useStepJob<S extends StepName>(
    * left alone until then: on a refused retry the old failure, and its Retry,
    * come back as they were.
    */
-  const retry = useCallback(
-    async (id: string) => {
+  const again = useCallback(
+    async (id: string, how: "retry" | "replace") => {
       /* React commits a discrete click promptly in the browser, but the action
          itself must still be single-flight: two events can reach this closure
          before that commit removes the button. */
       if (inFlight.current) return null;
       inFlight.current = true;
       setStarting(true);
-      const next = await queue.retry(id);
+      const next = await queue[how](id);
       if (next) {
         setWatchedId(next.id);
         startedId.current = next.id;
@@ -790,10 +810,14 @@ export function useStepJob<S extends StepName>(
       }
       inFlight.current = false;
       setStarting(false);
+      /* A refused Retry leaves the old failure up. A refused replacement means
+         the offer is spent, so say why instead of offering it again. */
+      if (how === "replace") setPostFailure({ reason: queue.lastFailure() });
       return null;
     },
     [queue],
   );
+  const retry = (id: string) => again(id, "retry");
 
   /**
    * **A failed POST does not mean the request never landed.** `queue.run`
@@ -854,6 +878,13 @@ export function useStepJob<S extends StepName>(
           startsOver: stopped.startsOver,
           /* Retry writes an artefact too. Its hold must survive the new job
              finishing, just as the mode's forced verb does. */
+          ...(stopped.refused && {
+            refused: {
+              ...stopped.refused,
+              replace: () => void again(stopped.id, "replace"),
+              keep: () => void queue.forget(stopped.id),
+            },
+          }),
           retry: () => void (retryHold.current ? retryHold.current(() => retry(stopped.id)) : retry(stopped.id)),
         }
       : null;

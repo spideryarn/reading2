@@ -828,6 +828,7 @@ describe("the work key", () => {
     reset?: JobReset;
     illustrationNote?: string;
     skimBrief?: string;
+    replaces?: string;
   }[] = [
     { names: ["fetch"], forced: [] },
     /* **The Skim brief** — plan 261027d. Two briefs are two pieces of work
@@ -835,6 +836,10 @@ describe("the work key", () => {
     { names: ["skim"], forced: [], profile: "a physicist" },
     { names: ["skim"], forced: [], profile: "a physicist", skimBrief: "spya-sba2ca" },
     { names: ["skim"], forced: [], profile: "a physicist", skimBrief: "spya-sbb2cb" },
+    /* An ordinary re-fetch, and two answers to two refusals. Plan 270102a. */
+    { names: ["fetch", "extract"], forced: ["fetch", "extract"] },
+    { names: ["fetch", "extract"], forced: ["fetch", "extract"], replaces: "spya-rfa2ca" },
+    { names: ["fetch", "extract"], forced: ["fetch", "extract"], replaces: "spya-rfb2cb" },
     /* **The Illustrated note** — plan 261002j. Two notes are two pieces of
        work, and a note is not the same work as none. */
     { names: ["illustrated"], forced: [] },
@@ -907,12 +912,14 @@ describe("the work key", () => {
     ...(g.reset ? { reset: g.reset } : {}),
     ...(g.illustrationNote ? { illustrationNote: g.illustrationNote } : {}),
     ...(g.skimBrief ? { skimBrief: g.skimBrief } : {}),
+    ...(g.replaces ? { replacing: { jobId: g.replaces, copy: { raw: {}, title: "", agreed: { from: "", to: "" } } } } : {}),
   });
 
   const extrasOf = (g: (typeof GRID)[number]) => ({
     ...(g.reset ? { reset: g.reset } : {}),
     ...(g.illustrationNote ? { illustrationNote: g.illustrationNote } : {}),
     ...(g.skimBrief ? { skimBrief: g.skimBrief } : {}),
+    ...(g.replaces ? { replaces: g.replaces } : {}),
   });
 
   it("agrees with sameWork on every pair, both ways round", () => {
@@ -928,6 +935,7 @@ describe("the work key", () => {
           b.reset,
           b.illustrationNote,
           b.skimBrief,
+          b.replaces,
         );
         const keysMatch =
           workKeyFor(a.names, new Set(a.forced), a.profile, a.upload, a.url, extrasOf(a)) ===

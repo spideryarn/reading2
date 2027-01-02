@@ -22,7 +22,10 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { Button } from "@/components/ui/button";
 import { JobProgress } from "./JobProgress.js";
 import { hostOf } from "../urls.js";
-import { useStepJob } from "./useStepJob.js";
+import { type StepFailure, useStepJob } from "./useStepJob.js";
+import { voiceClass } from "./voice.js";
+
+const ALL_NEW_HERE = "The page came back with completely different text, so your copy was left as it was.";
 
 export function RefetchArticle({
   slug,
@@ -92,7 +95,16 @@ export function RefetchArticle({
             <JobProgress
               job={job}
               starting={starting}
-              failed={failed?.retry ? { ...failed, retry: () => setPending("retry") } : failed}
+              failed={
+                failed?.retry
+                  ? {
+                      ...failed,
+                      /* The stored sentence sends the reader to this page. */
+                      ...(failed.refused && { message: ALL_NEW_HERE }),
+                      retry: () => setPending("retry"),
+                    }
+                  : failed
+              }
               stalled={stalled}
               /* Opens the confirm rather than starting anything. */
               onRun={async () => setPending("run")}
@@ -162,6 +174,8 @@ export function RefetchArticle({
         </fieldset>
       ) : null}
 
+      {failed?.refused && !asking && job === null && !starting ? <WhatCameBack refused={failed.refused} /> : null}
+
       {/* The article on this tab is still the old one: ResetArticle.tsx says why. */}
       {finished && job === null && !starting && !failed ? (
         <p role="status" className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
@@ -172,5 +186,57 @@ export function RefetchArticle({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * **What a refused re-fetch brought back, and the owner's choice** (plan
+ * 270102a). The title and opening are a stranger's words: drawn as text, in the
+ * author's face, inside a quotation that says whose they are.
+ */
+function WhatCameBack({ refused }: { refused: NonNullable<StepFailure["refused"]> }) {
+  const headingId = useId();
+  const costId = useId();
+  const count = (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "word" : "words"}`;
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="tw:rounded-md tw:border tw:border-rule-strong tw:bg-surface-raised tw:p-3"
+    >
+      <h4 id={headingId} className="tw:m-0 tw:mb-2 tw:text-sm tw:font-semibold tw:text-ink">
+        Is this the article you wanted?
+      </h4>
+      <p className="tw:m-0 tw:mb-2 tw:text-ink-faint">
+        This is what the page says now. It may be a rewritten article, or only a paywall, a sign-in
+        page or an error page. It has {count(refused.words)}; your copy has {count(refused.oldWords)}.
+      </p>
+      <blockquote
+        dir="auto"
+        className={`${voiceClass("author")} tw:m-0 tw:mb-2 tw:border-l-2 tw:border-rule-strong tw:pl-3 tw:break-words`}
+      >
+        <p className="tw:m-0 tw:font-semibold">{refused.title || "(no title)"}</p>
+        <p className="tw:m-0">{refused.opening}…</p>
+      </blockquote>
+      <p id={costId} className="tw:m-0 tw:mb-3 tw:text-ink-faint">
+        If you replace it, <strong className="tw:font-semibold tw:text-ink">every comment, highlight
+        and bookmark on this article loses its place</strong> and moves to the end of Comments. None
+        is deleted. You can’t switch back to the old text afterwards.
+      </p>
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="tone-negative"
+          aria-describedby={costId}
+          onClick={refused.replace}
+        >
+          Replace it anyway
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={refused.keep}>
+          Keep the old text
+        </Button>
+      </div>
+    </section>
   );
 }

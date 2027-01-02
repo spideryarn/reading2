@@ -1143,6 +1143,9 @@ export const TEST_LANES: Readonly<Record<string, TestLane>> = {
      `POST /api/article/:slug/reset` through `handleApi` over scratch
      articles. Both are Postgres throughout, with their own owners and slugs,
      so the private lane. */
+  /* *Replace it anyway* (plan 270102a): refused re-fetches and their replacements
+     through the real claim, over its own owners and slugs. */
+  "tests/replace-anyway.test.ts": "private-postgres",
   "tests/reset-and-regenerate.test.ts": "private-postgres",
   "tests/reset-route.test.ts": "private-postgres",
   /* Converted in stage B, 2026-09-04. It seeds five throwaway articles and

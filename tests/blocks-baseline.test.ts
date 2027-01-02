@@ -42,6 +42,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 
@@ -514,13 +515,13 @@ describe("the stamped HTML stage 3 returns", () => {
    * The control, and it is not decoration. The assertion above passes just as
    * well against a `splitIntoBlocks` that stamps ids into a document nobody
    * keeps — so this pins that the returned HTML is *usable as stage 3's output*:
-   * feed it back in and it is recognised, ids reused rather than re-minted.
+   * feed it back in with its blocks and every id is carried, none re-minted.
    */
   it("is a document stage 3 recognises as already stamped", () => {
     const first = runBlocks({ slug: "a", extractedHtml: EXTRACTED, previous: undefined });
     const again = runBlocks({ slug: "a", extractedHtml: first.html, previous: first.blocks });
 
-    expect(again.stats.reused).toBe(3);
+    expect(again.stats.carried).toBe(3);
     expect(again.stats.minted).toBe(0);
     expect(idsIn(again.blocks)).toEqual(idsIn(first.blocks));
   });
@@ -529,7 +530,7 @@ describe("the stamped HTML stage 3 returns", () => {
    * **The ids are not the pair.** The two above ask about ids, and every
    * assertion in them survives a `runBlocks` that keeps each id exactly where it
    * was and hands back a document whose *paragraphs say something else*: the ids
-   * exist, they are in the HTML, all three are reused on a second pass, none is
+   * exist, they are in the HTML, all three are carried on a second pass, none is
    * minted. GPT Sol found that mutation on 2026-08-31 and it passed the whole
    * file. What it produces is a Postgres commit — one transaction, so genuinely
    * atomic — of a `stampedHtml` and a `blocks` that describe different text, and
@@ -561,13 +562,12 @@ describe("the stamped HTML stage 3 returns", () => {
     expect(replay.html).toBe(run.html);
     expect(replay.blocks).toEqual(run.blocks);
 
-    /* No baseline, deliberately. Handing `run.blocks` in would let
-       `carryOverIds` put an id back onto a paragraph by matching its words, so a
-       document that had lost its ids would still come back looking right; with
-       nothing to help it, every id has to be in the bytes and every word beside
-       it has to be the word the block claims. */
-    const reread = splitIntoBlocks(run.html);
-    expect(reread.blocks).toEqual(run.blocks);
+    /* Parsed back out, not split again: `carryOverIds` would put an id back onto
+       a paragraph by matching its words, so a document that had lost its ids
+       would still come back looking right. Here every id has to be in the bytes
+       and every word beside it has to be the word the block claims. */
+    const doc = new JSDOM(run.html).window.document;
+    expect(run.blocks.map((b) => doc.getElementById(b.id)?.outerHTML)).toEqual(run.blocks.map((b) => b.html));
   });
 });
 

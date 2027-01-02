@@ -138,6 +138,7 @@ import {
   type StepName,
   type StepPreview,
   type StepProgress,
+  type JobRefusal,
 } from "./types.js";
 import { articlePower, type ModelPower } from "./models.js";
 import { highPowerStore, skimBriefStore } from "./store/index.js";
@@ -1451,6 +1452,17 @@ function stepNotes(
  * to put it in. It sees this step already marked `done` in memory, and the title
  * already on the job, because both are inputs to what the transition says.
  */
+/**
+ * **May this job's refusal be answered with *replace it anyway*?** Only when the
+ * page it refused is the one it fetched: a web article, fetched and extracted
+ * again by this job. Otherwise `blocks` read an extraction from some earlier
+ * run, and what it describes is not what `fetch` stored (GPT Sol, plan 270102a F2).
+ */
+function canBeReplaced(job: Job): boolean {
+  const redone = (name: StepName) => job.steps.some((s) => s.name === name && s.force === true && s.status === "done");
+  return job.reset === undefined && job.upload === undefined && redone("fetch") && redone("extract");
+}
+
 async function runStep(
   job: Job,
   step: JobStep,
@@ -1542,6 +1554,12 @@ async function runStep(
     ),
     ...(job.profile !== undefined && { profile: job.profile }),
     ...(job.illustrationNote !== undefined && { illustrationNote: job.illustrationNote }),
+    ...(job.replacing !== undefined && { replacing: job.replacing.copy }),
+    ...(canBeReplaced(job) && {
+      onReplaceable: (refusal: JobRefusal) => {
+        job.refused = refusal;
+      },
+    }),
     power: powerRead.ok ? powerRead.power : "standard",
     ...(stillForced(step) && { forced: true as const }),
     /* Off the step, not the job: `enqueue` put it on `structure` alone. */
@@ -2379,6 +2397,7 @@ function endingFrom(job: Job, status: JobEnding["status"]): JobEnding {
     ...(job.error !== undefined && { error: job.error }),
     ...(job.failureKind !== undefined && { failureKind: job.failureKind }),
     ...(job.title !== undefined && { title: job.title }),
+    ...(job.refused !== undefined && { refused: job.refused }),
   };
 }
 
@@ -3848,6 +3867,11 @@ export interface EnqueueRequest {
    */
   retryOf?: string;
   /**
+   * **The refusal this job answers** — `Job.replacing`. Set by `replaceAnyway`
+   * and nothing else: no request body can name it (`parseJobRequest`).
+   */
+  replacing?: NonNullable<Job["replacing"]>;
+  /**
    * **This job is a reset** — see `JobReset` (src/types.ts) and src/reset.ts.
    * Set by `enqueueReset` below and carried by `retryJob`; stored on the row,
    * and part of the work key when present.
@@ -4064,6 +4088,7 @@ export async function enqueue(request: EnqueueRequest): Promise<Job> {
       ...(request.reset ? { reset: request.reset } : {}),
       ...(request.illustrationNote ? { illustrationNote: request.illustrationNote } : {}),
       ...(request.skimBrief ? { skimBrief: request.skimBrief } : {}),
+      ...(request.replacing ? { replaces: request.replacing.jobId } : {}),
     },
   );
   /* **Every exit from this function honours it**, including the two that hand
@@ -4299,6 +4324,7 @@ export async function enqueue(request: EnqueueRequest): Promise<Job> {
           request.reset,
           request.illustrationNote,
           request.skimBrief,
+          request.replacing?.jobId,
         )
       ) {
         log("jobs").info(
@@ -4347,6 +4373,7 @@ export async function enqueue(request: EnqueueRequest): Promise<Job> {
       ...(request.illustrationNote ? { illustrationNote: request.illustrationNote } : {}),
       ...(request.skimBrief ? { skimBrief: request.skimBrief } : {}),
       ...(request.reset ? { reset: request.reset } : {}),
+      ...(request.replacing ? { replacing: request.replacing } : {}),
     };
 
     const outcome = await store.enqueueOrGet(wanted, {
@@ -4667,8 +4694,10 @@ export function sameWork(
   reset?: JobReset,
   /** Last but one, so adding it shifted nothing before it. */
   illustrationNote?: string,
-  /** Last, for the same reason: `Job.skimBrief`, plan 261027d. */
+  /** `Job.skimBrief`, plan 261027d. */
   skimBrief?: string,
+  /** Last, for the same reason: `Job.replacing.jobId`, plan 270102a. */
+  replaces?: string,
 ): boolean {
   if (job.steps.length !== names.length) return false;
   /* **A reset is not a re-read**, though its steps and forcing are exactly
@@ -4718,6 +4747,9 @@ export function sameWork(
      route, nor another brief's, even when the sentences (and so the rendered
      profiles) agree. Plan 261027d. */
   if ((job.skimBrief ?? "") !== (skimBrief ?? "")) return false;
+  /* **And the refusal it answers**: a replacement installs a page already
+     fetched, and an ordinary re-fetch must never be handed it. Plan 270102a. */
+  if ((job.replacing?.jobId ?? "") !== (replaces ?? "")) return false;
   return job.steps.every(
     (s, i) => s.name === names[i] && (s.force === true) === forced.has(s.name),
   );
@@ -5374,6 +5406,32 @@ export async function retryJob(
        docs/plans/261005j-open-the-article-before-structure-and-swap-the-real-tree-in-live.md. */
     ...(old.steps.some((s) => s.headingsFirst === true) ? { openEarly: true as const } : {}),
     ...slot,
+  });
+}
+
+/**
+ * ***Replace it anyway***: the owner's answer to one refused re-fetch. Greg,
+ * 2027-01-01 (`spya-karu69`); plan 270102a.
+ *
+ * Takes the refused job's id and reads everything else off its row, so nobody
+ * can name a page or an article this way that they were not shown. The new job
+ * uses the page already fetched, and `assertIdsCarried` checks again that it is
+ * that text replacing that article. **`retryJob` does not copy it**: a Retry of
+ * either job fetches again and is refused again.
+ */
+export async function replaceAnyway(id: string): Promise<Job | null> {
+  const old = await store.get(id, currentOwnerId());
+  if (!old) return null;
+  const copy = old.status === "error" ? old.refused?.copy : undefined;
+  if (copy === undefined) {
+    throw Object.assign(new Error("That job has no fetched text waiting for you to decide about."), { status: 409 });
+  }
+  return await enqueue({
+    slug: old.slug,
+    replacing: { jobId: old.id, copy },
+    steps: old.steps.map((s) => s.name),
+    force: forceForRetry(old.steps),
+    ...(old.profile ? { profile: old.profile } : {}),
   });
 }
 

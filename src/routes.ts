@@ -317,6 +317,7 @@ import {
   forgetJob,
   getJob,
   listJobs,
+  replaceAnyway,
   retryJob,
 } from "./jobs.js";
 import { type ArticleCost, describeAdminMiss, isAdmin } from "./admin.js";
@@ -8275,7 +8276,7 @@ async function withProfileChanged<R extends { profileChanged: boolean }>(
  * GPT Sol's review of the built code, 2026-08-26.
  *
  */
-function publicJob(job: Job): Omit<Job, "profile" | "ownerId" | "illustrationNote"> {
+function publicJob(job: Job): Omit<Job, "profile" | "ownerId" | "illustrationNote" | "replacing"> {
   /* `ownerId` goes too. The client never needs it — it can only ever be looking
      at its own jobs now — and an `auth.users` uuid on the wire is one more
      thing that has to not end up in a log, a bug report or a screenshot. */
@@ -8292,12 +8293,20 @@ function publicJob(job: Job): Omit<Job, "profile" | "ownerId" | "illustrationNot
     ownerId: _whose,
     illustrationNote: _note,
     reset,
+    /* The replacement's manifest and hashes are ours; what was found is the
+       owner's to see, without them. */
+    replacing: _replacing,
+    refused,
     ...rest
   } = job;
   /* A reset's profile snapshot is the same text as `profile`, so it goes for
      the same reason; which extras it will make again stays, because that is a
      fact about the job a card can say. */
-  return { ...rest, ...(reset ? { reset: { regenerate: reset.regenerate } } : {}) };
+  return {
+    ...rest,
+    ...(reset ? { reset: { regenerate: reset.regenerate } } : {}),
+    ...(refused ? { refused: { shown: refused.shown } } : {}),
+  };
 }
 
 /**
@@ -14843,6 +14852,20 @@ const AUTH_ROUTES: readonly AuthRoute[] = [
             );
       if (!result) throw httpError(404, "No such job");
       send(res, action === "cancel" ? 200 : 202, publicJob(result));
+    },
+  },
+
+  /* *Replace it anyway*, for one refused re-fetch. The id is the whole request:
+     any body is ignored. No slot, like the re-fetch it finishes. */
+  {
+    kind: "pattern",
+    method: "POST",
+    pattern: /^\/api\/jobs\/([\w.%-]+)\/replace$/,
+    article: "none",
+    handler: async ({ request: { res } }, captures) => {
+      const queued = await replaceAnyway(part(captures, 1));
+      if (!queued) throw httpError(404, "No such job");
+      send(res, 202, publicJob(queued));
     },
   },
 

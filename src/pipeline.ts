@@ -32,6 +32,7 @@ import {
   blocksAreWhatTheirHtmlProduces,
   blocksArtefact,
   type BlocksRun,
+  IdsNotCarried,
   NoBlocksProduced,
   previousBlocksFrom,
   runBlocks,
@@ -201,7 +202,7 @@ import { extractHtmlMetadata, extractPaperMetadata, paperMeta, paperTitle } from
 import { europePmcPaper, type ResolvedPaper, resolvePaperSource } from "./paper-sources.js";
 import { sameTarget } from "./urls.js";
 import { modelTitleTidier } from "./title-tidy-model.js";
-import { plainTitle } from "./html.js";
+import { headText, plainTitle } from "./html.js";
 import type { TitleTidier } from "./title-tidy.js";
 import {
   generateSkim,
@@ -261,6 +262,7 @@ import { STEP_ORDER } from "./step-order.js";
 import { articleFingerprint, hashBlocks } from "./source-hash.js";
 import { hashProfile, profileIsStale } from "./profile.js";
 import {
+  ARTICLE_ALL_NEW,
   articleHadNoText,
   BILLING_NOT_AVAILABLE,
   longPdfQuotaReached,
@@ -334,6 +336,9 @@ import {
   type StepPreview,
   type StepProgress,
   type StoredReadingDifficulty,
+  type AgreedReplacement,
+  type JobRefusal,
+  type RefusedCopy,
 } from "./types.js";
 import { getDb } from "./db/client.js";
 import { articleRevisions, articles } from "./db/schema.js";
@@ -858,6 +863,14 @@ export interface StepContext {
    * docs/plans/261020b-longer-documents-up-to-400-pages-cost-a-slot-per-100-pages.md.
    */
   priceFetchedPdf?: (pages: number, previousPages: number | null) => Promise<StagePricing>;
+  /** `Job.replacing`'s copy: the refused page this job's owner asked for anyway. Plan 270102a. */
+  replacing?: RefusedCopy;
+  /**
+   * Given only to a job whose refusal can be answered that way — one that has
+   * itself fetched and extracted a web article again (`canBeReplaced`,
+   * src/jobs.ts). `blocks` calls it just before it refuses.
+   */
+  onReplaceable?: (refusal: JobRefusal) => void;
   /**
    * **Stage 2's read-only belt**: does this job's reservation cover a PDF of
    * `pages`? `pdfPricing` in src/store/pg-billing.ts. Absent where nothing is
@@ -3071,6 +3084,14 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
         const { manifest, detail } = await acquireUpload(ctx, ctx.upload, store);
         return { parts: { raw: manifest }, detail };
       }
+      /* **The owner said *replace it anyway***, about a page already fetched and
+         stored: that page, and not whatever the site would send now. Priced as
+         any re-fetch is, since the job that fetched it paid nothing. */
+      if (ctx.replacing) {
+        const manifest = ctx.replacing.raw as RawManifest;
+        const warning = await priceTheDocument(ctx, store, manifest.pages ?? null);
+        return { parts: { raw: manifest }, detail: withWarning("the page already fetched", warning) };
+      }
       const url = requireUrl(ctx);
       const host = new URL(url).hostname;
       ctx.report(host);
@@ -3676,9 +3697,42 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
       }
 
       let run: BlocksRun;
+      /* The title is part of what an owner agrees to: a model can read a
+         different one off the same bytes. */
+      const title = (await store.read(ctx.slug, "extract", "meta"))?.title ?? "";
+      const refusal: { found?: { produced: Block[]; would: AgreedReplacement } } = {};
       try {
-        run = runBlocks({ slug: ctx.slug, extractedHtml: extracted, previous });
+        const agreed = ctx.replacing?.title === title ? ctx.replacing.agreed : undefined;
+        run = runBlocks({
+          slug: ctx.slug,
+          extractedHtml: extracted,
+          previous,
+          agreed,
+          onRefused: (produced, would) => {
+            refusal.found = { produced, would };
+          },
+        });
       } catch (err) {
+        /* **Everything changed, and this job can offer it to its owner**
+           (`StepContext.onReplaceable`). Without the offer the error stays as it
+           is, and the reader gets the general sentence. */
+        const { found } = refusal;
+        if (err instanceof IdsNotCarried && found && ctx.onReplaceable) {
+          const words = (blocks: readonly Block[]) => blocks.reduce((n, b) => n + b.words, 0);
+          const raw = await store.read(ctx.slug, "fetch", "raw");
+          if (raw !== null) {
+            ctx.onReplaceable({
+              shown: {
+                title: headText(plainTitle(title), 200),
+                words: words(found.produced),
+                oldWords: words(previous ?? []),
+                opening: headText(found.produced.slice(0, 40).map((b) => b.text).join(" "), 400),
+              },
+              copy: { raw, title, agreed: found.would },
+            });
+            throw stageFailure(ARTICLE_ALL_NEW, { authored: err.message });
+          }
+        }
         /* **Only this one, and by type rather than by sentence.** Stage 3 read
            the HTML an earlier step wrote and Retry never re-runs a step that
            finished, so the second attempt hands it the identical prose-free
@@ -3689,7 +3743,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
            ordinary bad luck, and hiding a Retry that would have worked is the
            costlier way to be wrong (the same argument as `extract` above).
 
-           `IdsNotCarried` is deliberately not here: it is thrown against a
+           Any other `IdsNotCarried` is deliberately not here: it is thrown against a
            baseline, so it is the *article* that changed under us, and whether a
            retry can come out differently depends on why. It has never been
            classified and this is not the change that decides it.
@@ -3735,8 +3789,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
         throw err;
       }
       const previousBlocks = run.previousBlocks;
-      const { total, minted, carried, reused, retargeted } = run.stats;
-      const kept = reused + carried;
+      const { total, minted, carried, retargeted } = run.stats;
 
       const fields = {
         slug: ctx.slug,
@@ -3744,7 +3797,6 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
         total,
         minted,
         carried,
-        reused,
         /* Zero on nearly every article and on every re-run, which is the point:
            a page that links to its own sections is the case where stage 3
            renaming an id used to break something (blocks.ts § retargetAnchors),
@@ -3752,14 +3804,14 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
         retargeted,
         previousBlocks,
       };
-      plog.info(fields, `blocks ${ctx.slug}: ${total} blocks, ${minted} minted, ${kept} kept`);
+      plog.info(fields, `blocks ${ctx.slug}: ${total} blocks, ${minted} minted, ${carried} kept`);
 
       /*
        * The one thing in this pipeline that quietly destroys reader data.
        *
        * Block ids are the spine: every comment, and later every note and
        * highlight, is anchored to one (docs/project/block-ids.md). Stage 3 is
-       * meant to be idempotent — ids already in the HTML are reused, and ids the
+       * meant to be idempotent — ids the
        * previous run knew are carried over by matching the block's words, which
        * is what makes a re-extraction survivable. When that works, `minted` is 0
        * or nearly 0 on a re-run.
@@ -3778,7 +3830,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
        *
        * A *partial* loss — 5 of 139 survive — is just as real and is still not
        * flagged, because any cutoff would be a guess and a guessed alarm gets
-       * ignored. `previousBlocks`, `carried` and `reused` are all in the info
+       * ignored. `previousBlocks` and `carried` are both in the info
        * line above, so that case is one query away instead.
        */
       /* **`blocksArtefact`, not a bare `{ blocks }`.** Every writer of this
@@ -3796,7 +3848,7 @@ export const STEPS: { [K in StepName]: PipelineStep<K> } = {
              clears a rating that was about the blocks this run replaced. */
           readingDifficulty: await ratedReadingDifficulty(ctx, run.blocks),
         },
-        detail: `${total} blocks, ${minted} new ids (${kept} kept)`,
+        detail: `${total} blocks, ${minted} new ids (${carried} kept)`,
       };
     },
   },

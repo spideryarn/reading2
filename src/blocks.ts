@@ -38,7 +38,8 @@ import { AUTHOR_TITLE_ATTR, SANITIZER_VERSION } from "./sanitize-policy.js";
 
    An `import type` is erased, so this does not put jsdom in anyone's bundle —
    the reason types.ts gives for staying declaration-only still holds. */
-import type { Block, BlockContext, BlockKind } from "./types.js";
+import { hashBlocks } from "./source-hash.js";
+import type { AgreedReplacement, Block, BlockContext, BlockKind } from "./types.js";
 /* Types only, so nothing runtime crosses from the store into stage 3. Stage 3
    asks the store two questions and does not care which store answers. */
 import type { ArtifactKind, ArtifactReads } from "./store/artifacts.js";
@@ -602,7 +603,6 @@ export interface SplitResult {
   html: string;
   stats: {
     total: number;
-    reused: number;
     carried: number;
     minted: number;
     /** Internal links repointed from the author's id to ours. retargetAnchors. */
@@ -612,10 +612,10 @@ export interface SplitResult {
 }
 
 /**
- * Ids already present in the HTML survive a re-run of this stage. They do NOT
- * survive a re-run of *stage 2*, which writes a fresh document from Readability
- * with no ids in it at all — and re-extraction is exactly the case random ids
- * exist to protect against (block-ids.md#why-random-and-not-sequential).
+ * Ids in the HTML are never believed, ours or a page's forgery of one
+ * (`dropPageIds`), and a re-extraction has none in it anyway — which is exactly
+ * the case random ids exist to protect against
+ * (block-ids.md#why-random-and-not-sequential).
  *
  * So when the previous run's blocks are available — `previousBlocksFrom` below
  * gets them from the store — we re-attach ids by matching
@@ -1243,9 +1243,9 @@ function stampAuthorAnchors(doc: Document): void {
   for (const el of Array.from(doc.body.querySelectorAll("[id], a[name]"))) {
     const id = el.getAttribute("id");
     const name = el.tagName === "A" ? el.getAttribute("name") : null;
-    // Ours already: nothing to rename, and nothing to link back to.
-    if (id && !isSpideryarnId(id)) stamp(el, WAS_ID, id);
-    if (name && !isSpideryarnId(name)) stamp(el, WAS_NAME, name);
+    /* One in our format is an author's name like any other (`dropPageIds`). */
+    if (id) stamp(el, WAS_ID, id);
+    if (name) stamp(el, WAS_NAME, name);
   }
 }
 
@@ -1254,6 +1254,27 @@ function stamp(el: Element, attr: string, value: string): void {
   el.setAttribute(attr, value);
   const heir = el.firstElementChild;
   if (heir && !heir.hasAttribute(attr)) heir.setAttribute(attr, value);
+}
+
+/**
+ * **Take every id in our format off the document.** A page can write
+ * `id="spya-k3m9qt"` as easily as any other, and until 2027-01-02 stage 3
+ * believed it: a page that had seen a reader's ids could move their comments to
+ * words of its choosing. Ids come from the previous run's blocks, matched by
+ * words, or are minted. Nothing else is asked.
+ *
+ * Every element, not only the ones that become blocks: left on a stray
+ * `<span>`, a real paragraph's id would catch the links meant for it. After
+ * `readAuthorAnchors`, so the page's own links to these names still work. Here
+ * and not in stage 2, whose output is parsed again before it gets here.
+ * docs/plans/270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page.md.
+ */
+function dropPageIds(doc: Document): void {
+  for (const attr of ["id", "name"]) {
+    for (const el of Array.from(doc.querySelectorAll(`[${attr}]`))) {
+      if (isSpideryarnId(el.getAttribute(attr))) el.removeAttribute(attr);
+    }
+  }
 }
 
 interface AuthorAnchor {
@@ -1378,7 +1399,8 @@ function retargetAnchors(doc: Document, renamed: Map<string, string>): number {
     if (!href || href.length < 2 || !href.startsWith("#")) continue;
     const fragment = href.slice(1);
     const target = renamed.get(fragment) ?? renamed.get(decodeFragment(fragment));
-    if (target === undefined) continue;
+    /* Already ours, as on every re-run over a document we stamped. */
+    if (target === undefined || href === `#${target}`) continue;
     a.setAttribute("href", `#${target}`);
     count++;
   }
@@ -1420,6 +1442,7 @@ export function splitIntoBlocks(html: string, previous?: Block[]): SplitResult {
   stampAuthorAnchors(doc);
   sanitizeInPlace(doc.body);
   const authored = readAuthorAnchors(doc);
+  dropPageIds(doc);
   /* Document order for every element, once. blockFor needs to ask "what is the
      next block after this?" and asking it by walking subtrees is quadratic. */
   const order = new Map<Element, number>();
@@ -1429,8 +1452,8 @@ export function splitIntoBlocks(html: string, previous?: Block[]): SplitResult {
 
   const elements = collectElements(doc.body);
 
-  // Reserve every id already in the document, ours or the author's, so a minted
-  // id can never collide with one.
+  // Reserve every id already in the document, so a minted id can never collide
+  // with one.
   const taken = new Set<string>(
     Array.from(doc.querySelectorAll("[id]"), (el) => el.id).filter(Boolean),
   );
@@ -1447,7 +1470,6 @@ export function splitIntoBlocks(html: string, previous?: Block[]): SplitResult {
     .filter((el) => el.tagName === "P" && !el.closest("figure, blockquote"))
     .map((el) => normalize(el.textContent ?? ""));
 
-  let reused = 0;
   let carried = 0;
   let minted = 0;
 
@@ -1481,40 +1503,24 @@ export function splitIntoBlocks(html: string, previous?: Block[]): SplitResult {
     return { el, content, text: extractText(content) };
   });
 
-  // Three ways to get an id, in descending order of confidence: it is already
-  // in the document; the previous run had a block with these words; or this is
-  // genuinely new text.
-  /* `taken` is seeded from every id in the document, so it cannot answer "has
-     this one been given to a block yet?" — and a document can arrive with the
-     same id on two elements, from a hand-edit or a CMS that duplicated a node.
-     Both used to be reused, and blocks.json came out with a duplicate key that
-     would corrupt everything addressed by it. The second one mints. */
-  const assigned = new Set<string>();
-  const ids: (string | undefined)[] = found.map(({ el }) => {
-    const existing = el.getAttribute("id");
-    if (!isSpideryarnId(existing) || assigned.has(existing!)) return undefined;
-    reused++;
-    taken.add(existing!);
-    assigned.add(existing!);
-    return existing!;
-  });
-
-  const pending = ids.flatMap((id, i) => (id === undefined ? [i] : []));
+  // Two ways to get an id: the previous run had a block with these words, or
+  // this is genuinely new text. Never the document's own word: `dropPageIds`.
   const recovered = carryOverIds(
     previous,
-    pending.map((i) => ({
-      tag: found[i]!.el.tagName.toLowerCase(),
-      text: found[i]!.text,
-      html: found[i]!.content.outerHTML,
+    found.map(({ el, text, content }) => ({
+      tag: el.tagName.toLowerCase(),
+      text,
+      html: content.outerHTML,
     })),
     taken,
   );
-  pending.forEach((i, n) => {
-    const id = recovered[n];
-    if (id === undefined) minted++;
+  const ids = found.map(({ el }, i) => {
+    const kept = recovered[i];
+    if (kept === undefined) minted++;
     else carried++;
-    ids[i] = id ?? mintUniqueId(taken);
-    found[i]!.el.setAttribute("id", ids[i]!);
+    const id = kept ?? mintUniqueId(taken);
+    el.setAttribute("id", id);
+    return id;
   });
 
   /* After every id is settled and before a single block's html is read: the
@@ -1573,7 +1579,6 @@ export function splitIntoBlocks(html: string, previous?: Block[]): SplitResult {
     html: dom.serialize(),
     stats: {
       total: blocks.length,
-      reused,
       carried,
       minted,
       retargeted,
@@ -1663,9 +1668,7 @@ export function blocksArtefact(blocks: Block[]): { sanitizer: number; blocks: Bl
  * input from the store the choice becomes real, and it decides whether
  * identity carries or not — silently, in both directions:
  *
- * - Reading `stampedHtml` would hand stage 3 a document that already has our
- *   ids in it. They are reused directly (`splitIntoBlocks`, the `isSpideryarnId`
- *   branch), so ids survive — but they survive *the wrong text*. After a
+ * - Reading `stampedHtml` would hand stage 3 *the wrong text*. After a
  *   re-extraction that stamped HTML is the previous article, and stage 3 would
  *   happily re-emit last week's paragraphs with last week's ids, reporting a
  *   clean run.
@@ -1674,8 +1677,8 @@ export function blocksArtefact(blocks: Block[]): { sanitizer: number; blocks: Bl
  *   matching text — which is the mechanism block-ids.md actually specifies, and
  *   the only one that can tell an unchanged paragraph from a changed one.
  *
- * So `extractedHtml`, and the reuse-ids-found-in-the-document path stays as the
- * safety net it was written to be rather than becoming the main road. Stated
+ * So `extractedHtml`. (Ids found in the document were reused, as a safety net,
+ * until 2027-01-02; a page can forge them, so they no longer are.) Stated
  * here as a value rather than as a sentence in a comment because a rule written
  * only in prose is not a rule the code follows —
  * tests/blocks-baseline.test.ts holds it, and landing D reads it.
@@ -1688,15 +1691,9 @@ export function blocksArtefact(blocks: Block[]): { sanitizer: number; blocks: Bl
  * that says why, because the next person will meet both columns and have to work
  * out which one and on what grounds.
  *
- * **A fallback to `stampedHtml` is a fallback to HTML that still carries our
- * ids.** So on every run that took it, the ids would survive whether or not the
- * baseline read worked — the reuse branch would supply them, and `carried` would
- * read 0 while `reused` read 139, which looks like a healthy idempotent re-run.
- * The stage would report success, the seam this whole change exists to build
- * would be doing nothing, and nobody would find out until the first genuine
- * re-extraction, when stage 2 hands over a document with no ids in it and every
- * one of them is minted at once. That is the same shape as the bug being fixed,
- * moved one step further from the thing that causes it.
+ * **A fallback to `stampedHtml` is a fallback to our own last output.** A run
+ * that took it would re-emit the article it already had and report success,
+ * with the re-extraction it was asked for never read.
  *
  * **The two cases the review had in mind are covered without it.** A legacy
  * article, and a `{ steps: ["blocks"] }` re-run over an article stage 2 has not
@@ -1931,7 +1928,7 @@ export class BaselineMissing extends Error {
  * Every id changed at once, which is what losing the baseline looks like from
  * the far side.
  *
- * **The message is the whole justification for having no escape hatch.** A stage
+ * **The message is the whole justification for stopping.** A stage
  * that stops with something a person can act on is fine; a stage that continues
  * and orphans forty-three comments is not. So it says four things, and each one
  * is there because a reader of the log would otherwise have to go and find it:
@@ -1952,8 +1949,8 @@ export class IdsNotCarried extends Error {
         "The usual causes are that this URL now serves a different article, that a re-fetch " +
         "got a paywall or error page, or that extraction went wrong; in all three, stopping " +
         "is the right outcome. The one legitimate case is a piece genuinely rewritten from " +
-        "end to end, and there is deliberately no flag for it: somebody has to add the " +
-        "exemption on purpose (`assertIdsCarried` in src/blocks.ts).",
+        "end to end, and its owner can say so for this one fetch, in Metadata " +
+        "(`replaceAnyway` in src/jobs.ts). Nothing else can.",
     );
     this.name = "IdsNotCarried";
   }
@@ -2069,17 +2066,33 @@ export async function previousBlocksFrom(
  * extract to nothing, and the early return let stage 3 overwrite the HTML and
  * the blocks file with that nothing and report success. GPT Sol, 2026-08-28.
  *
- * There is deliberately **no exemption**, because there is no operation in this
- * repo that explicitly asks for a whole-article replacement: `force` on a step
- * means *run it again*, which is the ordinary idempotent path and must keep its
- * ids. If one is ever added, this is where it is honoured, and it must be a
- * flag somebody set on purpose rather than anything inferred from the article.
+ * **One exemption, since 2027-01-02, and it is not a flag**: `agreed` names the
+ * exact text the owner was shown after a refusal and the exact text it would
+ * replace (`replaceAnyway`, src/jobs.ts). Any other text on either side is
+ * refused as before. `force` on a step means *run it again* and is no exemption.
+ *
+ * `onRefused` is how the caller learns what was refused. Not a field on the
+ * error, which is logged: this is article prose.
  */
-function assertIdsCarried(slug: string, previous: Block[] | undefined, produced: Block[]): void {
+function assertIdsCarried(
+  slug: string,
+  previous: Block[] | undefined,
+  produced: Block[],
+  agreed: AgreedReplacement | undefined,
+  onRefused: ((produced: Block[], would: AgreedReplacement) => void) | undefined,
+): void {
   if (!previous?.length) return;
   const before = new Set(previous.map((b) => b.id));
   if (produced.some((b) => before.has(b.id))) return;
+  const would = replacementOf(previous, produced);
+  if (agreed !== undefined && agreed.from === would.from && agreed.to === would.to) return;
+  if (produced.length > 0) onRefused?.(produced, would);
   throw new IdsNotCarried(slug, before.size, produced.length);
+}
+
+/** The pair an owner agrees to. The new ids are left out: they are minted afresh on every run. */
+export function replacementOf(previous: Block[], produced: Block[]): AgreedReplacement {
+  return { from: hashBlocks(previous), to: hashBlocks(produced.map((b) => ({ ...b, id: "" }))) };
 }
 
 /**
@@ -2165,8 +2178,12 @@ export function runBlocks(opts: {
    * ingest. `previousBlocksFrom` above is how the pipeline gets it.
    */
   previous: Block[] | undefined;
+  /** The owner's answer to an earlier refusal — `assertIdsCarried`. Absent on every ordinary run. */
+  agreed?: AgreedReplacement | undefined;
+  /** Told what was refused, just before the throw. Never called for an empty run. */
+  onRefused?: ((produced: Block[], would: AgreedReplacement) => void) | undefined;
 }): BlocksRun {
-  const { slug, extractedHtml, previous } = opts;
+  const { slug, extractedHtml, previous, agreed, onRefused } = opts;
 
   const result = splitIntoBlocks(extractedHtml, previous);
 
@@ -2180,7 +2197,7 @@ export function runBlocks(opts: {
      in the step matters for the same reason: a guard the caller has to remember
      is a guard the next caller forgets. The order between the two is unchanged
      and argued at `assertSomethingWasProduced`. */
-  assertIdsCarried(slug, previous, result.blocks);
+  assertIdsCarried(slug, previous, result.blocks, agreed, onRefused);
   assertSomethingWasProduced(slug, result.blocks);
 
   return { ...result, previousBlocks: previous?.length ?? 0 };

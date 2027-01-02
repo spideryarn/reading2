@@ -207,6 +207,8 @@ function toJob(row: Row): Job {
     ...(row.reset !== null && {
       reset: { ...row.reset, regenerate: row.reset.regenerate.map((n) => currentStepName(n) as StepName) },
     }),
+    ...(row.refused !== null && { refused: row.refused }),
+    ...(row.replacing !== null && { replacing: row.replacing }),
     ...(row.error !== null && { error: row.error }),
     ...(row.failureKind !== null && { failureKind: row.failureKind as FailureKind }),
     ...(row.startedAt !== null && { startedAt: row.startedAt.toISOString() }),
@@ -562,6 +564,12 @@ async function requireWhatTheAllocationLeanedOn(
     const [attempt] = await lockRetriedAttempt(db, job, ticket.retryOf);
     if (!attempt) throw noSuchAttempt();
   }
+  /* The same lock for the refused job a replacement answers: dismissed, or
+     already answered by a job that finished (`retireMadeGoodIn`), it is spent. */
+  if (job.replacing !== undefined) {
+    const [refused] = await lockRetriedAttempt(db, job, job.replacing.jobId);
+    if (!refused) throw noSuchAttempt();
+  }
   /* Only when nothing is published there: a holder that finished properly left
      a published article behind, and adopting a name whose article is published
      is a shelf adoption in all but provenance. A row with no published revision
@@ -649,6 +657,7 @@ async function enqueueIn(
       illustrationNote: job.illustrationNote ?? null,
       skimBrief: job.skimBrief ?? null,
       reset: job.reset ?? null,
+      replacing: job.replacing ?? null,
       uploadId: job.upload?.id ?? null,
       uploadFilename: job.upload?.filename ?? null,
     })
@@ -2448,6 +2457,7 @@ export async function finishIn(
          always describes *this* failure. A stale kind hides a button rather
          than merely being untidy. */
       failureKind: ending.failureKind ?? null,
+      refused: ending.refused ?? null,
       ...(ending.title !== undefined && { title: ending.title }),
     })
     .where(fence(id, attempt))
@@ -2480,7 +2490,7 @@ export async function finishIn(
  */
 export async function retireMadeGoodIn(exec: Executor, id: string): Promise<void> {
   const [done] = await exec
-    .select({ ownerId: jobs.ownerId, slug: jobs.slug, workKey: jobs.workKey, reset: jobs.reset })
+    .select({ ownerId: jobs.ownerId, slug: jobs.slug, workKey: jobs.workKey, reset: jobs.reset, replacing: jobs.replacing })
     .from(jobs)
     .where(eq(jobs.id, id));
   if (!done || done.reset !== null) return;
@@ -2491,7 +2501,10 @@ export async function retireMadeGoodIn(exec: Executor, id: string): Promise<void
       and(
         eq(jobs.ownerId, done.ownerId),
         eq(jobs.slug, done.slug),
-        eq(jobs.workKey, done.workKey),
+        /* And the refusal this job answered, whose key is an ordinary re-fetch's. */
+        done.replacing === null
+          ? eq(jobs.workKey, done.workKey)
+          : or(eq(jobs.workKey, done.workKey), eq(jobs.id, done.replacing.jobId)),
         eq(jobs.status, "error"),
         isNull(jobs.dismissedAt),
       ),

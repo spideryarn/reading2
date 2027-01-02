@@ -61,7 +61,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { urlKey } from "../ingest.js";
 import type { FailureKind } from "../messages.js";
-import type { Job, JobReset, JobStatus, JobStep, JobUpload, OwnerId, PaidPurchase, StepName } from "../types.js";
+import type { Job, JobRefusal, JobReset, JobStatus, JobStep, JobUpload, OwnerId, PaidPurchase, StepName } from "../types.js";
 
 /**
  * **The word a step is hashed as, which for the thread is still `tweets`.**
@@ -135,6 +135,7 @@ export function workKeyFor(
         ...(more.scope !== undefined && { scope: more.scope }),
         ...(more.illustrationNote !== undefined && { illustrationNote: more.illustrationNote }),
         ...(more.skimBrief !== undefined && { skimBrief: more.skimBrief }),
+        ...(more.replaces !== undefined && { replaces: more.replaces }),
       }),
     )
     .digest("hex");
@@ -184,6 +185,11 @@ export interface WorkKeyExtras {
    * Only when present, so every other key hashes as before. Plan 261027d.
    */
   skimBrief?: string;
+  /**
+   * **The refused job this one answers** (`Job.replacing.jobId`): two presses
+   * on one offer are one job, and neither is an ordinary re-fetch. Plan 270102a.
+   */
+  replaces?: string;
 }
 
 /**
@@ -521,6 +527,8 @@ export interface JobEnding {
   error?: string;
   failureKind?: FailureKind;
   title?: string;
+  /** `Job.refused`, on a failure that has one. */
+  refused?: JobRefusal;
 }
 
 /**

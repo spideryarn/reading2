@@ -127,6 +127,10 @@ let resetAnswer: (() => Response) | null;
 let metadataReads: number;
 /** The id of every `POST /api/jobs/:id/retry`, in order. */
 let retries: string[];
+/** Every other `/api/jobs/:id…` write, as `METHOD url`. */
+let jobWrites: string[];
+/** What the replace route answers. */
+let replaceAnswer: () => Response;
 /** What the retry route answers. */
 let retryAnswer: () => Response;
 
@@ -209,6 +213,8 @@ beforeEach(() => {
   resetAnswer = null;
   metadataReads = 0;
   retries = [];
+  jobWrites = [];
+  replaceAnswer = () => json(fetchJob("job-replace", "queued"), 202);
   retryAnswer = () => json(fetchJob("job-retry", "queued"));
   jobEngine.reset();
 
@@ -235,6 +241,10 @@ beforeEach(() => {
     const retried = /^\/api\/jobs\/([^/]+)\/retry$/.exec(url);
     if (retried && method === "POST") {
       return answerRetry(retried[1] ?? "");
+    }
+    if (/^\/api\/jobs\/[^/]+\/replace$/.test(url) || (method === "DELETE" && url.startsWith("/api/jobs/"))) {
+      jobWrites.push(`${method} ${url}`);
+      return Promise.resolve(method === "DELETE" ? json({}) : replaceAnswer());
     }
     const advanced = /^\/api\/jobs\/([^/]+)\/advance$/.exec(url);
     if (advanced && method === "POST") {
@@ -468,5 +478,85 @@ describe("Fetch from the web again", () => {
     expect(retries).toEqual(["job-fetch"]);
     await act(async () => jobEngine.receive([fetchJob("job-retry", "done")]));
     expect(button("Reload")).toBeTruthy();
+  });
+});
+
+/** Plan 270102a. The words in `shown` are a stranger's. */
+describe("a re-fetch that came back with different text", () => {
+  const refusedJob = (id = "refused"): Job => ({
+    ...fetchJob(id, "error"),
+    error: "The page came back different. Go to Metadata. [jb-all-new]",
+    refused: {
+      shown: {
+        title: "<b>Subscribe</b> to read",
+        words: 41,
+        oldWords: 5200,
+        opening: '<img src="x" onerror="alert(1)"> You have no free articles left',
+      },
+    },
+  });
+
+  it("is offered only after that refusal", async () => {
+    await open();
+    await act(async () => jobEngine.receive([fetchJob("plain", "running")]));
+    await act(async () => jobEngine.receive([fetchJob("plain", "error")]));
+    expect(button("Retry")).toBeTruthy();
+    expect(button("Replace it anyway")).toBeUndefined();
+  });
+
+  it("shows enough to judge, as text, and says what it costs", async () => {
+    jobList = [refusedJob()];
+    /* Opened after the failure, as somebody the shelf card sent here would. */
+    await open();
+    await act(async () => jobEngine.receive(jobList));
+    const text = card()?.textContent ?? "";
+    for (const said of ["<b>Subscribe</b> to read", "41 words", "5,200 words", "You have no free articles left", "paywall", "error page"]) {
+      expect(text).toContain(said);
+    }
+    expect(card()?.querySelector("blockquote img, blockquote b")).toBeNull();
+    expect(text).not.toContain("Go to Metadata");
+    const described = document.getElementById(button("Replace it anyway")?.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toContain("every comment");
+    expect(described?.textContent).toContain("end of Comments");
+  });
+
+  it("posts the job's id once, whatever the double click", async () => {
+    await open();
+    await act(async () => jobEngine.receive([refusedJob()]));
+    const replace = button("Replace it anyway");
+    jobList = [refusedJob(), { ...fetchJob("job-replace", "queued"), createdAt: "2026-09-29T00:00:00.000Z" }];
+    await act(async () => {
+      replace?.click();
+      replace?.click();
+    });
+    await settle();
+    expect(jobWrites).toEqual(["POST /api/jobs/refused/replace"]);
+    expect(jobPosts).toEqual([]);
+    expect(button("Replace it anyway")).toBeUndefined();
+  });
+
+  it("Keep the old text dismisses the job", async () => {
+    await open();
+    await act(async () => jobEngine.receive([refusedJob()]));
+    await press(button("Keep the old text"));
+    expect(jobWrites).toEqual(["DELETE /api/jobs/refused"]);
+  });
+
+  it("says why when the offer is spent, and stops offering", async () => {
+    await open();
+    await act(async () => jobEngine.receive([refusedJob()]));
+    jobList = [refusedJob()];
+    replaceAnswer = () => json({ error: "No such job" }, 404);
+    await press(button("Replace it anyway"));
+    expect(card()?.textContent).toContain("No such job");
+    expect(button("Replace it anyway")).toBeUndefined();
+  });
+
+  it("is gone once something later has fetched", async () => {
+    await open();
+    await act(async () =>
+      jobEngine.receive([refusedJob(), { ...fetchJob("later", "done"), createdAt: "2026-09-29T00:00:00.000Z" }]),
+    );
+    expect(button("Replace it anyway")).toBeUndefined();
   });
 });

@@ -150,6 +150,7 @@ const queue: UseJobs = {
   },
   reset: async () => null,
   cancel: async () => {},
+  replace: async () => null,
   retry: async () => null,
   forget: async () => {},
 };

@@ -181,6 +181,17 @@ function withLink<T>(api: Api, value: T): T {
 }
 
 /**
+ * A job, without the opening of a page whose replacement was refused
+ * (`Job.refused`): a stranger's prose an agent has no use for, and could take
+ * for an instruction. Only the owner can answer it, in the app.
+ */
+function importForAgent(api: Api, job: unknown): unknown {
+  if (!job || typeof job !== "object") return job;
+  const { refused: _refused, ...rest } = job as { refused?: unknown };
+  return withLink(api, rest);
+}
+
+/**
  * **The voucher id, derived from the operation's key and nothing else** —
  * plan § A retry sends one gift, not two (Sol F2, then F13).
  *
@@ -516,7 +527,7 @@ export const TOOLS: readonly Tool[] = [
     description: "Where one import job has got to, by the id import_article answered.",
     input: z.strictObject({ id: z.string().min(1) }),
     annotations: { readOnlyHint: true, openWorldHint: false },
-    handler: async (api, { id }) => withLink(api, await api.call("GET", `/api/jobs/${seg(id)}`)),
+    handler: async (api, { id }) => importForAgent(api, await api.call("GET", `/api/jobs/${seg(id)}`)),
   }),
 
   tool({
@@ -527,7 +538,7 @@ export const TOOLS: readonly Tool[] = [
     annotations: { readOnlyHint: true, openWorldHint: false },
     handler: async (api) => {
       const answer = await api.call<{ jobs?: unknown[] }>("GET", "/api/jobs");
-      return { ...answer, jobs: (answer.jobs ?? []).map((j) => withLink(api, j)) };
+      return { ...answer, jobs: (answer.jobs ?? []).map((j) => importForAgent(api, j)) };
     },
   }),
 

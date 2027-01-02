@@ -37,7 +37,7 @@ describe("splitIntoBlocks", () => {
   it("counts what it minted", () => {
     expect(stats.total).toBe(blocks.length);
     expect(stats.minted).toBe(blocks.length);
-    expect(stats.reused + stats.carried).toBe(0);
+    expect(stats.carried).toBe(0);
   });
 
   it("emits blocks in document order", () => {
@@ -76,12 +76,12 @@ describe("splitIntoBlocks", () => {
 });
 
 describe("id stability", () => {
-  it("reuses ids already written into the HTML", () => {
+  it("gives a document we stamped its own ids back, from the baseline and not the HTML", () => {
     const first = splitIntoBlocks(ARTICLE);
-    const second = splitIntoBlocks(first.html);
+    const second = splitIntoBlocks(first.html, first.blocks);
     expect(second.blocks.map((b) => b.id)).toEqual(first.blocks.map((b) => b.id));
     expect(second.stats.minted).toBe(0);
-    expect(second.stats.reused).toBe(second.stats.total);
+    expect(second.stats.carried).toBe(second.stats.total);
   });
 
   it("carries ids across re-extraction, where the HTML arrives with none", () => {
@@ -216,12 +216,11 @@ describe("splitIntoBlocks sanitises", () => {
     expect(bad.test(html)).toBe(false);
   });
 
-  it("still gives every block an id, and keeps one that was already there", () => {
+  it("still gives every block an id, and not one the page supplied", () => {
     const { blocks } = splitIntoBlocks(HOSTILE);
     for (const b of blocks) expect(isSpideryarnId(b.id), b.text).toBe(true);
-    // Sanitising happens before ids are minted, so an id on a surviving element
-    // is reused rather than replaced.
-    expect(blocks.some((b) => b.id === "spya-k3m9qt")).toBe(true);
+    // tests/page-ids-are-not-ours.test.ts has the reason.
+    expect(blocks.some((b) => b.id === "spya-k3m9qt")).toBe(false);
   });
 
   it("keeps the prose itself", () => {
@@ -438,15 +437,13 @@ describe("the matcher's remaining ways to guess", () => {
 
   it("never emits one id twice, even when the document arrives with a duplicate", () => {
     // Nothing stops an author, a CMS or a bad hand-edit putting the same id on
-    // two elements. Seeding `taken` from a Set hid it: both were "already
-    // ours", both were reused, and blocks.json came out with a duplicate key
-    // that would corrupt every artefact built on it.
+    // two elements, and while ids in the document were reused, blocks.json once
+    // came out with a duplicate key that would corrupt every artefact built on it.
     const { blocks, stats } = splitIntoBlocks(
       `<article><p id="spya-aaaaaa">one</p><p id="spya-aaaaaa">two</p></article>`,
     );
     expect(new Set(blocks.map((b) => b.id)).size).toBe(blocks.length);
-    expect(stats.reused).toBe(1);
-    expect(stats.minted).toBe(1);
+    expect(stats.minted).toBe(2);
   });
 
   it("carries an id through ordinary punctuation drift in Cyrillic", () => {
@@ -493,18 +490,13 @@ describe("the matcher's remaining ways to guess", () => {
     expect(blocks[0]?.note).toBe("image-only paragraph");
   });
 
-  it("skips past a previous id the document has already reused", () => {
-    // Two paragraphs that read identically, one of which kept its id in the
-    // HTML. The other must reach the *second* id in that bucket rather than
-    // failing on the first, which is taken.
+  it("gives two identical paragraphs their two ids in order, whatever the page calls them", () => {
     const twice = `<article><p>Time is short.</p><p>Time is short.</p></article>`;
     const first = splitIntoBlocks(twice);
-    const keptOne = `<article><p id="${first.blocks[0]!.id}">Time is short.</p><p>Time is short.</p></article>`;
-    const second = splitIntoBlocks(keptOne, first.blocks);
-    expect(second.stats.reused).toBe(1);
-    expect(second.stats.carried).toBe(1);
+    const claimed = `<article><p id="${first.blocks[1]!.id}">Time is short.</p><p>Time is short.</p></article>`;
+    const second = splitIntoBlocks(claimed, first.blocks);
     expect(second.stats.minted).toBe(0);
-    expect(new Set(second.blocks.map((b) => b.id)).size).toBe(2);
+    expect(second.blocks.map((b) => b.id)).toEqual(first.blocks.map((b) => b.id));
   });
 });
 

@@ -469,6 +469,8 @@ export const CODE_KINDS: Record<string, FailureKind> = {
      `PUBLICATION_REFUSED` below. */
   "jb-publish-refused": "bug",
   "jb-publish-moved": "retry",
+  /* `retry`: the next fetch may not meet the paywall or error page this one did. */
+  "jb-all-new": "retry",
   /* **The steps that know why they stopped** — seven when this note was
      written, eight since the capability floor joined them on 2026-09-06, and
      all but one `blocked`: see § the steps that know why they stopped below for
@@ -1321,6 +1323,19 @@ export const PUBLICATION_MOVED_ON: ReaderFacingFailure = {
     "Something else finished for this article while this was working, so saving now would have " +
     "thrown that away. Nothing was published and your library is unchanged. Starting this again " +
     "picks up from where the article is now. [jb-publish-moved]",
+};
+
+/**
+ * **A re-fetch came back with none of the paragraphs the reader has**
+ * (`IdsNotCarried`, src/blocks.ts), so it was refused. Metadata shows what came
+ * back and offers it anyway; the shelf card only has this. Plan 270102a.
+ */
+export const ARTICLE_ALL_NEW: ReaderFacingFailure = {
+  kind: "retry",
+  message:
+    "The page came back with completely different text, so your copy was left as it was. To see " +
+    "what came back, and use it anyway if it is right, open the article and go to Metadata, " +
+    "then AI processing. [jb-all-new]",
 };
 
 /* --------------------------------------- the steps that know why they stopped -- */

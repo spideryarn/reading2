@@ -199,6 +199,8 @@ export interface UseJobs {
    * otherwise watch the failed one for ever (plan 260930e, Sol's F3).
    */
   retry(id: string): Promise<Job | null>;
+  /** *Replace it anyway*, for a job with `refused` on it: `replaceAnyway`, src/jobs.ts. */
+  replace(id: string): Promise<Job | null>;
   forget(id: string): Promise<void>;
 }
 
@@ -462,6 +464,7 @@ export function useJobs(cadence: QueueCadence, onFinished?: (job: Job) => void):
       await act(() => send(`/api/jobs/${id}/cancel`, { method: "POST" }));
     },
     retry: (id) => act(() => send<Job>(`/api/jobs/${id}/retry`, { method: "POST" })),
+    replace: (id) => act(() => send<Job>(`/api/jobs/${id}/replace`, { method: "POST" })),
     forget: async (id) => {
       await act(() => send(`/api/jobs/${id}`, { method: "DELETE" }));
     },

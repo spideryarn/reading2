@@ -104,6 +104,8 @@ import type {
   FeedbackDiagnosticsPayload,
   Glossary,
   Ideas,
+  Job,
+  JobRefusal,
   JobReset,
   JobStep,
   NavLabelStatus,
@@ -3090,6 +3092,16 @@ export const jobs = spideryarn.table(
      * docs/plans/260928a-reset-and-regenerate-article.md.
      */
     reset: jsonb("reset").$type<JobReset>(),
+
+    /**
+     * **What a refused re-fetch found**, and **the refusal this job answers** —
+     * `Job.refused` and `Job.replacing` (src/types.ts), plan 270102a. Null on
+     * nearly every row. Columns rather than part of `steps`, because
+     * `jobs_record_import` copies `steps` into `import_records`, which is never
+     * trimmed, and these hold some of a stranger's page.
+     */
+    refused: jsonb("refused").$type<JobRefusal>(),
+    replacing: jsonb("replacing").$type<NonNullable<Job["replacing"]>>(),
 
     /**
      * What kind of failure stopped it — and therefore **whether the card offers
