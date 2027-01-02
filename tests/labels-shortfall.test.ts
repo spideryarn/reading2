@@ -919,6 +919,45 @@ describe("what the wider look for slid labels may not do", () => {
     expect(wire.calls[1]!.parts.length, "a re-ask for the gap, not a re-draw").toBe(3);
     expect(Object.keys(run.labels).length).toBe(20);
   });
+
+  it("recognises the headings of short rows even before the missing headings are re-asked for", async () => {
+    const headings = ["Revenue", "Profit", "Exports", "Imports", "Expenses"];
+    const mixed = distinct.map((b, i) => {
+      if (i >= 10) return b;
+      return i % 2 === 0
+        ? { ...b, tag: "h2", text: headings[i / 2]! }
+        : { ...b, text: `UK ${40 + i}` };
+    });
+    const labels = mixed.flatMap((_, i) => {
+      if (i >= 10) return [[i + 1, about(i)]];
+      if (i % 2 === 0) return [];
+      return [[i + 1, `${headings[(i - 1) / 2]} in the UK came to ${40 + i}`]];
+    });
+    wire.answers.push(
+      labelsAnswer({ labels }),
+      labelsAnswer({ labels: headings.map((heading, i) => [2 * i + 1, heading]) }),
+    );
+    const result = await generateLabels({
+      power: "standard", tree, blocks: mixed, slug: "test", checkpoints: nullCheckpointStore(),
+    });
+    expect(wire.calls[1]!.parts.length).toBe(3);
+    expect(Object.keys(result.labels)).toHaveLength(20);
+  });
+
+  it("recognises terms already labelled on the first draw when asking again for definitions", async () => {
+    const mixed = distinct.map((b, i) =>
+      i < 10 && i % 2 === 1 ? { ...b, text: `Fig. ${i}.` } : b,
+    );
+    const definitions = all.filter((i) => i < 10 && i % 2 === 1);
+    wire.answers.push(
+      labelsAnswer({ labels: all.filter((i) => !definitions.includes(i)).map((i) => [i + 1, about(i)]) }),
+      labelsAnswer({ labels: definitions.map((i) => [i + 1, `See plate ${i} for the ${WORDS[i - 1]}`]) }),
+    );
+    const result = await generateLabels({
+      power: "standard", tree, blocks: mixed, slug: "test", checkpoints: nullCheckpointStore(),
+    });
+    expect(result.labels[mixed[1]!.id]).toBe("See plate 1 for the zebra");
+  });
 });
 
 describe("an answer with one malformed pair", () => {

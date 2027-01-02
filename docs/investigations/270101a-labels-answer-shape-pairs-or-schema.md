@@ -88,4 +88,4 @@ batches of 21 local articles it flagged two, the two above.
 
 - Nobody compared the two arms' labels by eye. Those measures are mechanical.
 - No malformed answer in 169 is not proof of none; the schema's guarantee is the provider's.
-- Three slides are three examples. One shorter than five labels is not caught.
+- Three slides are three examples. One of about five labels or fewer is not caught.

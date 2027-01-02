@@ -1526,10 +1526,14 @@ export function parseShortfall(
 ): Record<string, string> {
   const { seen, mentioned, invalidLabels } = readPairs(raw);
   const expected = batch.blocks.length;
-  /* Everything it wrote, before the unwanted ones are set aside: a whole section rewritten one
-     paragraph out would otherwise hand over one wrong label, which the merged set then outvotes.
-     GPT Sol, plan 270101b, F2. A short re-ask has too few labels to vote, and abstains. */
-  detectShift(onto(seen, batch, [...seen.keys()].filter((n) => n >= 1 && n <= expected)), batch);
+  /* Check a rewrite before discarding its extra labels: the merged set could outvote the one
+     wrong label we take from it (GPT Sol, plan 270101b, F2). With only the requested labels,
+     check the merge instead. A definition can borrow its term from a paragraph already labelled
+     on the first draw. Judging the re-ask alone would make that paragraph look unlabelled. */
+  const inRange = [...seen.keys()].filter((n) => n >= 1 && n <= expected);
+  if (inRange.some((n) => !wanted.includes(n))) {
+    detectShift(onto(seen, batch, inRange), batch);
+  }
   const missing = wanted.filter((n) => !seen.has(n));
   const extra = mentioned.filter((n) => n < 1 || n > expected);
 
@@ -1809,14 +1813,14 @@ function overlap(a: Set<string>, b: Set<string>): number {
  * the paragraph's own words — goes red there rather than being discovered when
  * this starts refusing real articles.
  *
- * The thresholds it has to clear are `MIN_SHIFT_EVIDENCE`, `SHIFT_MAJORITY` and
+ * The one-paragraph check has to clear `MIN_SHIFT_EVIDENCE`, `SHIFT_MAJORITY` and
  * `SHIFT_OWN_CEILING` above, and that comment is where the reasoning lives.
  * Short version: an article this measure cannot read — verse, a table of
  * near-identical rows, a language whose words it fragments — produces too little
  * evidence to vote, and the honest answer there is silence rather than a guess
  * in either direction.
  *
- * **It returns how many labels it was able to vote with**, so that a caller can
+ * **It returns how many labels the one-paragraph check could vote with**, so that a caller can
  * tell "checked, and clean" from "could not check". Silence is the right answer
  * for the article and the wrong answer for a caller deciding whether the guard
  * it promised actually ran — `acceptGap` is that caller, and before 2026-08-30
@@ -1882,9 +1886,8 @@ function detectShiftByOne(labels: Record<string, string>, batch: Batch): number 
   const which = ahead > behind ? "the paragraph after it" : "the paragraph before it";
   throw new LabelsShifted(
     `${displaced} of ${evidence} nav labels in this batch match ${which} better than the one ` +
-      `they were written for, and only ${own} match their own. The model wrote a label for every ` +
-      `paragraph it was asked about and lost its place inside them, which the paragraph-number ` +
-      `check cannot see. Nothing has been written.`,
+      `they were written for, and only ${own} match their own. The model lost its place inside ` +
+      `the batch, which the paragraph-number check cannot see. Nothing has been written.`,
   );
 }
 
@@ -1896,9 +1899,9 @@ function detectShiftByOne(labels: Record<string, string>, batch: Batch): number 
  * what tells a slide from a row that borrows a word from its heading, or a definition that repeats
  * its term: there the heading has its own label and is at home (GPT Sol, plan 270101b, F3 and C2).
  *
- * Headings are skipped, since their labels are copied from the block and cannot slide. So is a
- * label that matches nothing, as it says nothing either way. It can still miss a slide of fewer
- * than `SLIDE_RUN` labels, or one wrong label on its own.
+ * Headings and labels that match nothing are skipped. The remaining votes must point in the
+ * same direction to increasing paragraph numbers, with different text at each successive
+ * destination. A slide of five can still pass if even one destination is already matched.
  */
 function assertNoSlide(labels: Record<string, string>, batch: Batch): void {
   const texts = batch.blocks.map((b) => contentWords(b.text));
@@ -1913,7 +1916,9 @@ function assertNoSlide(labels: Record<string, string>, batch: Batch): void {
         if (score > match.score) match = { at, score };
       }
     }
-    return { ...match, home: match.score > 0 && own > match.score / 2 };
+    /* A missing heading still has a known label. Do not count it as evidence of a slide
+       before the re-ask, or give it a vote towards accepting a gap. */
+    return { ...match, home: isHeading(block) || (match.score > 0 && own > match.score / 2) };
   });
 
   let run = 0;
@@ -2331,10 +2336,8 @@ async function runBatch(
     }
     throw err;
   }
-  /* Not on the re-ask. `detectShift` needs `MIN_SHIFT_EVIDENCE` labels before
-     it will vote at all, so a call that answered about one paragraph could only
-     ever abstain — and the set worth checking is the merged one, which is where
-     `repairShortfall` checks it. */
+  /* On a re-ask, `parseShortfall` checks any rewrite before discarding extra labels.
+     `repairShortfall` or `acceptGap` checks the merged set before publication. */
   if (!only) {
     try {
       detectShift(labels, batch);

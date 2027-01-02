@@ -78,7 +78,9 @@ re-ask, the old check would have published the whole set.
 - `detectShift` gains a second rule beside the existing one, and it can only refuse: **five labels in
   a row** that each describe a later (or each an earlier) paragraph than their own, up to eight away.
   A label counts only if that paragraph matches it at least twice as well as its own does, and only
-  if that paragraph's own label is not already a match for it.
+  if that paragraph's own label is not already a match for it. So five means five labels that count:
+  a slide of exactly five usually passes, because its last label lands on a paragraph already
+  labelled well.
 - The number `detectShift` returns stays the count within one paragraph, so `acceptGap` accepts
   nothing it refuses today (Sol, F1).
 - A re-ask that rewrites the whole section is shift-checked whole, before the one label asked for is
@@ -91,7 +93,8 @@ fewer of its labels matched their own paragraph. Sol's code review (C3) showed t
 late in a batch passes that, as it always has. Looking for runs in the saved labels then found two
 such slides already stored in the local database as good: the last eight labels of `spider-silk`, and
 about thirty notes of one `greatwork` copy. The run rule catches all three real slides and nothing
-else. It also made Sol's own patch for C1 (compare the two draws) unnecessary, so that came out.
+else. Sol's own patch for C1 (compare the two draws, about 45 lines) was dropped as not worth its
+cost: it helps only when two draws repeat the same mistake.
 
 ## Passed over
 
@@ -125,9 +128,26 @@ else. It also made Sol's own patch for C1 (compare the two draws) unnecessary, s
   count makes its own tag value, which is no cost at two events in a month.
 - **F6**: moot. The token estimate does not change.
 
+## Sol's code reviews, and the one objection overruled
+
+[Round one](270101b-labels-answer-in-a-strict-schema-code-review-sol.md) and
+[round two](270101b-labels-answer-in-a-strict-schema-code-review-2-sol.md) both ended "do not land".
+Round one's C3 led to the run rule. Round two's D1 and D2 were false refusals, which Sol fixed with
+tests. D4 (two good labels can hide a slide) is real, and `dev` already had it.
+
+**Sol still objects to D3; overruled, because the second draw is a new answer.** On `dev`, a short
+answer that was also one paragraph out ended the step. Now it is re-drawn, and the new answer is
+judged by the same check as any other, which a slide of five can pass. Opus arbitrated and agreed.
+`dev` passes that same second answer when it arrives as a first one. And going back to the re-ask is
+less safe: of 11,910 made-up short slides, a correct re-ask split the run in 1,670 and let the slid
+labels through.
+
 ## Not fixed here
 
-- A slide of fewer than five labels, or one wrong label on its own, including one wrong label in a
+- **Paragraphs that are nearly the same as each other.** Every label then matches its own
+  paragraph well enough, so a slide of any length passes, as it does today.
+
+- A slide of about five labels or fewer, or one wrong label on its own, including one wrong label in a
   re-ask for one paragraph. There is too little there to tell it from a loosely worded label.
 - **Labels already published with a slide in them.** The check runs when labels are written. Whether
   production holds any is not known; finding out is a read, and re-labelling them is Greg's call.

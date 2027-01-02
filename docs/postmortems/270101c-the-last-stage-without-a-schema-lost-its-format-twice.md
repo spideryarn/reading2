@@ -137,7 +137,8 @@ landing on paragraph *n+1*. No drift had been observed then.
 each an earlier, paragraph than their own. The first version of this fix counted the share of
 right labels across the whole batch, and so repeated the mistake: it was built to the size of the one
 slide we had seen, and a slide that starts late passed it. GPT Sol's code review caught that. **Still
-open:** a slide of fewer than five, and labels already published. The threshold rests on three
+open:** a slide of about five or fewer, one among near-identical paragraphs, and labels already
+published. The threshold rests on three
 examples.
 
 **What would have caught it:**
