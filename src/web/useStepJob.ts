@@ -724,11 +724,13 @@ export function useStepJob<S extends StepName>(
   const stopped = useMemo(() => {
     /* **Or a refused re-fetch this mount never saw running**, unlike any other
        old failure: it is a question waiting for the owner, and the shelf card
-       sends them here to answer it. Only if nothing has fetched since. */
+       sends them here to answer it. Not once something later has fetched or is
+       fetching; a later attempt that just failed changed nothing, so it still stands. */
     const latestFetch =
       step === "fetch"
         ? queue.jobs
             .filter((j) => j.slug === slug && writesStep(j, step))
+            .filter((j) => j.refused || (j.status !== "error" && j.status !== "cancelled"))
             .reduce<Job | undefined>((a, b) => (a && a.createdAt >= b.createdAt ? a : b), undefined)
         : undefined;
     const mine = watchedId

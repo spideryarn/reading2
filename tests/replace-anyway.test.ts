@@ -22,6 +22,7 @@ import { closeDb, getDb } from "../src/db/client.js";
 import { articleRevisions, articles, comments as commentsTable, importRecords, jobs as jobsTable, revisionBlocks } from "../src/db/schema.js";
 import { loadEnvLocal } from "../src/env.js";
 import type { RawManifest } from "../src/fetch.js";
+import { escapeHtml } from "../src/html.js";
 import { mintId } from "../src/ids.js";
 import { advanceJobWith, enqueue, forgetJob, listJobs, replaceAnyway, retryJob, type AdvanceParts, type StepRegistry } from "../src/jobs.js";
 import { mergeLabels, type PendingLabelsFile } from "../src/labels.js";
@@ -71,7 +72,6 @@ const NEW: Page = {
 };
 const OTHER: Page = { title: "Third", paragraphs: ["Not the page anybody was shown."] };
 
-const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** One pretend web site, and the documents it has served, by the name they are stored under. */
 class Site {
@@ -111,7 +111,7 @@ class Site {
         if (!page) throw new Error("extract was given a document this site never served");
         return {
           parts: {
-            extractedHtml: `<article>${page.paragraphs.map((p) => `<p>${escape(p)}</p>`).join("")}</article>`,
+            extractedHtml: `<article>${page.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</article>`,
             meta: { slug: ctx.slug, title: page.title, url: `https://example.com/${ctx.slug}` },
           },
           detail: "read",
@@ -180,7 +180,8 @@ async function refused(name: string) {
   const site = new Site(OLD, `${PREFIX}${name}`);
   const first = await site.drive(await enqueue({ slug: site.slug, url: `https://example.com/${site.slug}`, steps: DEFAULT_INGEST_STEPS, pump: false }));
   expect(first.status, first.error).toBe("done");
-  const slug = (site.slug = first.slug);
+  const { slug } = first;
+  site.slug = slug;
   const before = await article(slug);
   site.page = NEW;
   const job = await site.refetch();

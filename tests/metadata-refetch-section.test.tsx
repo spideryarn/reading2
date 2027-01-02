@@ -552,6 +552,15 @@ describe("a re-fetch that came back with different text", () => {
     expect(button("Replace it anyway")).toBeUndefined();
   });
 
+  /* Found in the browser: the shelf card still sends the reader here. */
+  it("survives a later attempt that failed, which changed nothing", async () => {
+    await open();
+    await act(async () =>
+      jobEngine.receive([refusedJob(), { ...fetchJob("later", "error"), createdAt: "2026-09-29T00:00:00.000Z" }]),
+    );
+    expect(button("Replace it anyway")).toBeTruthy();
+  });
+
   it("is gone once something later has fetched", async () => {
     await open();
     await act(async () =>
