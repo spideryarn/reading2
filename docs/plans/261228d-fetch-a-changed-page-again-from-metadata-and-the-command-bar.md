@@ -85,8 +85,10 @@ version*, *update article*. *Start again* keeps *re-import*, *reset* and *start 
 
 ## Defences: written up, not touched
 
+*Both built on 2027-01-02, after Greg's answer: [270102a](270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page.md).*
+
 1. **A page can ship an id in our own format and be believed**
-   ([block-ids.md § A gap that predates all of this](../project/block-ids.md#a-gap-that-predates-all-of-this)).
+   ([block-ids.md](../project/block-ids.md#an-id-in-our-format-that-a-page-shipped-is-not-ours)).
    Re-fetch has been on the shelf since August, so the gap is already reachable; this makes a re-fetch
    easier to find, so somewhat more common, and changes nothing in how ids are read. Only the
    article's owner's own anchors on that article are at stake. Today's constitution page ships no such

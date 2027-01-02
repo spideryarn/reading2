@@ -52,6 +52,11 @@ open **Metadata**, then **AI processing**, or type *reload article* in the comma
 **Fetch again** and confirm. This uses none of your article allowance. Your comments stay. If a
 comment loses its link to a paragraph, you’ll find it at the end of **Comments**.
 
+If the page comes back with completely different text, your copy is left alone. The same place in
+**Metadata** then shows you what came back, because it may be only a paywall or an error page. Press
+**Replace it anyway** if it is the article you want: every comment, highlight and bookmark on it then
+moves to the end of **Comments**, and you can’t switch back.
+
 When it goes wrong, the message says why. What to try:
 
 - **Not enough readable text** usually means a login wall, a paywall, an error page, or a page that

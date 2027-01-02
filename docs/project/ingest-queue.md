@@ -1304,6 +1304,9 @@ the first row of the AI processing card is *Fetch from the web again*
 ([`RefetchArticle.tsx`](../../src/web/RefetchArticle.tsx), 2026-12-28): the shelf's
 `{ slug, force: ["fetch"] }`, for every reader, on an article with a web address
 ([261228d](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md)).
+If nothing in the page matches the old text the job is refused (`[jb-all-new]`) and the same row
+offers *Replace it anyway*, `POST /api/jobs/:id/replace`:
+[block-ids.md](block-ids.md#surviving-stage-2-which-is-the-case-that-actually-matters).
 
 ### A step is done when *all* its files are there
 

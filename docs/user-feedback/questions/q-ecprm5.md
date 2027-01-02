@@ -34,3 +34,5 @@ Greg, 2027-01-01 (`spya-karu69`):
 > 2 use your judgment
 
 Both go ahead in one job (qi-rjxz9z73), after Saturday 2 January 18:00 UTC. For 2, the Overseer's judgement is A: ignore labels that come from a fetched page, after checking that nothing relies on reading them.
+
+Built on 2027-01-02, both, on `dev` and waiting for the next deploy: [the plan](../../plans/270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page.md).

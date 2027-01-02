@@ -1,7 +1,7 @@
 ---
 reports: spya-reusv7
 ending: shipped
-comment: You can do it now: on your shelf, the article card's Re-fetch and rebuild. After the next deploy it is also in Metadata › AI processing, and "reload article" in the command bar. Two safety questions for you: q-ecprm5.
+comment: You can do it in Metadata › AI processing, on the shelf card, or with "reload article" in the command bar. After the next deploy, if the page has been completely rewritten, you can see what came back and press Replace it anyway.
 ---
 # Get the new version of a page that has changed
 

@@ -112,7 +112,7 @@ Two findings were noted rather than acted on:
   for Greg rather than a decision made quietly.
 - **An article that ships an id in our own format is believed**, and can therefore claim a block id
   that already belongs to somebody's comment. This predates the change and is written up in
-  [block-ids.md](../project/block-ids.md#a-gap-that-predates-all-of-this).
+  [block-ids.md](../project/block-ids.md#an-id-in-our-format-that-a-page-shipped-is-not-ours).
 
 Sol also flagged a link inside a comment mark firing both the comment and the jump. That one had
 already been fixed before the review landed; a selection ending on a link had not, and now is.

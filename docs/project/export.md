@@ -240,8 +240,8 @@ itself what isolation it got.
 
 ## `block_identities`, the one table they disagree about
 
-The rollback leaves it out on purpose: stage 3 recovers ids from the HTML that export writes, which
-is true for re-ingestion and **false for anchor integrity**. A comment or a chat thread can be
+The rollback leaves it out on purpose: the blocks it writes carry their ids, which
+is enough for the text and **not for anchor integrity**. A comment or a chat thread can be
 anchored to a block id that has since left the article, so a bundle without these rows carries
 anchors pointing at nothing, and an importer cannot tell a dangling anchor from a corrupted one.
 That single disagreement is why `ARTICLE_TABLE_COVERAGE` answers for both projections rather than

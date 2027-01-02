@@ -74,20 +74,19 @@ silent, and it corrupts exactly the reader state we most want to keep.
 deliver that sentence. Random ids, minted once and preserved on every subsequent run, can: a
 paragraph keeps its id for as long as it exists, regardless of what is inserted above it.
 
-Re-running stage 3 is therefore **idempotent by design** — ids already present are kept, and only
-genuinely new blocks are minted. The `spya-` prefix is what makes that decidable: it distinguishes
-our ids from an author's own `id="main-content"` without a manifest. On the test article, a second
-run reuses all 139 ids and mints none.
+Re-running stage 3 is therefore **idempotent by design** — every block the previous run had keeps its
+id, and only genuinely new ones are minted. On the test article, a second run keeps all 139 ids and
+mints none.
 
 ### Surviving stage 2, which is the case that actually matters
 
-Reusing ids found in the HTML is not enough on its own, and it is worth being precise about why.
+Ids found in the HTML are never used, and would not be enough anyway; it is worth being precise about why.
 **Stage 2 writes a fresh document.** Readability re-parses the fetched page and emits new markup, so
 after a re-extraction there are no ids in the file to preserve — the first version of this stage
 re-minted all 139 and would have orphaned every note, which is the exact failure random ids were
 chosen to prevent.
 
-So stage 3 also **carries ids over from the previous run's blocks** when there are any, matching a
+So stage 3 **carries ids over from the previous run's blocks** when there are any, matching a
 new block to an old one by its text. A paragraph keeps its id as long as its words are unchanged, no
 matter how far it has moved. Blocks with no text — images, figures — match on their `src` instead,
 so a Structure row aimed at a diagram doesn't go stale. Each previous id is consumed once, so a page with
@@ -136,8 +135,16 @@ artefact is written. An output with no blocks at all is that case and not an exc
 paywall, an error page or an empty shell all extract to nothing, and until 2026-08-28 they were let
 through and written over the article. Ids and not counts — two runs of three paragraphs sharing none of their ids
 would pass a count. A *partial* loss is deliberately not an error; any threshold would be a guess.
-There is no exemption for a deliberate whole-article replacement because no such operation exists:
-`force` on a step means *run it again*, which is the ordinary idempotent path and must keep its ids.
+`force` on a step means *run it again* and is no exemption.
+
+**One exemption, since 2027-01-02: the owner can answer that refusal with *Replace it anyway*.** Greg
+chose it (`spya-karu69`) for a page rewritten from end to end. The refused job records what it found
+(`jobs.refused`), Metadata shows its title, length and opening, and a press queues a job that installs
+**those stored bytes**, without fetching (`replaceAnyway`, [`src/jobs.ts`](../../src/jobs.ts)). The
+guard lets it through only if the article is still the text it was compared with and the new text
+still reads as it was shown. Never a flag: a Retry does not carry it, and no request body can ask for
+it. Every comment loses its place, and none is deleted.
+[270102a](../plans/270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page.md)
 
 And a third behind that, because comparing two sets of ids needs two sets. `assertIdsCarried` returns
 early when there is no baseline, and no baseline is exactly the state of a **first ingest** — so the
@@ -478,19 +485,22 @@ reader away from the passage they had just chosen. ⌘-click lands correctly bec
 React mounts, **overriding any `?at=` that came with it** — a link opened in a new tab carries both,
 one saying where you were and one saying where you asked to go ([url-state.md](url-state.md)).
 
-### A gap that predates all of this
+### An id in our format that a page shipped is not ours
 
-An article that ships an `id` in **our** format — `<h2 id="spya-k3m9qt">` — is believed. Stage 3
-treats it as an id it minted on a previous run and reuses it, which means a page can name a block id
-belonging to somebody else's paragraph and take every comment, search hit and Structure row anchored to
-it. Nothing about that is hard to do once you know an id — and ids are printed beside every
-paragraph and pasted into links, so **knowing one is not a barrier**. What keeps it narrow is
-that the addresses are ones the reader chose. **It is open today**: an article can be refreshed from
-a source that has changed since, from the shelf and, since 2026-12-28, from Metadata. The likely fix,
-not built because it is a change to a defence, is in
-[261228d § Defences](../plans/261228d-fetch-a-changed-page-again-from-metadata-and-the-command-bar.md#defences-written-up-not-touched). Raised
-by GPT Sol's review, 2026-08-26; written down here because the fix is not obvious and nobody should
-discover this by accident.
+Closed on 2027-01-02; open since 2026-08-26, when GPT Sol raised it. Stage 3 used to reuse any
+`id="spya-…"` it found in the document, so a page could name somebody's paragraph and take every
+comment anchored to it. Ids are printed beside every paragraph and pasted into links, so knowing one
+was never a barrier. Greg left it to us (`spya-karu69`, 2027-01-01: *"use your judgment"*).
+
+**Ids now come from the previous run's blocks, matched by words, or are minted.** `dropPageIds` in
+[`src/blocks.ts`](../../src/blocks.ts) treats one found in the document as the author's own anchor
+name, so the page's links to it still work, and then takes it off every element. In stage 3 and not
+stage 2, because stage 2's output is parsed again. Nothing relied on the old behaviour: five old
+articles have our ids in stage 2's column, and a read-only trial gave each every id back from its
+baseline. `tests/page-ids-are-not-ours.test.ts`;
+[270102a](../plans/270102a-replace-an-article-anyway-after-a-refused-refetch-and-ignore-ids-from-a-fetched-page.md).
+
+What is left is the contract itself: a page that repeats a paragraph's *words* gets that paragraph's id.
 
 ## Showing an id
 
